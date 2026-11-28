@@ -511,6 +511,10 @@ export const updateKonto = (id: number, data: Partial<Omit<Konto, 'id' | 'erstel
   request<Konto>(`/konten/${id}`, { method: 'PUT', body: JSON.stringify(data) })
 export const deleteKonto = (id: number) =>
   request<void>(`/konten/${id}`, { method: 'DELETE' })
+/** Nächste freie DATEV-Nummer für ein Konto (Bank 1–5 im Kontenrahmen) + Geldtransit-Nummer */
+export const getKontoDatevVorschlag = (kontoart: Konto['kontoart'], kontoId?: number) =>
+  request<{ kontonummer: string | null; geldtransit: string }>(
+    `/konten/datev-vorschlag?kontoart=${kontoart}${kontoId ? `&konto_id=${kontoId}` : ''}`)
 
 // --- Kategorien ---
 export type Kategorie = {
@@ -1183,7 +1187,7 @@ export async function downloadDatevBuchungsstapel(
   von: string,
   bis: string,
   mitBelegen: boolean = true,
-): Promise<{ filename: string; eintraege: number; uebersprungen: number; leer_konto: number; belege: number | null; verrechnung: number; verrechnung_belege: string[] }> {
+): Promise<{ filename: string; eintraege: number; uebersprungen: number; leer_konto: number; belege: number | null; verrechnung: number; verrechnung_belege: string[]; geldtransit_kollision: number }> {
   const base = await getBaseUrl()
   const res = await apiFetch(`${base}/datev/buchungsstapel?von=${von}&bis=${bis}&mit_belegen=${mitBelegen}`)
   if (!res.ok) throw new Error('DATEV-Export fehlgeschlagen')
@@ -1193,6 +1197,7 @@ export async function downloadDatevBuchungsstapel(
   const verrechnung = Number(res.headers.get('X-Datev-Verrechnung') ?? '0')
   const verrechnung_belege = decodeURIComponent(res.headers.get('X-Datev-Verrechnung-Belege') ?? '')
     .split(',').filter(Boolean)
+  const geldtransit_kollision = Number(res.headers.get('X-Datev-Geldtransit-Kollision') ?? '0')
   const belegeHeader = res.headers.get('X-Datev-Belege')
   const belege = belegeHeader !== null ? Number(belegeHeader) : null
   const blob = await res.blob()
@@ -1200,7 +1205,7 @@ export async function downloadDatevBuchungsstapel(
   const match = cd.match(/filename="?([^"]+)"?/)
   const filename = match?.[1] ?? `DATEV_Buchungsstapel_${von}_${bis}.${mitBelegen ? 'zip' : 'csv'}`
   await _triggerBlobDownload(blob, filename)
-  return { filename, eintraege, uebersprungen, leer_konto, belege, verrechnung, verrechnung_belege }
+  return { filename, eintraege, uebersprungen, leer_konto, belege, verrechnung, verrechnung_belege, geldtransit_kollision }
 }
 
 // --- Backup ---
@@ -2556,6 +2561,7 @@ export type EUERErgebnis = {
   steuerfrei_taetigkeiten: SteuerfreieTaetigkeit[]
   anlage_zugaenge: string
   aveur_afa: string
+  offene_anschaffungen?: OffeneAnschaffung[]  // Issue #607
   ist_kleinunternehmer: boolean
   // Issue #470: Zeilennummern im Vordruck des Wirtschaftsjahres (2026: Ausgaben +1)
   zeile_summe_einnahmen: number
@@ -2920,11 +2926,35 @@ export type Anlagegut = {
   verkauft_am: string | null
   notizen: string | null
   aktiv: boolean
+  journal_id?: number | null  // Issue #607: Buchung, aus der das Gut eingetragen wurde
   erstellt_am: string
   aktualisiert_am: string
 }
 
 export type AnlagegutCreate = Omit<Anlagegut, 'id' | 'erstellt_am' | 'aktualisiert_am'>
+
+/** Issue #607: Buchung auf einer Anlage-Kategorie ohne Eintrag im Anlagenverzeichnis */
+export type OffeneAnschaffung = {
+  journal_id: number
+  datum: string
+  belegnr: string
+  beschreibung: string
+  kategorie: string | null
+  betrag: number
+}
+
+export type AnlagegutVorschlag = {
+  bezeichnung: string
+  typ: AnlagegutTyp
+  kaufdatum: string
+  kaufpreis_netto: string
+  nutzungsdauer_jahre: number
+  afa_sofort: boolean
+  journal_id: number
+}
+
+export const getAnlagegutVorschlag = (journalId: number) =>
+  request<AnlagegutVorschlag>(`/anlageverzeichnis/vorschlag/${journalId}`)
 
 export type AfaPlanZeile = {
   jahr: number
@@ -3310,6 +3340,23 @@ export const loescheUngebuchte = (kontoId: number) =>
 export const abgleichTransaktion = (txId: number) =>
   request<BankAbgleichVorschlag[]>(`/bank-import/transaktion/${txId}/abgleich`)
 
+// Umbuchung zwischen eigenen Konten (Geldtransit)
+export type UmbuchungGegenstueck = {
+  tx_id: number
+  konto_id: number
+  konto_name: string
+  datum: string
+  betrag: string
+  partner_name?: string | null
+  verwendungszweck?: string | null
+}
+export const getUmbuchungVorschlag = (txId: number) =>
+  request<{ gegenstuecke: UmbuchungGegenstueck[]; kassenstand: string }>(`/bank-import/transaktion/${txId}/umbuchung`)
+export const bucheUmbuchung = (txId: number, gegenseite: 'transaktion' | 'kasse' | 'keine', gegenTxId?: number) =>
+  request<BankTransaktion[]>(`/bank-import/transaktion/${txId}/umbuchung`, {
+    method: 'POST', body: JSON.stringify({ gegenseite, gegen_tx_id: gegenTxId ?? null }),
+  })
+
 export const bucheTransaktion = (
   txId: number,
   rechnungId: number | null = null,
@@ -3426,9 +3473,10 @@ export type CockpitDaten = {
   monatsbalken: CockpitMonatsbalken[]
   ausgaben_kategorien: CockpitKategorie[]
   einnahmen_nach_ust: CockpitUStSatz[]
+  offene_anschaffungen?: OffeneAnschaffung[]  // Issue #607
 }
 
-export const getCockpit = (zeitraum: 'monat' | 'quartal' | 'jahr', wert: string) =>
+export const getCockpit =(zeitraum: 'monat' | 'quartal' | 'jahr', wert: string) =>
   request<CockpitDaten>(`/cockpit?zeitraum=${zeitraum}&wert=${encodeURIComponent(wert)}`)
 
 // Issue #603: Überleitung Dashboard-Kacheln (brutto) → Cockpit (netto, EÜR-relevant)
