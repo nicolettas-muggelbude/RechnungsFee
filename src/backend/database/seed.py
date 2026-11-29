@@ -24,6 +24,17 @@ GELDTRANSIT_BESCHREIBUNG = (
     "den Eingang als Einnahme. Zählt weder in der EÜR noch in der Umsatzsteuer-Voranmeldung."
 )
 
+# Guthaben aus Überzahlungen (Kunden- und Lieferantenguthaben, Nebenfund Issue #502): der
+# Überschuss liegt bis zur Verrechnung oder Rückzahlung auf diesem Konto. DATEV-Kontenrahmen 2026:
+# SKR03 1371 / SKR04 1486 „Verrechnungskonto Gewinnermittlung § 4 Abs. 3 EStG, nicht ergebniswirksam“.
+VERRECHNUNGSKONTO_NAME = "Verrechnungskonto Guthaben"
+VERRECHNUNGSKONTO_KONTEN = {"SKR03": "1371", "SKR04": "1486"}
+VERRECHNUNGSKONTO_BESCHREIBUNG = (
+    "Bucht RechnungsFee selbst: Zahlt jemand mehr als die Rechnung, liegt der Überschuss hier, bis er "
+    "mit einer anderen Rechnung verrechnet oder zurückgezahlt wird. Zählt weder in der EÜR noch in der "
+    "Umsatzsteuer-Voranmeldung."
+)
+
 
 STANDARD_KATEGORIEN = [
     # ── Tabelle A: Betriebseinnahmen ──────────────────────────────────────
@@ -133,6 +144,7 @@ STANDARD_KATEGORIEN = [
     {"name": "Durchlaufende Posten",          "kontenart": "Neutral", "konto_skr03": "1590", "konto_skr04": "1370", "eks_kategorie": None,    "euer_zeile": None, "vorsteuer_prozent": 0,   "ust_satz_standard": 0, "beschreibung": DURCHLAUFENDE_POSTEN_BESCHREIBUNG},
     # Umbuchung zwischen eigenen Konten (Community-Frage Pascal), erfolgsneutral wie Durchlaufende Posten
     {"name": GELDTRANSIT_NAME,                "kontenart": "Neutral", "konto_skr03": "1360", "konto_skr04": "1460", "eks_kategorie": None,    "euer_zeile": None, "vorsteuer_prozent": 0,   "ust_satz_standard": 0, "beschreibung": GELDTRANSIT_BESCHREIBUNG},
+    {"name": VERRECHNUNGSKONTO_NAME,          "kontenart": "Neutral", "konto_skr03": "1371", "konto_skr04": "1486", "eks_kategorie": None,    "euer_zeile": None, "vorsteuer_prozent": 0,   "ust_satz_standard": 0, "beschreibung": VERRECHNUNGSKONTO_BESCHREIBUNG},
     {"name": "Umsatzsteuer-Zahlung FA",      "kontenart": "Aufwand", "konto_skr03": "1780", "konto_skr04": "3820", "eks_kategorie": "B18",   "euer_zeile": 58,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0},
     # ── Tabelle B Ergänzungen ─────────────────────────────────────────────
     {"name": "Forderungsausfall",                "kontenart": "Aufwand", "konto_skr03": "2400", "konto_skr04": "6930", "eks_kategorie": None,    "euer_zeile": 60,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0},

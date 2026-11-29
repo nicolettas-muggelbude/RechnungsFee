@@ -33,6 +33,7 @@ from database.models import (
 from utils.signatur import signatur_journaleintrag, signatur_vorsteueranspruch
 from utils.vorsteuer_soll import CUTOVER_DATUM as CUTOVER_DATUM_VORSTEUER
 from utils.mahngebuehr_verrechnung import offene_mahngebuehr_summe, verrechne_mahngebuehren
+from utils import verrechnungskonto
 from utils.dokument_adressen import EMPFAENGER_DOKUMENTE, LIEFERADRESSE_DOKUMENTE
 from utils.pdf_rechnung import generate_rechnung_pdf
 from utils.pdf_rechnung_vorlage1 import generate_rechnung_pdf_vorlage1
@@ -1797,6 +1798,7 @@ def _create_rechnung(data: RechnungCreate, db: Session, import_quelle: str | Non
         _lager_finalisieren(rechnung, db)
         rechnung.absender_snapshot = _absender_snapshot(db)
         _pruefe_und_erzeuge_vorsteuer_soll(rechnung, db)
+        _abschlag_ueberschuss_buchen(rechnung, db)
 
     db.commit()
     db.refresh(rechnung)
@@ -1998,6 +2000,7 @@ def update_rechnung(rechnung_id: int, data: RechnungUpdate, db: Session = Depend
             _lager_finalisieren(rechnung, db)
             rechnung.absender_snapshot = _absender_snapshot(db)
             _pruefe_und_erzeuge_vorsteuer_soll(rechnung, db)
+            _abschlag_ueberschuss_buchen(rechnung, db)
 
     db.commit()
     db.refresh(rechnung)
@@ -2090,6 +2093,118 @@ def _synchronisiere_abschlagsverrechnung(
         ).update({"status": "ausgeglichen"})
 
 
+def _abschlag_ueberschuss_buchen(rechnung: "Rechnung", db: Session) -> None:
+    """Nebenfund Issue #502: Überzahlung einer Abschlagsrechnung beim Finalisieren der
+    Schlussrechnung als Einnahme buchen.
+
+    Die Schlussrechnung zieht den tatsächlich gezahlten Abschlag ab, also auch den Überschuss -
+    der stand bisher nur als Kundenguthaben da und erschien nie als Einnahme (Abschlag 1.000 €,
+    gezahlt 1.200 €: in der EÜR fehlten 200 €). Jetzt: vom Verrechnungskonto auf die Erlöse,
+    USt anteilig nach den Sätzen der Abschlagsrechnung. Bewusst ohne rechnung_id (sonst zählte die
+    Buchung als Zahlung auf die Schlussrechnung). Nur für Guthaben, die beim Entstehen aufs
+    Verrechnungskonto gebucht wurden; Altbestand bleibt wie bisher."""
+    from database.models import ForderungBuchung
+    abschlaege = db.query(Rechnung).filter(Rechnung.verrechnet_in_rechnung_id == rechnung.id).all()
+    if not abschlaege:
+        return
+    unternehmen = db.query(Unternehmen).first()
+    ist_ku = bool(unternehmen and unternehmen.ist_kleinunternehmer)
+    heute = date.today()
+    for abschlag in abschlaege:
+        guthaben = db.query(Forderung).filter(
+            Forderung.typ == "kundenguthaben",
+            Forderung.rechnung_id == abschlag.id,
+            Forderung.status == "ausgeglichen",
+            Forderung.ausgleich_journal_id.is_(None),
+        ).all()
+        for f in guthaben:
+            if not verrechnungskonto.ueber_verrechnungskonto(db, f):
+                continue
+            satz_ratios, _, _, _, _, _, _ = _ausgangs_buchungsgruppen(db, abschlag, ist_ku)
+            if ausgangs_positionskategorien_aktiv(abschlag):
+                satz_ratios = _satz_ratios_je_satz(satz_ratios)
+            kat_id, kat = _erloes_kategorie(db, abschlag)
+            erster = None
+            for satz, betrag, ust03, ust04 in _verteile_nach_satz(f.betrag, satz_ratios, "Einnahme"):
+                if betrag == 0:
+                    continue
+                if satz > 0:
+                    netto = (betrag * 100 / (100 + satz)).quantize(Decimal("0.01"), ROUND_HALF_UP)
+                    ust = (betrag - netto).quantize(Decimal("0.01"), ROUND_HALF_UP)
+                else:
+                    netto, ust = betrag, Decimal("0.00")
+                e = Journaleintrag(
+                    datum=heute,
+                    belegnr=_naechste_belegnr_journal(db, heute),
+                    beschreibung=(
+                        f"Überzahlung Abschlagsrechnung {abschlag.rechnungsnummer} "
+                        f"in Schlussrechnung {rechnung.rechnungsnummer}: {_partner_name(abschlag)}"
+                    )[:255],
+                    kategorie_id=kat_id,
+                    konto_skr03=kat.konto_skr03 if kat else None,
+                    konto_skr04=kat.konto_skr04 if kat else None,
+                    konto_ust_skr03=ust03, konto_ust_skr04=ust04,
+                    zahlungsart="Verrechnung", art="Einnahme",
+                    netto_betrag=netto, ust_satz=satz, ust_betrag=ust,
+                    vorsteuer_betrag=Decimal("0"), brutto_betrag=betrag, vorsteuerabzug=False,
+                    steuerbefreiung_grund="§19 UStG" if ist_ku else None,
+                    immutable=True,
+                )
+                e.signatur = signatur_journaleintrag(e)
+                db.add(e)
+                db.flush()
+                db.add(ForderungBuchung(forderung_id=f.id, journal_id=e.id, art="abschlag", betrag=betrag))
+                erster = erster or e
+            if erster:
+                f.ausgleich_journal_id = erster.id
+    db.flush()
+
+
+def _abschlag_ueberschuss_stornieren(rechnung: "Rechnung", db: Session, grund: str) -> None:
+    """Gegenstück zu _abschlag_ueberschuss_buchen() beim Storno der Schlussrechnung: Einnahme
+    zurückbuchen und das Guthaben wieder öffnen (der Aufrufer öffnet Guthaben mit
+    ausgleich_journal_id IS NULL)."""
+    from database.models import ForderungBuchung
+    abschlag_ids = [a.id for a in db.query(Rechnung).filter(Rechnung.verrechnet_in_rechnung_id == rechnung.id).all()]
+    if not abschlag_ids:
+        return
+    heute = date.today()
+    guthaben = db.query(Forderung).filter(
+        Forderung.typ == "kundenguthaben",
+        Forderung.rechnung_id.in_(abschlag_ids),
+        Forderung.status == "ausgeglichen",
+    ).all()
+    for f in guthaben:
+        buchungen = db.query(ForderungBuchung).filter(
+            ForderungBuchung.forderung_id == f.id, ForderungBuchung.art == "abschlag",
+        ).all()
+        if not buchungen or f.ausgleich_journal_id not in {b.journal_id for b in buchungen}:
+            continue
+        for b in buchungen:
+            o = db.query(Journaleintrag).filter(Journaleintrag.id == b.journal_id).first()
+            # nur die Einnahmen dieser Verrechnung (ab ausgleich_journal_id), nicht die einer
+            # früheren, bereits stornierten Schlussrechnung und nicht deren Stornos
+            if not o or o.art != "Einnahme" or o.id < f.ausgleich_journal_id:
+                continue
+            gb = Journaleintrag(
+                datum=heute,
+                belegnr=_naechste_belegnr_journal(db, heute),
+                beschreibung=f"STORNO {o.belegnr}: {rechnung.rechnungsnummer} – {grund.strip()}"[:255],
+                kategorie_id=o.kategorie_id, konto_skr03=o.konto_skr03, konto_skr04=o.konto_skr04,
+                konto_ust_skr03=o.konto_ust_skr03, konto_ust_skr04=o.konto_ust_skr04,
+                zahlungsart="Verrechnung", art="Ausgabe",
+                netto_betrag=o.netto_betrag, ust_satz=o.ust_satz, ust_betrag=o.ust_betrag,
+                vorsteuer_betrag=Decimal("0"), brutto_betrag=o.brutto_betrag, vorsteuerabzug=False,
+                steuerbefreiung_grund=None, gruppe_id=o.gruppe_id or o.id, immutable=True,
+            )
+            gb.signatur = signatur_journaleintrag(gb)
+            db.add(gb)
+            db.flush()
+            db.add(ForderungBuchung(forderung_id=f.id, journal_id=gb.id, art="abschlag", betrag=-o.brutto_betrag))
+        f.ausgleich_journal_id = None
+    db.flush()
+
+
 @router.post("/{rechnung_id}/finalisieren", response_model=RechnungResponse)
 def finalisiere_rechnung(
     rechnung_id: int,
@@ -2179,6 +2294,7 @@ def finalisiere_rechnung(
     # jetzt beim Finalisieren ab, die spätere Rechnung nur noch den Rest (vorher #495-Ausnahme)
     _lager_finalisieren(rechnung, db)
     _pruefe_und_erzeuge_vorsteuer_soll(rechnung, db)
+    _abschlag_ueberschuss_buchen(rechnung, db)
 
     db.commit()
     db.refresh(rechnung)
@@ -3973,11 +4089,13 @@ def zahlung_bar_erstellen(rechnung_id: int, data: BarZahlungCreate, db: Session 
                 _naechste_belegnr_journal,
             )
         if kundenguthaben_ueberschuss > 0:
-            db.add(Forderung(
-                typ="kundenguthaben", betrag=kundenguthaben_ueberschuss, partner_typ="kunde",
-                partner_id=rechnung.kunde_id, rechnung_id=rechnung.id, journal_id=erster_eintrag.id,
+            verrechnungskonto.guthaben_anlegen(
+                db, typ="kundenguthaben", betrag=kundenguthaben_ueberschuss, partner_typ="kunde",
+                partner_id=rechnung.kunde_id, partner_name=partner, rechnung_id=rechnung.id,
+                journal_id=erster_eintrag.id,
                 notiz=f"Überzahlung: {partner} · {kundenguthaben_ueberschuss:.2f} €",
-            ))
+                datum=data.datum, zahlungsart=data.zahlungsart,
+            )
 
         db.commit()
         db.refresh(rechnung)
@@ -4051,12 +4169,13 @@ def zahlung_bar_erstellen(rechnung_id: int, data: BarZahlungCreate, db: Session 
             _naechste_belegnr_journal,
         )
     if kundenguthaben_ueberschuss > 0:
-        db.add(Forderung(
-            typ="kundenguthaben", betrag=kundenguthaben_ueberschuss, partner_typ="kunde",
-            partner_id=rechnung.kunde_id, rechnung_id=rechnung.id,
+        verrechnungskonto.guthaben_anlegen(
+            db, typ="kundenguthaben", betrag=kundenguthaben_ueberschuss, partner_typ="kunde",
+            partner_id=rechnung.kunde_id, partner_name=partner, rechnung_id=rechnung.id,
             journal_id=eintrag.id if eintrag else (mahngebuehr_journal_ids[0] if mahngebuehr_journal_ids else None),
             notiz=f"Überzahlung: {partner} · {kundenguthaben_ueberschuss:.2f} €",
-        ))
+            datum=data.datum, zahlungsart=data.zahlungsart,
+        )
 
     # War der Rechnungsanteil 0 (reine Mahngebühr-Nachzahlung), gibt es keinen "eintrag" -
     # dann die erste Mahngebühr-Buchung als Referenz für die Antwort verwenden.
@@ -4300,6 +4419,8 @@ def storno_rechnung(rechnung_id: int, data: StornoRequest, db: Session = Depends
 
     # Issue #419 Phase 2: Wird eine Schlussrechnung storniert, die Abschlagsrechnungen
     # verrechnet hat, werden diese wieder freigegeben (für eine neue Schlussrechnung wählbar).
+    # Nebenfund Issue #502: als Einnahme gebuchte Abschlags-Überzahlung zurückbuchen
+    _abschlag_ueberschuss_stornieren(rechnung, db, data.grund)
     verrechnete_abschlaege = db.query(Rechnung).filter(Rechnung.verrechnet_in_rechnung_id == rechnung.id).all()
     for abschlag in verrechnete_abschlaege:
         abschlag.verrechnet_in_rechnung_id = None

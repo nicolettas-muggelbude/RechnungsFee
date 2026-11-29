@@ -1294,6 +1294,35 @@ class Forderung(Base):
     notiz: Mapped[str | None] = mapped_column(Text, nullable=True)
     erstellt_am: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
+    @property
+    def ueber_verrechnungskonto(self) -> bool:
+        """Nebenfund Issue #502: Überschuss wurde beim Entstehen aufs Verrechnungskonto gebucht
+        (False = Guthaben von vor dem Umbau, läuft auf dem alten Weg)."""
+        from sqlalchemy.orm import object_session
+        session = object_session(self)
+        if session is None or self.id is None:
+            return False
+        return session.query(ForderungBuchung.id).filter(
+            ForderungBuchung.forderung_id == self.id, ForderungBuchung.art == "entstehung",
+        ).first() is not None
+
+
+class ForderungBuchung(Base):
+    """Buchungen eines Guthabens auf dem Verrechnungskonto (Nebenfund Issue #502, Migration 206).
+
+    art="entstehung": Überschuss vom Zahlungskonto auf das Verrechnungskonto (Kategorie
+    „Verrechnungskonto Guthaben“, Kontenart Neutral). art="aufloesung": Verrechnung, Ausbuchen
+    oder Rückzahlung, Gegenkonto im DATEV-Export ist das Verrechnungskonto. Guthaben ohne
+    Entstehungsbuchung stammen von vor dem Umbau und laufen auf dem alten Weg (ohne Buchung)."""
+    __tablename__ = "forderung_buchungen"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    forderung_id: Mapped[int] = mapped_column(ForeignKey("forderungen.id", ondelete="CASCADE"), nullable=False, index=True)
+    journal_id: Mapped[int] = mapped_column(ForeignKey("journal.id", ondelete="CASCADE"), nullable=False, index=True)
+    art: Mapped[str] = mapped_column(String(20), nullable=False)
+    betrag: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
 
 # ---------------------------------------------------------------------------
 # Mahnwesen

@@ -229,7 +229,7 @@ nur an der Kategorie (`vorsteuer_prozent`) und wird bei Reverse Charge bewusst i
 - Bis dahin: Wertabgabe-Weg (voll abziehen, privaten Anteil als unentgeltliche Wertabgabe mit
   19 % versteuern) ergibt dieselbe Zahllast
 
-## 📋 v0.7.12 – Guthaben über ein Verrechnungskonto (Nebenfund Issue #502)
+## ✅ v0.7.16 – Guthaben über ein Verrechnungskonto (Nebenfund Issue #502)
 
 Guthaben aus Überzahlungen (Lieferanten-/Kundenguthaben, auch aus dem Mahnwesen) stehen nur als
 offener Posten in `forderungen`, nicht im Journal. Folgen im DATEV-Export:
@@ -239,17 +239,18 @@ offener Posten in `forderungen`, nicht im Journal. Folgen im DATEV-Export:
    meldet der Export diese Buchungen einzeln mit Belegnummer (Sofortmaßnahme).
 3. Rückerstattung (`ist_rueckerstattung`): schließt den Posten ohne Buchung.
 
-- [ ] Überschuss als erfolgsneutrale Buchung Bank → Verrechnungskonto (SKR03/SKR04 am
-  DATEV-Kontenrahmen 2026 in `vorlagen/kategorien/` prüfen), Verrechnung gegen das
-  Verrechnungskonto statt ohne Gegenkonto, Rückerstattung Verrechnungskonto → Bank
-- [ ] EÜR/UStVA/Cockpit/Kontokorrent unberührt (erfolgsneutral) – eigene Kontenart bzw.
-  `euer_zeile` NULL ohne Meldung unter `nicht_zugeordnet`
-- [ ] Alle Entstehungs- und Auflösungswege: `bank_import._buche_pfad_a`, `auto_buchen`
-  (Rückerstattungs-Erkennung), `mahnwesen.verteile_mahnung_zahlung`, `forderungen` (verrechnen,
-  ausgleichen, ausbuchen), Kundenguthaben aus `rechnungen.py`
-- [ ] Übergang: offene Guthaben von vor dem Umbau haben keine Verrechnungskonto-Buchung →
-  erkennbar (z. B. Verweis auf die Überschuss-Buchung an der Forderung) auf dem alten Weg auflösen,
-  sonst Saldo ohne Gegenstück auf dem Verrechnungskonto
+- [x] Überschuss als erfolgsneutrale Buchung Zahlungskonto → „Verrechnungskonto Guthaben“
+  (SKR03 1371 / SKR04 1486, DATEV-Kontenrahmen 2026), Verrechnung und Ausbuchen gegen das
+  Verrechnungskonto, Rückerstattung Verrechnungskonto → Bank (v0.7.16, Migration 206)
+- [x] EÜR/UStVA/Cockpit/Kontokorrent unberührt (Kontenart Neutral)
+- [x] Alle Entstehungs- und Auflösungswege: Bank-Import, `auto_buchen` (Rückerstattung),
+  Mahnung-Zahlung und kundenweite Mahngebühr-Zahlung, `zahlung_bar_erstellen`, Forderungen
+  (verrechnen, ausbuchen)
+- [x] Übergang: Guthaben ohne Entstehungsbuchung laufen auf dem alten Weg
+- [x] Nebenfund: Überzahlung einer Abschlagsrechnung wird beim Finalisieren der Schlussrechnung
+  Einnahme (fehlte vorher in der EÜR), Storno bucht zurück
+- [ ] `PATCH /forderungen/{id}/ausgleichen` (manuelles Verknüpfen mit einer Journalbuchung, ohne
+  Oberfläche) kennt das Verrechnungskonto noch nicht
 - Eigenes Release, da Geldflüsse an vielen Stellen betroffen; Backend-lastig, daher nicht von der
   Oberflächen-Zurückstellung bis v0.8.0 erfasst
 

@@ -3396,6 +3396,8 @@ export type Forderung = {
   ausgleich_journal_id?: number | null
   notiz?: string | null
   erstellt_am: string
+  // Überschuss liegt auf dem Verrechnungskonto (false = Guthaben von vor v0.7.16)
+  ueber_verrechnungskonto?: boolean
 }
 
 export const getOffeneForderungen = () =>

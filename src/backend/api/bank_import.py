@@ -38,6 +38,7 @@ from utils.bank_csv_parser import (
 )
 from utils.signatur import signatur_journaleintrag
 from utils.mahngebuehr_verrechnung import verrechne_mahngebuehren
+from utils.verrechnungskonto import buche_rueckzahlung, guthaben_anlegen
 from utils.zm_meldezeitraum import hinweis_freie_ig_buchung
 from .journal import _felder_aus_data, _naechste_belegnr
 from .rechnungen import (
@@ -402,6 +403,22 @@ def _match_kundenguthaben(
     return None
 
 
+def _rueckerstattung_buchen(db: Session, tx: BankTransaktion, guthaben: Forderung) -> None:
+    """Schließt ein Guthaben mit seiner Rückerstattung. Neuer Weg (Nebenfund Issue #502): die
+    Rückzahlung wird vom Verrechnungskonto aufs Bankkonto gebucht, die Transaktion ist damit
+    gebucht. Altbestand ohne Verrechnungskonto-Buchung: wie bisher ohne Buchung."""
+    rechnung = db.query(Rechnung).filter(Rechnung.id == guthaben.rechnung_id).first() if guthaben.rechnung_id else None
+    eintrag = buche_rueckzahlung(
+        db, guthaben, datum=tx.datum, betrag=abs(tx.betrag), zahlungsart="Bank", konto_id=tx.konto_id,
+        partner_name=_partner_name(rechnung) if rechnung else (tx.partner_name or ""),
+    )
+    guthaben.status = "ausgeglichen"
+    tx.ist_rueckerstattung = True
+    if eintrag:
+        guthaben.ausgleich_journal_id = eintrag.id
+        tx.journal_id = eintrag.id
+
+
 def _match_lieferantenguthaben(
     db: Session,
     tx: BankTransaktion,
@@ -692,28 +709,19 @@ def _buche_pfad_a(
     if surplus > Decimal("0.02") and rest_privat and rechnung.typ == "eingang" and not ist_gutschrift:
         _buche_privatanteil(db, tx, rechnung, surplus)
     elif surplus > Decimal("0.02"):
-        if rechnung.typ == "eingang":
-            forderung = Forderung(
-                typ="lieferantenguthaben",
-                betrag=surplus,
-                partner_typ="lieferant",
-                partner_id=rechnung.lieferant_id,
-                rechnung_id=rechnung.id,
-                journal_id=eintrag.id,
-                notiz=f"Überzahlung: {_partner_name(rechnung)} · {surplus:.2f} €",
-            )
-        else:
-            forderung = Forderung(
-                typ="kundenguthaben",
-                betrag=surplus,
-                partner_typ="kunde",
-                partner_id=rechnung.kunde_id,
-                rechnung_id=rechnung.id,
-                journal_id=eintrag.id,
-                notiz=f"Überzahlung: {_partner_name(rechnung)} · {surplus:.2f} €",
-            )
-        db.add(forderung)
-        db.flush()
+        # Nebenfund Issue #502: Überschuss vom Bankkonto aufs Verrechnungskonto
+        ist_eingang = rechnung.typ == "eingang"
+        forderung = guthaben_anlegen(
+            db,
+            typ="lieferantenguthaben" if ist_eingang else "kundenguthaben",
+            betrag=surplus,
+            partner_typ="lieferant" if ist_eingang else "kunde",
+            partner_id=rechnung.lieferant_id if ist_eingang else rechnung.kunde_id,
+            partner_name=_partner_name(rechnung),
+            notiz=f"Überzahlung: {_partner_name(rechnung)} · {surplus:.2f} €",
+            datum=tx.datum, zahlungsart="Bank", konto_id=tx.konto_id,
+            rechnung_id=rechnung.id, journal_id=eintrag.id,
+        )
 
     return eintrag, forderung
 
@@ -1117,7 +1125,7 @@ def auto_buchen(konto_id: int, import_id: Optional[int] = None, db: Session = De
             mahnung_treffer = _match_mahnung(db, tx)
             if mahnung_treffer:
                 from api.mahnwesen import verteile_mahnung_zahlung
-                ergebnis = verteile_mahnung_zahlung(db, mahnung_treffer, tx.betrag, tx.datum, "Bank")
+                ergebnis = verteile_mahnung_zahlung(db, mahnung_treffer, tx.betrag, tx.datum, "Bank", konto_id=tx.konto_id)
                 if ergebnis["journal_ids"]:
                     tx.journal_id = ergebnis["journal_ids"][0]
                 gebucht += 1
@@ -1126,19 +1134,10 @@ def auto_buchen(konto_id: int, import_id: Optional[int] = None, db: Session = De
                     logger.info("auto_buchen: Mahnung %s → Kundenguthaben %s", mahnung_treffer.mahnnummer, ergebnis["kundenguthaben"])
                 continue
 
-            # Ausgehende Zahlung: Kundenguthaben-Rückerstattung erkennen
-            guthaben = _match_kundenguthaben(db, tx)
+            # Rückerstattung erkennen: ausgehend an einen Kunden, eingehend von einem Lieferanten
+            guthaben = _match_kundenguthaben(db, tx) or _match_lieferantenguthaben(db, tx)
             if guthaben:
-                guthaben.status = "ausgeglichen"
-                tx.ist_rueckerstattung = True
-                gebucht += 1
-                continue
-
-            # Eingehende Zahlung: Lieferantenguthaben-Rückerstattung erkennen
-            lguthaben = _match_lieferantenguthaben(db, tx)
-            if lguthaben:
-                lguthaben.status = "ausgeglichen"
-                tx.ist_rueckerstattung = True
+                _rueckerstattung_buchen(db, tx, guthaben)
                 gebucht += 1
                 continue
 

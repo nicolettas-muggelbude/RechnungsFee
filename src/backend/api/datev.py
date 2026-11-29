@@ -459,10 +459,22 @@ def datev_buchungsstapel(
     from utils.datev_konten import geldtransit_konto
     transit = geldtransit_konto(skr)
     geldtransit_kollision = 0
+    # Nebenfund Issue #502: Verrechnung/Ausbuchen eines Guthabens, das beim Entstehen aufs
+    # Verrechnungskonto gebucht wurde - Gegenkonto ist das Verrechnungskonto (Altbestand ohne
+    # Entstehungsbuchung bleibt ohne Gegenkonto und wird weiter gemeldet)
+    from utils.verrechnungskonto import aufloesungs_buchungen, verrechnungskonto_nummer
+    vk_buchungen = aufloesungs_buchungen(db)
+    vk_konto = verrechnungskonto_nummer(db, skr)
 
     for j in eintraege:
         konto = _sachkonto(j, skr, db)
         gegenkonto = _gegenkonto(j, unt, db)
+        if not gegenkonto and j.zahlungsart == "Verrechnung" and (
+            j.id in vk_buchungen
+            # Storno einer solchen Buchung (Journal-Storno übernimmt die Zahlungsart)
+            or (j.gruppe_id in vk_buchungen and (j.beschreibung or "").startswith("STORNO "))
+        ):
+            gegenkonto = vk_konto
         if gegenkonto == transit:
             geldtransit_kollision += 1
 

@@ -23,6 +23,14 @@ export type ChangelogVersion = {
 
 export const CHANGELOG: ChangelogVersion[] = [
   {
+    version: 'v0.7.16',
+    datum: 'in Arbeit',
+    eintraege: [
+      { typ: 'verbesserung', text: 'Guthaben über ein Verrechnungskonto: Zahlt ein Kunde mehr als die Rechnung oder buchst du bei einem Lieferanten zu viel ab, bucht RechnungsFee den Überschuss jetzt auf die neue Kategorie „Verrechnungskonto Guthaben“ (SKR03 1371 / SKR04 1486). Das Bankkonto passt damit im DATEV-Export zum Kontoauszug. Wird das Guthaben später mit einer Rechnung verrechnet oder ausgebucht, steht diese Buchung samt Erlös bzw. Aufwand und Steuer jetzt im DATEV-Export (bisher fehlte sie dort). Eine Rückerstattung im Bank-Import wird vom Verrechnungskonto zurück aufs Bankkonto gebucht. EÜR und Umsatzsteuer bleiben unberührt. Guthaben, die schon vorher offen waren, laufen wie bisher weiter.' },
+      { typ: 'fix', text: 'Überzahlte Abschlagsrechnung: Zieht die Schlussrechnung den tatsächlich gezahlten Abschlag ab, fehlte der zu viel gezahlte Teil bisher ganz in der EÜR (Abschlag 1.000 €, gezahlt 1.200 €: 200 € Einnahmen fehlten). Beim Finalisieren der Schlussrechnung wird er jetzt als Einnahme mit Umsatzsteuer gebucht, beim Storno der Schlussrechnung wieder zurück. Gilt für Überzahlungen ab dieser Version.' },
+    ],
+  },
+  {
     version: 'v0.7.15',
     datum: 'November 2026',
     eintraege: [

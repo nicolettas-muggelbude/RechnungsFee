@@ -529,8 +529,8 @@ def kunden_gebuehr_zahlung(kunde_id: int, data: KundenGebuehrZahlungRequest, db:
     keine freie Journalbuchung anlegen müssen, das würde sie überfordern). Übersteigt der Betrag
     die offene Summe, wird der Rest wie bei den anderen Zahlungswegen als Kundenguthaben erfasst
     statt die Buchung zu blockieren."""
-    from database.models import Forderung
     from utils.mahngebuehr_verrechnung import offene_mahngebuehr_summe_kunde, verrechne_mahngebuehren_kunde
+    from utils.verrechnungskonto import guthaben_anlegen
     from .journal import _naechste_belegnr
 
     kunde = db.query(Kunde).filter(Kunde.id == kunde_id).first()
@@ -548,16 +548,19 @@ def kunden_gebuehr_zahlung(kunde_id: int, data: KundenGebuehrZahlungRequest, db:
         referenz=_kunde_name(kunde),
     )
     if rest > Decimal("0.004"):
-        db.add(Forderung(
-            typ="kundenguthaben", betrag=rest, partner_typ="kunde", partner_id=kunde_id,
-            journal_id=erzeugte[0] if erzeugte else None,
+        guthaben_anlegen(
+            db, typ="kundenguthaben", betrag=rest, partner_typ="kunde", partner_id=kunde_id,
+            partner_name=_kunde_name(kunde), journal_id=erzeugte[0] if erzeugte else None,
             notiz=f"Überzahlung Mahngebühr: {_kunde_name(kunde)} · {rest:.2f} €",
-        ))
+            datum=data.datum, zahlungsart=data.zahlungsart,
+        )
     db.commit()
     return {"verrechnet": (data.betrag - rest).quantize(Q, ROUND_HALF_UP), "kundenguthaben": rest.quantize(Q, ROUND_HALF_UP)}
 
 
-def verteile_mahnung_zahlung(db: Session, mahnung: Mahnung, betrag: Decimal, datum: date, zahlungsart: str) -> dict:
+def verteile_mahnung_zahlung(
+    db: Session, mahnung: Mahnung, betrag: Decimal, datum: date, zahlungsart: str, konto_id: int | None = None,
+) -> dict:
     """Verteilt eine eingehende Zahlung auf die Rechnungen einer (ggf. konsolidierten) Mahnung.
 
     Nutzer-Vorgabe 2026-08-02 (Abschnitt E, "Zahlungsverteilung bei konsolidierten Mahnungen"):
@@ -578,8 +581,8 @@ def verteile_mahnung_zahlung(db: Session, mahnung: Mahnung, betrag: Decimal, dat
     - der Bank-Import braucht mindestens eine davon, um `BankTransaktion.journal_id` zu setzen und
     die Transaktion so als "gebucht" zu markieren.
     """
-    from database.models import Forderung
     from utils.mahngebuehr_verrechnung import verrechne_mahngebuehren_kunde
+    from utils.verrechnungskonto import guthaben_anlegen
     from .journal import _naechste_belegnr
     from .rechnungen import zahlung_bar_erstellen
     from .schemas_rechnungen import BarZahlungCreate
@@ -624,11 +627,12 @@ def verteile_mahnung_zahlung(db: Session, mahnung: Mahnung, betrag: Decimal, dat
         gebuehr_verrechnet = (vor - rest).quantize(Q, ROUND_HALF_UP)
         if rest > Decimal("0.004"):
             kunde = db.query(Kunde).filter(Kunde.id == mahnung.kunde_id).first()
-            db.add(Forderung(
-                typ="kundenguthaben", betrag=rest, partner_typ="kunde", partner_id=mahnung.kunde_id,
-                journal_id=erzeugte[0] if erzeugte else None,
+            guthaben_anlegen(
+                db, typ="kundenguthaben", betrag=rest, partner_typ="kunde", partner_id=mahnung.kunde_id,
+                partner_name=_kunde_name(kunde), journal_id=erzeugte[0] if erzeugte else None,
                 notiz=f"Überzahlung Mahnung {mahnung.mahnnummer or mahnung.id}: {_kunde_name(kunde)} · {rest:.2f} €",
-            ))
+                datum=datum, zahlungsart=zahlungsart, konto_id=konto_id,
+            )
             kundenguthaben = rest.quantize(Q, ROUND_HALF_UP)
 
     return {"verteilung": verteilung, "gebuehr_verrechnet": gebuehr_verrechnet, "kundenguthaben": kundenguthaben, "journal_ids": journal_ids}

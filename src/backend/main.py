@@ -36,10 +36,11 @@ logging.root.addHandler(_log_handler)
 # ─────────────────────────────────────────────────────────────────────────────
 from database.seed import (
     run_all_seeds, DURCHLAUFENDE_POSTEN_BESCHREIBUNG, GELDTRANSIT_NAME, GELDTRANSIT_BESCHREIBUNG,
+    VERRECHNUNGSKONTO_NAME, VERRECHNUNGSKONTO_BESCHREIBUNG,
 )
 from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf
 
-SCHEMA_VERSION = 205
+SCHEMA_VERSION = 206
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -4700,6 +4701,15 @@ def _run_migrations() -> None:
             conn.commit()
             print("[Migration] Schema auf Version 205 (Issue #607: Anlagegut ↔ Buchung)")
 
+    if version < 206:
+        with engine.connect() as conn:
+            # Nebenfund Issue #502: Guthaben über ein Verrechnungskonto. Tabelle
+            # forderung_buchungen kommt per create_all; Kategorie über _migrate_kategorien().
+            # Kein Backfill: offene Guthaben von vorher laufen auf dem alten Weg (ohne Buchung).
+            conn.execute(text("PRAGMA user_version = 206"))
+            conn.commit()
+            print("[Migration] Schema auf Version 206 (Verrechnungskonto für Guthaben)")
+
 
 _ABSCHLAG_ZEILE_606 = "Abzgl. Abschlagsrechnung "
 
@@ -4955,6 +4965,7 @@ def _migrate_kategorien() -> None:
             {"name": "Durchlaufende Posten",             "kontenart": "Neutral", "konto_skr03": "1590", "konto_skr04": "1370", "eks_kategorie": None,    "euer_zeile": None, "vorsteuer_prozent": 0,   "ust_satz_standard": 0, "beschreibung": DURCHLAUFENDE_POSTEN_BESCHREIBUNG},
             # Umbuchung zwischen eigenen Konten, SKR03 1360 / SKR04 1460 (DATEV-Kontenrahmen 2026)
             {"name": GELDTRANSIT_NAME,                    "kontenart": "Neutral", "konto_skr03": "1360", "konto_skr04": "1460", "eks_kategorie": None,    "euer_zeile": None, "vorsteuer_prozent": 0,   "ust_satz_standard": 0, "beschreibung": GELDTRANSIT_BESCHREIBUNG},
+            {"name": VERRECHNUNGSKONTO_NAME,              "kontenart": "Neutral", "konto_skr03": "1371", "konto_skr04": "1486", "eks_kategorie": None,    "euer_zeile": None, "vorsteuer_prozent": 0,   "ust_satz_standard": 0, "beschreibung": VERRECHNUNGSKONTO_BESCHREIBUNG},
             # Issue #61 – Forderungsausfall
             {"name": "Forderungsausfall",                "kontenart": "Aufwand", "konto_skr03": "2400", "konto_skr04": "6930", "eks_kategorie": None,    "euer_zeile": 60,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0},
             # Issue #106 – fehlende EÜR-Zeilen

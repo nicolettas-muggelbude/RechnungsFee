@@ -361,8 +361,9 @@ export function ExportPage() {
                 {datevErgebnis.verrechnung > 0 && (
                   <p role="alert" className="mt-2 text-xs text-red-700 dark:text-red-300">
                     Davon {datevErgebnis.verrechnung} Guthaben-Verrechnung{datevErgebnis.verrechnung !== 1 ? 'en' : ''}:
-                    Diese Buchungen enthalten Aufwand bzw. Erlös samt Steuer, haben aber noch kein Gegenkonto und
-                    fehlen deshalb im Export. Bitte deinem Steuerbüro melden
+                    Diese Buchungen enthalten Aufwand bzw. Erlös samt Steuer. Sie gehören zu Guthaben, die vor
+                    dem Verrechnungskonto (v0.7.16) entstanden sind, haben deshalb kein Gegenkonto und fehlen im
+                    Export. Bitte deinem Steuerbüro melden
                     {datevErgebnis.verrechnung_belege.length > 0 && <> (Belegnummern: {datevErgebnis.verrechnung_belege.join(', ')}
                       {datevErgebnis.verrechnung > datevErgebnis.verrechnung_belege.length && ' …'})</>}.
                   </p>
