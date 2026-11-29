@@ -2134,6 +2134,13 @@ export async function getXRechnungUrl(id: number): Promise<string> {
 }
 
 /** XRechnung-XML speichern (Speichern-Dialog); Backend-Meldung (z. B. fehlende Pflichtangabe) als Fehlertext. */
+/** Issue #610: angehängten Beleg (Original) als Datei speichern */
+export async function speichereBeleg(rechnungId: number, dateiname: string): Promise<void> {
+  const res = await apiFetch(await getBelegUrl(rechnungId))
+  if (!res.ok) throw new Error('Beleg konnte nicht geladen werden')
+  await speichereBlob(await res.blob(), dateiname)
+}
+
 export async function speichereXRechnung(id: number, rechnungsnummer: string | null): Promise<void> {
   const res = await apiFetch(await getXRechnungUrl(id))
   if (!res.ok) {

@@ -13,7 +13,7 @@ import {
   getLieferscheine, rechnungAusLieferschein, sammelrechnungErstellen, lieferscheinAusRechnung,
   getLieferadressen, getOffeneAbschlaege, type OffenerAbschlag,
   getKunden, getLieferanten, getKategorien, getUnternehmen, getApiBase, isTauri, openUrl, openInPdfWindow, downloadPdfForMail,
-  getXRechnungUrl, speichereXRechnung, getEInvoiceAnsichtUrl, istXmlDatei,
+  getXRechnungUrl, speichereXRechnung, speichereBeleg, getEInvoiceAnsichtUrl, istXmlDatei,
   getRechnungenExportUrl, korrigiereZahlung,
   getUstSaetze, getKassenstand,
   uploadBeleg, setzeRechnungExternErstellt, getLetzterSteuerfall, getBelegUrl, getBelegPdfaUrl, deleteBeleg, analysiereRechnung, leseGedroppteDatei, dateiInSpeicher,
@@ -2772,6 +2772,27 @@ function RechnungDetail({
                       🧾 Lesbar anzeigen
                     </button>
                   )}
+                  {/* Issue #610: Ansehen (dort drucken) und Speichern deutlich als Knöpfe */}
+                  <div className="flex flex-wrap gap-2 mt-1.5">
+                    <button
+                      type="button"
+                      onClick={() => istXmlDatei(rechnung.beleg!.mime_type, rechnung.beleg!.original_name)
+                        ? _openEInvoiceAnsicht(`/rechnungen/${rechnung.id}/beleg/ansicht`)
+                        : _openBeleg()}
+                      className="px-2.5 py-1 text-xs border border-slate-300 dark:border-slate-600 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800"
+                      title="Im Anzeigefenster öffnen – dort kannst du auch drucken"
+                    >
+                      Ansehen / Drucken
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { void speichereBeleg(rechnung.id, rechnung.beleg!.original_name).catch((e: Error) => alert(e.message)) }}
+                      className="px-2.5 py-1 text-xs border border-slate-300 dark:border-slate-600 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800"
+                      title="Originaldatei speichern"
+                    >
+                      Speichern
+                    </button>
+                  </div>
                 </div>
                 {/* Issue #575: nach dem Finalisieren ist der Beleg festgeschrieben (GoBD) */}
                 {belegFestgeschrieben ? (
