@@ -368,6 +368,19 @@ export function ExportPage() {
                       {datevErgebnis.verrechnung > datevErgebnis.verrechnung_belege.length && ' …'})</>}.
                   </p>
                 )}
+                {datevErgebnis.nachbuchen.length > 0 && (
+                  <div role="alert" className="mt-2 text-xs text-amber-700 dark:text-amber-300">
+                    <p>
+                      {datevErgebnis.nachbuchen.length} Verrechnung{datevErgebnis.nachbuchen.length !== 1 ? 'en' : ''} älterer
+                      Guthaben {datevErgebnis.nachbuchen.length !== 1 ? 'sind' : 'ist'} gegen das Verrechnungskonto exportiert.
+                      Die ursprüngliche Überzahlung wurde damals nicht gebucht – bitte dein Steuerbüro, sie zum
+                      Zahlungsdatum vom Bankkonto auf das Verrechnungskonto nachzubuchen, sonst bleibt dort ein Saldo stehen:
+                    </p>
+                    <ul className="mt-1 list-disc pl-5">
+                      {datevErgebnis.nachbuchen.map(t => <li key={t}>{t}</li>)}
+                    </ul>
+                  </div>
+                )}
                 {datevErgebnis.geldtransit_kollision > 0 && (
                   <p role="alert" className="mt-2 text-xs text-amber-700 dark:text-amber-300">
                     {datevErgebnis.geldtransit_kollision} Zahlung{datevErgebnis.geldtransit_kollision !== 1 ? 'en' : ''} (meist

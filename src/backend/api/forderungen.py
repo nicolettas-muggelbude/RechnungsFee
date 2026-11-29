@@ -313,10 +313,10 @@ def forderung_verrechnen(
     eintrag.signatur = signatur_journaleintrag(eintrag)
     db.add(eintrag)
     db.flush()
-    # Nebenfund Issue #502: Gegenkonto im DATEV-Export ist das Verrechnungskonto (Altbestand ohne
-    # Entstehungsbuchung bleibt ohne Gegenkonto und wird im Export weiter einzeln gemeldet)
-    if ueber_verrechnungskonto(db, f):
-        verknuepfe(db, f, eintrag, "aufloesung", betrag)
+    # Nebenfund Issue #502: Gegenkonto im DATEV-Export ist das Verrechnungskonto. Altbestand ohne
+    # Entstehungsbuchung ebenfalls (Erlös/Aufwand samt Steuer sonst nicht im Export) - der Export
+    # meldet dann, dass die ursprüngliche Überzahlung (Bank an Verrechnungskonto) nachzubuchen ist
+    verknuepfe(db, f, eintrag, "aufloesung" if ueber_verrechnungskonto(db, f) else "altbestand", betrag)
 
     rechnung.bezahlt_betrag = (rechnung.bezahlt_betrag or Decimal("0")) + betrag
     _aktualisiere_zahlungsstatus(rechnung)

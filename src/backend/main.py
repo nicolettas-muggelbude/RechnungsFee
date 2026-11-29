@@ -73,6 +73,8 @@ app.add_middleware(
         "X-Datev-Verrechnung",
         "X-Datev-Verrechnung-Belege",
         "X-Datev-Geldtransit-Kollision",
+        "X-Datev-Verrechnung-Nachbuchen",
+        "X-Datev-Verrechnung-Nachbuchen-Belege",
         "X-Buchhalter-Eintraege",
         "X-GoBD-Buchungen",
         "X-GoBD-Belege",

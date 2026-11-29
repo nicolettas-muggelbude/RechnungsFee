@@ -462,9 +462,13 @@ def datev_buchungsstapel(
     # Nebenfund Issue #502: Verrechnung/Ausbuchen eines Guthabens, das beim Entstehen aufs
     # Verrechnungskonto gebucht wurde - Gegenkonto ist das Verrechnungskonto (Altbestand ohne
     # Entstehungsbuchung bleibt ohne Gegenkonto und wird weiter gemeldet)
-    from utils.verrechnungskonto import aufloesungs_buchungen, verrechnungskonto_nummer
+    from utils.verrechnungskonto import altbestand_verrechnungen, aufloesungs_buchungen, verrechnungskonto_nummer
     vk_buchungen = aufloesungs_buchungen(db)
     vk_konto = verrechnungskonto_nummer(db, skr)
+    # Verrechnung eines alten Guthabens (ab dem Umbau gebucht): ebenfalls gegen das
+    # Verrechnungskonto, die damalige Überzahlung muss das Steuerbüro nachbuchen
+    vk_altbestand = altbestand_verrechnungen(db)
+    nachbuchen: list[str] = []
 
     for j in eintraege:
         konto = _sachkonto(j, skr, db)
@@ -475,6 +479,13 @@ def datev_buchungsstapel(
             or (j.gruppe_id in vk_buchungen and (j.beschreibung or "").startswith("STORNO "))
         ):
             gegenkonto = vk_konto
+        elif not gegenkonto and j.zahlungsart == "Verrechnung" and j.id in vk_altbestand:
+            gegenkonto = vk_konto
+            zahlung, nb_betrag = vk_altbestand[j.id]
+            nb_text = f"{_fmt(nb_betrag)} € (Verrechnung {j.belegnr}"
+            if zahlung:
+                nb_text += f", Überzahlung mit Zahlung {zahlung.belegnr} vom {zahlung.datum.strftime('%d.%m.%Y')}"
+            nachbuchen.append(nb_text + ")")
         if gegenkonto == transit:
             geldtransit_kollision += 1
 
@@ -540,6 +551,8 @@ def datev_buchungsstapel(
         # Belegnummern können Nicht-ASCII enthalten (frei wählbares Nummernkreis-Format)
         "X-Datev-Verrechnung-Belege": quote(",".join(verrechnung_belege[:50])),
         "X-Datev-Geldtransit-Kollision": str(geldtransit_kollision),
+        "X-Datev-Verrechnung-Nachbuchen": str(len(nachbuchen)),
+        "X-Datev-Verrechnung-Nachbuchen-Belege": quote("|".join(nachbuchen[:50])),
     }
 
     if not mit_belegen:

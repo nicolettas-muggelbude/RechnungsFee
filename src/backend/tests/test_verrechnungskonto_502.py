@@ -304,14 +304,49 @@ def test_altbestand_rueckerstattung_ohne_buchung(db):
     assert tx.ist_rueckerstattung and tx.journal_id is None
 
 
-def test_altbestand_verrechnung_bleibt_ohne_gegenkonto(db):
-    f = create_forderung(ForderungCreate(typ="kundenguthaben", betrag=Decimal("31.00"), partner_typ="kunde",
-                                         partner_id=db.kunde_id), db)
+def _altes_guthaben_aus_zahlung(db, betrag="31.00"):
+    """Guthaben wie vor dem Umbau: Rechnungszahlung im Journal, Überschuss nur als offener Posten."""
     r = _ausgangsrechnung(db)
-    forderung_verrechnen(f.id, VerrechnenRequest(rechnung_id=r.id), db)
+    zahlung_bar_erstellen(r.id, BarZahlungCreate(datum=TX_DATUM, zahlungsart="Bank"), db)
+    zahlung = db.query(Journaleintrag).filter(Journaleintrag.rechnung_id == r.id).one()
+    f = create_forderung(ForderungCreate(typ="kundenguthaben", betrag=Decimal(betrag), partner_typ="kunde",
+                                         partner_id=db.kunde_id, rechnung_id=r.id, journal_id=zahlung.id), db)
+    return f, zahlung
 
-    response, _ = _datev(db)
+
+def test_altbestand_verrechnung_ab_umbau_gegen_verrechnungskonto_mit_hinweis(db):
+    f, zahlung = _altes_guthaben_aus_zahlung(db)
+    r2 = _ausgangsrechnung(db, netto="200.00")
+    forderung_verrechnen(f.id, VerrechnenRequest(rechnung_id=r2.id), db)
+    db.refresh(f)
+    v = db.query(Journaleintrag).filter(Journaleintrag.id == f.ausgleich_journal_id).one()
+
+    response, zeilen = _datev(db)
+    assert (_zeile(zeilen, v.belegnr)[6], _zeile(zeilen, v.belegnr)[7]) == ("8400", "1371")
+    assert response.headers["X-Datev-Verrechnung"] == "0"
+    assert response.headers["X-Datev-Verrechnung-Nachbuchen"] == "1"
+    from urllib.parse import unquote
+    text = unquote(response.headers["X-Datev-Verrechnung-Nachbuchen-Belege"])
+    assert text == f"31,00 € (Verrechnung {v.belegnr}, Überzahlung mit Zahlung {zahlung.belegnr} vom 05.03.2026)"
+    assert not f.ueber_verrechnungskonto
+
+
+def test_verrechnung_von_vor_dem_umbau_bleibt_uebersprungen(db):
+    """Vor dem Umbau gebuchte Verrechnung (ohne Verknüpfung) - schon gemeldete Zeiträume bleiben stabil."""
+    kat = _kat(db, "Betriebseinnahmen")
+    e = Journaleintrag(
+        datum=TX_DATUM, belegnr="J-ALT-1", beschreibung="Verrechnung Kundenguthaben: Kunde AG",
+        kategorie_id=kat.id, konto_skr03="8400", konto_skr04="4400", zahlungsart="Verrechnung", art="Einnahme",
+        netto_betrag=Decimal("26.05"), ust_satz=Decimal("19"), ust_betrag=Decimal("4.95"),
+        brutto_betrag=Decimal("31.00"), vorsteuerabzug=False, vorsteuer_betrag=Decimal("0"), immutable=True,
+    )
+    db.add(e)
+    db.commit()
+
+    response, zeilen = _datev(db)
     assert response.headers["X-Datev-Verrechnung"] == "1"
+    assert response.headers["X-Datev-Verrechnung-Nachbuchen"] == "0"
+    assert not any(z[10] == "J-ALT-1" for z in zeilen if len(z) > 10)
 
 
 def test_altbestand_ausbuchen_privat_wie_bisher_mit_bankdaten(db_alt):

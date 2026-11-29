@@ -1187,7 +1187,7 @@ export async function downloadDatevBuchungsstapel(
   von: string,
   bis: string,
   mitBelegen: boolean = true,
-): Promise<{ filename: string; eintraege: number; uebersprungen: number; leer_konto: number; belege: number | null; verrechnung: number; verrechnung_belege: string[]; geldtransit_kollision: number }> {
+): Promise<{ filename: string; eintraege: number; uebersprungen: number; leer_konto: number; belege: number | null; verrechnung: number; verrechnung_belege: string[]; geldtransit_kollision: number; nachbuchen: string[] }> {
   const base = await getBaseUrl()
   const res = await apiFetch(`${base}/datev/buchungsstapel?von=${von}&bis=${bis}&mit_belegen=${mitBelegen}`)
   if (!res.ok) throw new Error('DATEV-Export fehlgeschlagen')
@@ -1198,6 +1198,9 @@ export async function downloadDatevBuchungsstapel(
   const verrechnung_belege = decodeURIComponent(res.headers.get('X-Datev-Verrechnung-Belege') ?? '')
     .split(',').filter(Boolean)
   const geldtransit_kollision = Number(res.headers.get('X-Datev-Geldtransit-Kollision') ?? '0')
+  // Verrechnung alter Guthaben gegen 1371: Überzahlung beim Steuerbüro nachbuchen (Nebenfund #502)
+  const nachbuchen = decodeURIComponent(res.headers.get('X-Datev-Verrechnung-Nachbuchen-Belege') ?? '')
+    .split('|').filter(Boolean)
   const belegeHeader = res.headers.get('X-Datev-Belege')
   const belege = belegeHeader !== null ? Number(belegeHeader) : null
   const blob = await res.blob()
@@ -1205,7 +1208,7 @@ export async function downloadDatevBuchungsstapel(
   const match = cd.match(/filename="?([^"]+)"?/)
   const filename = match?.[1] ?? `DATEV_Buchungsstapel_${von}_${bis}.${mitBelegen ? 'zip' : 'csv'}`
   await _triggerBlobDownload(blob, filename)
-  return { filename, eintraege, uebersprungen, leer_konto, belege, verrechnung, verrechnung_belege, geldtransit_kollision }
+  return { filename, eintraege, uebersprungen, leer_konto, belege, verrechnung, verrechnung_belege, geldtransit_kollision, nachbuchen }
 }
 
 // --- Backup ---

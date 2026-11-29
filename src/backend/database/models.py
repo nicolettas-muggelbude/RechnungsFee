@@ -1312,8 +1312,11 @@ class ForderungBuchung(Base):
 
     art="entstehung": Überschuss vom Zahlungskonto auf das Verrechnungskonto (Kategorie
     „Verrechnungskonto Guthaben“, Kontenart Neutral). art="aufloesung": Verrechnung, Ausbuchen
-    oder Rückzahlung, Gegenkonto im DATEV-Export ist das Verrechnungskonto. Guthaben ohne
-    Entstehungsbuchung stammen von vor dem Umbau und laufen auf dem alten Weg (ohne Buchung)."""
+    oder Rückzahlung, Gegenkonto im DATEV-Export ist das Verrechnungskonto. art="abschlag":
+    Überzahlung einer Abschlagsrechnung als Einnahme in der Schlussrechnung (samt Storno).
+    art="altbestand": Verrechnung eines Guthabens ohne Entstehungsbuchung (von vor dem Umbau),
+    ab dem Umbau gebucht - im DATEV-Export ebenfalls gegen das Verrechnungskonto, mit Hinweis,
+    die damalige Überzahlung nachzubuchen."""
     __tablename__ = "forderung_buchungen"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

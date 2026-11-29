@@ -149,6 +149,26 @@ def buche_rueckzahlung(
     return eintrag
 
 
+def altbestand_verrechnungen(db: Session) -> dict[int, tuple[Optional[Journaleintrag], Decimal]]:
+    """Verrechnungen von Guthaben ohne Entstehungsbuchung, die ab dem Umbau gebucht wurden
+    (art="altbestand"): Journal-ID → (ursprüngliche Zahlung mit der Überzahlung oder None,
+    verrechneter Betrag = nachzubuchender Betrag).
+
+    Der DATEV-Export bucht sie gegen das Verrechnungskonto und meldet, dass die damalige
+    Überzahlung (Bank an Verrechnungskonto) beim Steuerbüro nachzubuchen ist. Verrechnungen von
+    vor dem Umbau haben keine Verknüpfung und bleiben übersprungen - sonst tauchten sie bei einem
+    erneuten Export schon gemeldeter Zeiträume plötzlich auf (ggf. doppelt zur Handbuchung)."""
+    ergebnis: dict[int, tuple[Optional[Journaleintrag], Decimal]] = {}
+    for b in db.query(ForderungBuchung).filter(ForderungBuchung.art == "altbestand").all():
+        f = db.query(Forderung).filter(Forderung.id == b.forderung_id).first()
+        zahlung = (
+            db.query(Journaleintrag).filter(Journaleintrag.id == f.journal_id).first()
+            if f and f.journal_id else None
+        )
+        ergebnis[b.journal_id] = (zahlung, b.betrag)
+    return ergebnis
+
+
 def aufloesungs_buchungen(db: Session) -> set[int]:
     """Journal-IDs, die ein Guthaben gegen das Verrechnungskonto auflösen (für den DATEV-Export):
     Verrechnung, Ausbuchen und die Abschlags-Überzahlung in der Schlussrechnung samt Storno."""
