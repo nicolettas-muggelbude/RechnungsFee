@@ -389,14 +389,17 @@ Wurde in diesem Release etwas an **`konten`**, **`unternehmen`** oder **`kassenb
 Hintergrund: Der Wizard ist der einzige Weg, wie diese drei Tabellen beim Erststart befüllt werden.  
 Fehler dort fallen in Tests nicht auf und treffen nur Neu-Installationen (Issue #102).
 
-### Zweige: `main` (0.7.x) und `release/0.8.0` (Barrierefreiheit)
+### Branches: `main` (0.7.x), `release/0.8.0` (Barrierefreiheit/Redesign), `release/0.9.0` (REST-API)
 
-Seit 2026-10-19 gibt es zwei Entwicklungslinien:
+Seit 2026-10-19 gibt es mehrere Entwicklungslinien (seit 2026-11-29 drei):
 
-| Zweig | Inhalt | Lokal |
+| Branch | Inhalt | Lokal |
 |-------|--------|-------|
 | `main` | 0.7.x – Fehlerbehebungen und kleinere Funktionen, normale Releases | `~/projekte/RechnungsFee` |
-| `release/0.8.0` | v0.8.0 – Barrierefreiheit & Tastatur (Meilenstein „v0.8.0“, Sammel-Issue #455) | Worktree `~/projekte/RechnungsFee-0.8` |
+| `release/0.8.0` | v0.8.0 – Barrierefreiheit & Tastatur (Meilenstein „v0.8.0“, Sammel-Issue #455), dazu das Redesign auf shadcn/ui von cvreyher (#614) | Worktree `~/projekte/RechnungsFee-0.8` |
+| `release/0.9.0` | v0.9.0 – öffentliche REST-API (#513), danach MCP-Server (#429) und Konnektoren; von `main` abgezweigt (braucht das Redesign nicht) | Worktree `~/projekte/RechnungsFee-0.9` |
+
+`release/0.9.0`: zuerst nur Backend (neue Dateien unter `api/v1/`, bestehende Endpunkte nicht umbauen), Oberflächen-Teile (Token-Verwaltung, „Entwürfe prüfen“) erst nach dem Merge des Redesigns. Nach jedem 0.7.x-Release `main` auch in `release/0.9.0` mergen; nach dem 0.8.0-Release `main` (mit 0.8) in `release/0.9.0`. Migrationen: `main` vor 0.8 vor 0.9 – 0.9-Migrationen beim Merge hinten anstellen.
 
 - Barrierefreiheits-PRs (auch von Mitwirkenden) gehen gegen `release/0.8.0`, **nicht** gegen `main`.
 - Nach jedem 0.7.x-Release `main` in `release/0.8.0` mergen, damit der Zweig aktuell bleibt
