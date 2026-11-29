@@ -440,6 +440,8 @@ macOS: kein Apple-Zertifikat → Hinweis `xattr -cr` in Release-Notes ergänzen.
 
 **Release-Notes Pflicht-Abschnitte nach Download-Tabelle:**
 ```markdown
+> 🪟 **Windows – Smart App Control:** RechnungsFee ist noch nicht mit einem Code-Signing-Zertifikat signiert. Ist auf deinem PC „Smart App Control“ eingeschaltet (häufig bei neu eingerichtetem Windows 11), wird RechnungsFee blockiert. Derzeit hilft nur, Smart App Control auszuschalten – das lässt sich bisher nicht wieder auf den Auswertungsmodus zurückstellen. Details: [Wiki → Erste Schritte](https://github.com/nicolettas-muggelbude/RechnungsFee/wiki/Erste-Schritte#smart-app-control-blockiert-rechnungsfee)
+
 > 🐧 **Linux:** `install-linux.sh` lädt die App nicht selbst herunter – zusätzlich die AppImage in denselben Ordner legen (empfohlen: die neutrale `RechnungsFee_amd64.AppImage`, bleibt bei Updates gleich benannt). Dann `bash install-linux.sh` ausführen (kein `chmod +x` nötig – weder für das Skript noch die AppImage, das macht `install-linux.sh` selbst).
 
 > 🍎 **macOS:** Nicht signiert – beim ersten Start Rechtsklick → Öffnen, oder:
