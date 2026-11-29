@@ -5379,15 +5379,6 @@ function ImportDialog({
     return () => { unlisten?.() }
   }, [schritt])
 
-  async function handlePdfOeffnen() {
-    if (!ergebnis?.temp_url) return
-    // HTTP-Endpunkt statt file://-Pfad – funktioniert plattformübergreifend (auch WSL).
-    const base = import.meta.env.DEV
-      ? `${window.location.protocol}//${window.location.host}/api`
-      : await getApiBase()
-    await openUrl(`${base}${ergebnis.temp_url}`)
-  }
-
   // Issue #598: strukturierte E-Rechnung lesbar anzeigen
   async function handleLesbarOeffnen() {
     if (!ergebnis?.temp_url) return
@@ -5395,6 +5386,19 @@ function ImportDialog({
       ? `${window.location.protocol}//${window.location.host}/api`
       : await getApiBase()
     await openUrl(`${base}${ergebnis.temp_url}/ansicht`)
+  }
+
+  // Issue #608: Kontrollfenster neben dem Rechnungsformular - XML lesbar, bleibt vor dem Hauptfenster
+  async function handleKontrollfensterOeffnen() {
+    if (!ergebnis?.temp_url) return
+    // HTTP-Endpunkt statt file://-Pfad – funktioniert plattformübergreifend (auch WSL).
+    const base = import.meta.env.DEV
+      ? `${window.location.protocol}//${window.location.host}/api`
+      : await getApiBase()
+    const lesbar = !!datei && istXmlDatei(datei.type, datei.name)
+    const url = `${base}${ergebnis.temp_url}${lesbar ? '/ansicht' : ''}`
+    if (isTauri()) await openInPdfWindow(url, lesbar ? 'E-Rechnung (lesbar)' : 'Original', true)
+    else await openUrl(url)
   }
 
   const formatLabel: Record<string, string> = {
@@ -5556,7 +5560,10 @@ function ImportDialog({
                 </button>
                 <button
                   onClick={() => {
-                    handlePdfOeffnen()   // öffnet PDF zur Kontrolle – kein-op wenn kein temp_url
+                    // öffnet das Original zur Kontrolle neben dem Formular – kein-op ohne temp_url.
+                    // Issue #608: eine XML-E-Rechnung lesbar statt als XML-Code, und das Fenster
+                    // bleibt vor RechnungsFee, während im Formular getippt wird
+                    void handleKontrollfensterOeffnen()
                     if (datei) onWeiter(ergebnis, datei)
                   }}
                   className="flex-1 px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700"

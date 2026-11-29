@@ -541,8 +541,10 @@ fn verschiebe_download(ist: &std::path::Path, ordner: &std::path::Path, dateinam
 /// Bisher per `new WebviewWindow()` im Frontend – dort lässt sich kein Download-Handler setzen.
 /// Nur Adressen des eigenen Backends (127.0.0.1/localhost). `async`: Fenster aus einem
 /// synchronen Command zu erzeugen, kann unter Windows hängen bleiben.
+/// `vorne` (Issue #608): als Unterfenster des Hauptfensters öffnen - bleibt dann vor
+/// RechnungsFee (z. B. das Original neben dem Rechnungsformular), aber nicht vor anderen Programmen.
 #[tauri::command]
-async fn oeffne_pdf_fenster(app: tauri::AppHandle, url: String, titel: String) -> Result<(), String> {
+async fn oeffne_pdf_fenster(app: tauri::AppHandle, url: String, titel: String, vorne: Option<bool>) -> Result<(), String> {
     let ziel: tauri::Url = url.parse().map_err(|_| format!("Ungültige Adresse: {url}"))?;
     if ziel.scheme() != "http" || !matches!(ziel.host_str(), Some("127.0.0.1") | Some("localhost")) {
         return Err("Nur Dokumente des lokalen Backends können so geöffnet werden.".into());
@@ -559,6 +561,10 @@ async fn oeffne_pdf_fenster(app: tauri::AppHandle, url: String, titel: String) -
         .inner_size(960.0, 800.0)
         .center()
         .resizable(true);
+    let fenster = match (vorne.unwrap_or(false), app.get_webview_window("main")) {
+        (true, Some(haupt)) => fenster.parent(&haupt).map_err(|e| e.to_string())?,
+        _ => fenster,
+    };
     #[cfg(target_os = "linux")]
     let fenster = fenster.on_download(pdf_download);
     fenster.build().map_err(|e| e.to_string())?;

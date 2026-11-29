@@ -192,11 +192,12 @@ export function dokumentPdfUrl(
  *  Adressen des Backends öffnet Rust (oeffne_pdf_fenster), damit unter Linux das
  *  Speichern-Symbol des PDF-Betrachters mit Download-Ordner, sprechendem Namen und Hinweis
  *  speichert (Issue #544). blob:-URLs kann nur das Frontend selbst öffnen. */
-export async function openInPdfWindow(url: string, title = 'Dokument') {
+export async function openInPdfWindow(url: string, title = 'Dokument', vorne = false) {
   if (!url.startsWith('blob:')) {
     // Dev-Modus: relative /api-Adresse (Vite-Proxy) – das neue Fenster braucht eine absolute
     const absolut = await signiereUrl(new URL(url, window.location.href).toString())
-    await invoke('oeffne_pdf_fenster', { url: absolut, titel: title })
+    // vorne (Issue #608): bleibt vor dem Hauptfenster, z. B. das Original neben dem Rechnungsformular
+    await invoke('oeffne_pdf_fenster', { url: absolut, titel: title, vorne })
     return
   }
   const { WebviewWindow } = await import('@tauri-apps/api/webviewWindow')
