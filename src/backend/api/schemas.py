@@ -393,6 +393,7 @@ class KategorieResponse(BaseModel):
     eks_kategorie: Optional[str]
     euer_zeile: Optional[int]
     steuerfrei_paragraf: Optional[str] = None  # Issue #567: 3_26 | 3_26a | None
+    ust_sonderfall: Optional[str] = None  # ig_erwerb | 13b_abs1 | 13b_abs2 | einfuhr_ust (Issue #503: nur lesend)
     vorsteuer_prozent: Decimal
     ust_satz_standard: int
     ist_system: bool
@@ -458,6 +459,8 @@ class JournalEintragCreate(BaseModel):
     km_anzahl: Optional[Decimal] = None  # Fahrtkosten Privat-PKW: EÜR=km×0,30 gespeichert, EKS rechnet km×0,10
     ist_ig_erwerb: bool = False  # veraltet – wird zu ust_sonderfall='ig_erwerb' migriert
     ust_sonderfall: Optional[str] = None  # ig_erwerb | 13b_abs1 | 13b_abs2 | None
+    # Issue #503: privater Anteil (%) bei §13b - nur beim Anlegen, teilt in zwei Buchungen
+    privatanteil_prozent: Optional[Decimal] = None
 
     @field_validator("zahlungsart")
     @classmethod
@@ -493,6 +496,7 @@ class JournalEintragResponse(BaseModel):
     kunde_name: Optional[str] = None   # aus Relationship befüllt
     kunde_email: Optional[str] = None
     lieferant_id: Optional[int] = None    # Issue #566
+    privatanteil_zu_id: Optional[int] = None  # Issue #503: privater Teil → betrieblicher Teil
     lieferant_name: Optional[str] = None
     zahlungsart: str
     art: str

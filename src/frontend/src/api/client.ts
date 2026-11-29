@@ -531,6 +531,7 @@ export type Kategorie = {
   eks_kategorie?: string
   euer_zeile?: number
   steuerfrei_paragraf?: SteuerfreiParagraf | null  // Issue #567
+  ust_sonderfall?: string | null  // ig_erwerb | 13b_abs1 | 13b_abs2 | einfuhr_ust
   vorsteuer_prozent: string
   ust_satz_standard: number
   ist_system: boolean
@@ -614,6 +615,7 @@ export type JournalEintrag = {
   ist_ig_erwerb?: boolean
   ust_sonderfall?: string | null
   gruppe_id?: number | null
+  privatanteil_zu_id?: number | null  // Issue #503: privater Teil → betrieblicher Teil
   beleg_id?: number | null
   beleg?: Beleg | null
   belege_anhaenge?: JournalAnhang[]   // Issue #568 Stufe 2: alle Belege der Buchung
@@ -640,6 +642,7 @@ export type JournalEintragCreate = {
   km_anzahl?: number | null
   ist_ig_erwerb?: boolean
   ust_sonderfall?: string | null
+  privatanteil_prozent?: number | null  // Issue #503: nur bei §13b-Ausgaben
 }
 
 export type MonatsUebersicht = {
@@ -1187,7 +1190,7 @@ export async function downloadDatevBuchungsstapel(
   von: string,
   bis: string,
   mitBelegen: boolean = true,
-): Promise<{ filename: string; eintraege: number; uebersprungen: number; leer_konto: number; belege: number | null; verrechnung: number; verrechnung_belege: string[]; geldtransit_kollision: number; nachbuchen: string[] }> {
+): Promise<{ filename: string; eintraege: number; uebersprungen: number; leer_konto: number; belege: number | null; verrechnung: number; verrechnung_belege: string[]; geldtransit_kollision: number; nachbuchen: string[]; privat_13b: string[] }> {
   const base = await getBaseUrl()
   const res = await apiFetch(`${base}/datev/buchungsstapel?von=${von}&bis=${bis}&mit_belegen=${mitBelegen}`)
   if (!res.ok) throw new Error('DATEV-Export fehlgeschlagen')
@@ -1201,6 +1204,9 @@ export async function downloadDatevBuchungsstapel(
   // Verrechnung alter Guthaben gegen 1371: Überzahlung beim Steuerbüro nachbuchen (Nebenfund #502)
   const nachbuchen = decodeURIComponent(res.headers.get('X-Datev-Verrechnung-Nachbuchen-Belege') ?? '')
     .split('|').filter(Boolean)
+  // Issue #503: Steuer auf den privaten Teil einer §13b-Buchung - noch nicht im Export
+  const privat_13b = decodeURIComponent(res.headers.get('X-Datev-13b-Privat') ?? '')
+    .split('|').filter(Boolean)
   const belegeHeader = res.headers.get('X-Datev-Belege')
   const belege = belegeHeader !== null ? Number(belegeHeader) : null
   const blob = await res.blob()
@@ -1208,7 +1214,7 @@ export async function downloadDatevBuchungsstapel(
   const match = cd.match(/filename="?([^"]+)"?/)
   const filename = match?.[1] ?? `DATEV_Buchungsstapel_${von}_${bis}.${mitBelegen ? 'zip' : 'csv'}`
   await _triggerBlobDownload(blob, filename)
-  return { filename, eintraege, uebersprungen, leer_konto, belege, verrechnung, verrechnung_belege, geldtransit_kollision, nachbuchen }
+  return { filename, eintraege, uebersprungen, leer_konto, belege, verrechnung, verrechnung_belege, geldtransit_kollision, nachbuchen, privat_13b }
 }
 
 // --- Backup ---
@@ -1738,6 +1744,7 @@ export type Rechnung = {
   ist_drittland_leistung: boolean
   ist_ausfuhrlieferung: boolean
   steuerfrei_4?: boolean  // Issue #492
+  privatanteil_prozent?: string | null  // Issue #503
 }
 
 export type RechnungCreate = {
@@ -1777,6 +1784,7 @@ export type RechnungCreate = {
   ist_drittland_leistung?: boolean
   ist_ausfuhrlieferung?: boolean
   steuerfrei_4?: boolean  // Issue #492
+  privatanteil_prozent?: number  // Issue #503: nur Eingang mit §13b-Kategorie, 0 = keiner
   positionen: RechnungspositionCreate[]
   rabatt_prozent?: number
   rabatt_betrag?: number

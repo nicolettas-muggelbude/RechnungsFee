@@ -34,6 +34,10 @@ from utils.signatur import signatur_journaleintrag, signatur_vorsteueranspruch
 from utils.vorsteuer_soll import CUTOVER_DATUM as CUTOVER_DATUM_VORSTEUER
 from utils.mahngebuehr_verrechnung import offene_mahngebuehr_summe, verrechne_mahngebuehren
 from utils import verrechnungskonto
+from utils.privatanteil_13b import (
+    SONDERFAELLE_13B, partner_buchung, privat_teil, privatanteil_abspalten,
+    privatanteil_normalisieren,
+)
 from utils.dokument_adressen import EMPFAENGER_DOKUMENTE, LIEFERADRESSE_DOKUMENTE
 from utils.pdf_rechnung import generate_rechnung_pdf
 from utils.pdf_rechnung_vorlage1 import generate_rechnung_pdf_vorlage1
@@ -474,6 +478,10 @@ def _erzeuge_vorsteuer_ansprueche(rechnung: "Rechnung", db: Session) -> None:
         # Issue #397) USt-Satz der Position - der Satz spiegelt nur den tatsaechlich vom
         # Lieferanten ausgewiesenen Betrag, begruendet aber keinen eigenen Abzug.
         vst_abzug = (satz > 0 or sonderfall == "einfuhr_ust") and not ist_kleinunternehmer
+        vorsteuer = _berechne_vorsteuer(ust_betrag, vst_abzug, kat, bool(sonderfall))
+        if rechnung.privatanteil_prozent and sonderfall in SONDERFAELLE_13B:
+            # Issue #503: Steuer voll (§ 13b Abs. 5 UStG), Vorsteuer nur betrieblicher Teil
+            vorsteuer -= privat_teil(vorsteuer, rechnung.privatanteil_prozent)
         va = VorsteuerAnspruch(
             rechnung_id=rechnung.id,
             datum=rechnung.datum,
@@ -485,7 +493,7 @@ def _erzeuge_vorsteuer_ansprueche(rechnung: "Rechnung", db: Session) -> None:
             netto_betrag=netto_betrag,
             ust_satz=satz_d,
             ust_betrag=ust_betrag,
-            vorsteuer_betrag=_berechne_vorsteuer(ust_betrag, vst_abzug, kat, bool(sonderfall)),
+            vorsteuer_betrag=vorsteuer,
             ust_sonderfall=sonderfall,
             typ="anspruch",
             immutable=True,
@@ -1669,6 +1677,7 @@ def _create_rechnung(data: RechnungCreate, db: Session, import_quelle: str | Non
         schlusstext=data.schlusstext,
         externe_belegnr=data.externe_belegnr,
         import_quelle=import_quelle,
+        privatanteil_prozent=privatanteil_normalisieren(data.typ, data.privatanteil_prozent),  # Issue #503
         kunden_bestellnummer=data.kunden_bestellnummer,
         bemerkung_erechnung=(data.bemerkung_erechnung or "").strip() or None,
         ist_entwurf=data.ist_entwurf,
@@ -1835,6 +1844,8 @@ def update_rechnung(rechnung_id: int, data: RechnungUpdate, db: Session = Depend
         val = getattr(data, field, None)
         if val is not None:
             setattr(rechnung, field, val)
+    if data.privatanteil_prozent is not None:  # Issue #503 (0 = entfernen)
+        rechnung.privatanteil_prozent = privatanteil_normalisieren(rechnung.typ, data.privatanteil_prozent)
 
     # Issue #495: Lieferadresse am Lieferschein-Entwurf ändern - fehlte bisher in der Feldliste
     # oben, eine im Formular gewählte Adresse ging beim Speichern verloren. Über model_fields_set,
@@ -4075,6 +4086,8 @@ def zahlung_bar_erstellen(rechnung_id: int, data: BarZahlungCreate, db: Session 
             e = _erstelle_eintrag(sp.kategorie_id, sp_kat, sp.betrag, sp.beschreibung,
                                   sp_satz, sp_ust03, sp_ust04, marge_25a=split_marge_25a)
             db.add(e)
+            if rechnung.typ == "eingang":  # Issue #503: privater Anteil bei §13b
+                privatanteil_abspalten(db, e, rechnung.privatanteil_prozent)
             if i == 0:
                 erster_eintrag = e
                 # Erste Split-Kategorie an Rechnung zurückschreiben
@@ -4151,6 +4164,8 @@ def zahlung_bar_erstellen(rechnung_id: int, data: BarZahlungCreate, db: Session 
             e = _erstelle_eintrag(g_kat_id, g_kat_obj, g_betrag, beschreibung, g_satz, g_ust_skr03, g_ust_skr04,
                                   marge_25a=g_marge_anteil)
             db.add(e)
+            if rechnung.typ == "eingang":  # Issue #503: privater Anteil bei §13b
+                privatanteil_abspalten(db, e, rechnung.privatanteil_prozent)
             if erster_eintrag is None:
                 erster_eintrag = e
     eintrag = erster_eintrag
@@ -4203,6 +4218,118 @@ class ZahlungKorrigieren(BaseModel):
     neue_zahlungsart: Literal["Bar", "Karte", "Bank", "PayPal", "Privat"] | None = None  # Privat: Issue #470
 
 
+def _zahlung_korrigieren_paar(
+    rechnung: "Rechnung", e: Journaleintrag, partner: Journaleintrag, data: "ZahlungKorrigieren", db: Session,
+):
+    """Issue #503: betrieblicher und privater Teil einer §13b-Zahlung werden nur gemeinsam
+    korrigiert. Beide werden storniert; ohne „zurücknehmen“ (Betrag 0) wird die Zahlung als
+    Ganzes neu gebucht und wieder nach dem privaten Anteil der Rechnung aufgeteilt. Ein neuer
+    Betrag gilt für die ausgewählte Buchung, die Gesamtzahlung ändert sich im selben Verhältnis."""
+    betr, priv = (partner, e) if e.privatanteil_zu_id else (e, partner)
+    for teil in (betr, priv):
+        if db.query(Journaleintrag).filter(Journaleintrag.beschreibung.like(f"STORNO {teil.belegnr}:%")).first():
+            raise HTTPException(status_code=409, detail=f"Buchung {teil.belegnr} wurde bereits korrigiert/storniert.")
+
+    q2 = Decimal("0.01")
+    nur_storno = data.neuer_betrag is not None and data.neuer_betrag.quantize(q2, ROUND_HALF_UP) == 0
+    gesamt_alt = betr.brutto_betrag + priv.brutto_betrag
+    gesamt_neu = gesamt_alt
+    if not nur_storno and data.neuer_betrag is not None and data.neuer_betrag != abs(e.brutto_betrag):
+        neu_abs = data.neuer_betrag.quantize(q2, ROUND_HALF_UP)
+        if neu_abs < 0:
+            raise HTTPException(status_code=422, detail="Betrag darf nicht negativ sein.")
+        gesamt_neu = (gesamt_alt * neu_abs / e.brutto_betrag).quantize(q2, ROUND_HALF_UP) if e.brutto_betrag else neu_abs
+        rest = abs(rechnung.brutto_gesamt) - (abs(rechnung.bezahlt_betrag) - gesamt_alt)
+        if gesamt_neu > rest + q2:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Die Zahlung ({gesamt_neu} € gesamt) übersteigt den verfügbaren Restbetrag ({rest:.2f} €).",
+            )
+
+    neue_zahlungsart = betr.zahlungsart if nur_storno else (data.neue_zahlungsart or betr.zahlungsart)
+    if neue_zahlungsart != betr.zahlungsart:
+        if neue_zahlungsart == "Privat":
+            raise HTTPException(status_code=422, detail="Bei einer Zahlung mit privatem Anteil gibt es „Privat bezahlt“ nicht.")
+        if db.query(BankTransaktion).filter(BankTransaktion.journal_id.in_((betr.id, priv.id))).first():
+            raise HTTPException(
+                status_code=409,
+                detail="Diese Zahlung stammt aus dem Bank-Import – die Zahlungsart lässt sich hier nicht ändern. "
+                       "Hebe die Verknüpfung im Bank-Import auf, wenn die Zuordnung falsch war.",
+            )
+    if neue_zahlungsart == "Bar":
+        benoetigt = gesamt_neu - (gesamt_alt if betr.zahlungsart == "Bar" else Decimal("0"))
+        if benoetigt > 0:
+            einnahmen = db.query(func.sum(Journaleintrag.brutto_betrag)).filter(
+                Journaleintrag.art == "Einnahme", Journaleintrag.zahlungsart == "Bar").scalar() or Decimal("0")
+            ausgaben = db.query(func.sum(Journaleintrag.brutto_betrag)).filter(
+                Journaleintrag.art == "Ausgabe", Journaleintrag.zahlungsart == "Bar").scalar() or Decimal("0")
+            kassenstand = Decimal(str(einnahmen)) - Decimal(str(ausgaben))
+            if benoetigt > kassenstand:
+                raise HTTPException(status_code=409,
+                    detail=f"Kassenstand nicht ausreichend. Aktueller Kassenstand: {kassenstand:.2f} €, zusätzlich benötigt: {benoetigt:.2f} €.")
+
+    for teil in (betr, priv):
+        st = Journaleintrag(
+            datum=teil.datum,
+            belegnr=_naechste_belegnr_journal(db, teil.datum),
+            beschreibung=f"STORNO {teil.belegnr}: " + ("Zahlung zurückgenommen" if nur_storno else "Korrektur"),
+            kategorie_id=teil.kategorie_id,
+            konto_skr03=teil.konto_skr03, konto_skr04=teil.konto_skr04,
+            konto_ust_skr03=teil.konto_ust_skr03, konto_ust_skr04=teil.konto_ust_skr04,
+            zahlungsart=teil.zahlungsart, art=teil.art,
+            netto_betrag=-teil.netto_betrag, ust_satz=teil.ust_satz, ust_betrag=-teil.ust_betrag,
+            vorsteuer_betrag=-teil.vorsteuer_betrag, brutto_betrag=-teil.brutto_betrag,
+            vorsteuerabzug=teil.vorsteuerabzug,
+            ist_ig_erwerb=teil.ist_ig_erwerb, ust_sonderfall=teil.ust_sonderfall,
+            rechnung_id=rechnung.id, gruppe_id=teil.gruppe_id or teil.id, immutable=True,
+        )
+        st.signatur = signatur_journaleintrag(st)
+        db.add(st)
+        db.flush()
+
+    if nur_storno:
+        db.query(BankTransaktion).filter(BankTransaktion.journal_id.in_((betr.id, priv.id))).update(
+            {"journal_id": None}, synchronize_session=False)
+    else:
+        satz = betr.ust_satz or Decimal("0")
+        ust_neu = (gesamt_neu * satz / 100).quantize(q2, ROUND_HALF_UP)
+        neu = Journaleintrag(
+            datum=data.neues_datum,
+            belegnr=_naechste_belegnr_journal(db, data.neues_datum),
+            beschreibung=betr.beschreibung,
+            kategorie_id=betr.kategorie_id,
+            konto_skr03=betr.konto_skr03, konto_skr04=betr.konto_skr04,
+            konto_ust_skr03=betr.konto_ust_skr03, konto_ust_skr04=betr.konto_ust_skr04,
+            zahlungsart=neue_zahlungsart, art=betr.art,
+            netto_betrag=gesamt_neu, ust_satz=satz, ust_betrag=ust_neu,
+            vorsteuer_betrag=_berechne_vorsteuer(ust_neu, betr.vorsteuerabzug, betr.kategorie, True),
+            brutto_betrag=gesamt_neu,
+            vorsteuerabzug=betr.vorsteuerabzug,
+            steuerbefreiung_grund=betr.steuerbefreiung_grund,
+            ist_ig_erwerb=betr.ist_ig_erwerb, ust_sonderfall=betr.ust_sonderfall,
+            rechnung_id=rechnung.id, gruppe_id=betr.gruppe_id or betr.id, immutable=True,
+            kunde_id=betr.kunde_id, lieferant_id=betr.lieferant_id,
+            konto_id=betr.konto_id if neue_zahlungsart == betr.zahlungsart else None,
+        )
+        neu.signatur = signatur_journaleintrag(neu)
+        db.add(neu)
+        # Anteil aus der bisherigen Aufteilung - bleibt auch dann gleich, wenn die Rechnung inzwischen
+        # einen anderen Prozentsatz trägt
+        anteil = rechnung.privatanteil_prozent or (
+            (priv.netto_betrag * 100 / (betr.netto_betrag + priv.netto_betrag)).quantize(q2, ROUND_HALF_UP)
+        )
+        privatanteil_abspalten(db, neu, anteil)
+        db.query(BankTransaktion).filter(BankTransaktion.journal_id.in_((betr.id, priv.id))).update(
+            {"journal_id": neu.id}, synchronize_session=False)
+
+    db.flush()
+    db.expire(rechnung, ["journaleintraege"])
+    _aktualisiere_zahlungsstatus(rechnung)
+    db.commit()
+    db.refresh(rechnung)
+    return RechnungResponse.from_orm_extended(rechnung)
+
+
 @router.put("/{rechnung_id}/zahlung/{journal_id}/korrigieren", response_model=RechnungResponse)
 def zahlung_korrigieren(
     rechnung_id: int, journal_id: int, data: ZahlungKorrigieren, db: Session = Depends(get_db),
@@ -4245,6 +4372,9 @@ def zahlung_korrigieren(
             status_code=409,
             detail="§25a-Differenzbesteuerungs-Buchungen können hier nicht korrigiert werden – bitte stornieren und neu buchen.",
         )
+    partner = partner_buchung(db, e)
+    if partner is not None:
+        return _zahlung_korrigieren_paar(rechnung, e, partner, data, db)
 
     # Betrag 0 = Zahlung zurücknehmen: nur das Storno, keine Neubuchung (Issue #567-Folgefund -
     # eine falsch erfasste Zahlung ließ sich bisher gar nicht zurücknehmen)
@@ -4289,7 +4419,16 @@ def zahlung_korrigieren(
                         ),
                     )
         neuer_brutto = neuer_brutto_abs if e.brutto_betrag >= 0 else -neuer_brutto_abs
-        if e.ust_satz > 0:
+        if e.ust_sonderfall in ("ig_erwerb", "13b_abs1", "13b_abs2") and e.ust_satz > 0:
+            # Nebenfund Issue #503: bei Reverse Charge ist der Zahlbetrag der Nettobetrag, die
+            # Steuer kommt obendrauf (wie beim Buchen) - bisher wurde sie herausgerechnet
+            neuer_netto = neuer_brutto
+            neuer_ust = (neuer_brutto_abs * e.ust_satz / 100).quantize(Decimal("0.01"), ROUND_HALF_UP)
+            if e.brutto_betrag < 0:
+                neuer_ust = -neuer_ust
+        elif e.ust_sonderfall == "einfuhr_ust":
+            neuer_netto, neuer_ust = Decimal("0.00"), neuer_brutto
+        elif e.ust_satz > 0:
             neuer_netto = (neuer_brutto_abs * 100 / (100 + e.ust_satz)).quantize(Decimal("0.01"), ROUND_HALF_UP)
             neuer_ust = (neuer_brutto_abs - neuer_netto).quantize(Decimal("0.01"), ROUND_HALF_UP)
             if e.brutto_betrag < 0:

@@ -108,6 +108,8 @@ export function BuchungForm({ onClose, onSuccess, bearbeiten, initialDatum, init
   const [eingabeModus, setEingabeModus] = useState<'brutto' | 'netto'>('brutto')
   const [keineGeldbewegung, setKeineGeldbewegung] = useState(false)
   const [kmAnzahl, setKmAnzahl] = useState<string>(bearbeiten?.km_anzahl ? String(bearbeiten.km_anzahl) : '')
+  // Issue #503: privater Anteil bei §13b - nur beim Anlegen (aufgeteilte Buchungen werden storniert, nicht bearbeitet)
+  const [privatanteil, setPrivatanteil] = useState<string>('')
   const [showNeuKategorie, setShowNeuKategorie] = useState(false)
   // Issue #568 Stufe 2: mehrere Belege je Buchung
   const [belegDateien, setBelegDateien] = useState<File[]>([])
@@ -527,6 +529,10 @@ export function BuchungForm({ onClose, onSuccess, bearbeiten, initialDatum, init
       ust_sonderfall: values.ust_sonderfall || null,
       externe_belegnr: values.externe_belegnr || undefined,
       km_anzahl: istFahrtkostenKat && kmAnzahl ? parseFloat(kmAnzahl) || null : null,
+      privatanteil_prozent: !bearbeiten && values.art === 'Ausgabe'
+        && (values.ust_sonderfall === '13b_abs1' || values.ust_sonderfall === '13b_abs2')
+        ? (parseFloat(privatanteil.replace(',', '.')) || null)
+        : null,
     })
   }
 
@@ -1008,6 +1014,30 @@ export function BuchungForm({ onClose, onSuccess, bearbeiten, initialDatum, init
                   <p className="mt-1 text-xs text-blue-600 dark:text-blue-400">
                     ℹ️ Rechnungsbetrag = Nettobetrag. USt ({ustSatzStr} %) wird additiv berechnet und separat in der UStVA deklariert. Vorsteuer wird automatisch geltend gemacht.
                   </p>
+                )}
+                {!bearbeiten && (ust_sonderfall === '13b_abs1' || ust_sonderfall === '13b_abs2') && (
+                  <div className="mt-2">
+                    <label htmlFor="buchung-privatanteil" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                      Privater Anteil (%) <span className="font-normal text-slate-400 dark:text-slate-500">(optional)</span>
+                    </label>
+                    <input
+                      id="buchung-privatanteil"
+                      type="number"
+                      min="0"
+                      max="99.99"
+                      step="0.01"
+                      inputMode="decimal"
+                      value={privatanteil}
+                      onChange={(e) => setPrivatanteil(e.target.value)}
+                      aria-describedby="buchung-privatanteil-hilfe"
+                      placeholder="z. B. 50"
+                      className="w-32 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
+                    />
+                    <p id="buchung-privatanteil-hilfe" className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                      Die Umsatzsteuer schuldest du trotzdem voll (§ 13b Abs. 5 UStG). Vorsteuer und Betriebsausgabe
+                      gibt es nur für den betrieblichen Teil, der private Teil wird als Privatentnahme gebucht.
+                    </p>
+                  </div>
                 )}
               </div>
             )}

@@ -40,7 +40,7 @@ from database.seed import (
 )
 from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf
 
-SCHEMA_VERSION = 206
+SCHEMA_VERSION = 207
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -75,6 +75,7 @@ app.add_middleware(
         "X-Datev-Geldtransit-Kollision",
         "X-Datev-Verrechnung-Nachbuchen",
         "X-Datev-Verrechnung-Nachbuchen-Belege",
+        "X-Datev-13b-Privat",
         "X-Buchhalter-Eintraege",
         "X-GoBD-Buchungen",
         "X-GoBD-Belege",
@@ -4711,6 +4712,19 @@ def _run_migrations() -> None:
             conn.execute(text("PRAGMA user_version = 206"))
             conn.commit()
             print("[Migration] Schema auf Version 206 (Verrechnungskonto für Guthaben)")
+
+    if version < 207:
+        with engine.connect() as conn:
+            # Issue #503: Reverse Charge mit privatem Anteil
+            _r207 = {r[1] for r in conn.execute(text("PRAGMA table_info(rechnungen)")).fetchall()}
+            if _r207 and "privatanteil_prozent" not in _r207:
+                conn.execute(text("ALTER TABLE rechnungen ADD COLUMN privatanteil_prozent NUMERIC(5,2)"))
+            _j207 = {r[1] for r in conn.execute(text("PRAGMA table_info(journal)")).fetchall()}
+            if _j207 and "privatanteil_zu_id" not in _j207:
+                conn.execute(text("ALTER TABLE journal ADD COLUMN privatanteil_zu_id INTEGER"))
+            conn.execute(text("PRAGMA user_version = 207"))
+            conn.commit()
+            print("[Migration] Schema auf Version 207 (Issue #503: §13b mit privatem Anteil)")
 
 
 _ABSCHLAG_ZEILE_606 = "Abzgl. Abschlagsrechnung "

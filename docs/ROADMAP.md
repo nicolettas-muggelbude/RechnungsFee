@@ -206,10 +206,9 @@ nur Kategorie „Privateinlage“ zählt), und der DATEV-Export bucht sie gegen 
 - [x] Kassenbestand, Tagesabschluss und Bankabgleich unberührt (kein Bar, keine Bankbuchung)
 - [x] Storno/„Zahlung korrigieren“ mit derselben Zahlungsart (Storno übernimmt sie, Korrektur bietet sie bei Ausgaben an)
 
-## 📋 v0.7.12 – Reverse Charge mit privatem Anteil (Issue #503)
+## ✅ v0.7.16 – Reverse Charge mit privatem Anteil (Issue #503)
 
-Gemeinsam mit dem Verrechnungskonto (Abschnitt unten) in v0.7.12 – beides Steuer-/Buchungslogik ohne
-größere neue Oberfläche.
+Ursprünglich für v0.7.12 geplant, umgesetzt in v0.7.16 zusammen mit dem Verrechnungskonto.
 
 Rechtslage: Bei § 13b wird die USt auch für den privaten Anteil voll geschuldet (§ 13b Abs. 5 UStG) →
 KZ 46/47 immer voll, Vorsteuer (KZ 67) nur für den betrieblichen Anteil. Heute: Vorsteuer-Anteil hängt
@@ -217,17 +216,18 @@ nur an der Kategorie (`vorsteuer_prozent`) und wird bei Reverse Charge bewusst i
 (`_berechne_vorsteuer`, #339); eine Splitbuchung mit Privat-Kategorie verliert die §13b-Steuer
 (Privat erzwingt 0 % in `_felder_aus_data`) → KZ 46/47 zu niedrig.
 
-- [ ] Feld **„privater Anteil %“** an der Buchung (Journal-Buchungsformular und Zahlungsdialog der
-  Eingangsrechnung), nur bei Kategorien mit `ust_sonderfall` sichtbar
-- [ ] erzeugt zwei verknüpfte Einträge (`gruppe_id`): betrieblicher Teil wie bisher (Vorsteuer voll
-  auf diesen Teil), privater Teil auf „Privatentnahme“ mit `ust_sonderfall` und voller §13b-Steuer,
-  `vorsteuerabzug=False`
-- [ ] vor dem Umsetzen prüfen: EÜR-Behandlung der §13b-Steuer (Zeile 17/57/58) – der private Teil
-  samt seiner Steuer darf keine Betriebsausgabe werden; DATEV-BU-Schlüssel des privaten Teils;
-  `vorsteuer_ansprueche` (Soll-Prinzip ab 01.10.2026, #338) für Eingangsrechnungen anteilig
-- [ ] Storno und „Zahlung korrigieren“ beider Teile gemeinsam
-- Bis dahin: Wertabgabe-Weg (voll abziehen, privaten Anteil als unentgeltliche Wertabgabe mit
-  19 % versteuern) ergibt dieselbe Zahllast
+- [x] Feld **„privater Anteil %“** an der **Eingangsrechnung** (nicht im Zahlungsdialog: ab dem
+  Soll-Stichtag 01.10.2026 entstehen KZ 46/47/67 schon beim Finalisieren) und im Journal-
+  Buchungsformular, nur bei §13b-Kategorien sichtbar (v0.7.16, Migration 207)
+- [x] zwei verknüpfte Einträge (`privatanteil_zu_id`, nicht `gruppe_id` – das ist die Storno-Kette):
+  betrieblicher Teil (Vorsteuer voll auf diesen Teil), privater Teil auf „Privatentnahme“ mit
+  `ust_sonderfall` und voller §13b-Steuer, ohne Vorsteuer
+- [x] EÜR: privater Netto-Teil Privatentnahme, seine Steuer in Zeile 17 (abgestimmt);
+  `vorsteuer_ansprueche` anteilig
+- [x] Storno und „Zahlung korrigieren“ beider Teile gemeinsam
+- [ ] DATEV: wie die Steuer auf den privaten Teil exportiert wird (BU-Schlüssel oder eigene Zeile
+  Privatentnahme an 1787/3837) – wird mit David bzw. einem Steuerbüro geklärt; bis dahin ohne
+  BU-Schlüssel, Export meldet den Betrag
 
 ## ✅ v0.7.16 – Guthaben über ein Verrechnungskonto (Nebenfund Issue #502)
 

@@ -29,6 +29,7 @@ from database.connection import get_db
 from database.models import Anlagegut, Journaleintrag, Kategorie, Unternehmen
 from api.journal import _storno_infos
 from utils.wirtschaftsjahr import wirtschaftsjahr_zeitraum
+from utils.privatanteil_13b import ist_privater_13b_teil
 
 router = APIRouter(prefix="/api/euer", tags=["EÜR"])
 
@@ -326,6 +327,13 @@ def _euer_ust_beitraege(e: Journaleintrag) -> list[tuple[int, str, Decimal]]:
         # (Zu-/Abflussprinzip) sind solche Buchungen deshalb neutral und dürfen weder Zeile 17
         # noch Zeile 57 berühren. Ohne diese Ausnahme greift unten die Storno-Heuristik, weil
         # die §13b-Konten 1787/1789 in _EINNAHME_UST_KONTEN stehen (Issue #307).
+        if ist_privater_13b_teil(e):
+            # Issue #503: privater Teil einer §13b-Buchung - Steuer geschuldet, aber keine
+            # Vorsteuer. Die Differenz zahlst du ans Finanzamt (Zeile 58, Betriebsausgabe); die
+            # Steuer auf den privaten Teil gehört deshalb in Zeile 17 (wie USt auf unentgeltliche
+            # Wertabgaben), sonst minderte sie den Gewinn. Storno (art=Einnahme) zieht sie ab.
+            vz = Decimal("1") if e.art == "Ausgabe" else Decimal("-1")
+            return [(17, "Umsatzsteuer", vz * (e.ust_betrag or ZERO))] if e.ust_betrag else []
         return []
 
     ust_konto = e.konto_ust_skr03 or e.konto_ust_skr04 or ""

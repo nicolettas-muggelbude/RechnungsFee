@@ -400,6 +400,9 @@ class Journaleintrag(Base):
     # versiegelte Zeilen sind unveränderlich, ein FK würde das Anonymisieren (Löschen) eines
     # Lieferanten blockieren bzw. ein ON DELETE SET NULL am GoBD-Trigger scheitern lassen.
     lieferant_id: Mapped[int | None] = mapped_column(Integer)
+    # Issue #503: privater Teil einer §13b-Buchung - zeigt auf den betrieblichen Teil (beide werden
+    # gemeinsam storniert/korrigiert). Ohne Fremdschlüssel, aus demselben Grund wie lieferant_id.
+    privatanteil_zu_id: Mapped[int | None] = mapped_column(Integer)
     zahlungsart: Mapped[str] = mapped_column(String(20), nullable=False)  # Bar|Karte|Bank|PayPal
     art: Mapped[str] = mapped_column(String(10), nullable=False)  # Einnahme|Ausgabe
     netto_betrag: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
@@ -897,6 +900,9 @@ class Rechnung(Base):
     # Issue #492: steuerfreie Leistung nach § 4 UStG (Grund aus unternehmen.steuerbefreiung_4,
     # im absender_snapshot eingefroren) - Positionen 0 %, Pflichthinweis, ZUGFeRD-Kategorie E
     steuerfrei_4: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    # Issue #503: privater Anteil (%) einer Eingangsrechnung mit §13b-Kategorie - Steuer voll,
+    # Vorsteuer und Betriebsausgabe nur für den betrieblichen Teil
+    privatanteil_prozent: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     leistung_von: Mapped[date | None] = mapped_column(Date)
     leistung_bis: Mapped[date | None] = mapped_column(Date)
     # Einleitungstext (überschreibt globalen Text aus unternehmen.einleitungstext/-typspezifisch)

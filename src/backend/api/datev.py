@@ -111,6 +111,12 @@ def _fmt(betrag: Decimal) -> str:
 
 def _bu(j: Journaleintrag, skr: str, konto: Optional[str], db: Optional[Session] = None) -> str:
     sf = j.ust_sonderfall
+    from utils.privatanteil_13b import ist_privater_13b_teil
+    if ist_privater_13b_teil(j):
+        # Issue #503: privater Teil einer §13b-Buchung - BU 94/91 würde Vorsteuer mitbuchen, die es
+        # für diesen Teil nicht gibt. Vorläufig ohne BU-Schlüssel (Privatentnahme an Bank); wie die
+        # Steuer auf den privaten Teil an DATEV geht, wird noch geklärt - der Export meldet es.
+        return ""
     if sf == "ig_erwerb":
         # Innergemeinschaftlicher Erwerb §1a UStG (Issue #302)
         return "19" if int(j.ust_satz or 0) >= 19 else "18"
@@ -469,6 +475,9 @@ def datev_buchungsstapel(
     # Verrechnungskonto, die damalige Überzahlung muss das Steuerbüro nachbuchen
     vk_altbestand = altbestand_verrechnungen(db)
     nachbuchen: list[str] = []
+    # Issue #503: privater Teil einer §13b-Buchung - Steuer darauf noch nicht im Export
+    from utils.privatanteil_13b import ist_privater_13b_teil
+    privat_13b: list[str] = []
 
     for j in eintraege:
         konto = _sachkonto(j, skr, db)
@@ -498,6 +507,9 @@ def datev_buchungsstapel(
             if j.zahlungsart == "Verrechnung":
                 verrechnung_belege.append(j.belegnr)
             continue
+        if ist_privater_13b_teil(j) and j.ust_betrag:
+            vz = "" if j.art == "Ausgabe" else "−"
+            privat_13b.append(f"{vz}{_fmt(j.ust_betrag)} € ({j.belegnr} vom {j.datum.strftime('%d.%m.%Y')})")
         if not konto:
             # Kein Sachkonto ermittelbar → leeres Konto exportieren.
             # DATEV gibt einen Importfehler, der Steuerberater kann die Buchung sehen und korrigieren.
@@ -553,6 +565,7 @@ def datev_buchungsstapel(
         "X-Datev-Geldtransit-Kollision": str(geldtransit_kollision),
         "X-Datev-Verrechnung-Nachbuchen": str(len(nachbuchen)),
         "X-Datev-Verrechnung-Nachbuchen-Belege": quote("|".join(nachbuchen[:50])),
+        "X-Datev-13b-Privat": quote("|".join(privat_13b[:50])),
     }
 
     if not mit_belegen:
