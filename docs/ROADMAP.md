@@ -225,9 +225,9 @@ nur an der Kategorie (`vorsteuer_prozent`) und wird bei Reverse Charge bewusst i
 - [x] EÜR: privater Netto-Teil Privatentnahme, seine Steuer in Zeile 17 (abgestimmt);
   `vorsteuer_ansprueche` anteilig
 - [x] Storno und „Zahlung korrigieren“ beider Teile gemeinsam
-- [ ] DATEV: wie die Steuer auf den privaten Teil exportiert wird (BU-Schlüssel oder eigene Zeile
-  Privatentnahme an 1787/3837) – wird mit David bzw. einem Steuerbüro geklärt; bis dahin ohne
-  BU-Schlüssel, Export meldet den Betrag
+- [x] DATEV: betrieblicher Teil BU 94, privater Teil BU 95 (§ 13b ohne Vorsteuerabzug, DATEV-
+  Kontenrahmen 2026 Fußnote 21; Vorschlag Peter1061). Bei 7 % kein Schlüssel belegt → ohne BU,
+  Export meldet die Steuer
 
 ## ✅ v0.7.16 – Guthaben über ein Verrechnungskonto (Nebenfund Issue #502)
 

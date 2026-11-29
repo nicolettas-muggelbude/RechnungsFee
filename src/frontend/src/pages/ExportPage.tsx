@@ -384,8 +384,9 @@ export function ExportPage() {
                 {datevErgebnis.privat_13b.length > 0 && (
                   <div role="alert" className="mt-2 text-xs text-amber-700 dark:text-amber-300">
                     <p>
-                      Reverse Charge mit privatem Anteil: Der private Teil ist als Privatentnahme exportiert, die
-                      Umsatzsteuer auf diesen Teil aber noch nicht. Bitte teile sie deinem Steuerbüro mit:
+                      Reverse Charge mit privatem Anteil zu 7 %: Der private Teil ist als Privatentnahme exportiert,
+                      die Umsatzsteuer auf diesen Teil aber nicht (dafür gibt es keinen passenden BU-Schlüssel).
+                      Bitte teile sie deinem Steuerbüro mit:
                     </p>
                     <ul className="mt-1 list-disc pl-5">
                       {datevErgebnis.privat_13b.map(t => <li key={t}>{t}</li>)}

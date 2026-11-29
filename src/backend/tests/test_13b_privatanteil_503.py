@@ -261,20 +261,38 @@ def test_journal_bearbeiten_eines_teils_gesperrt(db):
 # DATEV (vorläufig) und Eingaben
 # ---------------------------------------------------------------------------
 
-def test_datev_privater_teil_ohne_bu_mit_hinweis(db):
-    r = _rechnung(db)
-    betr, priv = _zahlung(db, r)
+def _datev(db):
     response = datev_buchungsstapel(von=date(2026, 1, 1), bis=date(2026, 12, 31), mit_belegen=False, db=db)
 
     async def _lesen():
         return [t async for t in response.body_iterator]
 
     zeilen = [z.split(";") for z in b"".join(asyncio.run(_lesen())).decode("utf-8-sig").split("\r\n")[2:]]
+    return response, zeilen
+
+
+def test_datev_betrieblich_bu_94_privat_bu_95(db):
+    """BU 94 = §13b mit Vorsteuerabzug, BU 95 = ohne (DATEV-Kontenrahmen 2026, Fußnote 21)."""
+    r = _rechnung(db)
+    betr, priv = _zahlung(db, r)
+    response, zeilen = _datev(db)
     zb = next(z for z in zeilen if z[10] == betr.belegnr)
     zp = next(z for z in zeilen if z[10] == priv.belegnr)
-    assert (zb[6], zb[8]) == ("3123", "94")
-    assert (zp[0], zp[6], zp[7], zp[8]) == ("9,00", "1800", "1210", "")
-    assert unquote(response.headers["X-Datev-13b-Privat"]) == f"1,71 € ({priv.belegnr} vom 10.03.2026)"
+    assert (zb[0], zb[6], zb[7], zb[8]) == ("9,00", "3123", "1210", "94")
+    assert (zp[0], zp[6], zp[7], zp[8]) == ("9,00", "1800", "1210", "95")
+    assert response.headers["X-Datev-13b-Privat"] == ""
+
+
+def test_datev_privater_teil_mit_7_prozent_ohne_bu_mit_hinweis(db):
+    e = create_eintrag(JournalEintragCreate(
+        datum=ZAHLTAG, beschreibung="Bauleistung", kategorie_id=_kat(db, EU_DL).id, zahlungsart="Bank",
+        art="Ausgabe", brutto_betrag=Decimal("100.00"), ust_satz=Decimal("7"), vorsteuerabzug=True,
+        ust_sonderfall="13b_abs2", privatanteil_prozent=Decimal("50"),
+    ), db)
+    priv = db.query(Journaleintrag).filter(Journaleintrag.privatanteil_zu_id == e.id).one()
+    response, zeilen = _datev(db)
+    assert next(z for z in zeilen if z[10] == priv.belegnr)[8] == ""
+    assert unquote(response.headers["X-Datev-13b-Privat"]) == f"3,50 € ({priv.belegnr} vom 10.03.2026)"
 
 
 def test_privatanteil_eingaben():
