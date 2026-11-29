@@ -6,5 +6,8 @@
     "build:sidecar": "bash scripts/build-sidecar.sh",
     "tauri:dev": "tauri dev",
     "tauri:build": "npm run build:sidecar && tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
   }
 }
