@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from database.connection import get_db
-from database.models import Forderung, Journaleintrag, Kategorie, Rechnung
+from database.models import Forderung, Journaleintrag, Kategorie, Rechnung, Unternehmen
 from utils.signatur import signatur_journaleintrag
 from utils.verrechnungskonto import neutrale_buchung, ueber_verrechnungskonto, verknuepfe
 from .journal import _felder_aus_data, _naechste_belegnr
@@ -278,7 +278,11 @@ def forderung_verrechnen(
         kat_id = _erloes_kategorie(db, rechnung)[0]
     art = "Einnahme" if ist_einnahme else "Ausgabe"
     bezeichnung = "Kundenguthaben" if ist_einnahme else "Lieferantenguthaben"
-    vst_abzug = not ist_einnahme and ust_satz > 0
+    # Issue #613: Kleinunternehmer §19 UStG nie mit Vorsteuerabzug (wie die normale Zahlung,
+    # Issue #397) - der USt-Satz bleibt der reale des Lieferanten, die Ausgabe zählt brutto
+    unternehmen = db.query(Unternehmen).first()
+    ist_ku = bool(unternehmen and unternehmen.ist_kleinunternehmer)
+    vst_abzug = not ist_einnahme and ust_satz > 0 and not ist_ku
 
     kat = db.query(Kategorie).filter(Kategorie.id == kat_id).first() if kat_id else None
     konto_ust_skr03, konto_ust_skr04 = _ust_konto(art, ust_satz) if ust_satz > 0 else (None, None)
@@ -307,6 +311,7 @@ def forderung_verrechnen(
         vorsteuer_betrag=_berechne_vorsteuer(ust_betrag, vst_abzug, kat),
         brutto_betrag=betrag,
         vorsteuerabzug=vst_abzug,
+        steuerbefreiung_grund="§19 UStG" if ist_ku else None,
         rechnung_id=rechnung.id,
         immutable=True,
     )

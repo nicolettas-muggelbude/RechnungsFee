@@ -5196,7 +5196,10 @@ def gutschrift_verrechnen(gutschrift_id: int, data: GutschriftVerrechnenRequest,
         gs_ust = (-betrag - gs_netto).quantize(Decimal("0.01"), ROUND_HALF_UP)
     else:
         gs_netto, gs_ust = -betrag, Decimal("0.00")
-    gs_vst_abzug = gs_art == "Ausgabe" and gs_satz > 0
+    # Issue #613: Kleinunternehmer §19 UStG nie mit Vorsteuerabzug (wie die normale Zahlung)
+    _unt613 = db.query(Unternehmen).first()
+    ist_ku = bool(_unt613 and _unt613.ist_kleinunternehmer)
+    gs_vst_abzug = gs_art == "Ausgabe" and gs_satz > 0 and not ist_ku
     gs_eintrag = Journaleintrag(
         datum=heute, belegnr=_naechste_belegnr_journal(db, heute),
         beschreibung=f"Verrechnung Gutschrift {beleg_gs} mit Rechnung {beleg_re}",
@@ -5208,6 +5211,7 @@ def gutschrift_verrechnen(gutschrift_id: int, data: GutschriftVerrechnenRequest,
         netto_betrag=gs_netto, ust_satz=gs_satz, ust_betrag=gs_ust,
         vorsteuer_betrag=_berechne_vorsteuer(gs_ust, gs_vst_abzug, gs_kat),
         brutto_betrag=-betrag, vorsteuerabzug=gs_vst_abzug,
+        steuerbefreiung_grund="§19 UStG" if ist_ku else None,
         rechnung_id=gutschrift.id, immutable=True,
     )
     gs_eintrag.signatur = signatur_journaleintrag(gs_eintrag)
@@ -5220,7 +5224,7 @@ def gutschrift_verrechnen(gutschrift_id: int, data: GutschriftVerrechnenRequest,
         re_ust = (betrag - re_netto).quantize(Decimal("0.01"), ROUND_HALF_UP)
     else:
         re_netto, re_ust = betrag, Decimal("0.00")
-    re_vst_abzug = re_art == "Ausgabe" and re_satz > 0
+    re_vst_abzug = re_art == "Ausgabe" and re_satz > 0 and not ist_ku
     re_eintrag = Journaleintrag(
         datum=heute, belegnr=_naechste_belegnr_journal(db, heute),
         beschreibung=f"Verrechnung Rechnung {beleg_re} mit Gutschrift {beleg_gs}",
@@ -5232,6 +5236,7 @@ def gutschrift_verrechnen(gutschrift_id: int, data: GutschriftVerrechnenRequest,
         netto_betrag=re_netto, ust_satz=re_satz, ust_betrag=re_ust,
         vorsteuer_betrag=_berechne_vorsteuer(re_ust, re_vst_abzug, re_kat),
         brutto_betrag=betrag, vorsteuerabzug=re_vst_abzug,
+        steuerbefreiung_grund="§19 UStG" if ist_ku else None,
         rechnung_id=rechnung.id, immutable=True,
     )
     re_eintrag.signatur = signatur_journaleintrag(re_eintrag)

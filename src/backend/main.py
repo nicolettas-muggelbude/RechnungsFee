@@ -40,7 +40,7 @@ from database.seed import (
 )
 from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf
 
-SCHEMA_VERSION = 207
+SCHEMA_VERSION = 208
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -4725,6 +4725,64 @@ def _run_migrations() -> None:
             conn.execute(text("PRAGMA user_version = 207"))
             conn.commit()
             print("[Migration] Schema auf Version 207 (Issue #503: §13b mit privatem Anteil)")
+
+    if version < 208:
+        with engine.connect() as conn:
+            n208 = _repariere_verrechnung_ku_613(conn)
+            if n208:
+                print(f"[Migration] {n208} Verrechnungsbuchung(en): Vorsteuerabzug bei Kleinunternehmer zurückgenommen (Issue #613)")
+            conn.execute(text("PRAGMA user_version = 208"))
+            conn.commit()
+            print("[Migration] Schema auf Version 208 (Issue #613: Verrechnung ohne Vorsteuer bei §19)")
+
+
+def _repariere_verrechnung_ku_613(conn) -> int:
+    """Issue #613: Die Verrechnung eines Lieferantenguthabens und die Verrechnung einer Gutschrift
+    mit einer Rechnung bauten ihre Journalbuchung selbst und gewährten den Vorsteuerabzug allein
+    nach dem Steuersatz - auch Kleinunternehmern (§19 UStG). Die Vorsteuer landete dadurch in
+    EÜR-Zeile 57 und im DATEV-Export (BU 9), die Betriebsausgabe war um sie zu niedrig.
+
+    Nimmt bei Kleinunternehmern den Abzug auf diesen Verrechnungsbuchungen (und ihren Stornos)
+    zurück: vorsteuerabzug = 0, vorsteuer_betrag = 0. Zahlbetrag, USt-Satz und -Betrag bleiben
+    (realer Steuerbetrag des Lieferanten, wie bei der normalen Zahlung, Issue #397). Wie bei
+    Migration 161 nach dem aktuellen Kleinunternehmer-Status. Jede Änderung protokolliert."""
+    from utils.aenderungsprotokoll import protokolliere_aenderung
+
+    _unt = {r[1] for r in conn.execute(text("PRAGMA table_info(unternehmen)")).fetchall()}
+    if "ist_kleinunternehmer" not in _unt:
+        return 0
+    if not conn.execute(text("SELECT ist_kleinunternehmer FROM unternehmen LIMIT 1")).scalar():
+        return 0
+    if not {"zahlungsart", "vorsteuerabzug", "vorsteuer_betrag", "gruppe_id"} <= {
+        r[1] for r in conn.execute(text("PRAGMA table_info(journal)")).fetchall()
+    }:
+        return 0
+    grund = "Issue #613: Verrechnung bei Kleinunternehmer (§19 UStG) ohne Vorsteuerabzug"
+    zeilen = conn.execute(text("""
+        SELECT id, vorsteuerabzug, vorsteuer_betrag FROM journal
+        WHERE zahlungsart = 'Verrechnung' AND art = 'Ausgabe'
+          AND (vorsteuerabzug = 1 OR (vorsteuer_betrag IS NOT NULL AND vorsteuer_betrag != 0))
+          AND (beschreibung LIKE 'Verrechnung Lieferantenguthaben:%'
+               OR beschreibung LIKE 'Verrechnung Gutschrift % mit Rechnung %'
+               OR beschreibung LIKE 'Verrechnung Rechnung % mit Gutschrift %')
+    """)).fetchall()
+    ids = [z[0] for z in zeilen]
+    if ids:
+        platzhalter = ",".join(str(int(i)) for i in ids)
+        zeilen += conn.execute(text(f"""
+            SELECT id, vorsteuerabzug, vorsteuer_betrag FROM journal
+            WHERE gruppe_id IN ({platzhalter}) AND beschreibung LIKE 'STORNO %'
+              AND (vorsteuerabzug = 1 OR (vorsteuer_betrag IS NOT NULL AND vorsteuer_betrag != 0))
+        """)).fetchall()
+    for jid, alt_abzug, alt_vst in zeilen:
+        conn.execute(text("UPDATE journal SET vorsteuerabzug = 0, vorsteuer_betrag = 0 WHERE id = :id"), {"id": jid})
+        if alt_abzug:
+            protokolliere_aenderung(conn, tabelle="journal", datensatz_id=jid, feld="vorsteuerabzug",
+                                    alter_wert=alt_abzug, neuer_wert=0, migration_version=208, grund=grund)
+        if alt_vst:
+            protokolliere_aenderung(conn, tabelle="journal", datensatz_id=jid, feld="vorsteuer_betrag",
+                                    alter_wert=alt_vst, neuer_wert=0, migration_version=208, grund=grund)
+    return len(zeilen)
 
 
 _ABSCHLAG_ZEILE_606 = "Abzgl. Abschlagsrechnung "
