@@ -3303,6 +3303,9 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
       einheit: pos.einheit,
       netto: pos.netto,
       ust_satz: pos.ust_satz,
+      // Issue #616: Leistungsdatum der Position (#594) mit übernehmen - sonst stand im PDF der
+      // Leistungszeitraum der Schlussrechnung statt des Datums aus der Abschlagsrechnung
+      leistungsdatum: pos.leistungsdatum ?? '',
       leistung_von_abschlag_id: abschlag.id,
     }))
     // Die leere Default-Zeile (noch unberührter Entwurf) entfernen statt danebenzustellen,
