@@ -79,10 +79,28 @@ const fmt = (n: number) => n > 0 ? n.toLocaleString('de-DE') + '×' : null
         </svg>
         RechnungsFee_{v}_x64-setup.exe herunterladen
       </a>
-      <p class="text-xs text-slate-400 mt-3">
+      <p class="text-xs text-slate-500 mt-3">
         Falls Windows SmartScreen eine Warnung zeigt: „Weitere Informationen" → „Trotzdem ausführen".
-        Die App ist signiert, aber noch ohne Extended Validation Zertifikat.
       </p>
+      <div role="note" class="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+        <p class="font-semibold mb-1">„App blockiert“ durch Smart App Control?</p>
+        <p class="mb-2">
+          RechnungsFee ist noch nicht mit einem Code-Signing-Zertifikat signiert. Ist unter Windows 11
+          „Smart App Control“ eingeschaltet – oft bei neu eingerichteten Geräten, wo es sich nach einigen
+          Tagen von selbst aktiviert –, wird RechnungsFee blockiert. Derzeit hilft nur, Smart App Control
+          auszuschalten: Einstellungen → Datenschutz und Sicherheit → Windows-Sicherheit →
+          App- und Browsersteuerung → Einstellungen für Smart App Control → Aus.
+        </p>
+        <p class="mb-2">
+          <strong>Wichtig:</strong> Das lässt sich bisher nicht wieder einschalten oder auf den
+          Auswertungsmodus zurückstellen. Microsoft hat das angekündigt, verfügbar ist es noch nicht.
+          Defender und SmartScreen schützen weiter.
+        </p>
+        <p>
+          Wir arbeiten an der Signatur:
+          <a href="https://github.com/nicolettas-muggelbude/RechnungsFee/issues/615" class="underline">Issue #615</a>.
+        </p>
+      </div>
     </section>
 
     <!-- Linux -->
