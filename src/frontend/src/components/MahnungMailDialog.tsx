@@ -5,6 +5,7 @@ import {
 import { Modal } from './Modal'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { Field, FieldLabel } from '@/components/ui/field'
 
 interface Props {
   mahnung: MahnungHistorieItem
@@ -98,25 +99,25 @@ export function MahnungMailDialog({ mahnung, unternehmen, mahnstufen, onClose, o
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3">
-            <div className="flex flex-col gap-1">
-              <label htmlFor="mahnung-mail-an" className="text-xs font-medium text-slate-500 dark:text-slate-400">An *</label>
+            <Field className="flex-col">
+              <FieldLabel htmlFor="mahnung-mail-an">An *</FieldLabel>
               <Input id="mahnung-mail-an" aria-required="true" type="email" value={an} onChange={e => setAn(e.target.value)} placeholder="empfaenger@beispiel.de" />
-            </div>
-            <div className="flex flex-col gap-1">
-              <label htmlFor="mahnung-mail-cc" className="text-xs font-medium text-slate-500 dark:text-slate-400">CC</label>
+            </Field>
+            <Field className="flex-col">
+              <FieldLabel htmlFor="mahnung-mail-cc">CC</FieldLabel>
               <Input id="mahnung-mail-cc" type="email" value={cc} onChange={e => setCc(e.target.value)} placeholder="optional" />
-            </div>
+            </Field>
           </div>
 
-          <div className="flex flex-col gap-1">
-            <label htmlFor="mahnung-mail-betreff" className="text-xs font-medium text-slate-500 dark:text-slate-400">Betreff</label>
+          <Field className="flex-col">
+            <FieldLabel htmlFor="mahnung-mail-betreff">Betreff</FieldLabel>
             <Input id="mahnung-mail-betreff" type="text" value={betreff} onChange={e => setBetreff(e.target.value)} />
-          </div>
+          </Field>
 
-          <div className="flex flex-col gap-1">
-            <label htmlFor="mahnung-mail-text" className="text-xs font-medium text-slate-500 dark:text-slate-400">Text</label>
+          <Field className="flex-col">
+            <FieldLabel htmlFor="mahnung-mail-text">Text</FieldLabel>
             <Textarea id="mahnung-mail-text" value={text} onChange={e => setText(e.target.value)} rows={8} className="resize-y" />
-          </div>
+          </Field>
 
           <div className="text-xs text-slate-400 dark:text-slate-500">
             Anhang: <span className="font-medium text-slate-600 dark:text-slate-300">{mahnung.mahnnummer ?? 'Mahnung'}.pdf</span>

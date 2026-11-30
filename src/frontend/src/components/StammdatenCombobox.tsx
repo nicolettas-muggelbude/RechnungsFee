@@ -16,12 +16,15 @@ import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { usePortalImDialog } from '@/components/combobox/hooks/use-portal-im-dialog'
 
 export function StammdatenCombobox({
+  id,
   items,
   selectedId,
   freitext,
   onChange,
   placeholder = 'Suchen oder frei eingeben…',
 }: {
+  /** Für die Verknüpfung mit einem Label (htmlFor) */
+  id?: string
   items: { id: number; label: string }[]
   selectedId: number | null
   freitext: string
@@ -108,6 +111,7 @@ export function StammdatenCombobox({
       <div className="relative">
         <input
           ref={setzeFeld}
+          id={id}
           type="text"
           role="combobox"
           aria-expanded={offen}

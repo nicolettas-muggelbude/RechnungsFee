@@ -2,6 +2,7 @@ import { useForm } from 'react-hook-form'
 import { STEUERBEFREIUNGEN_4, type SteuerbefreiungSchluessel, type Unternehmen } from '../../api/client'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Input } from '@/components/ui/input'
+import { Field, FieldLabel, FieldDescription, FieldError } from '@/components/ui/field'
 
 type FormData = {
   rechtsform: string
@@ -47,9 +48,9 @@ export function StepSteuern({ onNext, onBack, defaultValues }: Props) {
       className="space-y-5"
     >
       <div className="grid grid-cols-2 gap-4">
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Rechtsform</label>
-          <SelectFeld {...register('rechtsform')}
+        <Field>
+          <FieldLabel htmlFor="step-steuern-rechtsform">Rechtsform</FieldLabel>
+          <SelectFeld id="step-steuern-rechtsform" {...register('rechtsform')}
             className="w-full">
             <option>Einzelunternehmer</option>
             <option>Freiberufler</option>
@@ -61,16 +62,16 @@ export function StepSteuern({ onNext, onBack, defaultValues }: Props) {
             <option>Eingetragener Verein (e.V.)</option>
             <option>Sonstige</option>
           </SelectFeld>
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Tätigkeitsart</label>
-          <SelectFeld {...register('taetigkeitsart')}
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="step-steuern-taetigkeitsart">Tätigkeitsart</FieldLabel>
+          <SelectFeld id="step-steuern-taetigkeitsart" {...register('taetigkeitsart')}
             className="w-full">
             <option value="freiberuflich">Freiberuflich</option>
             <option value="gewerbe">Gewerblich</option>
             <option value="gemischt">Gemischt</option>
           </SelectFeld>
-        </div>
+        </Field>
       </div>
 
       <div className="rounded-lg border border-slate-200 dark:border-slate-700 p-4 space-y-3 dark:bg-slate-800/50">
@@ -88,17 +89,17 @@ export function StepSteuern({ onNext, onBack, defaultValues }: Props) {
         </label>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label htmlFor="setup-taetigkeit-beginn" className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
+          <Field>
+            <FieldLabel htmlFor="setup-taetigkeit-beginn">
               Beginn der Tätigkeit
-            </label>
+            </FieldLabel>
             <Input id="setup-taetigkeit-beginn" type="date" {...register('taetigkeit_beginn')} />
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Für die Umsatzgrenze im Gründungsjahr.</p>
-          </div>
-          <div>
-            <label htmlFor="setup-steuerbefreiung-4" className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
+            <FieldDescription>Für die Umsatzgrenze im Gründungsjahr.</FieldDescription>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="setup-steuerbefreiung-4">
               Steuerfreie Umsätze (§ 4 UStG)
-            </label>
+            </FieldLabel>
             <SelectFeld id="setup-steuerbefreiung-4" {...register('steuerbefreiung_4')}
               className="w-full">
               <option value="">keine</option>
@@ -106,17 +107,17 @@ export function StepSteuern({ onNext, onBack, defaultValues }: Props) {
                 <option key={s.wert} value={s.wert}>{s.paragraph} – {s.label.split(' (')[0]}</option>
               ))}
             </SelectFeld>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">z. B. Heilberufe oder Unterricht.</p>
-          </div>
+            <FieldDescription>z. B. Heilberufe oder Unterricht.</FieldDescription>
+          </Field>
         </div>
 
         {!istKleinunternehmer && (
           <>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
+            <Field>
+              <FieldLabel htmlFor="step-steuern-umsatzsteuer-identifikationsnummer">
                 Umsatzsteuer-Identifikationsnummer
-              </label>
-              <Input {...register('ust_idnr', {
+              </FieldLabel>
+              <Input id="step-steuern-umsatzsteuer-identifikationsnummer" {...register('ust_idnr', {
                 validate: (v) => {
                   if (!v?.trim()) return true
                   const id = v.trim().toUpperCase()
@@ -127,8 +128,8 @@ export function StepSteuern({ onNext, onBack, defaultValues }: Props) {
                   return true
                 },
               })} placeholder="DE123456789" />
-              {errors.ust_idnr && <p className="text-red-500 text-xs mt-1">{errors.ust_idnr.message}</p>}
-            </div>
+              {errors.ust_idnr && <FieldError>{errors.ust_idnr.message}</FieldError>}
+            </Field>
 
           </>
         )}

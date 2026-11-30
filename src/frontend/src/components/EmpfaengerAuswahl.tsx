@@ -2,6 +2,7 @@ import { useEffect, useId } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getLieferadressen } from '../api/client'
 import { SelectFeld } from '@/components/SelectFeld'
+import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
 
 /**
  * Issue #495: Auswahl einer weiteren Adresse des Kunden (Filiale, Standort, Lieferadresse aus dem
@@ -37,10 +38,10 @@ export function KundenadresseAuswahl({ kundeId, value, onChange, label, leerText
   if (!kundeId || adressen.length === 0) return null
 
   return (
-    <div>
-      <label htmlFor={id} className="block text-sm font-medium text-foreground mb-1">
+    <Field>
+      <FieldLabel htmlFor={id}>
         {label}
-      </label>
+      </FieldLabel>
       <SelectFeld id={id} value={value} onChange={e => onChange(e.target.value)} className={className}>
         <option value="">{leerText}</option>
         {adressen.map(a => (
@@ -49,8 +50,8 @@ export function KundenadresseAuswahl({ kundeId, value, onChange, label, leerText
           </option>
         ))}
       </SelectFeld>
-      {hinweis && <p className="mt-1 text-xs text-muted-foreground">{hinweis}</p>}
-    </div>
+      {hinweis && <FieldDescription>{hinweis}</FieldDescription>}
+    </Field>
   )
 }
 

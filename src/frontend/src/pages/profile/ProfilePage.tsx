@@ -7,6 +7,7 @@ import {
 } from '../../api/client'
 import { useMxAuto } from '../../hooks/useAnsicht'
 import { Input } from '@/components/ui/input'
+import { Field, FieldLabel } from '@/components/ui/field'
 
 export async function neustart() {
   // Zwingend: nur ein Neustart lädt database/connection.py mit dem neuen Profil-Zeiger
@@ -362,13 +363,13 @@ export function ProfilePage() {
                     onSubmit={(e) => { e.preventDefault(); setFormFehler(null); aktivierenMut.mutate({ name: p.name, passwort: aktivierenPw }) }}
                     className="flex items-end gap-2"
                   >
-                    <div className="flex-1">
-                      <label htmlFor={`aktivieren-pw-${p.name}`} className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                    <Field className="flex-1">
+                      <FieldLabel htmlFor={`aktivieren-pw-${p.name}`}>
                         Passwort für „{p.name}"
-                      </label>
+                      </FieldLabel>
                       <Input id={`aktivieren-pw-${p.name}`} type="password" value={aktivierenPw}
                         onChange={(e) => setAktivierenPw(e.target.value)} autoFocus autoComplete="current-password" />
-                    </div>
+                    </Field>
                     <button type="submit" disabled={aktivierenMut.isPending || !aktivierenPw}
                       className="shrink-0 px-3 py-2 text-xs font-medium bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-lg transition-colors">
                       Wechseln
@@ -391,23 +392,23 @@ export function ProfilePage() {
                       {p.passwort ? `Passwort für „${p.name}" ändern oder entfernen` : `Passwort für „${p.name}" festlegen`}
                     </p>
                     {p.passwort && (
-                      <div>
-                        <label htmlFor={`pw-alt-${p.name}`} className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Bisheriges Passwort</label>
+                      <Field>
+                        <FieldLabel htmlFor={`pw-alt-${p.name}`}>Bisheriges Passwort</FieldLabel>
                         <Input id={`pw-alt-${p.name}`} type="password" value={pwAlt} onChange={(e) => setPwAlt(e.target.value)}
                           autoFocus autoComplete="current-password" />
-                      </div>
+                      </Field>
                     )}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <div>
-                        <label htmlFor={`pw-neu-${p.name}`} className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Neues Passwort</label>
+                      <Field>
+                        <FieldLabel htmlFor={`pw-neu-${p.name}`}>Neues Passwort</FieldLabel>
                         <Input id={`pw-neu-${p.name}`} type="password" value={pwNeu} onChange={(e) => setPwNeu(e.target.value)}
                           autoFocus={!p.passwort} autoComplete="new-password" />
-                      </div>
-                      <div>
-                        <label htmlFor={`pw-neu2-${p.name}`} className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Wiederholen</label>
+                      </Field>
+                      <Field>
+                        <FieldLabel htmlFor={`pw-neu2-${p.name}`}>Wiederholen</FieldLabel>
                         <Input id={`pw-neu2-${p.name}`} type="password" value={pwNeu2} onChange={(e) => setPwNeu2(e.target.value)}
                           autoComplete="new-password" />
-                      </div>
+                      </Field>
                     </div>
                     <PasswortPruefung pw={pwNeu} pw2={pwNeu2} />
                     <PasswortHinweis />
@@ -471,8 +472,8 @@ export function ProfilePage() {
               Einrichtungs-Assistent durch die Ersteinrichtung, genau wie bei der ersten Installation.
             </p>
             <form onSubmit={(e) => { e.preventDefault(); anlegen() }} className="space-y-3">
-              <div>
-                <label htmlFor="profil-neu-name" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Name</label>
+              <Field>
+                <FieldLabel htmlFor="profil-neu-name">Name</FieldLabel>
                 <Input
                   id="profil-neu-name"
                   type="text"
@@ -480,22 +481,22 @@ export function ProfilePage() {
                   onChange={(e) => setNeuerName(e.target.value)}
                   placeholder="z. B. Freiberuflich"
                 />
-              </div>
+              </Field>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <div>
-                  <label htmlFor="profil-neu-pw" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                <Field>
+                  <FieldLabel htmlFor="profil-neu-pw">
                     Passwort (optional)
-                  </label>
+                  </FieldLabel>
                   <Input id="profil-neu-pw" type="password" value={neuesPw} onChange={(e) => setNeuesPw(e.target.value)}
                     autoComplete="new-password" />
-                </div>
-                <div>
-                  <label htmlFor="profil-neu-pw2" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="profil-neu-pw2">
                     Passwort wiederholen
-                  </label>
+                  </FieldLabel>
                   <Input id="profil-neu-pw2" type="password" value={neuesPw2} onChange={(e) => setNeuesPw2(e.target.value)}
                     disabled={!neuesPw} autoComplete="new-password" />
-                </div>
+                </Field>
               </div>
               <PasswortPruefung pw={neuesPw} pw2={neuesPw2} />
               <PasswortHinweis />
@@ -554,18 +555,19 @@ export function ProfilePage() {
                           nur Test- oder versehentlich angelegte Profile endgültig. Diese Aktion kann nicht
                           rückgängig gemacht werden.
                         </p>
-                        <div>
-                          <label className="block text-xs font-medium text-red-800 dark:text-red-200 mb-1">
+                        <Field>
+                          <FieldLabel htmlFor="profil-loeschen-bestaetigung">
                             Gib zur Bestätigung „{name}" ein:
-                          </label>
+                          </FieldLabel>
                           <Input
+                            id="profil-loeschen-bestaetigung"
                             type="text"
                             value={loeschenEingabe}
                             onChange={(e) => setLoeschenEingabe(e.target.value)}
                             autoFocus
                             className="border-red-300 dark:border-red-700 focus:ring-red-500"
                           />
-                        </div>
+                        </Field>
                         <div className="flex gap-2">
                           <button
                             type="button"

@@ -8,6 +8,7 @@ import { useMxAuto } from '../../hooks/useAnsicht'
 import { ExportButtons } from '../../components/ExportButtons'
 import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
 import { SelectFeld } from '@/components/SelectFeld'
+import { Field, FieldLabel } from '@/components/ui/field'
 
 const KZ_META: [string, string, string, boolean][] = [
   ['A. Steuerpflichtige Ausgangsumsätze', '81', 'Umsätze 19 % – Bemessungsgrundlage', false],
@@ -136,12 +137,12 @@ export function JahresUStPage() {
       {/* Jahresauswahl + PDF */}
       <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 mb-6">
         <div className="flex flex-wrap items-end gap-3">
-          <div>
-            <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Wirtschaftsjahr</label>
-            <SelectFeld value={jahr} onChange={e => setJahr(Number(e.target.value))}>
+          <Field>
+            <FieldLabel htmlFor="jahres-ust-page-wirtschaftsjahr">Wirtschaftsjahr</FieldLabel>
+            <SelectFeld id="jahres-ust-page-wirtschaftsjahr" value={jahr} onChange={e => setJahr(Number(e.target.value))}>
               {jahre.map(j => <option key={j} value={j}>{j}</option>)}
             </SelectFeld>
-          </div>
+          </Field>
           {isLoading && <span className="text-sm text-slate-400 dark:text-slate-500">Berechne…</span>}
           {data && (
             <div className="flex items-center gap-2 ml-auto">

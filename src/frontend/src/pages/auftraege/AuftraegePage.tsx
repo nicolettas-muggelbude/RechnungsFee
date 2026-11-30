@@ -29,6 +29,7 @@ import MarkdownTextfeld from '../../components/MarkdownTextfeld'
 import { Input } from '@/components/ui/input'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Textarea } from '@/components/ui/textarea'
+import { Field, FieldLabel } from '@/components/ui/field'
 
 // ---------------------------------------------------------------------------
 // Hilfsfunktionen
@@ -465,10 +466,10 @@ function AuftragFormular({
 
   return (
     <form onSubmit={(e) => e.preventDefault()} className="space-y-5">
-      <div>
-        <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Auftragsdatum</label>
-        <DateInput value={datum} onChange={setDatum} />
-      </div>
+      <Field>
+        <FieldLabel htmlFor="auftrag-formular-auftragsdatum">Auftragsdatum</FieldLabel>
+        <DateInput id="auftrag-formular-auftragsdatum" value={datum} onChange={setDatum} />
+      </Field>
 
       <div>
         <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Kunde *</label>
@@ -563,15 +564,15 @@ function AuftragFormular({
         </div>
       )}
 
-      <div>
-        <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Dokumentenpaket</label>
-        <SelectFeld value={paketId} onChange={e => setPaketId(e.target.value)} className="w-full">
+      <Field>
+        <FieldLabel htmlFor="auftrag-formular-dokumentenpaket">Dokumentenpaket</FieldLabel>
+        <SelectFeld id="auftrag-formular-dokumentenpaket" value={paketId} onChange={e => setPaketId(e.target.value)} className="w-full">
           <option value="">— Kein Paket —</option>
           {pakete?.filter(p => p.aktiv).map(p => (
             <option key={p.id} value={p.id}>{p.name}</option>
           ))}
         </SelectFeld>
-      </div>
+      </Field>
 
       <div>
         <div className="flex items-center justify-between mb-2">
@@ -644,26 +645,26 @@ function AuftragFormular({
         />
       </div>
 
-      <div>
-        <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Einleitungstext</label>
-        <MarkdownTextfeld value={einleitungstext} onChange={setEinleitungstext} vorschau aria-label="Einleitungstext"
+      <Field>
+        <FieldLabel htmlFor="auftrag-formular-einleitungstext">Einleitungstext</FieldLabel>
+        <MarkdownTextfeld id="auftrag-formular-einleitungstext" value={einleitungstext} onChange={setEinleitungstext} vorschau aria-label="Einleitungstext"
           rows={3} className={`${inputCls} resize-y`}
           placeholder="Erscheint vor der Positionstabelle. Leer = Standard aus den Einstellungen für Aufträge." />
-      </div>
+      </Field>
 
-      <div>
-        <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Schlusstext</label>
-        <MarkdownTextfeld value={schlusstext} onChange={setSchlusstext} vorschau aria-label="Schlusstext"
+      <Field>
+        <FieldLabel htmlFor="auftrag-formular-schlusstext">Schlusstext</FieldLabel>
+        <MarkdownTextfeld id="auftrag-formular-schlusstext" value={schlusstext} onChange={setSchlusstext} vorschau aria-label="Schlusstext"
           rows={3} className={`${inputCls} resize-y`}
           placeholder="Erscheint nach den Positionen/Summen. Leer = Standard aus den Einstellungen für Aufträge." />
-      </div>
+      </Field>
 
-      <div>
-        <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Notizen</label>
-        <Textarea value={notizen} onChange={e => setNotizen(e.target.value)}
+      <Field>
+        <FieldLabel htmlFor="auftrag-formular-notizen">Notizen</FieldLabel>
+        <Textarea id="auftrag-formular-notizen" value={notizen} onChange={e => setNotizen(e.target.value)}
           rows={3} className="resize-none"
           placeholder="Erscheint als Fußtext auf dem PDF" />
-      </div>
+      </Field>
 
       {fehler && <p className="text-sm text-red-600">{fehler}</p>}
 

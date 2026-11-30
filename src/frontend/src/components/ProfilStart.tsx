@@ -3,6 +3,7 @@ import { meldeProfilAn, isTauri, type ProfilStart as ProfilStartDaten } from '..
 import { neustart } from '../pages/profile/ProfilePage'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Input } from '@/components/ui/input'
+import { Field, FieldLabel } from '@/components/ui/field'
 
 /** Issue #593: Startbildschirm vor der App. Erscheint, wenn das aktive Profil ein Passwort hat
  *  (Backend sperrt bis zur Anmeldung) oder die Profilauswahl beim Start eingeschaltet ist.
@@ -50,10 +51,10 @@ export function ProfilStart({ start, onFertig }: { start: ProfilStartDaten; onFe
         </div>
 
         {mitAuswahl && (
-          <div>
-            <label htmlFor="profil-start-auswahl" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+          <Field>
+            <FieldLabel htmlFor="profil-start-auswahl">
               Profil
-            </label>
+            </FieldLabel>
             <SelectFeld
               id="profil-start-auswahl"
               value={gewaehlt}
@@ -64,14 +65,14 @@ export function ProfilStart({ start, onFertig }: { start: ProfilStartDaten; onFe
                 <option key={p.name} value={p.name}>{p.name}{p.passwort ? ' 🔒' : ''}</option>
               ))}
             </SelectFeld>
-          </div>
+          </Field>
         )}
 
         {profil?.passwort && (
-          <div>
-            <label htmlFor="profil-start-passwort" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+          <Field>
+            <FieldLabel htmlFor="profil-start-passwort">
               Passwort
-            </label>
+            </FieldLabel>
             <Input
               id="profil-start-passwort"
               type="password"
@@ -80,7 +81,7 @@ export function ProfilStart({ start, onFertig }: { start: ProfilStartDaten; onFe
               autoFocus
               autoComplete="current-password"
             />
-          </div>
+          </Field>
         )}
 
         {fehler && (

@@ -30,6 +30,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { SelectFeld } from '@/components/SelectFeld'
+import { Field, FieldLabel, FieldDescription, FieldError } from '@/components/ui/field'
 
 function formatEuro(val: string | number): string {
   const n = typeof val === 'string' ? parseFloat(val) : val
@@ -607,12 +608,12 @@ function KundeDokumente({ kundeId }: { kundeId: number }) {
           {editId === kb.id ? (
             <div className="space-y-2">
               <Input value={editLabel} onChange={e => setEditLabel(e.target.value)} placeholder="Bezeichnung" autoFocus />
-              <div>
-                <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">Löschdatum (DSGVO)</label>
-                <DateInput value={editLoeschdatum} onChange={setEditLoeschdatum} />
+              <Field>
+                <FieldLabel htmlFor="kundenbeleg-loeschdatum">Löschdatum (DSGVO)</FieldLabel>
+                <DateInput id="kundenbeleg-loeschdatum" value={editLoeschdatum} onChange={setEditLoeschdatum} />
                 {editLoeschdatum && <button type="button" onClick={() => setEditLoeschdatum('')}
                   className="text-xs text-slate-400 hover:text-slate-600 mt-1">× Kein Löschdatum</button>}
-              </div>
+              </Field>
               <div className="flex gap-2">
                 <button type="button"
                   onClick={() => updateMut.mutate({ kbId: kb.id, label: editLabel, ld: editLoeschdatum })}
@@ -651,10 +652,10 @@ function KundeDokumente({ kundeId }: { kundeId: number }) {
       <div className="border border-dashed border-slate-300 dark:border-slate-600 rounded-lg p-3 space-y-2">
         <Input type="text" value={uploadLabel} onChange={e => setUploadLabel(e.target.value)}
           placeholder="Bezeichnung (optional)" />
-        <div>
-          <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">Löschdatum (DSGVO, optional)</label>
-          <DateInput value={uploadLoeschdatum} onChange={setUploadLoeschdatum} />
-        </div>
+        <Field>
+          <FieldLabel htmlFor="kunde-dokumente-loeschdatum-dsgvo-optional">Löschdatum (DSGVO, optional)</FieldLabel>
+          <DateInput id="kunde-dokumente-loeschdatum-dsgvo-optional" value={uploadLoeschdatum} onChange={setUploadLoeschdatum} />
+        </Field>
         <label className={`flex items-center justify-center gap-2 px-3 py-2 text-xs rounded-lg cursor-pointer
           ${uploading
             ? 'bg-slate-100 dark:bg-slate-700 text-slate-400 cursor-not-allowed'
@@ -1378,39 +1379,39 @@ export function KundenPage() {
             )}
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
-                <div className="col-span-2">
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Firmenname</label>
-                  <Input type="text" {...register('firmenname')} className={[(errors.firmenname ? "border-red-400 dark:border-red-500" : "")].filter(Boolean).join(' ')} />
-                  {errors.firmenname && <p className="text-red-500 text-xs mt-0.5">{errors.firmenname.message}</p>}
-                </div>
+                <Field className="col-span-2">
+                  <FieldLabel htmlFor="kunden-page-firmenname">Firmenname</FieldLabel>
+                  <Input id="kunden-page-firmenname" type="text" {...register('firmenname')} className={[(errors.firmenname ? "border-red-400 dark:border-red-500" : "")].filter(Boolean).join(' ')} />
+                  {errors.firmenname && <FieldError>{errors.firmenname.message}</FieldError>}
+                </Field>
                 <div className="col-span-2">
                   <div className="flex gap-3">
-                    <div>
-                      <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Anrede</label>
-                      <SelectFeld {...register('anrede')} className="w-40">
+                    <Field>
+                      <FieldLabel htmlFor="kunden-page-anrede">Anrede</FieldLabel>
+                      <SelectFeld id="kunden-page-anrede" {...register('anrede')} className="w-40">
                         <option value="">– keine Angabe –</option>
                         <option value="frau">Frau</option>
                         <option value="herr">Herr</option>
                         <option value="divers">divers</option>
                       </SelectFeld>
-                    </div>
-                    <div className="flex-1">
-                      <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Eigene Anrede auf Dokumenten (optional)</label>
-                      <Input type="text" {...register('anrede_individuell')} placeholder="z.B. Liebe {vorname}," />
-                    </div>
+                    </Field>
+                    <Field className="flex-1">
+                      <FieldLabel htmlFor="kunden-page-eigene-anrede-auf-dokumenten">Eigene Anrede auf Dokumenten (optional)</FieldLabel>
+                      <Input id="kunden-page-eigene-anrede-auf-dokumenten" type="text" {...register('anrede_individuell')} placeholder="z.B. Liebe {vorname}," />
+                    </Field>
                   </div>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     Leer = Anrede-Satz aus Einstellungen → Unternehmen → Funktionen. Eine eigene Anrede ersetzt diesen nur für diesen Kunden; dieselben Platzhalter sind möglich.
                   </p>
                 </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Vorname</label>
-                  <Input type="text" {...register('vorname')} />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Nachname</label>
-                  <Input type="text" {...register('nachname')} />
-                </div>
+                <Field>
+                  <FieldLabel htmlFor="kunden-page-vorname">Vorname</FieldLabel>
+                  <Input id="kunden-page-vorname" type="text" {...register('vorname')} />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="kunden-page-nachname">Nachname</FieldLabel>
+                  <Input id="kunden-page-nachname" type="text" {...register('nachname')} />
+                </Field>
                 <div className="col-span-2">
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Adresse</label>
                   <div className="grid grid-cols-3 gap-2">
@@ -1426,19 +1427,19 @@ export function KundenPage() {
                     <p className="text-red-500 text-xs mt-0.5">Straße, PLZ und Ort sind für ZUGFeRD Pflichtfelder</p>
                   )}
                 </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">E-Mail</label>
-                  <Input type="email" {...register('email')} />
-                  {errors.email && <p className="text-red-500 text-xs mt-0.5">{errors.email.message}</p>}
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Telefon</label>
-                  <Input type="text" {...register('telefon')} />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Kundennummer</label>
-                  <Input type="text" {...register('kundennummer')} placeholder="Wird automatisch vergeben" />
-                </div>
+                <Field>
+                  <FieldLabel htmlFor="kunden-page-e-mail">E-Mail</FieldLabel>
+                  <Input id="kunden-page-e-mail" type="email" {...register('email')} />
+                  {errors.email && <FieldError>{errors.email.message}</FieldError>}
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="kunden-page-telefon">Telefon</FieldLabel>
+                  <Input id="kunden-page-telefon" type="text" {...register('telefon')} />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="kunden-page-kundennummer">Kundennummer</FieldLabel>
+                  <Input id="kunden-page-kundennummer" type="text" {...register('kundennummer')} placeholder="Wird automatisch vergeben" />
+                </Field>
                 <div>
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">{ustIdnrLabel}</label>
                   <Input type="text" {...register('ust_idnr')} placeholder={ustIdnrPlaceholder} />
@@ -1458,19 +1459,19 @@ export function KundenPage() {
                   />
                 </div>
                 {istDrittland && (
-                  <div>
-                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">{steuernummerAuslandLabel}</label>
-                    <Input type="text" {...register('steuernummer_ausland')} />
-                  </div>
+                  <Field>
+                    <FieldLabel htmlFor="kunden-page-feld">{steuernummerAuslandLabel}</FieldLabel>
+                    <Input id="kunden-page-feld" type="text" {...register('steuernummer_ausland')} />
+                  </Field>
                 )}
-                <div className="col-span-2">
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">z.Hd. von</label>
-                  <Input type="text" {...register('z_hd')} placeholder="z.B. Max Mustermann oder Buchhaltung" />
-                </div>
-                <div className="col-span-2">
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Notizen</label>
-                  <Textarea {...register('notizen')} rows={2} />
-                </div>
+                <Field className="col-span-2">
+                  <FieldLabel htmlFor="kunden-page-z-hd-von">z.Hd. von</FieldLabel>
+                  <Input id="kunden-page-z-hd-von" type="text" {...register('z_hd')} placeholder="z.B. Max Mustermann oder Buchhaltung" />
+                </Field>
+                <Field className="col-span-2">
+                  <FieldLabel htmlFor="kunden-page-notizen">Notizen</FieldLabel>
+                  <Textarea id="kunden-page-notizen" {...register('notizen')} rows={2} />
+                </Field>
                 <div className="col-span-2">
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Skonto (kundenspezifisch)</label>
                   <div className="flex items-center gap-2">
@@ -1517,15 +1518,15 @@ export function KundenPage() {
                       </span>
                     </label>
                     {watchOeffentlich && (
-                      <div className="ml-6">
-                        <label htmlFor="kunde-leitweg-id" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Leitweg-ID *</label>
+                      <Field className="ml-6">
+                        <FieldLabel htmlFor="kunde-leitweg-id">Leitweg-ID *</FieldLabel>
                         <Input id="kunde-leitweg-id" {...register('leitweg_id')} placeholder="z. B. 991-33333TEST-33"
                           aria-invalid={!!errors.leitweg_id}
                           className="w-64 font-mono" />
                         {errors.leitweg_id
-                          ? <p className="text-red-500 text-xs mt-1">{errors.leitweg_id.message}</p>
-                          : <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Teilt dir der Auftraggeber mit (meist in der Bestellung). E-Mail-Adresse ist ebenfalls Pflicht.</p>}
-                      </div>
+                          ? <FieldError>{errors.leitweg_id.message}</FieldError>
+                          : <FieldDescription>Teilt dir der Auftraggeber mit (meist in der Bestellung). E-Mail-Adresse ist ebenfalls Pflicht.</FieldDescription>}
+                      </Field>
                     )}
                   </div>
                 )}

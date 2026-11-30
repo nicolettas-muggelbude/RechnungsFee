@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getTagesabschlussVorschau, createTagesabschluss, downloadTagesabschlussPdf } from '../../api/client'
 import { Input } from '@/components/ui/input'
 import { SelectFeld } from '@/components/SelectFeld'
+import { Field, FieldLabel, FieldError } from '@/components/ui/field'
 
 const schema = z.object({
   ist_endbestand: z.string().refine((v) => !isNaN(parseFloat(v)) && parseFloat(v) >= 0, 'Betrag muss >= 0 sein'),
@@ -245,14 +246,14 @@ export function TagesabschlussDialog({ onClose, onSuccess, datum: datumProp }: P
               </div>
 
               {/* Ist-Endbestand */}
-              <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+              <Field>
+                <FieldLabel htmlFor="tagesabschluss-dialog-ist-endbestand-gezaehlt">
                   Ist-Endbestand (gezählt) €
                   {hatZaehlung && (
                     <span className="ml-1.5 text-blue-500 dark:text-blue-400 font-normal">— aus Zählprotokoll übernommen</span>
                   )}
-                </label>
-                <Input
+                </FieldLabel>
+                <Input id="tagesabschluss-dialog-ist-endbestand-gezaehlt"
                   type="number"
                   step="0.01"
                   min="0"
@@ -260,9 +261,9 @@ export function TagesabschlussDialog({ onClose, onSuccess, datum: datumProp }: P
                   placeholder="0,00"
                 />
                 {errors.ist_endbestand && (
-                  <p className="text-red-500 text-xs mt-0.5">{errors.ist_endbestand.message}</p>
+                  <FieldError>{errors.ist_endbestand.message}</FieldError>
                 )}
-              </div>
+              </Field>
 
               {/* Differenz */}
               {istEndbestandStr && (
@@ -275,9 +276,9 @@ export function TagesabschlussDialog({ onClose, onSuccess, datum: datumProp }: P
               {/* Begründung bei Differenz */}
               {hatDifferenz && (
                 <>
-                  <div>
-                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Buchungsart der Differenz</label>
-                    <SelectFeld
+                  <Field>
+                    <FieldLabel htmlFor="tagesabschluss-dialog-buchungsart-der-differenz">Buchungsart der Differenz</FieldLabel>
+                    <SelectFeld id="tagesabschluss-dialog-buchungsart-der-differenz"
                       {...register('differenz_buchungsart')}
                       className="w-full"
                     >
@@ -286,15 +287,15 @@ export function TagesabschlussDialog({ onClose, onSuccess, datum: datumProp }: P
                       <option value="Aufwand">Aufwand</option>
                       <option value="Protokoll">Protokoll (Zählfehler)</option>
                     </SelectFeld>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Begründung</label>
-                    <Input
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="tagesabschluss-dialog-begruendung">Begründung</FieldLabel>
+                    <Input id="tagesabschluss-dialog-begruendung"
                       type="text"
                       {...register('differenz_begruendung')}
                       placeholder="Kurze Erläuterung…"
                     />
-                  </div>
+                  </Field>
                 </>
               )}
 

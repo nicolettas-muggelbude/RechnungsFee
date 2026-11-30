@@ -19,6 +19,7 @@ import { ArtikelAutocomplete } from '../../components/ArtikelAutocomplete'
 import { Input } from '@/components/ui/input'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Textarea } from '@/components/ui/textarea'
+import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
 
 // ---------------------------------------------------------------------------
 // Konstanten & Hilfsfunktionen
@@ -382,37 +383,37 @@ function VorlageFormular({
 
   return (
     <form onSubmit={e => e.preventDefault()} className="space-y-5">
-      <div>
-        <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Bezeichnung *</label>
-        <Input
+      <Field>
+        <FieldLabel htmlFor="vorlage-formular-bezeichnung">Bezeichnung *</FieldLabel>
+        <Input id="vorlage-formular-bezeichnung"
           value={bezeichnung}
           onChange={e => setBezeichnung(e.target.value)}
           placeholder="z. B. Webhosting Muster GmbH"
         />
-      </div>
+      </Field>
 
       <div className="grid grid-cols-2 gap-4">
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Intervall *</label>
-          <SelectFeld value={intervall} onChange={e => setIntervall(e.target.value as 'monatlich' | 'quartalsweise' | 'jaehrlich')} className="w-full">
+        <Field>
+          <FieldLabel htmlFor="vorlage-formular-intervall">Intervall *</FieldLabel>
+          <SelectFeld id="vorlage-formular-intervall" value={intervall} onChange={e => setIntervall(e.target.value as 'monatlich' | 'quartalsweise' | 'jaehrlich')} className="w-full">
             <option value="monatlich">Monatlich</option>
             <option value="quartalsweise">Quartalsweise</option>
             <option value="jaehrlich">Jährlich</option>
           </SelectFeld>
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Erster / nächster Entwurf *</label>
-          <DateInput
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="vorlage-formular-erster-naechster-entwurf">Erster / nächster Entwurf *</FieldLabel>
+          <DateInput id="vorlage-formular-erster-naechster-entwurf"
             value={naechstesDatum}
             onChange={setNaechstesDatum}
           />
-        </div>
+        </Field>
       </div>
 
       <div className="grid grid-cols-2 gap-4">
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Kunde</label>
-          <SelectFeld value={kundeId} onChange={e => setKundeId(e.target.value)} className="w-full">
+        <Field>
+          <FieldLabel htmlFor="vorlage-formular-kunde">Kunde</FieldLabel>
+          <SelectFeld id="vorlage-formular-kunde" value={kundeId} onChange={e => setKundeId(e.target.value)} className="w-full">
             <option value="">— Kein Kunde —</option>
             {kunden?.map(k => (
               <option key={k.id} value={k.id}>
@@ -420,33 +421,33 @@ function VorlageFormular({
               </option>
             ))}
           </SelectFeld>
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Zahlungsziel (Tage)</label>
-          <Input
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="vorlage-formular-zahlungsziel-tage">Zahlungsziel (Tage)</FieldLabel>
+          <Input id="vorlage-formular-zahlungsziel-tage"
             type="number"
             value={zahlungsziel}
             onChange={e => setZahlungsziel(e.target.value)}
             placeholder="Unternehmens-Standard"
           />
-        </div>
+        </Field>
       </div>
 
-      <div>
-        <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Notizen</label>
-        <Textarea
+      <Field>
+        <FieldLabel htmlFor="vorlage-formular-notizen">Notizen</FieldLabel>
+        <Textarea id="vorlage-formular-notizen"
           value={notizen}
           onChange={e => setNotizen(e.target.value)}
           rows={2}
           className="resize-none"
           placeholder="Erscheint als Fußtext auf der Rechnung"
         />
-      </div>
+      </Field>
 
       {auftraegeAktiv && (
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Auftrag verknüpfen</label>
-          <SelectFeld value={auftragId} onChange={e => setAuftragId(e.target.value)} className="w-full">
+        <Field>
+          <FieldLabel htmlFor="vorlage-formular-auftrag-verknuepfen">Auftrag verknüpfen</FieldLabel>
+          <SelectFeld id="vorlage-formular-auftrag-verknuepfen" value={auftragId} onChange={e => setAuftragId(e.target.value)} className="w-full">
             <option value="">— Kein Auftrag —</option>
             {auftraege.map(a => (
               <option key={a.id} value={a.id}>
@@ -455,11 +456,11 @@ function VorlageFormular({
             ))}
           </SelectFeld>
           {auftragId && (
-            <p className="text-xs text-teal-600 dark:text-teal-400 mt-1">
+            <FieldDescription>
               Der Auftrag wird auf „Laufend" gesetzt, solange diese Vorlage aktiv ist.
-            </p>
+            </FieldDescription>
           )}
-        </div>
+        </Field>
       )}
 
       {initial && (

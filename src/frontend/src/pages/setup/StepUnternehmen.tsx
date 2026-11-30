@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import type { Unternehmen } from '../../api/client'
 import { Input } from '@/components/ui/input'
+import { Field, FieldLabel, FieldDescription, FieldError } from '@/components/ui/field'
 
 // ---------------------------------------------------------------------------
 // Berufsgruppen-Konfiguration
@@ -122,36 +123,36 @@ export function StepUnternehmen({ onNext, defaultValues }: Props) {
       {/* Berufsbezeichnung + Kammer (erscheinen nach Auswahl) */}
       {selectedBeruf && (
         <div className="space-y-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-4 py-3">
-          <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
-              Berufsbezeichnung <span className="text-slate-400 font-normal">(erscheint auf Rechnungen)</span>
-            </label>
-            <Input
+          <Field>
+            <FieldLabel htmlFor="step-unternehmen-berufsbezeichnung">
+              Berufsbezeichnung <span className="font-normal text-muted-foreground">(erscheint auf Rechnungen)</span>
+            </FieldLabel>
+            <Input id="step-unternehmen-berufsbezeichnung"
               {...register('berufsbezeichnung')}
               placeholder="z.B. Rechtsanwältin, IT-Berater, Grafikdesignerin"
             />
-          </div>
+          </Field>
           {selectedBeruf.label === 'Handwerk / Gewerbe' && (
-            <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
-                Bezeichnung des Gewerbes <span className="text-slate-400 font-normal">(z.B. Tischlerei, Buchhandlung – Anlage G Z. 4)</span>
-              </label>
-              <Input
+            <Field>
+              <FieldLabel htmlFor="step-unternehmen-bezeichnung-des-gewerbes">
+                Bezeichnung des Gewerbes <span className="font-normal text-muted-foreground">(z.B. Tischlerei, Buchhandlung – Anlage G Z. 4)</span>
+              </FieldLabel>
+              <Input id="step-unternehmen-bezeichnung-des-gewerbes"
                 {...register('bezeichnung_des_gewerbes')}
                 placeholder="z.B. Tischlerei, IT-Dienstleistungen, Buchhandlung"
               />
-            </div>
+            </Field>
           )}
           {selectedBeruf.kammer && (
-            <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
-                Kammermitgliedschaft <span className="text-slate-400 font-normal">(optional, erscheint im Rechnungs-Footer)</span>
-              </label>
-              <Input
+            <Field>
+              <FieldLabel htmlFor="step-unternehmen-kammermitgliedschaft">
+                Kammermitgliedschaft <span className="font-normal text-muted-foreground">(optional, erscheint im Rechnungs-Footer)</span>
+              </FieldLabel>
+              <Input id="step-unternehmen-kammermitgliedschaft"
                 {...register('kammer_mitgliedschaft')}
                 placeholder={`${selectedBeruf.kammer} [Stadt], Mitgl.-Nr. …`}
               />
-            </div>
+            </Field>
           )}
         </div>
       )}
@@ -161,91 +162,91 @@ export function StepUnternehmen({ onNext, defaultValues }: Props) {
         <p className="text-xs text-slate-500 dark:text-slate-400">
           Firmenname <span className="font-medium">oder</span> Vor- und Nachname ist erforderlich – beides zusammen möglich.
         </p>
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
+        <Field>
+          <FieldLabel htmlFor="step-unternehmen-firmen-oder-taetigkeitsname">
             Firmen- oder Tätigkeitsname
-          </label>
-          <Input
+          </FieldLabel>
+          <Input id="step-unternehmen-firmen-oder-taetigkeitsname"
             {...register('firmenname')}
             placeholder="z.B. Maria Muster Webdesign"
           />
-          {errors.firmenname && <p className="text-red-500 text-xs mt-1">{errors.firmenname.message}</p>}
-        </div>
+          {errors.firmenname && <FieldError>{errors.firmenname.message}</FieldError>}
+        </Field>
         <div className="grid grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Vorname</label>
-            <Input {...register('vorname')} placeholder="Maria" />
-            {errors.vorname && <p className="text-red-500 text-xs mt-1">{errors.vorname.message}</p>}
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Nachname</label>
-            <Input {...register('nachname')} placeholder="Muster" />
-            {errors.nachname && <p className="text-red-500 text-xs mt-1">{errors.nachname.message}</p>}
-          </div>
+          <Field>
+            <FieldLabel htmlFor="step-unternehmen-vorname">Vorname</FieldLabel>
+            <Input id="step-unternehmen-vorname" {...register('vorname')} placeholder="Maria" />
+            {errors.vorname && <FieldError>{errors.vorname.message}</FieldError>}
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="step-unternehmen-nachname">Nachname</FieldLabel>
+            <Input id="step-unternehmen-nachname" {...register('nachname')} placeholder="Muster" />
+            {errors.nachname && <FieldError>{errors.nachname.message}</FieldError>}
+          </Field>
         </div>
       </div>
 
       <div className="grid grid-cols-3 gap-4">
-        <div className="col-span-2">
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
+        <Field className="col-span-2">
+          <FieldLabel htmlFor="step-unternehmen-strasse">
             Straße <span className="text-red-500">*</span>
-          </label>
-          <Input {...register('strasse')} placeholder="Musterstraße" />
-          {errors.strasse && <p className="text-red-500 text-xs mt-1">{errors.strasse.message}</p>}
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
+          </FieldLabel>
+          <Input id="step-unternehmen-strasse" {...register('strasse')} placeholder="Musterstraße" />
+          {errors.strasse && <FieldError>{errors.strasse.message}</FieldError>}
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="step-unternehmen-nr">
             Nr. <span className="text-red-500">*</span>
-          </label>
-          <Input {...register('hausnummer')} placeholder="1a" />
-          {errors.hausnummer && <p className="text-red-500 text-xs mt-1">{errors.hausnummer.message}</p>}
-        </div>
+          </FieldLabel>
+          <Input id="step-unternehmen-nr" {...register('hausnummer')} placeholder="1a" />
+          {errors.hausnummer && <FieldError>{errors.hausnummer.message}</FieldError>}
+        </Field>
       </div>
 
       <div className="grid grid-cols-3 gap-4">
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
+        <Field>
+          <FieldLabel htmlFor="step-unternehmen-plz">
             PLZ <span className="text-red-500">*</span>
-          </label>
-          <Input {...register('plz')} placeholder="12345" />
-          {errors.plz && <p className="text-red-500 text-xs mt-1">{errors.plz.message}</p>}
-        </div>
-        <div className="col-span-2">
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
+          </FieldLabel>
+          <Input id="step-unternehmen-plz" {...register('plz')} placeholder="12345" />
+          {errors.plz && <FieldError>{errors.plz.message}</FieldError>}
+        </Field>
+        <Field className="col-span-2">
+          <FieldLabel htmlFor="step-unternehmen-ort">
             Ort <span className="text-red-500">*</span>
-          </label>
-          <Input {...register('ort')} placeholder="Berlin" />
-          {errors.ort && <p className="text-red-500 text-xs mt-1">{errors.ort.message}</p>}
-        </div>
+          </FieldLabel>
+          <Input id="step-unternehmen-ort" {...register('ort')} placeholder="Berlin" />
+          {errors.ort && <FieldError>{errors.ort.message}</FieldError>}
+        </Field>
       </div>
 
       <div className="grid grid-cols-2 gap-4">
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">E-Mail</label>
-          <Input {...register('email')} type="email" placeholder="maria@beispiel.de" />
-          {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email.message}</p>}
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Telefon</label>
-          <Input {...register('telefon')} placeholder="+49 30 12345678" />
-        </div>
+        <Field>
+          <FieldLabel htmlFor="step-unternehmen-e-mail">E-Mail</FieldLabel>
+          <Input id="step-unternehmen-e-mail" {...register('email')} type="email" placeholder="maria@beispiel.de" />
+          {errors.email && <FieldError>{errors.email.message}</FieldError>}
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="step-unternehmen-telefon">Telefon</FieldLabel>
+          <Input id="step-unternehmen-telefon" {...register('telefon')} placeholder="+49 30 12345678" />
+        </Field>
       </div>
 
       <div className="grid grid-cols-2 gap-4">
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
+        <Field>
+          <FieldLabel htmlFor="step-unternehmen-steuernummer">
             Steuernummer
-          </label>
-          <Input {...register('steuernummer')} placeholder="12/345/67890" />
+          </FieldLabel>
+          <Input id="step-unternehmen-steuernummer" {...register('steuernummer')} placeholder="12/345/67890" />
           {errors.steuernummer
-            ? <p className="text-red-500 text-xs mt-1">{errors.steuernummer.message}</p>
-            : <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Noch nicht vom Finanzamt zugeteilt? Kannst du leer lassen und später unter Einstellungen ergänzen – wird erst für Rechnungen nach §14 UStG benötigt.</p>
+            ? <FieldError>{errors.steuernummer.message}</FieldError>
+            : <FieldDescription>Noch nicht vom Finanzamt zugeteilt? Kannst du leer lassen und später unter Einstellungen ergänzen – wird erst für Rechnungen nach §14 UStG benötigt.</FieldDescription>
           }
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Finanzamt</label>
-          <Input {...register('finanzamt')} placeholder="Finanzamt Berlin-Mitte" />
-        </div>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="step-unternehmen-finanzamt">Finanzamt</FieldLabel>
+          <Input id="step-unternehmen-finanzamt" {...register('finanzamt')} placeholder="Finanzamt Berlin-Mitte" />
+        </Field>
       </div>
 
       <div className="pt-2 flex justify-end">

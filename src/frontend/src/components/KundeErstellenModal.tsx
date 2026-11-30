@@ -9,6 +9,7 @@ import { LandCombobox } from './LandCombobox'
 import { Modal } from './Modal'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { Field, FieldLabel, FieldDescription, FieldError } from '@/components/ui/field'
 
 const schema = z.object({
   firmenname: z.string().optional(),
@@ -103,8 +104,8 @@ export function KundeErstellenModal({ onSave, onClose }: Props) {
     >
       <form onSubmit={(e) => { e.preventDefault(); e.stopPropagation() }} className="space-y-3">
         <div className="grid grid-cols-2 gap-3">
-          <div className="col-span-2">
-            <label htmlFor="kunde-firmenname" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Firmenname</label>
+          <Field className="col-span-2">
+            <FieldLabel htmlFor="kunde-firmenname">Firmenname</FieldLabel>
             <Input
               id="kunde-firmenname"
               autoFocus
@@ -114,17 +115,17 @@ export function KundeErstellenModal({ onSave, onClose }: Props) {
               aria-describedby={errors.firmenname ? 'kunde-firmenname-error' : undefined}
               className={[(errors.firmenname ? "border-red-400 dark:border-red-500" : "")].filter(Boolean).join(' ')}
             />
-            {errors.firmenname && <p id="kunde-firmenname-error" className="text-red-500 text-xs mt-0.5">{errors.firmenname.message}</p>}
-          </div>
+            {errors.firmenname && <FieldError id="kunde-firmenname-error">{errors.firmenname.message}</FieldError>}
+          </Field>
 
-          <div>
-            <label htmlFor="kunde-vorname" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Vorname</label>
+          <Field>
+            <FieldLabel htmlFor="kunde-vorname">Vorname</FieldLabel>
             <Input id="kunde-vorname" type="text" {...register('vorname')} />
-          </div>
-          <div>
-            <label htmlFor="kunde-nachname" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Nachname</label>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="kunde-nachname">Nachname</FieldLabel>
             <Input id="kunde-nachname" type="text" {...register('nachname')} />
-          </div>
+          </Field>
 
           <div className="col-span-2">
             <label htmlFor="kunde-strasse" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Adresse</label>
@@ -142,32 +143,32 @@ export function KundeErstellenModal({ onSave, onClose }: Props) {
             )}
           </div>
 
-          <div>
-            <label htmlFor="kunde-email" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">E-Mail</label>
+          <Field>
+            <FieldLabel htmlFor="kunde-email">E-Mail</FieldLabel>
             <Input id="kunde-email" type="email" {...register('email')} aria-describedby={errors.email ? 'kunde-email-error' : undefined} />
-            {errors.email && <p id="kunde-email-error" className="text-red-500 text-xs mt-0.5">{errors.email.message}</p>}
-          </div>
-          <div>
-            <label htmlFor="kunde-telefon" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Telefon</label>
+            {errors.email && <FieldError id="kunde-email-error">{errors.email.message}</FieldError>}
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="kunde-telefon">Telefon</FieldLabel>
             <Input id="kunde-telefon" type="text" {...register('telefon')} />
-          </div>
+          </Field>
 
-          <div>
-            <label htmlFor="kunde-kundennummer" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Kundennummer</label>
+          <Field>
+            <FieldLabel htmlFor="kunde-kundennummer">Kundennummer</FieldLabel>
             <Input id="kunde-kundennummer" type="text" {...register('kundennummer')} placeholder="Wird automatisch vergeben" />
-          </div>
-          <div>
-            <label htmlFor="kunde-ust-idnr" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">{ustIdnrLabel}</label>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="kunde-ust-idnr">{ustIdnrLabel}</FieldLabel>
             <Input id="kunde-ust-idnr" type="text" {...register('ust_idnr')} placeholder={ustIdnrPlaceholder} />
             {istEuAusland && (
-              <p className="text-slate-400 dark:text-slate-500 text-xs mt-0.5">Für ig. Lieferungen/Zusammenfassende Meldung erforderlich – keine Steuernummer.</p>
+              <FieldDescription>Für ig. Lieferungen/Zusammenfassende Meldung erforderlich – keine Steuernummer.</FieldDescription>
             )}
-          </div>
+          </Field>
 
-          <div className="col-span-2">
-            <label htmlFor="kunde-z-hd" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">z.Hd. von</label>
+          <Field className="col-span-2">
+            <FieldLabel htmlFor="kunde-z-hd">z.Hd. von</FieldLabel>
             <Input id="kunde-z-hd" type="text" {...register('z_hd')} placeholder="z.B. Max Mustermann oder Buchhaltung" />
-          </div>
+          </Field>
 
           <div className="col-span-2">
             <label htmlFor="kunde-skonto-prozent" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Skonto (kundenspezifisch)</label>
@@ -185,10 +186,10 @@ export function KundeErstellenModal({ onSave, onClose }: Props) {
             </div>
           </div>
 
-          <div className="col-span-2">
-            <label htmlFor="kunde-notizen" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Notizen</label>
+          <Field className="col-span-2">
+            <FieldLabel htmlFor="kunde-notizen">Notizen</FieldLabel>
             <Textarea id="kunde-notizen" {...register('notizen')} rows={2} />
-          </div>
+          </Field>
 
           <div className="col-span-2 flex gap-4">
             <label htmlFor="kunde-ist-verein" className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300 cursor-pointer">

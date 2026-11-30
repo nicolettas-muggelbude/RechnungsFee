@@ -8,6 +8,8 @@ import { Input } from '@/components/ui/input'
 import { Calendar } from '@/components/calendar/components/calendar'
 
 interface DateInputProps {
+  /** Für die Verknüpfung mit einem Label (htmlFor) */
+  id?: string
   value: string
   onChange: (value: string) => void
   required?: boolean
@@ -172,7 +174,7 @@ function bereichHinweis(range: DateRange | undefined): string {
 // stehen (Issue #384/#386). Ein im DOM gerenderter Kalender umgeht das, weil kein
 // natives OS-Popup mehr im Spiel ist.
 
-export function DateInput({ value, onChange, required, className, min, max }: DateInputProps) {
+export function DateInput({ id, value, onChange, required, className, min, max }: DateInputProps) {
   const [text, setText] = useState(() => isoToGerman(value))
   const [invalid, setInvalid] = useState(false)
   const [pickerOffen, setPickerOffen] = useState(false)
@@ -265,6 +267,7 @@ export function DateInput({ value, onChange, required, className, min, max }: Da
       }}
     >
       <Input
+        id={id}
         type="text"
         inputMode="numeric"
         value={text}

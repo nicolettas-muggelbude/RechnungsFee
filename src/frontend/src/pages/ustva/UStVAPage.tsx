@@ -11,6 +11,7 @@ import { ExportButtons } from '../../components/ExportButtons'
 import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Input } from '@/components/ui/input'
+import { Field, FieldLabel } from '@/components/ui/field'
 
 // ---------------------------------------------------------------------------
 // KZ-Metadaten – Reihenfolge wie im amtlichen Formular USt 1 A 2026
@@ -378,26 +379,26 @@ export function UStVAPage() {
               ))}
             </div>
           </div>
-          <div>
-            <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Jahr</label>
-            <SelectFeld value={jahr} onChange={e => setJahr(Number(e.target.value))}>
+          <Field>
+            <FieldLabel htmlFor="ust-vapage-jahr">Jahr</FieldLabel>
+            <SelectFeld id="ust-vapage-jahr" value={jahr} onChange={e => setJahr(Number(e.target.value))}>
               {jahre.map(j => <option key={j} value={j}>{j}</option>)}
             </SelectFeld>
-          </div>
+          </Field>
           {modus === 'quartal' ? (
-            <div>
-              <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Quartal</label>
-              <SelectFeld value={quartal} onChange={e => setQuartal(Number(e.target.value))}>
+            <Field>
+              <FieldLabel htmlFor="ust-vapage-quartal">Quartal</FieldLabel>
+              <SelectFeld id="ust-vapage-quartal" value={quartal} onChange={e => setQuartal(Number(e.target.value))}>
                 {[1,2,3,4].map(q => <option key={q} value={q}>Q{q}</option>)}
               </SelectFeld>
-            </div>
+            </Field>
           ) : (
-            <div>
-              <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Monat</label>
-              <SelectFeld value={monat} onChange={e => setMonat(Number(e.target.value))}>
+            <Field>
+              <FieldLabel htmlFor="ust-vapage-monat">Monat</FieldLabel>
+              <SelectFeld id="ust-vapage-monat" value={monat} onChange={e => setMonat(Number(e.target.value))}>
                 {MONATE.slice(1).map((m, i) => <option key={i+1} value={i+1}>{m}</option>)}
               </SelectFeld>
-            </div>
+            </Field>
           )}
           {isLoading && (
             <span className="px-4 py-1.5 text-sm text-slate-500 dark:text-slate-400">Berechne…</span>

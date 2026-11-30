@@ -9,6 +9,7 @@ import { dashboardFilter, journalFilter } from '../../store/filterStore'
 import { useMxAuto } from '../../hooks/useAnsicht'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Input } from '@/components/ui/input'
+import { Field, FieldLabel } from '@/components/ui/field'
 
 function formatEuro(val: string | number): string {
   const n = typeof val === 'string' ? parseFloat(val) : val
@@ -1019,16 +1020,16 @@ function DashboardKonfigModal({
   ) => (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className="text-xs text-slate-500 dark:text-slate-400 mb-1 block">Name</label>
-          <Input type="text" value={label} onChange={e => onLabel(e.target.value)}
+        <Field>
+          <FieldLabel htmlFor="dashboard-konfig-modal-name">Name</FieldLabel>
+          <Input id="dashboard-konfig-modal-name" type="text" value={label} onChange={e => onLabel(e.target.value)}
             placeholder="z.B. Online-Banking" />
-        </div>
-        <div>
-          <label className="text-xs text-slate-500 dark:text-slate-400 mb-1 block">URL / Pfad</label>
-          <Input type="text" value={url} onChange={e => onUrl(e.target.value)}
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="dashboard-konfig-modal-url-pfad">URL / Pfad</FieldLabel>
+          <Input id="dashboard-konfig-modal-url-pfad" type="text" value={url} onChange={e => onUrl(e.target.value)}
             placeholder="https://... oder C:\Programme\..." />
-        </div>
+        </Field>
       </div>
       <div>
         <label className="text-xs text-slate-500 dark:text-slate-400 mb-1.5 block">Icon</label>

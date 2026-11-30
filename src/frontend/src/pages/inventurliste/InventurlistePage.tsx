@@ -4,6 +4,7 @@ import { berechneInventurliste, getInventurlisteExportUrl, openUrl, type Inventu
 import { useMxAuto } from '../../hooks/useAnsicht'
 import { DateInput } from '../../components/DateInput'
 import { ExportButtons } from '../../components/ExportButtons'
+import { Field, FieldLabel } from '@/components/ui/field'
 
 function euroFmt(v: string): string {
   return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(parseFloat(v))
@@ -34,9 +35,9 @@ export function InventurlistePage() {
       </p>
 
       <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 mb-6">
-        <div className="flex flex-wrap gap-3 items-center">
-          <label className="text-sm text-slate-600 dark:text-slate-300">Stichtag</label>
-          <DateInput
+        <Field className="flex-wrap">
+          <FieldLabel htmlFor="inventurliste-page-stichtag">Stichtag</FieldLabel>
+          <DateInput id="inventurliste-page-stichtag"
             value={stichtag}
             onChange={setStichtag}
           />
@@ -48,7 +49,7 @@ export function InventurlistePage() {
               <ExportButtons onExport={handleExport} />
             </div>
           )}
-        </div>
+        </Field>
       </div>
 
       {error && (

@@ -6,6 +6,7 @@ import { ExportButtons } from '../../components/ExportButtons'
 import { formatWirtschaftsjahrLabel } from '../../utils/wirtschaftsjahr'
 import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
 import { SelectFeld } from '@/components/SelectFeld'
+import { Field, FieldLabel } from '@/components/ui/field'
 
 function euroFmt(v: string | number): string {
   const n = typeof v === 'string' ? parseFloat(v) : v
@@ -108,15 +109,15 @@ export function AnlageSPage() {
 
       {/* Jahresauswahl */}
       <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 mb-6 flex items-center gap-4">
-        <div>
-          <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Wirtschaftsjahr</label>
-          <SelectFeld
+        <Field>
+          <FieldLabel htmlFor="anlage-spage-wirtschaftsjahr">Wirtschaftsjahr</FieldLabel>
+          <SelectFeld id="anlage-spage-wirtschaftsjahr"
             value={jahr}
             onChange={e => setJahr(Number(e.target.value))}
           >
             {jahre.map(j => <option key={j} value={j}>{formatWirtschaftsjahrLabel(j, unternehmen?.geschaeftsjahr_beginn)}</option>)}
           </SelectFeld>
-        </div>
+        </Field>
         {isLoading && <span className="text-sm text-slate-500 dark:text-slate-400">Berechne…</span>}
         {data && !isLoading && (
           <div className="ml-auto flex items-center gap-2">

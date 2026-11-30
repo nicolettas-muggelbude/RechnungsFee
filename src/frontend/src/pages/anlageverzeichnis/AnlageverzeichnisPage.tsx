@@ -16,6 +16,7 @@ import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
 import { Input } from '@/components/ui/input'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Textarea } from '@/components/ui/textarea'
+import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
 
 const AKTUELLES_JAHR = new Date().getFullYear()
 
@@ -103,7 +104,6 @@ function AnlagegutFormular({
       return next
     })
   }
-  const labelCls = 'block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1'
 
   return (
     <div className="space-y-4">
@@ -112,39 +112,39 @@ function AnlagegutFormular({
           Die Angaben stammen aus der Buchung. Prüfe sie kurz und lege das Wirtschaftsgut dann an.
         </p>
       )}
-      <div>
-        <label className={labelCls}>Bezeichnung *</label>
-        <Input value={form.bezeichnung} onChange={e => set('bezeichnung', e.target.value)} placeholder="z. B. Laptop Dell XPS, Ford Transit" />
-      </div>
+      <Field>
+        <FieldLabel htmlFor="anlagegut-formular-bezeichnung">Bezeichnung *</FieldLabel>
+        <Input id="anlagegut-formular-bezeichnung" value={form.bezeichnung} onChange={e => set('bezeichnung', e.target.value)} placeholder="z. B. Laptop Dell XPS, Ford Transit" />
+      </Field>
 
       <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className={labelCls}>Typ *</label>
-          <SelectFeld className="w-full" value={form.typ} onChange={e => set('typ', e.target.value)}>
+        <Field>
+          <FieldLabel htmlFor="anlagegut-formular-typ">Typ *</FieldLabel>
+          <SelectFeld id="anlagegut-formular-typ" className="w-full" value={form.typ} onChange={e => set('typ', e.target.value)}>
             <option value="sonstig">Sonstiges Anlagevermögen</option>
             <option value="edv">EDV / Software</option>
             <option value="kfz">Kraftfahrzeug (KFZ)</option>
           </SelectFeld>
-        </div>
-        <div>
-          <label className={labelCls}>Kaufdatum *</label>
-          <DateInput value={form.kaufdatum} onChange={(v) => set('kaufdatum', v)} />
-        </div>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="anlagegut-formular-kaufdatum">Kaufdatum *</FieldLabel>
+          <DateInput id="anlagegut-formular-kaufdatum" value={form.kaufdatum} onChange={(v) => set('kaufdatum', v)} />
+        </Field>
       </div>
 
       <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className={labelCls}>Kaufpreis netto (€) *</label>
-          <Input type="number" min="0" step="0.01" value={form.kaufpreis_netto} onChange={e => set('kaufpreis_netto', e.target.value)} />
-        </div>
-        <div>
-          <label className={labelCls}>Nutzungsdauer (Jahre) *</label>
-          <Input type="number" min="1" max="50" value={form.nutzungsdauer_jahre} onChange={e => {
+        <Field>
+          <FieldLabel htmlFor="anlagegut-formular-kaufpreis-netto">Kaufpreis netto (€) *</FieldLabel>
+          <Input id="anlagegut-formular-kaufpreis-netto" type="number" min="0" step="0.01" value={form.kaufpreis_netto} onChange={e => set('kaufpreis_netto', e.target.value)} />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="anlagegut-formular-nutzungsdauer-jahre">Nutzungsdauer (Jahre) *</FieldLabel>
+          <Input id="anlagegut-formular-nutzungsdauer-jahre" type="number" min="1" max="50" value={form.nutzungsdauer_jahre} onChange={e => {
             const n = parseInt(e.target.value)
             set('nutzungsdauer_jahre', Number.isNaN(n) ? '' : n)
           }} />
-          <p className="text-xs text-slate-400 mt-1">AfA-Tabelle BMF: KFZ=6, Büromöbel=13. Computerhardware und Software: 1 Jahr zulässig (BMF-Schreiben).</p>
-        </div>
+          <FieldDescription>AfA-Tabelle BMF: KFZ=6, Büromöbel=13. Computerhardware und Software: 1 Jahr zulässig (BMF-Schreiben).</FieldDescription>
+        </Field>
       </div>
 
       {/* Issue #578: Sofortabzug für Computerhardware/Software mit Nutzungsdauer 1 Jahr */}
@@ -163,9 +163,9 @@ function AnlagegutFormular({
         </label>
       )}
 
-      <div>
-        <label className={labelCls}>AfA-Methode</label>
-        <SelectFeld
+      <Field>
+        <FieldLabel htmlFor="anlagegut-formular-afa-methode">AfA-Methode</FieldLabel>
+        <SelectFeld id="anlagegut-formular-afa-methode"
           className="w-full"
           value={form.afa_methode}
           disabled={!istDegressivMoeglich(form.kaufdatum) && form.afa_methode !== 'degressiv'}
@@ -176,34 +176,34 @@ function AnlagegutFormular({
             Degressiv (bis zu 30 % vom Restbuchwert)
           </option>
         </SelectFeld>
-        <p className="text-xs text-slate-400 mt-1">
+        <FieldDescription>
           {istDegressivMoeglich(form.kaufdatum)
             ? 'Investitionsbooster §7 Abs. 2 EStG: wechselt automatisch zu linear, sobald das günstiger ist.'
             : 'Degressive AfA nur für Anschaffungen zwischen 01.07.2025 und 31.12.2027 (Investitionsbooster §7 Abs. 2 EStG).'}
-        </p>
-      </div>
+        </FieldDescription>
+      </Field>
 
       {form.typ === 'kfz' && (
         <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className={labelCls}>Kennzeichen</label>
-            <Input value={form.kennzeichen ?? ''} onChange={e => set('kennzeichen', e.target.value || null)} placeholder="z. B. M-AB 1234" />
-          </div>
-          <div>
-            <label className={labelCls}>Privatanteil % <span className="font-normal text-slate-400">(Nettomethode)</span></label>
-            <Input type="number" min="0" max="100" step="1" value={form.privat_anteil_prozent} onChange={e => set('privat_anteil_prozent', e.target.value)} />
-            <p className="text-xs text-slate-400 mt-1">
+          <Field>
+            <FieldLabel htmlFor="anlagegut-formular-kennzeichen">Kennzeichen</FieldLabel>
+            <Input id="anlagegut-formular-kennzeichen" value={form.kennzeichen ?? ''} onChange={e => set('kennzeichen', e.target.value || null)} placeholder="z. B. M-AB 1234" />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="anlagegut-formular-privatanteil">Privatanteil % <span className="font-normal text-muted-foreground">(Nettomethode)</span></FieldLabel>
+            <Input id="anlagegut-formular-privatanteil" type="number" min="0" max="100" step="1" value={form.privat_anteil_prozent} onChange={e => set('privat_anteil_prozent', e.target.value)} />
+            <FieldDescription>
               Kürzt die absetzbare AfA um den privaten Anteil (Nettomethode). <strong className="text-slate-500">Nicht</strong> für die 1%-Regelung – bei der 1%-Regelung bleibt dieses Feld 0, die private Nutzung wird stattdessen monatlich als Einnahme im Journal gebucht.
-            </p>
-          </div>
+            </FieldDescription>
+          </Field>
         </div>
       )}
 
       <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className={labelCls}>Verkauft am</label>
-          <DateInput value={form.verkauft_am ?? ''} onChange={(v) => set('verkauft_am', v || null)} />
-        </div>
+        <Field>
+          <FieldLabel htmlFor="anlagegut-formular-verkauft-am">Verkauft am</FieldLabel>
+          <DateInput id="anlagegut-formular-verkauft-am" value={form.verkauft_am ?? ''} onChange={(v) => set('verkauft_am', v || null)} />
+        </Field>
         <div className="flex items-end pb-1">
           <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300 cursor-pointer">
             <input type="checkbox" checked={form.aktiv} onChange={e => set('aktiv', e.target.checked)} className="w-4 h-4 rounded" />
@@ -212,10 +212,10 @@ function AnlagegutFormular({
         </div>
       </div>
 
-      <div>
-        <label className={labelCls}>Notizen</label>
-        <Textarea className="resize-none" rows={2} value={form.notizen ?? ''} onChange={e => set('notizen', e.target.value || null)} />
-      </div>
+      <Field>
+        <FieldLabel htmlFor="anlagegut-formular-notizen">Notizen</FieldLabel>
+        <Textarea id="anlagegut-formular-notizen" className="resize-none" rows={2} value={form.notizen ?? ''} onChange={e => set('notizen', e.target.value || null)} />
+      </Field>
 
       <div className="flex gap-3 pt-2">
         <button onClick={onAbbrechen} className="flex-1 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 rounded-lg py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-700">

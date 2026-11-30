@@ -53,6 +53,7 @@ import MarkdownTextfeld from '../../components/MarkdownTextfeld'
 import { Input } from '@/components/ui/input'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Textarea } from '@/components/ui/textarea'
+import { Field, FieldLabel, FieldDescription, FieldError } from '@/components/ui/field'
 
 // ---------------------------------------------------------------------------
 // Hilfsfunktionen
@@ -758,15 +759,15 @@ function ZahlungsDialog({
           )}
 
           {/* Betrag */}
-          <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Betrag (€)</label>
-            <Input
+          <Field>
+            <FieldLabel htmlFor="zahlungs-dialog-betrag">Betrag (€)</FieldLabel>
+            <Input id="zahlungs-dialog-betrag"
               type="text"
               value={betrag}
               onChange={(e) => setBetrag(e.target.value)}
               placeholder="0,00"
             />
-          </div>
+          </Field>
 
           {/* Überzahlungs-Hinweis: Überschuss wird NICHT ignoriert, sondern als
               Mahngebühren-Verrechnung + Kundenguthaben erfasst (Journal bleibt auf den
@@ -884,17 +885,17 @@ function ZahlungsDialog({
           </div>
 
           {/* Beschreibung (optional) */}
-          <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
-              Beschreibung <span className="text-slate-400 dark:text-slate-500 font-normal">(optional)</span>
-            </label>
-            <Input
+          <Field>
+            <FieldLabel htmlFor="zahlungs-dialog-beschreibung">
+              Beschreibung <span className="font-normal text-muted-foreground">(optional)</span>
+            </FieldLabel>
+            <Input id="zahlungs-dialog-beschreibung"
               type="text"
               value={beschreibung}
               onChange={(e) => setBeschreibung(e.target.value)}
               placeholder={`Zahlung ${rechnung.rechnungsnummer ?? ''}`}
             />
-          </div>
+          </Field>
 
           {/* Kategorie / Split – nur Eingangsrechnungen */}
           {rechnung.typ === 'eingang' && (
@@ -1113,8 +1114,8 @@ function AltsystemMahnstufe({ rechnung }: { rechnung: Rechnung }) {
   }
   const geaendert = stufe !== String(rechnung.altsystem_mahnstufe ?? 0) || datum !== (rechnung.altsystem_gemahnt_am ?? '')
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-      <label htmlFor="altsystem-stufe">Im Altsystem bereits gemahnt:</label>
+    <Field className="mt-2 flex-wrap">
+      <FieldLabel htmlFor="altsystem-stufe">Im Altsystem bereits gemahnt:</FieldLabel>
       <SelectFeld
         id="altsystem-stufe"
         value={stufe}
@@ -1144,8 +1145,8 @@ function AltsystemMahnstufe({ rechnung }: { rechnung: Rechnung }) {
           Speichern
         </button>
       )}
-      {fehler && <p role="alert" className="w-full text-red-600 dark:text-red-400">{fehler}</p>}
-    </div>
+      {fehler && <FieldError role="alert">{fehler}</FieldError>}
+    </Field>
   )
 }
 
@@ -3909,17 +3910,17 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
       )}
 
       <div className="grid grid-cols-2 gap-4">
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
-            {dokumentTyp === 'Lieferschein' ? 'Lieferscheinnummer' : 'Rechnungsnummer'} <span className="text-slate-400 dark:text-slate-500 font-normal">(leer = auto)</span>
-          </label>
-          <Input
+        <Field>
+          <FieldLabel htmlFor="rechnung-form-feld">
+            {dokumentTyp === 'Lieferschein' ? 'Lieferscheinnummer' : 'Rechnungsnummer'} <span className="font-normal text-muted-foreground">(leer = auto)</span>
+          </FieldLabel>
+          <Input id="rechnung-form-feld"
             type="text"
             value={rechnungsnummer}
             onChange={(e) => setRechnungsnummer(e.target.value)}
             placeholder="wird beim Finalisieren automatisch vergeben"
           />
-        </div>
+        </Field>
         <div>
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Rechnungsdatum *</label>
           <div className={pfRing('datum')}>
@@ -4038,11 +4039,11 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
           "Erhaltene Skonti"-Konten für Eingangsrechnungen längst unterstützt) */}
       {dokumentTyp !== 'Lieferschein' && (
         <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
-              Skonto %{' '}<span className="text-slate-400 dark:text-slate-500 font-normal">(optional)</span>
-            </label>
-            <Input
+          <Field>
+            <FieldLabel htmlFor="rechnung-form-skonto">
+              Skonto %{' '}<span className="font-normal text-muted-foreground">(optional)</span>
+            </FieldLabel>
+            <Input id="rechnung-form-skonto"
               type="number"
               min="0"
               max="100"
@@ -4051,12 +4052,12 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
               onChange={(e) => setSkontoProzent(e.target.value)}
               placeholder="z. B. 2"
             />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
-              Skonto-Frist{' '}<span className="text-slate-400 dark:text-slate-500 font-normal">(Tage)</span>
-            </label>
-            <Input
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="rechnung-form-skonto-frist">
+              Skonto-Frist{' '}<span className="font-normal text-muted-foreground">(Tage)</span>
+            </FieldLabel>
+            <Input id="rechnung-form-skonto-frist"
               type="number"
               min="1"
               max="365"
@@ -4065,7 +4066,7 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
               onChange={(e) => setSkontoTage(e.target.value)}
               placeholder="z. B. 7"
             />
-          </div>
+          </Field>
         </div>
       )}
 
@@ -4525,15 +4526,15 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
         {/* Schnellmodus (nur Eingang) */}
         {typ === 'eingang' && schnellmodus ? (
           <div className="border border-slate-200 dark:border-slate-700 rounded-xl p-4 space-y-3">
-            <div>
-              <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">Beschreibung / Verwendungszweck</label>
-              <Input
+            <Field>
+              <FieldLabel htmlFor="rechnung-form-beschreibung-verwendungszweck">Beschreibung / Verwendungszweck</FieldLabel>
+              <Input id="rechnung-form-beschreibung-verwendungszweck"
                 type="text"
                 value={positionen[0]?.beschreibung ?? ''}
                 onChange={(e) => updatePosition(0, 'beschreibung', e.target.value)}
                 placeholder="z. B. Lieferantenrechnung Bürobedarf"
               />
-            </div>
+            </Field>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1" title={eingabeModus === 'netto' ? 'ohne MwSt' : 'mit MwSt'}>
@@ -4912,9 +4913,9 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
       )}
 
       {typ === 'ausgang' && (
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Einleitungstext</label>
-          <MarkdownTextfeld
+        <Field>
+          <FieldLabel htmlFor="rechnung-form-einleitungstext">Einleitungstext</FieldLabel>
+          <MarkdownTextfeld id="rechnung-form-einleitungstext"
             value={einleitungstext}
             onChange={setEinleitungstext}
             vorschau
@@ -4923,32 +4924,32 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
             className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-y dark:bg-slate-700 dark:text-slate-100 dark:placeholder-slate-400"
             placeholder="Erscheint vor der Positionstabelle. Leer = Standard aus den Einstellungen für diesen Dokumenttyp."
           />
-        </div>
+        </Field>
       )}
 
       {/* Issue #474: nur mit Schalter sichtbar - oder wenn schon ein Wert drinsteht, damit er nicht unsichtbar mitläuft */}
       {typ === 'ausgang' && (!!unternehmen?.bt22_bemerkung_aktiv || !!bemerkungErechnung) && (
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
-            Bemerkung für die E-Rechnung <span className="text-slate-400 font-normal">(optional, BT-22)</span>
-          </label>
-          <Textarea
+        <Field>
+          <FieldLabel htmlFor="rechnung-form-bemerkung-fuer-die-e">
+            Bemerkung für die E-Rechnung <span className="font-normal text-muted-foreground">(optional, BT-22)</span>
+          </FieldLabel>
+          <Textarea id="rechnung-form-bemerkung-fuer-die-e"
             value={bemerkungErechnung}
             onChange={(e) => setBemerkungErechnung(e.target.value)}
             rows={2}
             className="resize-y"
             placeholder="Genau so, wie dein Kunde es vorgibt. Leer = die Notizen gehen wie bisher in die E-Rechnung."
           />
-          <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
+          <FieldDescription>
             Steht auch im PDF unter dem Einleitungstext. Ist das Feld gefüllt, erscheinen die Notizen nur noch im PDF.
-          </p>
-        </div>
+          </FieldDescription>
+        </Field>
       )}
 
       {typ === 'ausgang' && (
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Schlusstext</label>
-          <MarkdownTextfeld
+        <Field>
+          <FieldLabel htmlFor="rechnung-form-schlusstext">Schlusstext</FieldLabel>
+          <MarkdownTextfeld id="rechnung-form-schlusstext"
             value={schlusstext}
             onChange={setSchlusstext}
             vorschau
@@ -4957,19 +4958,19 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
             className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-y dark:bg-slate-700 dark:text-slate-100 dark:placeholder-slate-400"
             placeholder="Erscheint nach den Positionen/Summen. Leer = Standard aus den Einstellungen für diesen Dokumenttyp."
           />
-        </div>
+        </Field>
       )}
 
-      <div>
-        <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Notizen</label>
-        <Textarea
+      <Field>
+        <FieldLabel htmlFor="rechnung-form-notizen">Notizen</FieldLabel>
+        <Textarea id="rechnung-form-notizen"
           value={notizen}
           onChange={(e) => setNotizen(e.target.value)}
           rows={2}
           className="resize-none"
           placeholder={typ === 'ausgang' && !bemerkungErechnung.trim() ? 'Erscheint als Fußtext auf dem PDF und als Bemerkung (BT-22) in der E-Rechnung' : 'Erscheint als Fußtext auf dem PDF'}
         />
-      </div>
+      </Field>
 
       {typ === 'eingang' && (
         <div>
@@ -4989,28 +4990,28 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
       )}
 
       {typ === 'ausgang' && (
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
+        <Field>
+          <FieldLabel htmlFor="rechnung-form-bestellnummer-des-kunden">
             Bestellnummer des Kunden
-            <span className="text-slate-400 dark:text-slate-500 font-normal ml-1">(optional, in der E-Rechnung BT-13)</span>
-          </label>
-          <Input
+            <span className="font-normal text-muted-foreground">(optional, in der E-Rechnung BT-13)</span>
+          </FieldLabel>
+          <Input id="rechnung-form-bestellnummer-des-kunden"
             type="text"
             value={kundenBestellnummer}
             onChange={(e) => setKundenBestellnummer(e.target.value)}
             placeholder="Bestell-/Referenznummer des Kunden"
           />
-        </div>
+        </Field>
       )}
 
       {/* Issue #477: nur wenn überhaupt ein aktives Paket existiert (oder schon eins gewählt ist) */}
       {typ === 'ausgang' && dokumentTyp !== 'Lieferschein' && (!!paketId || !!pakete?.some(p => p.aktiv)) && (
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
+        <Field>
+          <FieldLabel htmlFor="rechnung-form-dokumentenpaket">
             Dokumentenpaket
-            <span className="text-slate-400 dark:text-slate-500 font-normal ml-1">(optional, geht beim Mailversand mit)</span>
-          </label>
-          <SelectFeld
+            <span className="font-normal text-muted-foreground">(optional, geht beim Mailversand mit)</span>
+          </FieldLabel>
+          <SelectFeld id="rechnung-form-dokumentenpaket"
             value={paketId}
             onChange={(e) => setPaketId(e.target.value)}
             className="w-full"
@@ -5020,7 +5021,7 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
               <option key={p.id} value={p.id}>{p.name}</option>
             ))}
           </SelectFeld>
-        </div>
+        </Field>
       )}
 
       {/* Datenübernahme: Altrechnung, die außerhalb von RechnungsFee geschrieben und verschickt wurde.
@@ -6515,19 +6516,19 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
               Aus {selectedLsIds.size} Lieferschein{selectedLsIds.size !== 1 ? 'en' : ''} wird eine Sammelrechnung (Entwurf) erstellt.
             </p>
             <div className="space-y-3">
-              <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Rechnungsdatum *</label>
-                <DateInput value={srDatum} onChange={setSrDatum} required />
-              </div>
+              <Field>
+                <FieldLabel htmlFor="rechnungen-page-rechnungsdatum">Rechnungsdatum *</FieldLabel>
+                <DateInput id="rechnungen-page-rechnungsdatum" value={srDatum} onChange={setSrDatum} required />
+              </Field>
               <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Leistung von</label>
-                  <DateInput value={srLeistungVon} onChange={setSrLeistungVon} />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Leistung bis</label>
-                  <DateInput value={srLeistungBis} onChange={setSrLeistungBis} />
-                </div>
+                <Field>
+                  <FieldLabel htmlFor="rechnungen-page-leistung-von">Leistung von</FieldLabel>
+                  <DateInput id="rechnungen-page-leistung-von" value={srLeistungVon} onChange={setSrLeistungVon} />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="rechnungen-page-leistung-bis">Leistung bis</FieldLabel>
+                  <DateInput id="rechnungen-page-leistung-bis" value={srLeistungBis} onChange={setSrLeistungBis} />
+                </Field>
               </div>
             </div>
             {sammelrechnungMutation.isError && (

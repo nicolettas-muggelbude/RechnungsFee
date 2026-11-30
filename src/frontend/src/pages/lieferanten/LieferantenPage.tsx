@@ -24,6 +24,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { SelectFeld } from '@/components/SelectFeld'
+import { Field, FieldLabel, FieldError } from '@/components/ui/field'
 
 const schema = z.object({
   firmenname: z.string().min(1, 'Firmenname erforderlich'),
@@ -794,19 +795,19 @@ export function LieferantenPage() {
 
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
-                <div className="col-span-2">
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Firmenname *</label>
-                  <Input type="text" {...register('firmenname')} />
-                  {errors.firmenname && <p className="text-red-500 text-xs mt-0.5">{errors.firmenname.message}</p>}
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Vorname</label>
-                  <Input type="text" {...register('vorname')} />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Nachname</label>
-                  <Input type="text" {...register('nachname')} />
-                </div>
+                <Field className="col-span-2">
+                  <FieldLabel htmlFor="lieferanten-page-firmenname">Firmenname *</FieldLabel>
+                  <Input id="lieferanten-page-firmenname" type="text" {...register('firmenname')} />
+                  {errors.firmenname && <FieldError>{errors.firmenname.message}</FieldError>}
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="lieferanten-page-vorname">Vorname</FieldLabel>
+                  <Input id="lieferanten-page-vorname" type="text" {...register('vorname')} />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="lieferanten-page-nachname">Nachname</FieldLabel>
+                  <Input id="lieferanten-page-nachname" type="text" {...register('nachname')} />
+                </Field>
                 <div className="col-span-2">
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Adresse</label>
                   <div className="grid grid-cols-3 gap-2">
@@ -819,19 +820,19 @@ export function LieferantenPage() {
                     </div>
                   </div>
                 </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">E-Mail</label>
-                  <Input type="email" {...register('email')} />
-                  {errors.email && <p className="text-red-500 text-xs mt-0.5">{errors.email.message}</p>}
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Telefon</label>
-                  <Input type="text" {...register('telefon')} />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Lieferantennummer</label>
-                  <Input type="text" {...register('lieferantennummer')} placeholder="Wird automatisch vergeben" />
-                </div>
+                <Field>
+                  <FieldLabel htmlFor="lieferanten-page-e-mail">E-Mail</FieldLabel>
+                  <Input id="lieferanten-page-e-mail" type="email" {...register('email')} />
+                  {errors.email && <FieldError>{errors.email.message}</FieldError>}
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="lieferanten-page-telefon">Telefon</FieldLabel>
+                  <Input id="lieferanten-page-telefon" type="text" {...register('telefon')} />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="lieferanten-page-lieferantennummer">Lieferantennummer</FieldLabel>
+                  <Input id="lieferanten-page-lieferantennummer" type="text" {...register('lieferantennummer')} placeholder="Wird automatisch vergeben" />
+                </Field>
                 <div>
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">USt-IdNr.</label>
                   <Input type="text" {...register('ust_idnr')} />
@@ -847,14 +848,14 @@ export function LieferantenPage() {
                     }}
                   />
                 </div>
-                <div className="col-span-2">
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">z.Hd. von</label>
-                  <Input type="text" {...register('z_hd')} placeholder="z.B. Max Mustermann oder Buchhaltung" />
-                </div>
-                <div className="col-span-2">
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Notizen</label>
-                  <Textarea {...register('notizen')} rows={2} />
-                </div>
+                <Field className="col-span-2">
+                  <FieldLabel htmlFor="lieferanten-page-z-hd-von">z.Hd. von</FieldLabel>
+                  <Input id="lieferanten-page-z-hd-von" type="text" {...register('z_hd')} placeholder="z.B. Max Mustermann oder Buchhaltung" />
+                </Field>
+                <Field className="col-span-2">
+                  <FieldLabel htmlFor="lieferanten-page-notizen">Notizen</FieldLabel>
+                  <Textarea id="lieferanten-page-notizen" {...register('notizen')} rows={2} />
+                </Field>
               </div>
 
               {mutationError && (

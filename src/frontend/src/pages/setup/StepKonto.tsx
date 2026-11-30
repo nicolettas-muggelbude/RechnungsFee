@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { InfoTooltip } from '../../components/InfoTooltip'
 import { validiereIban, ladeOpenIbanDaten, OPEN_IBAN_BANK_FALLBACK, OPEN_IBAN_BIC_FALLBACK, openIbanBankdatenFehlgeschlagen, OPEN_IBAN_LAND_TOOLTIP } from '../../utils/iban'
 import { Input } from '@/components/ui/input'
+import { Field, FieldLabel, FieldDescription, FieldError } from '@/components/ui/field'
 
 const schema = z.object({
   name:     z.string().min(1, 'Name ist erforderlich'),
@@ -74,28 +75,28 @@ export function StepKonto({ onNext, onBack, isLoading }: Props) {
         Gib dein Geschäftskonto an. Du kannst später weitere Konten hinzufügen.
       </p>
 
-      <div>
-        <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
+      <Field>
+        <FieldLabel htmlFor="step-konto-kontobezeichnung">
           Kontobezeichnung <span className="text-red-500">*</span>
-        </label>
-        <Input {...register('name')} placeholder="z.B. Geschäftskonto" />
-        {errors.name && <p className="text-red-500 text-xs mt-1">{errors.name.message}</p>}
-      </div>
+        </FieldLabel>
+        <Input id="step-konto-kontobezeichnung" {...register('name')} placeholder="z.B. Geschäftskonto" />
+        {errors.name && <FieldError>{errors.name.message}</FieldError>}
+      </Field>
 
-      <div>
-        <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
+      <Field>
+        <FieldLabel htmlFor="step-konto-bank">
           Bank <span className="text-red-500">*</span>
-        </label>
-        <Input {...register('anbieter')} placeholder="z.B. Sparkasse Berlin" />
-        {errors.anbieter && <p className="text-red-500 text-xs mt-1">{errors.anbieter.message}</p>}
-        {bankFehler && <p className="mt-1 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 inline-flex items-center gap-1">{bankFehler}{bankFehler.startsWith('Für IBANs') && <InfoTooltip text={OPEN_IBAN_LAND_TOOLTIP} />}</p>}
-      </div>
+        </FieldLabel>
+        <Input id="step-konto-bank" {...register('anbieter')} placeholder="z.B. Sparkasse Berlin" />
+        {errors.anbieter && <FieldError>{errors.anbieter.message}</FieldError>}
+        {bankFehler && <FieldDescription>{bankFehler}{bankFehler.startsWith('Für IBANs') && <InfoTooltip text={OPEN_IBAN_LAND_TOOLTIP} />}</FieldDescription>}
+      </Field>
 
-      <div>
-        <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
+      <Field>
+        <FieldLabel htmlFor="step-konto-iban">
           IBAN <span className="text-red-500">*</span>
-        </label>
-        <Input
+        </FieldLabel>
+        <Input id="step-konto-iban"
           {...register('iban', {
             onChange: (e) => {
               const el = e.target
@@ -123,8 +124,8 @@ export function StepKonto({ onNext, onBack, isLoading }: Props) {
           placeholder="DE89 3704 0044 0532 0130 00"
           className="font-mono"
         />
-        {errors.iban && <p className="mt-1 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">{errors.iban.message}</p>}
-      </div>
+        {errors.iban && <FieldDescription>{errors.iban.message}</FieldDescription>}
+      </Field>
 
       <button type="button" onClick={handleBankLookup}
         className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-medium text-blue-700 hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-300 dark:hover:bg-blue-900">
@@ -133,12 +134,12 @@ export function StepKonto({ onNext, onBack, isLoading }: Props) {
       </button>
       <p className="text-xs text-slate-400 dark:text-slate-500 text-center">Sendet deine IBAN an openiban.com (Fremdanbieter) zur Abfrage</p>
 
-      <div>
-        <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">BIC / SWIFT</label>
-        <Input {...register('bic')} placeholder="COBADEFFXXX"
+      <Field>
+        <FieldLabel htmlFor="step-konto-bic-swift">BIC / SWIFT</FieldLabel>
+        <Input id="step-konto-bic-swift" {...register('bic')} placeholder="COBADEFFXXX"
           className="font-mono" />
-        {bicFehler && <p className="mt-1 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 inline-flex items-center gap-1">{bicFehler}{bicFehler.startsWith('Für IBANs') && <InfoTooltip text={OPEN_IBAN_LAND_TOOLTIP} />}</p>}
-      </div>
+        {bicFehler && <FieldDescription>{bicFehler}{bicFehler.startsWith('Für IBANs') && <InfoTooltip text={OPEN_IBAN_LAND_TOOLTIP} />}</FieldDescription>}
+      </Field>
 
       <div>
         <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Kontotyp</label>

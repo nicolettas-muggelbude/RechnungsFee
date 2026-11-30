@@ -5,6 +5,7 @@ import { ExportButtons } from '../../components/ExportButtons'
 import { useMxAuto } from '../../hooks/useAnsicht'
 import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
 import { SelectFeld } from '@/components/SelectFeld'
+import { Field, FieldLabel } from '@/components/ui/field'
 
 const MONATE = ['', 'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni',
   'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember']
@@ -85,26 +86,26 @@ export function ZMPage() {
               ))}
             </div>
           </div>
-          <div>
-            <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Jahr</label>
-            <SelectFeld value={jahr} onChange={e => setJahr(Number(e.target.value))}>
+          <Field>
+            <FieldLabel htmlFor="zmpage-jahr">Jahr</FieldLabel>
+            <SelectFeld id="zmpage-jahr" value={jahr} onChange={e => setJahr(Number(e.target.value))}>
               {jahre.map(j => <option key={j} value={j}>{j}</option>)}
             </SelectFeld>
-          </div>
+          </Field>
           {modus === 'quartal' ? (
-            <div>
-              <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Quartal</label>
-              <SelectFeld value={quartal} onChange={e => setQuartal(Number(e.target.value))}>
+            <Field>
+              <FieldLabel htmlFor="zmpage-quartal">Quartal</FieldLabel>
+              <SelectFeld id="zmpage-quartal" value={quartal} onChange={e => setQuartal(Number(e.target.value))}>
                 {[1, 2, 3, 4].map(q => <option key={q} value={q}>Q{q}</option>)}
               </SelectFeld>
-            </div>
+            </Field>
           ) : (
-            <div>
-              <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Monat</label>
-              <SelectFeld value={monat} onChange={e => setMonat(Number(e.target.value))}>
+            <Field>
+              <FieldLabel htmlFor="zmpage-monat">Monat</FieldLabel>
+              <SelectFeld id="zmpage-monat" value={monat} onChange={e => setMonat(Number(e.target.value))}>
                 {MONATE.slice(1).map((m, i) => <option key={i + 1} value={i + 1}>{m}</option>)}
               </SelectFeld>
-            </div>
+            </Field>
           )}
           <button onClick={() => refetch()} disabled={isLoading}
             className="px-4 py-1.5 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors">

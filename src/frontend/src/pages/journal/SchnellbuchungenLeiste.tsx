@@ -6,6 +6,7 @@ import {
 } from '../../api/client'
 import { Input } from '@/components/ui/input'
 import { SelectFeld } from '@/components/SelectFeld'
+import { Field, FieldLabel } from '@/components/ui/field'
 
 interface Props {
   onAuswahl: (preset: Schnellbuchung) => void
@@ -161,19 +162,19 @@ function VerwaltenDialog({ presets, onClose, onChange }: {
             <h3 className="text-sm font-semibold text-slate-600 dark:text-slate-300">
               {bearbeitenId ? 'Schnellbuchung bearbeiten' : 'Neue Schnellbuchung'}
             </h3>
-            <div>
-              <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Name (Button-Text)</label>
-              <Input
+            <Field>
+              <FieldLabel htmlFor="verwalten-dialog-name-button-text">Name (Button-Text)</FieldLabel>
+              <Input id="verwalten-dialog-name-button-text"
                 type="text"
                 value={formular.name}
                 onChange={e => setFormular(f => ({ ...f, name: e.target.value }))}
                 placeholder="z. B. Tankquittung"
               />
-            </div>
+            </Field>
             <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Art</label>
-                <SelectFeld
+              <Field>
+                <FieldLabel htmlFor="verwalten-dialog-art">Art</FieldLabel>
+                <SelectFeld id="verwalten-dialog-art"
                   value={formular.art}
                   onChange={e => setFormular(f => ({ ...f, art: e.target.value as 'Einnahme' | 'Ausgabe' }))}
                   className="w-full"
@@ -181,10 +182,10 @@ function VerwaltenDialog({ presets, onClose, onChange }: {
                   <option value="Ausgabe">Ausgabe</option>
                   <option value="Einnahme">Einnahme</option>
                 </SelectFeld>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Zahlungsart</label>
-                <SelectFeld
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="verwalten-dialog-zahlungsart">Zahlungsart</FieldLabel>
+                <SelectFeld id="verwalten-dialog-zahlungsart"
                   value={formular.zahlungsart}
                   onChange={e => setFormular(f => ({ ...f, zahlungsart: e.target.value as SchnellbuchungCreate['zahlungsart'] }))}
                   className="w-full"
@@ -194,11 +195,11 @@ function VerwaltenDialog({ presets, onClose, onChange }: {
                   <option value="Bank">Bank</option>
                   <option value="PayPal">PayPal</option>
                 </SelectFeld>
-              </div>
+              </Field>
             </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Kategorie</label>
-              <SelectFeld
+            <Field>
+              <FieldLabel htmlFor="verwalten-dialog-kategorie">Kategorie</FieldLabel>
+              <SelectFeld id="verwalten-dialog-kategorie"
                 value={formular.kategorie_id || ''}
                 onChange={e => setFormular(f => ({ ...f, kategorie_id: Number(e.target.value) }))}
                 className="w-full"
@@ -208,16 +209,16 @@ function VerwaltenDialog({ presets, onClose, onChange }: {
                   <option key={k.id} value={k.id}>{k.name}</option>
                 ))}
               </SelectFeld>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Buchungstext</label>
-              <Input
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="verwalten-dialog-buchungstext">Buchungstext</FieldLabel>
+              <Input id="verwalten-dialog-buchungstext"
                 type="text"
                 value={formular.beschreibung}
                 onChange={e => setFormular(f => ({ ...f, beschreibung: e.target.value }))}
                 placeholder="z. B. Tankquittung"
               />
-            </div>
+            </Field>
 
             {fehler && <p className="text-sm text-red-600 dark:text-red-400">{fehler}</p>}
 

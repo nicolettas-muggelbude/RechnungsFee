@@ -29,6 +29,7 @@ import {
 } from '../../api/client'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Input } from '@/components/ui/input'
+import { Field, FieldLabel, FieldDescription, FieldError } from '@/components/ui/field'
 
 // ---------------------------------------------------------------------------
 // Schemas
@@ -710,29 +711,29 @@ export function BuchungForm({ onClose, onSuccess, bearbeiten, initialDatum, init
             </div>
 
             {/* Beschreibung */}
-            <div>
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Beschreibung</label>
-              <Input
+            <Field>
+              <FieldLabel htmlFor="buchung-form-beschreibung">Beschreibung</FieldLabel>
+              <Input id="buchung-form-beschreibung"
                 type="text"
                 {...register('beschreibung')}
                 placeholder="z.B. Büromaterial"
               />
               {errors.beschreibung && (
-                <p className="text-red-500 text-xs mt-0.5">{errors.beschreibung.message}</p>
+                <FieldError>{errors.beschreibung.message}</FieldError>
               )}
-            </div>
+            </Field>
 
             {/* Externe Belegnr. */}
-            <div>
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                Externe Belegnr. <span className="text-slate-400 dark:text-slate-500 font-normal">(optional)</span>
-              </label>
-              <Input
+            <Field>
+              <FieldLabel htmlFor="buchung-form-externe-belegnr">
+                Externe Belegnr. <span className="font-normal text-muted-foreground">(optional)</span>
+              </FieldLabel>
+              <Input id="buchung-form-externe-belegnr"
                 type="text"
                 {...register('externe_belegnr')}
                 placeholder="z.B. RE-2024-00123"
               />
-            </div>
+            </Field>
 
             {/* Beleg (Issue #310) */}
             <div>
@@ -819,11 +820,11 @@ export function BuchungForm({ onClose, onSuccess, bearbeiten, initialDatum, init
 
             {/* Kunde (nur Einnahmen) */}
             {art === 'Einnahme' && (
-              <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                  Kunde <span className="text-slate-400 dark:text-slate-500 font-normal">(optional)</span>
-                </label>
-                <SelectFeld
+              <Field>
+                <FieldLabel htmlFor="buchung-form-kunde">
+                  Kunde <span className="font-normal text-muted-foreground">(optional)</span>
+                </FieldLabel>
+                <SelectFeld id="buchung-form-kunde"
                   {...register('kunde_id')}
                   className="w-full"
                 >
@@ -840,15 +841,15 @@ export function BuchungForm({ onClose, onSuccess, bearbeiten, initialDatum, init
                       )
                     })}
                 </SelectFeld>
-              </div>
+              </Field>
             )}
 
             {/* Lieferant (nur Ausgaben, Issue #566) */}
             {art === 'Ausgabe' && (
-              <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1" htmlFor="buchung-lieferant">
-                  Lieferant <span className="text-slate-400 dark:text-slate-500 font-normal">(optional)</span>
-                </label>
+              <Field>
+                <FieldLabel htmlFor="buchung-lieferant">
+                  Lieferant <span className="font-normal text-muted-foreground">(optional)</span>
+                </FieldLabel>
                 <SelectFeld
                   id="buchung-lieferant"
                   {...register('lieferant_id')}
@@ -857,7 +858,7 @@ export function BuchungForm({ onClose, onSuccess, bearbeiten, initialDatum, init
                   <option value="">— kein Lieferant —</option>
                   {lieferantenOptionen}
                 </SelectFeld>
-              </div>
+              </Field>
             )}
 
             {/* km-Pauschale (nur bei Fahrtkosten Privat-PKW / B6_5) */}
@@ -916,16 +917,16 @@ export function BuchungForm({ onClose, onSuccess, bearbeiten, initialDatum, init
                   <p className="text-red-500 text-xs mt-0.5">{errors.brutto_betrag.message}</p>
                 )}
               </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+              <Field>
+                <FieldLabel htmlFor="buchung-form-ust-satz">
                   USt-Satz (%)
                   {!sperreUstAufNull && unternehmen?.taetigkeitsart === 'freiberuflich' && (
-                    <span className="ml-1 text-slate-400 font-normal">
+                    <span className="font-normal text-muted-foreground">
                       (7 % für Autoren/Heilberufe etc.)
                     </span>
                   )}
-                </label>
-                <SelectFeld
+                </FieldLabel>
+                <SelectFeld id="buchung-form-ust-satz"
                   {...register('ust_satz')}
                   disabled={sperreUstAufNull || istPrivatKategorie || istNeutralKategorie || ist25aAnkauf || istEinfuhrUst}
                   className="w-full"
@@ -941,7 +942,7 @@ export function BuchungForm({ onClose, onSuccess, bearbeiten, initialDatum, init
                     })
                   )}
                 </SelectFeld>
-              </div>
+              </Field>
             </div>
 
             {/* USt-Vorschau */}
@@ -983,12 +984,12 @@ export function BuchungForm({ onClose, onSuccess, bearbeiten, initialDatum, init
 
             {/* Reverse Charge / Sonderfall */}
             {art === 'Ausgabe' && !istKleinunternehmer && !istPrivatKategorie && !istNeutralKategorie && !ist25aAnkauf && (
-              <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1 flex items-center gap-1">
+              <Field>
+                <FieldLabel htmlFor="buchung-form-steuerlicher-sonderfall-reverse-charge">
                   Steuerlicher Sonderfall (Reverse Charge)
                   <InfoTooltip text="Bei ig. Erwerb und §13b schuldest du die USt selbst (Reverse Charge). Der Rechnungsbetrag ist der Nettobetrag – die USt wird additiv berechnet und in der UStVA deklariert. Vorsteuer wird automatisch geltend gemacht." />
-                </label>
-                <SelectFeld
+                </FieldLabel>
+                <SelectFeld id="buchung-form-steuerlicher-sonderfall-reverse-charge"
                   {...register('ust_sonderfall')}
                   className="w-full"
                 >
@@ -999,15 +1000,15 @@ export function BuchungForm({ onClose, onSuccess, bearbeiten, initialDatum, init
                   <option value="einfuhr_ust">Einfuhrumsatzsteuer (Zoll/DHL-Nachforderung) → KZ 62</option>
                 </SelectFeld>
                 {istEinfuhrUst ? (
-                  <p className="mt-1 text-xs text-blue-600 dark:text-blue-400">
+                  <FieldDescription>
                     ℹ️ Trage den vollen von DHL/Zoll verlangten Einfuhrumsatzsteuer-Betrag ein – er wird komplett als Vorsteuer abgezogen (KZ 62), keine Aufteilung nötig. Einen Zollanteil (falls vorhanden) getrennt über die Kategorie „Zoll / Einfuhrabgaben" buchen.
-                  </p>
+                  </FieldDescription>
                 ) : ust_sonderfall && (
-                  <p className="mt-1 text-xs text-blue-600 dark:text-blue-400">
+                  <FieldDescription>
                     ℹ️ Rechnungsbetrag = Nettobetrag. USt ({ustSatzStr} %) wird additiv berechnet und separat in der UStVA deklariert. Vorsteuer wird automatisch geltend gemacht.
-                  </p>
+                  </FieldDescription>
                 )}
-              </div>
+              </Field>
             )}
 
             {kassenstandUeberschrittenSingle && (
@@ -1127,16 +1128,16 @@ export function BuchungForm({ onClose, onSuccess, bearbeiten, initialDatum, init
             </div>
 
             {/* Externe Belegnr. */}
-            <div>
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                Externe Belegnr. <span className="text-slate-400 dark:text-slate-500 font-normal">(optional)</span>
-              </label>
-              <Input
+            <Field>
+              <FieldLabel htmlFor="buchung-form-externe-belegnr-2">
+                Externe Belegnr. <span className="font-normal text-muted-foreground">(optional)</span>
+              </FieldLabel>
+              <Input id="buchung-form-externe-belegnr-2"
                 type="text"
                 {...registerS('externe_belegnr')}
                 placeholder="z.B. Kassenbon-Nr."
               />
-            </div>
+            </Field>
 
             {/* Beleg (Issue #310) - ein Beleg gilt fuer die gesamte Split-Buchung */}
             <div>
@@ -1148,11 +1149,11 @@ export function BuchungForm({ onClose, onSuccess, bearbeiten, initialDatum, init
 
             {/* Kunde (nur Einnahmen) */}
             {artSplit === 'Einnahme' && (
-              <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
-                  Kunde <span className="text-slate-400 dark:text-slate-500 font-normal">(optional)</span>
-                </label>
-                <SelectFeld
+              <Field>
+                <FieldLabel htmlFor="buchung-form-kunde-2">
+                  Kunde <span className="font-normal text-muted-foreground">(optional)</span>
+                </FieldLabel>
+                <SelectFeld id="buchung-form-kunde-2"
                   {...registerS('kunde_id')}
                 >
                   <option value="">— kein Kunde —</option>
@@ -1168,15 +1169,15 @@ export function BuchungForm({ onClose, onSuccess, bearbeiten, initialDatum, init
                       )
                     })}
                 </SelectFeld>
-              </div>
+              </Field>
             )}
 
             {/* Lieferant (nur Ausgaben, Issue #566) */}
             {artSplit === 'Ausgabe' && (
-              <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1" htmlFor="split-lieferant">
-                  Lieferant <span className="text-slate-400 dark:text-slate-500 font-normal">(optional)</span>
-                </label>
+              <Field>
+                <FieldLabel htmlFor="split-lieferant">
+                  Lieferant <span className="font-normal text-muted-foreground">(optional)</span>
+                </FieldLabel>
                 <SelectFeld
                   id="split-lieferant"
                   {...registerS('lieferant_id')}
@@ -1184,7 +1185,7 @@ export function BuchungForm({ onClose, onSuccess, bearbeiten, initialDatum, init
                   <option value="">— kein Lieferant —</option>
                   {lieferantenOptionen}
                 </SelectFeld>
-              </div>
+              </Field>
             )}
 
             {/* Eingabemodus-Umschalter für Split */}

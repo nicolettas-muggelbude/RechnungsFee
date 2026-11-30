@@ -22,10 +22,13 @@ import { LAENDER, type Land } from '../utils/laender'
  * Tippfehler dürfte nie als "gültiges" Land durchgehen.
  */
 export function LandCombobox({
+  id,
   value,
   onChange,
   placeholder = 'Land suchen…',
 }: {
+  /** Für die Verknüpfung mit einem Label (htmlFor) */
+  id?: string
   value: string
   onChange: (code: string) => void
   placeholder?: string
@@ -104,8 +107,10 @@ export function LandCombobox({
         <input
           ref={setzeFeld}
           type="text"
+          id={id}
           role="combobox"
-          aria-label="Land"
+          // Ohne verknüpftes Label heißt das Feld für Screenreader „Land“
+          aria-label={id ? undefined : 'Land'}
           aria-expanded={offen}
           aria-controls={listId}
           aria-autocomplete="list"

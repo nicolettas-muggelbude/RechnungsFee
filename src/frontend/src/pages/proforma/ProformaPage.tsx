@@ -31,6 +31,7 @@ import MarkdownTextfeld from '../../components/MarkdownTextfeld'
 import { Input } from '@/components/ui/input'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Textarea } from '@/components/ui/textarea'
+import { Field, FieldLabel } from '@/components/ui/field'
 
 // ---------------------------------------------------------------------------
 // Hilfsfunktionen
@@ -453,14 +454,14 @@ function ProformaFormular({
   return (
     <form onSubmit={(e) => e.preventDefault()} className="space-y-5">
       <div className="grid grid-cols-2 gap-4">
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Datum</label>
-          <DateInput value={datum} onChange={setDatum} />
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Zahlungsziel</label>
-          <DateInput value={faelligAm} onChange={setFaelligAm} />
-        </div>
+        <Field>
+          <FieldLabel htmlFor="proforma-formular-datum">Datum</FieldLabel>
+          <DateInput id="proforma-formular-datum" value={datum} onChange={setDatum} />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="proforma-formular-zahlungsziel">Zahlungsziel</FieldLabel>
+          <DateInput id="proforma-formular-zahlungsziel" value={faelligAm} onChange={setFaelligAm} />
+        </Field>
       </div>
 
       <div>
@@ -611,38 +612,38 @@ function ProformaFormular({
         />
       </div>
 
-      <div>
-        <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Einleitungstext</label>
-        <MarkdownTextfeld value={einleitungstext} onChange={setEinleitungstext} vorschau aria-label="Einleitungstext"
+      <Field>
+        <FieldLabel htmlFor="proforma-formular-einleitungstext">Einleitungstext</FieldLabel>
+        <MarkdownTextfeld id="proforma-formular-einleitungstext" value={einleitungstext} onChange={setEinleitungstext} vorschau aria-label="Einleitungstext"
           rows={3} className={`${inputCls} resize-y`}
           placeholder="Erscheint vor der Positionstabelle. Leer = Standard aus den Einstellungen für Proforma-Rechnungen." />
-      </div>
+      </Field>
 
-      <div>
-        <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Schlusstext</label>
-        <MarkdownTextfeld value={schlusstext} onChange={setSchlusstext} vorschau aria-label="Schlusstext"
+      <Field>
+        <FieldLabel htmlFor="proforma-formular-schlusstext">Schlusstext</FieldLabel>
+        <MarkdownTextfeld id="proforma-formular-schlusstext" value={schlusstext} onChange={setSchlusstext} vorschau aria-label="Schlusstext"
           rows={3} className={`${inputCls} resize-y`}
           placeholder="Erscheint nach den Positionen/Summen. Leer = Standard aus den Einstellungen für Proforma-Rechnungen." />
-      </div>
+      </Field>
 
-      <div>
-        <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Notizen</label>
-        <Textarea value={notizen} onChange={e => setNotizen(e.target.value)}
+      <Field>
+        <FieldLabel htmlFor="proforma-formular-notizen">Notizen</FieldLabel>
+        <Textarea id="proforma-formular-notizen" value={notizen} onChange={e => setNotizen(e.target.value)}
           rows={3} className="resize-none"
           placeholder="Erscheint als Fußtext auf dem PDF" />
-      </div>
+      </Field>
 
       {/* Issue #477: nur wenn überhaupt ein aktives Paket existiert (oder schon eins gewählt ist) */}
       {(!!paketId || !!pakete?.some(p => p.aktiv)) && (
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Dokumentenpaket</label>
-          <SelectFeld value={paketId} onChange={e => setPaketId(e.target.value)} className="w-full">
+        <Field>
+          <FieldLabel htmlFor="proforma-formular-dokumentenpaket">Dokumentenpaket</FieldLabel>
+          <SelectFeld id="proforma-formular-dokumentenpaket" value={paketId} onChange={e => setPaketId(e.target.value)} className="w-full">
             <option value="">— Kein Paket —</option>
             {pakete?.filter(p => p.aktiv || p.id.toString() === paketId).map(p => (
               <option key={p.id} value={p.id}>{p.name}</option>
             ))}
           </SelectFeld>
-        </div>
+        </Field>
       )}
 
       {fehler && <p className="text-sm text-red-600">{fehler}</p>}
@@ -976,16 +977,16 @@ function ProformaDetail({
           <div className="border border-green-200 dark:border-green-800 rounded-xl p-4 bg-green-50 dark:bg-green-950/30 space-y-3">
             <p className="text-sm font-medium text-green-800 dark:text-green-300">Zahlungseingang buchen</p>
             <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1">Zahlungsart</label>
-                <SelectFeld value={zahlungsart} onChange={e => setZahlungsart(e.target.value)}
+              <Field>
+                <FieldLabel htmlFor="proforma-detail-zahlungsart">Zahlungsart</FieldLabel>
+                <SelectFeld id="proforma-detail-zahlungsart" value={zahlungsart} onChange={e => setZahlungsart(e.target.value)}
                   className="w-full">
                   <option value="Bank">Bank</option>
                   <option value="PayPal">PayPal</option>
                   <option value="Karte">Karte</option>
                   <option value="Bar">Bar</option>
                 </SelectFeld>
-              </div>
+              </Field>
               <div>
                 <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1">Zahlungsdatum</label>
                 <div className="flex gap-1.5 mb-1.5">

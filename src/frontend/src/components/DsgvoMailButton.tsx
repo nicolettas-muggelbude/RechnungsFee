@@ -14,6 +14,7 @@ import {
 import { sendeUeberThunderbird, ThunderbirdNichtGefundenError } from '../utils/thunderbirdVersand'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { Field, FieldLabel } from '@/components/ui/field'
 
 type Art = 'kunde' | 'lieferant'
 
@@ -169,23 +170,23 @@ function DsgvoMailDialog({ art, id, name, email, unternehmen, onClose }: Props &
               {IDENTITAET_HINWEIS}
             </p>
             <div className="grid grid-cols-2 gap-3">
-              <div className="flex flex-col gap-1">
-                <label className="text-xs font-medium text-slate-500 dark:text-slate-400">An *</label>
-                <Input type="email" value={an} onChange={e => setAn(e.target.value)} placeholder="empfaenger@beispiel.de" />
-              </div>
-              <div className="flex flex-col gap-1">
-                <label className="text-xs font-medium text-slate-500 dark:text-slate-400">CC</label>
-                <Input type="email" value={cc} onChange={e => setCc(e.target.value)} placeholder="optional" />
-              </div>
+              <Field className="flex-col">
+                <FieldLabel htmlFor="dsgvo-mail-dialog-an">An *</FieldLabel>
+                <Input id="dsgvo-mail-dialog-an" type="email" value={an} onChange={e => setAn(e.target.value)} placeholder="empfaenger@beispiel.de" />
+              </Field>
+              <Field className="flex-col">
+                <FieldLabel htmlFor="dsgvo-mail-dialog-cc">CC</FieldLabel>
+                <Input id="dsgvo-mail-dialog-cc" type="email" value={cc} onChange={e => setCc(e.target.value)} placeholder="optional" />
+              </Field>
             </div>
-            <div className="flex flex-col gap-1">
-              <label className="text-xs font-medium text-slate-500 dark:text-slate-400">Betreff</label>
-              <Input type="text" value={betreff} onChange={e => setBetreff(e.target.value)} />
-            </div>
-            <div className="flex flex-col gap-1">
-              <label className="text-xs font-medium text-slate-500 dark:text-slate-400">Text</label>
-              <Textarea value={text} onChange={e => setText(e.target.value)} rows={10} className="resize-y" />
-            </div>
+            <Field className="flex-col">
+              <FieldLabel htmlFor="dsgvo-mail-dialog-betreff">Betreff</FieldLabel>
+              <Input id="dsgvo-mail-dialog-betreff" type="text" value={betreff} onChange={e => setBetreff(e.target.value)} />
+            </Field>
+            <Field className="flex-col">
+              <FieldLabel htmlFor="dsgvo-mail-dialog-text">Text</FieldLabel>
+              <Textarea id="dsgvo-mail-dialog-text" value={text} onChange={e => setText(e.target.value)} rows={10} className="resize-y" />
+            </Field>
             <div className="text-xs text-slate-400 dark:text-slate-500">
               Anhang: <span className="font-medium text-slate-600 dark:text-slate-300">{dateiname(name)}</span>
             </div>

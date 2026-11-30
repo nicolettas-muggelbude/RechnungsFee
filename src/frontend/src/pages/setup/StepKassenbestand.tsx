@@ -1,4 +1,5 @@
 import { Input } from '@/components/ui/input'
+import { Field, FieldLabel } from '@/components/ui/field'
 
 type Props = {
   onNext: (betrag: string) => void
@@ -17,10 +18,10 @@ export function StepKassenbestand({ onNext, onBack, isLoading }: Props) {
         <strong>Kein Bargeld?</strong> Kein Problem – einfach 0 lassen und überspringen.
       </div>
 
-      <div>
-        <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
+      <Field>
+        <FieldLabel htmlFor="kassenbestand">
           Bargeld-Anfangsbestand (€)
-        </label>
+        </FieldLabel>
         <Input
           id="kassenbestand"
           type="number"
@@ -28,7 +29,7 @@ export function StepKassenbestand({ onNext, onBack, isLoading }: Props) {
           step="0.01"
           defaultValue="0"
         />
-      </div>
+      </Field>
 
       <div className="pt-2 flex justify-between">
         <button

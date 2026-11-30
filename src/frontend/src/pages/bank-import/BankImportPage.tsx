@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
+import { useState, useCallback, useEffect, useMemo, useRef, useId } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { listen } from '@tauri-apps/api/event'
@@ -35,6 +35,7 @@ import { BuchungsHinweisDialog } from '../../components/BuchungsHinweisDialog'
 import { useMxAuto } from '../../hooks/useAnsicht'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Input } from '@/components/ui/input'
+import { Field, FieldLabel } from '@/components/ui/field'
 
 // Bei sehr großen Import-Dateien werden nur die ersten N Zeilen gerendert – ungebremstes
 // Rendern mehrerer Tausend Tabellenzeilen macht die App auf schwacher Hardware unbenutzbar.
@@ -65,10 +66,11 @@ function KontoSelect({ konten, value, mitLeerOption = false, onWahl }: {
   mitLeerOption?: boolean
   onWahl: (id: number) => void
 }) {
+  const feldId = useId()
   return (
-    <div>
-      <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">Konto</label>
-      <SelectFeld
+    <Field>
+      <FieldLabel htmlFor={`${feldId}-konto`}>Konto</FieldLabel>
+      <SelectFeld id={`${feldId}-konto`}
         value={value || ''}
         onChange={e => onWahl(Number(e.target.value))}
         className="w-full"
@@ -80,7 +82,7 @@ function KontoSelect({ konten, value, mitLeerOption = false, onWahl }: {
           </option>
         ))}
       </SelectFeld>
-    </div>
+    </Field>
   )
 }
 
@@ -343,9 +345,9 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
               </div>
 
               {/* Template (immer sichtbar, klein) */}
-              <div>
-                <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">Template</label>
-                <SelectFeld
+              <Field>
+                <FieldLabel htmlFor="import-dialog-template">Template</FieldLabel>
+                <SelectFeld id="import-dialog-template"
                   value={templateId}
                   onChange={e => setTemplateId(e.target.value)}
                   className="w-full"
@@ -355,7 +357,7 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
                     <option key={t.id} value={t.id}>{t.name} ({t.bank})</option>
                   ))}
                 </SelectFeld>
-              </div>
+              </Field>
 
               {/* Analyse-Ergebnis */}
               {analyseStatus.art === 'iban_match' && (

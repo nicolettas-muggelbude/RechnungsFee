@@ -7,6 +7,7 @@ import { BackupZipWiederherstellen } from '../../components/BackupZipWiederherst
 import { GespeichertesPasswort } from '../../components/GespeichertesPasswort'
 import { passwortPlatzhalter } from '../../utils/passwortPlatzhalter'
 import { Input } from '@/components/ui/input'
+import { Field, FieldLabel } from '@/components/ui/field'
 
 type TabId = 'backup' | 'wiederherstellung'
 
@@ -230,11 +231,11 @@ function ExterneBackupEinstellungen() {
             <div className="space-y-3">
               <p className="text-sm font-medium text-slate-700 dark:text-slate-200">SMB-Zugangsdaten</p>
               <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="block text-xs text-slate-500 dark:text-slate-400">Benutzername</label>
-                  <Input type="text" value={smbBenutzer} onChange={e => setSmbBenutzer(e.target.value)}
+                <Field>
+                  <FieldLabel htmlFor="externe-backup-einstellungen-benutzername">Benutzername</FieldLabel>
+                  <Input id="externe-backup-einstellungen-benutzername" type="text" value={smbBenutzer} onChange={e => setSmbBenutzer(e.target.value)}
                     placeholder="z.B. backup-user" />
-                </div>
+                </Field>
                 <div className="space-y-1">
                   <label className="block text-xs text-slate-500 dark:text-slate-400">Passwort</label>
                   <div className="relative">

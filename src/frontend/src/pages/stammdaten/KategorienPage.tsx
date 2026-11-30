@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useId } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   getKategorien, toggleKategorieAktiv,
@@ -12,6 +12,7 @@ import { useMxAuto } from '../../hooks/useAnsicht'
 import { Textarea } from '@/components/ui/textarea'
 import { Input } from '@/components/ui/input'
 import { SelectFeld } from '@/components/SelectFeld'
+import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
 
 const KONTENART_META: Record<string, { label: string; cls: string; beschreibung: string }> = {
   Erlös:   { label: 'Erlöse',   cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300', beschreibung: 'Betriebseinnahmen' },
@@ -111,6 +112,7 @@ const LEER: KategorieCreate = {
 }
 
 function NeuDialog({ onClose, bearbeiten, hatEks }: { onClose: () => void; bearbeiten?: Kategorie; hatEks: boolean }) {
+  const feldId = useId()
   const [form, setForm] = useState<KategorieCreate>(bearbeiten ? {
     name: bearbeiten.name,
     kontenart: bearbeiten.kontenart,
@@ -145,19 +147,19 @@ function NeuDialog({ onClose, bearbeiten, hatEks }: { onClose: () => void; bearb
         <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">{bearbeiten ? 'Kategorie bearbeiten' : 'Neue Kategorie'}</h3>
 
         <div className="grid grid-cols-2 gap-3">
-          <div className="col-span-2">
-            <label className="text-xs font-medium text-slate-500 dark:text-slate-400">Bezeichnung *</label>
-            <Input
+          <Field className="col-span-2">
+            <FieldLabel htmlFor={`${feldId}-bezeichnung`}>Bezeichnung *</FieldLabel>
+            <Input id={`${feldId}-bezeichnung`}
               className="mt-1"
               value={form.name}
               onChange={e => set('name', e.target.value)}
               placeholder="z.B. Fachzeitschriften"
             />
-          </div>
+          </Field>
 
-          <div>
-            <label className="text-xs font-medium text-slate-500 dark:text-slate-400">Kontenart *</label>
-            <SelectFeld
+          <Field>
+            <FieldLabel htmlFor={`${feldId}-kontenart`}>Kontenart *</FieldLabel>
+            <SelectFeld id={`${feldId}-kontenart`}
               className="mt-1 w-full"
               value={form.kontenart}
               onChange={e => set('kontenart', e.target.value)}
@@ -168,11 +170,11 @@ function NeuDialog({ onClose, bearbeiten, hatEks }: { onClose: () => void; bearb
               <option>Privat</option>
               <option value="Neutral">Neutral (durchlaufend)</option>
             </SelectFeld>
-          </div>
+          </Field>
 
-          <div>
-            <label className="text-xs font-medium text-slate-500 dark:text-slate-400">USt-Satz Standard</label>
-            <SelectFeld
+          <Field>
+            <FieldLabel htmlFor={`${feldId}-ust-satz-standard`}>USt-Satz Standard</FieldLabel>
+            <SelectFeld id={`${feldId}-ust-satz-standard`}
               className="mt-1 w-full"
               value={form.ust_satz_standard}
               onChange={e => set('ust_satz_standard', Number(e.target.value))}
@@ -181,48 +183,48 @@ function NeuDialog({ onClose, bearbeiten, hatEks }: { onClose: () => void; bearb
               <option value={7}>7 %</option>
               <option value={19}>19 %</option>
             </SelectFeld>
-          </div>
+          </Field>
 
-          <div>
-            <label className="text-xs font-medium text-slate-500 dark:text-slate-400">SKR03-Konto</label>
-            <Input
+          <Field>
+            <FieldLabel htmlFor={`${feldId}-skr03-konto`}>SKR03-Konto</FieldLabel>
+            <Input id={`${feldId}-skr03-konto`}
               className="mt-1 font-mono"
               value={form.konto_skr03 ?? ''}
               onChange={e => set('konto_skr03', e.target.value)}
               placeholder="z.B. 4945"
               maxLength={10}
             />
-          </div>
+          </Field>
 
-          <div>
-            <label className="text-xs font-medium text-slate-500 dark:text-slate-400">SKR04-Konto</label>
-            <Input
+          <Field>
+            <FieldLabel htmlFor={`${feldId}-skr04-konto`}>SKR04-Konto</FieldLabel>
+            <Input id={`${feldId}-skr04-konto`}
               className="mt-1 font-mono"
               value={form.konto_skr04 ?? ''}
               onChange={e => set('konto_skr04', e.target.value)}
               placeholder="z.B. 6821"
               maxLength={10}
             />
-          </div>
+          </Field>
 
-          <div>
-            <label className="text-xs font-medium text-slate-500 dark:text-slate-400">EÜR-Zeile</label>
-            <EuerZeileSelect
+          <Field>
+            <FieldLabel htmlFor={`${feldId}-euer-zeile`}>EÜR-Zeile</FieldLabel>
+            <EuerZeileSelect id={`${feldId}-euer-zeile`}
               className="mt-1 w-full"
               value={form.euer_zeile}
               onChange={v => set('euer_zeile', v ?? undefined)}
             />
             {/* Issue #470: Basis ist der Vordruck 2025, die EÜR rechnet für spätere Jahre selbst um */}
-            <p className="mt-1 text-[11px] text-slate-400 dark:text-slate-500">
+            <FieldDescription>
               Zeile laut Anlage EÜR 2025 – für spätere Jahre rechnet die EÜR-Auswertung automatisch auf den jeweiligen Vordruck um.
-            </p>
-          </div>
+            </FieldDescription>
+          </Field>
 
           {form.kontenart === 'Erlös' && (
-            <div className="col-span-2">
-              <label className="text-xs font-medium text-slate-500 dark:text-slate-400" htmlFor="kat-steuerfrei">
+            <Field className="col-span-2">
+              <FieldLabel htmlFor="kat-steuerfrei">
                 Steuerfrei nach § 3 EStG
-              </label>
+              </FieldLabel>
               <SelectFeld
                 id="kat-steuerfrei"
                 className="mt-1 w-full"
@@ -234,45 +236,45 @@ function NeuDialog({ onClose, bearbeiten, hatEks }: { onClose: () => void; bearb
                 <option value="3_26a">§ 3 Nr. 26a – andere ehrenamtliche Tätigkeit (Ehrenamtspauschale)</option>
               </SelectFeld>
               {/* Issue #567: Einnahmen bleiben Betriebseinnahmen, der steuerfreie Teil mindert den Gewinn */}
-              <p className="mt-1 text-[11px] text-slate-400 dark:text-slate-500">
+              <FieldDescription>
                 Die Einnahmen zählen weiter zu den Betriebseinnahmen. Bis zum Freibetrag (2025: 3.000 € bzw. 840 €, ab 2026: 3.300 € bzw. 960 €) zieht die EÜR sie in der Gewinnermittlung wieder ab, und die Anlage S zeigt sie in Zeile 57.
-              </p>
-            </div>
+              </FieldDescription>
+            </Field>
           )}
 
           {hatEks && (
-            <div>
-              <label className="text-xs font-medium text-slate-500 dark:text-slate-400">EKS-Feld</label>
-              <Input
+            <Field>
+              <FieldLabel htmlFor={`${feldId}-eks-feld`}>EKS-Feld</FieldLabel>
+              <Input id={`${feldId}-eks-feld`}
                 className="mt-1 font-mono"
                 value={form.eks_kategorie ?? ''}
                 onChange={e => set('eks_kategorie', e.target.value)}
                 placeholder="z.B. B13 (optional)"
               />
-            </div>
+            </Field>
           )}
 
-          <div>
-            <label className="text-xs font-medium text-slate-500 dark:text-slate-400">Vorsteuer %</label>
-            <Input
+          <Field>
+            <FieldLabel htmlFor={`${feldId}-vorsteuer`}>Vorsteuer %</FieldLabel>
+            <Input id={`${feldId}-vorsteuer`}
               type="number"
               min={0} max={100}
               className="mt-1"
               value={form.vorsteuer_prozent ?? 100}
               onChange={e => set('vorsteuer_prozent', Number(e.target.value))}
             />
-          </div>
+          </Field>
 
-          <div className="col-span-2">
-            <label className="text-xs font-medium text-slate-500 dark:text-slate-400">Verwendungsbeispiele (optional)</label>
-            <Textarea
+          <Field className="col-span-2">
+            <FieldLabel htmlFor={`${feldId}-verwendungsbeispiele-optional`}>Verwendungsbeispiele (optional)</FieldLabel>
+            <Textarea id={`${feldId}-verwendungsbeispiele-optional`}
               rows={2}
               className="mt-1 resize-none"
               value={form.beschreibung ?? ''}
               onChange={e => set('beschreibung', e.target.value)}
               placeholder="z. B. was gehört in diese Kategorie, was nicht …"
             />
-          </div>
+          </Field>
         </div>
 
         {err && <p className="text-xs text-red-500">{err}</p>}

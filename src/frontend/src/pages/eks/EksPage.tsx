@@ -5,6 +5,7 @@ import { useMxAuto } from '../../hooks/useAnsicht'
 import { ExportButtons } from '../../components/ExportButtons'
 import { Input } from '@/components/ui/input'
 import { SelectFeld } from '@/components/SelectFeld'
+import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -381,28 +382,28 @@ export function EksPage() {
         <h2 className="font-semibold text-slate-800 dark:text-slate-100 mb-4">Bewilligungszeitraum</h2>
 
         <div className="flex flex-wrap gap-4 items-end">
-          <div className="space-y-1">
-            <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
+          <Field>
+            <FieldLabel htmlFor="eks-page-startmonat-6-monate-ab">
               Startmonat (6 Monate ab hier)
-            </label>
-            <Input
+            </FieldLabel>
+            <Input id="eks-page-startmonat-6-monate-ab"
               type="month"
               value={startMonat}
               onChange={e => setStartMonat(e.target.value)}
             />
-            <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">{zeitraumLabel}</p>
-          </div>
+            <FieldDescription>{zeitraumLabel}</FieldDescription>
+          </Field>
 
-          <div className="space-y-1">
-            <label className="text-xs font-medium text-slate-600 dark:text-slate-300">Erklärungsart</label>
-            <SelectFeld
+          <Field>
+            <FieldLabel htmlFor="eks-page-erklaerungsart">Erklärungsart</FieldLabel>
+            <SelectFeld id="eks-page-erklaerungsart"
               value={art}
               onChange={e => setArt(e.target.value as 'abschliessend' | 'vorlaeufig')}
             >
               <option value="abschliessend">Abschließend (aus Journaldaten)</option>
               <option value="vorlaeufig">Vorläufig (Prognose aus Vorjahr)</option>
             </SelectFeld>
-          </div>
+          </Field>
 
           <button
             onClick={handleBerechnen}

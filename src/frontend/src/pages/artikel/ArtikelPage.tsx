@@ -18,6 +18,7 @@ import { artikelNrAnzeige } from '../../utils/artikelnummer'
 import { Input } from '@/components/ui/input'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Textarea } from '@/components/ui/textarea'
+import { Field, FieldLabel, FieldDescription, FieldError } from '@/components/ui/field'
 
 // ---------------------------------------------------------------------------
 // Typen-Config
@@ -498,11 +499,11 @@ export function ArtikelFormModal({
           </div>
 
           {/* Bezeichnung */}
-          <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Bezeichnung *</label>
-            <Input {...register('bezeichnung')} />
-            {errors.bezeichnung && <p className="text-red-600 dark:text-red-400 text-xs mt-1">{errors.bezeichnung.message}</p>}
-          </div>
+          <Field>
+            <FieldLabel htmlFor="artikel-form-modal-bezeichnung">Bezeichnung *</FieldLabel>
+            <Input id="artikel-form-modal-bezeichnung" {...register('bezeichnung')} />
+            {errors.bezeichnung && <FieldError>{errors.bezeichnung.message}</FieldError>}
+          </Field>
 
           {/* Differenzbesteuerung §25a UStG */}
           <label className="flex items-start gap-3 cursor-pointer">
@@ -527,11 +528,11 @@ export function ArtikelFormModal({
               {errors.einheit && <p className="text-red-600 dark:text-red-400 text-xs mt-1">{errors.einheit.message}</p>}
             </div>
             {!differenzbesteuerung && (!istKleinunternehmer || hatEK(typ)) && (
-              <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
+              <Field>
+                <FieldLabel htmlFor="artikel-form-modal-feld">
                   {istKleinunternehmer ? 'Einkaufs-USt *' : 'Steuersatz *'}
-                </label>
-                <SelectFeld {...register('steuersatz')} className="w-full">
+                </FieldLabel>
+                <SelectFeld id="artikel-form-modal-feld" {...register('steuersatz')} className="w-full">
                   {aktiveSaetze.map((s) => {
                     const val = String(parseFloat(s.satz))
                     return (
@@ -542,9 +543,9 @@ export function ArtikelFormModal({
                   })}
                 </SelectFeld>
                 {istKleinunternehmer && (
-                  <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Nur für den Einkaufspreis - dein Verkauf bleibt als Kleinunternehmer ohne USt-Ausweis.</p>
+                  <FieldDescription>Nur für den Einkaufspreis - dein Verkauf bleibt als Kleinunternehmer ohne USt-Ausweis.</FieldDescription>
                 )}
-              </div>
+              </Field>
             )}
             {differenzbesteuerung && (
               <div>
@@ -682,34 +683,34 @@ export function ArtikelFormModal({
                   />
                 )}
               </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Lieferanten-ArtNr</label>
-                <Input {...register('lieferanten_artikelnr')} />
-              </div>
+              <Field>
+                <FieldLabel htmlFor="artikel-form-modal-lieferanten-artnr">Lieferanten-ArtNr</FieldLabel>
+                <Input id="artikel-form-modal-lieferanten-artnr" {...register('lieferanten_artikelnr')} />
+              </Field>
             </div>
           )}
 
           {/* Hersteller (nur bei Artikel) / Artikelcode = eigene Artikelnummer (alle Typen, Issue #562) */}
           <div className="grid grid-cols-2 gap-3">
             {hatHersteller(typ) && (
-              <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Hersteller</label>
-                <Input {...register('hersteller')} />
-              </div>
+              <Field>
+                <FieldLabel htmlFor="artikel-form-modal-hersteller">Hersteller</FieldLabel>
+                <Input id="artikel-form-modal-hersteller" {...register('hersteller')} />
+              </Field>
             )}
-            <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1" htmlFor="artikel-code">Artikelcode</label>
+            <Field>
+              <FieldLabel htmlFor="artikel-code">Artikelcode</FieldLabel>
               <Input id="artikel-code" {...register('artikelcode')} />
-              <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
+              <FieldDescription>
                 Eigene Artikelnummer (optional) – erscheint statt der automatischen Nummer in Listen, in der Artikelauswahl und auf Dokumenten.
-              </p>
-            </div>
+              </FieldDescription>
+            </Field>
           </div>
 
           {/* Gruppe */}
-          <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">{GRUPPE_LABELS[typ]}</label>
-            <SelectFeld
+          <Field>
+            <FieldLabel htmlFor="artikel-form-modal-feld-2">{GRUPPE_LABELS[typ]}</FieldLabel>
+            <SelectFeld id="artikel-form-modal-feld-2"
               value={watch('gruppe_id') ?? ''}
               onChange={e => setValue('gruppe_id', e.target.value, { shouldDirty: true })}
               className="w-full"
@@ -720,11 +721,11 @@ export function ArtikelFormModal({
               ))}
             </SelectFeld>
             {gruppen.length === 0 && (
-              <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
+              <FieldDescription>
                 Noch keine {GRUPPE_LABELS[typ]}n angelegt – über „Gruppen verwalten" erstellen.
-              </p>
+              </FieldDescription>
             )}
-          </div>
+          </Field>
 
           {/* Lagerführung – nur für physische Artikel und nur wenn global aktiviert */}
           {unt?.lagerführung_aktiv && typ === 'artikel' && (
@@ -738,23 +739,23 @@ export function ArtikelFormModal({
               </label>
               {lager_aktiv && (
                 <div className="space-y-3 ps-7">
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
+                  <Field>
+                    <FieldLabel htmlFor="artikel-form-modal-feld-3">
                       {initial ? 'Lagerbestand' : 'Anfangsbestand'}
-                    </label>
-                    <Input
+                    </FieldLabel>
+                    <Input id="artikel-form-modal-feld-3"
                       type="number" step={stepFuerEinheit(einheit)} min="0" placeholder="0"
                       {...register('bestand_aktuell')}
                     />
-                  </div>
+                  </Field>
                   <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Mindestbestand</label>
-                      <Input
+                    <Field>
+                      <FieldLabel htmlFor="artikel-form-modal-mindestbestand">Mindestbestand</FieldLabel>
+                      <Input id="artikel-form-modal-mindestbestand"
                         type="number" step={stepFuerEinheit(einheit)} min="0" placeholder="0"
                         {...register('mindestbestand')}
                       />
-                    </div>
+                    </Field>
                     <div className="flex items-end pb-2">
                       <label className="flex items-center gap-2 cursor-pointer">
                         <input type="checkbox" {...register('minusbestand_erlaubt')} className="w-4 h-4 rounded accent-blue-600" />
@@ -768,10 +769,10 @@ export function ArtikelFormModal({
           )}
 
           {/* Beschreibung */}
-          <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Beschreibung</label>
-            <Textarea {...register('beschreibung')} rows={3} placeholder="Ausführlicher Text für Rechnungsposition …" className="resize-none" />
-          </div>
+          <Field>
+            <FieldLabel htmlFor="artikel-form-modal-beschreibung">Beschreibung</FieldLabel>
+            <Textarea id="artikel-form-modal-beschreibung" {...register('beschreibung')} rows={3} placeholder="Ausführlicher Text für Rechnungsposition …" className="resize-none" />
+          </Field>
 
           {mutation.isError && (
             <p className="text-red-600 dark:text-red-400 text-sm">{(mutation.error as Error).message}</p>

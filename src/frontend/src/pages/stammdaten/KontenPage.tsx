@@ -10,6 +10,7 @@ import { InfoTooltip } from '../../components/InfoTooltip'
 import { validiereIban, ladeOpenIbanDaten, OPEN_IBAN_BANK_FALLBACK, OPEN_IBAN_BIC_FALLBACK, openIbanBankdatenFehlgeschlagen, OPEN_IBAN_LAND_TOOLTIP } from '../../utils/iban'
 import { Input } from '@/components/ui/input'
 import { SelectFeld } from '@/components/SelectFeld'
+import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
 
 const KONTOARTEN: Record<Konto['kontoart'], { label: string; cls: string }> = {
   bank:                  { label: 'Bankkonto',             cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300' },
@@ -202,47 +203,47 @@ function KontoModal({ konto, initialIban, onClose }: { konto: Konto | null; init
           </div>
 
           {/* Name */}
-          <div>
-            <label className="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">Bezeichnung</label>
-            <Input {...register('name')} placeholder="z.B. Geschäftskonto Sparkasse" />
+          <Field>
+            <FieldLabel htmlFor="konto-modal-bezeichnung">Bezeichnung</FieldLabel>
+            <Input id="konto-modal-bezeichnung" {...register('name')} placeholder="z.B. Geschäftskonto Sparkasse" />
             {err(errors.name?.message)}
-          </div>
+          </Field>
 
           {/* Anbieter */}
-          <div>
-            <label className="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">
+          <Field>
+            <FieldLabel htmlFor="konto-modal-feld">
               {kontoart === 'bank' ? 'Bank' : 'Anbieter'}
-            </label>
-            <Input
+            </FieldLabel>
+            <Input id="konto-modal-feld"
               {...register('anbieter')}
               placeholder={kontoart === 'bank' ? 'z.B. Sparkasse München' : 'z.B. PayPal, Stripe'}
             />
             {err(errors.anbieter?.message)}
-          </div>
+          </Field>
 
           {/* Bankfelder */}
           {kontoart === 'bank' && (
             <>
               {/* Issue #604: Kontoinhaber für QR-Code und E-Rechnung – zwischen Bank und IBAN wie im Onlinebanking */}
-              <div>
-                <label className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mb-0.5">
+              <Field>
+                <FieldLabel htmlFor="konto-modal-kontoinhaber-optional">
                   Kontoinhaber (optional)
                   <InfoTooltip text="So, wie der Name bei deiner Bank hinterlegt ist. Banken prüfen vor einer Überweisung, ob der Empfängername zum Konto passt. Ist dieses Konto die IBAN auf deinen Rechnungen, steht der Name im Überweisungs-QR-Code, im Zahlungsblock und in der E-Rechnung. Leer lassen: Firmenname bzw. dein Vor- und Nachname aus den Stammdaten." />
-                </label>
-                <Input
+                </FieldLabel>
+                <Input id="konto-modal-kontoinhaber-optional"
                   {...register('kontoinhaber')}
                   placeholder={standardInhaber ? `Standard: ${standardInhaber}` : 'z.B. Max Mustermann'}
                   maxLength={70}
                 />
                 {err((errors as any).kontoinhaber?.message)}
-                <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">
+                <FieldDescription>
                   Nur nötig, wenn das Konto nicht auf deinen Firmennamen läuft, z. B. als Einzelunternehmer mit Konto auf deinen eigenen Namen.
-                </p>
-              </div>
+                </FieldDescription>
+              </Field>
               <div className="flex gap-3">
-                <div className="flex-1">
-                  <label className="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">IBAN</label>
-                  <Input
+                <Field className="flex-1">
+                  <FieldLabel htmlFor="konto-modal-iban">IBAN</FieldLabel>
+                  <Input id="konto-modal-iban"
                     {...register('iban', {
                       onChange: (e) => {
                         const el = e.target
@@ -270,13 +271,13 @@ function KontoModal({ konto, initialIban, onClose }: { konto: Konto | null; init
                     placeholder="DE89 3704 0044 ..."
                   />
                   {err((errors as any).iban?.message)}
-                  {bankFehler && <p className="mt-1 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 inline-flex items-center gap-1">{bankFehler}{bankFehler.startsWith('Für IBANs') && <InfoTooltip text={OPEN_IBAN_LAND_TOOLTIP} />}</p>}
-                </div>
-            <div className="w-36">
-                  <label className="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">BIC (optional)</label>
-              <Input {...register('bic')} placeholder="COBADEFF" />
-              {bicFehler && <p className="mt-1 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 inline-flex items-center gap-1">{bicFehler}{bicFehler.startsWith('Für IBANs') && <InfoTooltip text={OPEN_IBAN_LAND_TOOLTIP} />}</p>}
-            </div>
+                  {bankFehler && <FieldDescription>{bankFehler}{bankFehler.startsWith('Für IBANs') && <InfoTooltip text={OPEN_IBAN_LAND_TOOLTIP} />}</FieldDescription>}
+                </Field>
+            <Field className="w-36">
+                  <FieldLabel htmlFor="konto-modal-bic-optional">BIC (optional)</FieldLabel>
+              <Input id="konto-modal-bic-optional" {...register('bic')} placeholder="COBADEFF" />
+              {bicFehler && <FieldDescription>{bicFehler}{bicFehler.startsWith('Für IBANs') && <InfoTooltip text={OPEN_IBAN_LAND_TOOLTIP} />}</FieldDescription>}
+            </Field>
           </div>
               <button
                 type="button"
@@ -292,30 +293,30 @@ function KontoModal({ konto, initialIban, onClose }: { konto: Konto | null; init
 
           {/* Kennung für Zahlungsdienstleister */}
           {kontoart === 'zahlungsdienstleister' && (
-            <div>
-              <label className="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">
+            <Field>
+              <FieldLabel htmlFor="konto-modal-kennung-e-mail-account">
                 Kennung (E-Mail, Account-ID o.ä.)
-              </label>
-              <Input {...register('kennung')} placeholder="z.B. meine@email.de" />
+              </FieldLabel>
+              <Input id="konto-modal-kennung-e-mail-account" {...register('kennung')} placeholder="z.B. meine@email.de" />
               {err((errors as any).kennung?.message)}
-            </div>
+            </Field>
           )}
 
           {/* Kontotyp */}
-          <div>
-            <label className="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">Verwendung</label>
-            <SelectFeld {...register('kontotyp')} className="w-full">
+          <Field>
+            <FieldLabel htmlFor="konto-modal-verwendung">Verwendung</FieldLabel>
+            <SelectFeld id="konto-modal-verwendung" {...register('kontotyp')} className="w-full">
               <option value="geschaeftlich">Geschäftlich</option>
               <option value="mischkonto">Mischkonto (privat &amp; geschäftlich)</option>
               <option value="privat">Privat (nicht für Bank-Import verfügbar)</option>
             </SelectFeld>
-          </div>
+          </Field>
 
           {/* DATEV-Kontonummer */}
-          <div>
-            <label htmlFor="konto-datev" className="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">
+          <Field>
+            <FieldLabel htmlFor="konto-datev">
               DATEV-Kontonummer
-            </label>
+            </FieldLabel>
             <Input
               id="konto-datev"
               {...register('datev_kontonummer')}
@@ -323,12 +324,12 @@ function KontoModal({ konto, initialIban, onClose }: { konto: Konto | null; init
               maxLength={8}
               aria-describedby="konto-datev-hilfe"
             />
-            <p id="konto-datev-hilfe" className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">
+            <FieldDescription id="konto-datev-hilfe">
               Unter dieser Nummer erscheint das Konto im DATEV-Export für dein Steuerbüro. Neue Konten bekommen
               automatisch die nächste freie Nummer. Nennt dir dein Steuerbüro eine andere, trag sie hier ein.
               Ohne Steuerbüro kannst du sie so lassen.
-            </p>
-          </div>
+            </FieldDescription>
+          </Field>
 
           <label className="flex items-center gap-2 cursor-pointer text-sm text-slate-700 dark:text-slate-300">
             <input type="checkbox" {...register('ist_standard')} className="h-4 w-4 rounded border-slate-300 dark:border-slate-600 accent-blue-600" />

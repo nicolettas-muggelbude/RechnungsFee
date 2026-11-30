@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useId, isValidElement, cloneElement } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import {
@@ -17,17 +17,23 @@ import MarkdownTextfeld from '../../components/MarkdownTextfeld'
 import { Input } from '@/components/ui/input'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Textarea } from '@/components/ui/textarea'
+import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
 
 // ---------------------------------------------------------------------------
 // Hilfskomponenten
 // ---------------------------------------------------------------------------
 
-function Field({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {
+// Beschriftetes Feld: verknüpft das Label per useId() mit dem enthaltenen Eingabefeld
+const VERKNUEPFBAR = new Set<unknown>([Input, Textarea, SelectFeld, DateInput, LandCombobox])
+function Feld({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {
+  const eigeneId = useId()
+  const feld = isValidElement<{ id?: string }>(children) && VERKNUEPFBAR.has(children.type) ? children : null
+  const id = feld?.props.id ?? (feld ? eigeneId : undefined)
   return (
-    <div>
-      <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">{label}</label>
-      {children}
-    </div>
+    <Field>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      {feld && !feld.props.id ? cloneElement(feld, { id }) : children}
+    </Field>
   )
 }
 
@@ -284,11 +290,11 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
   function textfeldPaar(typLabel: string, einleitungKey: keyof Unternehmen, schlussKey: keyof Unternehmen) {
     return (
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="space-y-1.5">
-          <label className="text-sm font-medium text-slate-700 dark:text-slate-200 block">
+        <Field>
+          <FieldLabel htmlFor="firmendaten-sektion-einleitungstext-fuer">
             Einleitungstext für {typLabel}
-          </label>
-          <MarkdownTextfeld
+          </FieldLabel>
+          <MarkdownTextfeld id="firmendaten-sektion-einleitungstext-fuer"
             value={(form[einleitungKey] as string | null | undefined) ?? ''}
             onChange={v => set(einleitungKey, v || null)}
             vorschau
@@ -297,12 +303,12 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
             placeholder="Erscheint vor der Positionstabelle."
             className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 resize-y"
           />
-        </div>
-        <div className="space-y-1.5">
-          <label className="text-sm font-medium text-slate-700 dark:text-slate-200 block">
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="firmendaten-sektion-schlusstext-fuer">
             Schlusstext für {typLabel}
-          </label>
-          <MarkdownTextfeld
+          </FieldLabel>
+          <MarkdownTextfeld id="firmendaten-sektion-schlusstext-fuer"
             value={(form[schlussKey] as string | null | undefined) ?? ''}
             onChange={v => set(schlussKey, v || null)}
             vorschau
@@ -311,7 +317,7 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
             placeholder="Erscheint nach Positionen/Summen."
             className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 resize-y"
           />
-        </div>
+        </Field>
         <p className="text-xs text-slate-400 dark:text-slate-500 md:col-span-2 -mt-2">
           Leer lassen wenn kein Standardtext gewünscht. Pro Dokument überschreibbar.
         </p>
@@ -446,40 +452,40 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
         <div className="space-y-4">
           <h3 className="text-sm font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wide">Firmendaten</h3>
           <p className="text-xs text-slate-500 dark:text-slate-400">Firmenname <span className="font-medium">oder</span> Vor- und Nachname ist erforderlich.</p>
-          <Field label="Firmen- oder Tätigkeitsname">{inp('firmenname', 'z.B. Maria Muster Webdesign')}</Field>
+          <Feld label="Firmen- oder Tätigkeitsname">{inp('firmenname', 'z.B. Maria Muster Webdesign')}</Feld>
           <div className="grid grid-cols-2 gap-4">
-            <Field label="Vorname">{inp('vorname', 'Maria')}</Field>
-            <Field label="Nachname">{inp('nachname', 'Muster')}</Field>
+            <Feld label="Vorname">{inp('vorname', 'Maria')}</Feld>
+            <Feld label="Nachname">{inp('nachname', 'Muster')}</Feld>
           </div>
           <div className="grid grid-cols-3 gap-4">
             <div className="col-span-2">
-              <Field label="Straße *">{inp('strasse', 'Musterstraße')}</Field>
+              <Feld label="Straße *">{inp('strasse', 'Musterstraße')}</Feld>
             </div>
-            <Field label="Nr. *">{inp('hausnummer', '1a')}</Field>
+            <Feld label="Nr. *">{inp('hausnummer', '1a')}</Feld>
           </div>
           <div className="grid grid-cols-3 gap-4">
-            <Field label="PLZ *">{inp('plz', '12345')}</Field>
+            <Feld label="PLZ *">{inp('plz', '12345')}</Feld>
             <div className="col-span-2">
-              <Field label="Ort *">{inp('ort', 'Berlin')}</Field>
+              <Feld label="Ort *">{inp('ort', 'Berlin')}</Feld>
             </div>
           </div>
-          <Field label="Land">
+          <Feld label="Land">
             <LandCombobox value={(form.land as string) ?? 'DE'} onChange={(code) => set('land', code)} />
-          </Field>
+          </Feld>
           <div className="grid grid-cols-2 gap-4">
-            <Field label="E-Mail">
+            <Feld label="E-Mail">
               <Input
                 type="email"
                 value={(form.email as string) ?? ''}
                 onChange={ev => set('email', ev.target.value)}
                 placeholder="maria@beispiel.de"
               />
-            </Field>
-            <Field label="Telefon">{inp('telefon', '+49 30 12345678')}</Field>
+            </Feld>
+            <Feld label="Telefon">{inp('telefon', '+49 30 12345678')}</Feld>
           </div>
-          <Field label="Webseite">{inp('webseite', 'https://maria-muster.de')}</Field>
+          <Feld label="Webseite">{inp('webseite', 'https://maria-muster.de')}</Feld>
           {(form.taetigkeitsart === 'gewerbe' || form.taetigkeitsart === 'gemischt') && (
-            <Field label="Bezeichnung des Gewerbes">{inp('bezeichnung_des_gewerbes', 'z.B. Tischlerei, Buchhandlung, IT-Dienstleistungen')}</Field>
+            <Feld label="Bezeichnung des Gewerbes">{inp('bezeichnung_des_gewerbes', 'z.B. Tischlerei, Buchhandlung, IT-Dienstleistungen')}</Feld>
           )}
         </div>
 
@@ -491,8 +497,8 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
             Optional – erscheint auf Rechnungen. Relevant für Anwälte, Steuerberater, Architekten und andere Kammerberufe.
           </p>
           <div className="grid grid-cols-2 gap-4">
-            <Field label="Berufsbezeichnung">{inp('berufsbezeichnung', 'z.B. Rechtsanwältin')}</Field>
-            <Field label="Kammermitgliedschaft">{inp('kammer_mitgliedschaft', 'z.B. Rechtsanwaltskammer Berlin')}</Field>
+            <Feld label="Berufsbezeichnung">{inp('berufsbezeichnung', 'z.B. Rechtsanwältin')}</Feld>
+            <Feld label="Kammermitgliedschaft">{inp('kammer_mitgliedschaft', 'z.B. Rechtsanwaltskammer Berlin')}</Feld>
           </div>
         </div>
 
@@ -502,8 +508,8 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
           <h3 className="text-sm font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wide">Handelsregister</h3>
           <p className="text-xs text-slate-400 dark:text-slate-500">Wenn dein Unternehmen im Handelsregister eingetragen ist, ergänze Register-Nr. und Registergericht. Nicht eingetragene Einzelunternehmer und Freiberufler lassen diese Felder leer.</p>
           <div className="grid grid-cols-2 gap-4">
-            <Field label="Register-Nr.">{inp('handelsregister_nr', 'z.B. HRA 12345 oder HRB 215517')}</Field>
-            <Field label="Registergericht">{inp('handelsregister_gericht', 'Oldenburg')}</Field>
+            <Feld label="Register-Nr.">{inp('handelsregister_nr', 'z.B. HRA 12345 oder HRB 215517')}</Feld>
+            <Feld label="Registergericht">{inp('handelsregister_gericht', 'Oldenburg')}</Feld>
           </div>
         </div>
 
@@ -511,7 +517,7 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
 
         <div className="space-y-4">
           <h3 className="text-sm font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wide">Bankverbindung</h3>
-          <Field label="IBAN *">
+          <Feld label="IBAN *">
             <Input
               type="text"
               value={(form.iban as string) ?? ''}
@@ -535,7 +541,7 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
               }}
               placeholder="DE89 3704 0044 0532 0130 00"
             />
-          </Field>
+          </Feld>
           <button
             type="button"
             onClick={handleBankLookup}
@@ -546,14 +552,14 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
           </button>
           <p className="text-xs text-slate-400 dark:text-slate-500 text-center">Sendet deine IBAN an openiban.com (Fremdanbieter) zur Abfrage</p>
           <div className="grid grid-cols-2 gap-4">
-            <Field label="BIC">
+            <Feld label="BIC">
               {inp('bic', 'COBADEFFXXX')}
               {bicFehler && <p className="mt-1 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 inline-flex items-center gap-1">{bicFehler}{bicFehler.startsWith('Für IBANs') && <InfoTooltip text={OPEN_IBAN_LAND_TOOLTIP} />}</p>}
-            </Field>
-            <Field label="Bank">
+            </Feld>
+            <Feld label="Bank">
               {inp('bank_name', 'Deutsche Bank')}
               {bankFehler && <p className="mt-1 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 inline-flex items-center gap-1">{bankFehler}{bankFehler.startsWith('Für IBANs') && <InfoTooltip text={OPEN_IBAN_LAND_TOOLTIP} />}</p>}
-            </Field>
+            </Feld>
           </div>
         </div>
       </div>
@@ -561,11 +567,11 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
       {/* ── Tab: Steuer & Recht ───────────────────────────────────────── */}
       <div className={isSteuerTab ? 'space-y-4' : 'hidden'}>
         <div className="grid grid-cols-2 gap-4">
-          <Field label={<>Steuernummer * <InfoTooltip text="Deine Steuernummer vom Finanzamt (z.B. 12/345/67890). Mindestens Steuernummer oder USt-IdNr. ist Pflicht (§14 UStG / ZUGFeRD)." /></>}>{inp('steuernummer', '12/345/67890')}</Field>
-          <Field label="Finanzamt">{inp('finanzamt', 'Finanzamt Berlin-Mitte')}</Field>
+          <Feld label={<>Steuernummer * <InfoTooltip text="Deine Steuernummer vom Finanzamt (z.B. 12/345/67890). Mindestens Steuernummer oder USt-IdNr. ist Pflicht (§14 UStG / ZUGFeRD)." /></>}>{inp('steuernummer', '12/345/67890')}</Feld>
+          <Feld label="Finanzamt">{inp('finanzamt', 'Finanzamt Berlin-Mitte')}</Feld>
         </div>
-        <Field label={<>USt-IdNr. <InfoTooltip text="Umsatzsteuer-Identifikationsnummer (z.B. DE123456789) – benötigt für EU-Geschäfte. Bei rein inländischen Geschäften genügt die Steuernummer." /></>}>{inp('ust_idnr', 'DE123456789')}</Field>
-        <Field label={<>W-IdNr. <InfoTooltip text="Wirtschafts-Identifikationsnummer – seit November 2024 vom Bundeszentralamt für Steuern zugeteilt. Nicht zu verwechseln mit der USt-IdNr." /></>}>{inp('w_idnr', 'DE123456789')}</Field>
+        <Feld label={<>USt-IdNr. <InfoTooltip text="Umsatzsteuer-Identifikationsnummer (z.B. DE123456789) – benötigt für EU-Geschäfte. Bei rein inländischen Geschäften genügt die Steuernummer." /></>}>{inp('ust_idnr', 'DE123456789')}</Feld>
+        <Feld label={<>W-IdNr. <InfoTooltip text="Wirtschafts-Identifikationsnummer – seit November 2024 vom Bundeszentralamt für Steuern zugeteilt. Nicht zu verwechseln mit der USt-IdNr." /></>}>{inp('w_idnr', 'DE123456789')}</Feld>
 
         <hr className="border-slate-100 dark:border-slate-700" />
 
@@ -593,12 +599,12 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
         </label>
 
         {/* Issue #491: Grundlage der Kleinunternehmer-Warnung im Dashboard */}
-        <Field label={<>Beginn der Tätigkeit <InfoTooltip text="Im Jahr der Gründung gilt für Kleinunternehmer eine Grenze von 25.000 € statt 100.000 € – ohne Hochrechnung auf ein volles Jahr. RechnungsFee warnt im Dashboard rechtzeitig." /></>}>
+        <Feld label={<>Beginn der Tätigkeit <InfoTooltip text="Im Jahr der Gründung gilt für Kleinunternehmer eine Grenze von 25.000 € statt 100.000 € – ohne Hochrechnung auf ein volles Jahr. RechnungsFee warnt im Dashboard rechtzeitig." /></>}>
           <DateInput
             value={form.taetigkeit_beginn ?? ''}
             onChange={(v) => set('taetigkeit_beginn', v || null)}
           />
-        </Field>
+        </Feld>
 
         {form.ist_kleinunternehmer && (
           <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-4 space-y-3">
@@ -607,36 +613,36 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
               <InfoTooltip text="Nur wenn du mitten im Jahr von einem anderen Programm umsteigst: Umsätze, die nicht in RechnungsFee gebucht sind. Sie fließen nur in die Kleinunternehmer-Warnung ein, nicht in die EÜR." side="bottom" />
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <Field label="Startjahr mit RechnungsFee">
+              <Feld label="Startjahr mit RechnungsFee">
                 <Input
                   type="number" min={2000} max={2100} step={1}
                   value={form.umsatz_extern_jahr ?? ''}
                   onChange={ev => set('umsatz_extern_jahr', ev.target.value === '' ? null : parseInt(ev.target.value))}
                   placeholder={String(new Date().getFullYear())}
                 />
-              </Field>
-              <Field label="Umsatz im Vorjahr (€)">
+              </Feld>
+              <Feld label="Umsatz im Vorjahr (€)">
                 <Input
                   type="number" min={0} step={0.01}
                   value={form.umsatz_extern_vorjahr ?? ''}
                   onChange={ev => set('umsatz_extern_vorjahr', ev.target.value === '' ? null : ev.target.value)}
                   placeholder="0,00"
                 />
-              </Field>
-              <Field label="Umsatz im Startjahr vor RechnungsFee (€)">
+              </Feld>
+              <Feld label="Umsatz im Startjahr vor RechnungsFee (€)">
                 <Input
                   type="number" min={0} step={0.01}
                   value={form.umsatz_extern_startjahr ?? ''}
                   onChange={ev => set('umsatz_extern_startjahr', ev.target.value === '' ? null : ev.target.value)}
                   placeholder="0,00"
                 />
-              </Field>
+              </Feld>
             </div>
           </div>
         )}
 
         {/* Issue #492: steuerfreie Umsätze nach § 4 UStG */}
-        <Field label={<>Steuerfreie Umsätze nach § 4 UStG <InfoTooltip text="Für Heilberufe oder Unterricht: Neue Rechnungen werden als steuerfrei vorbelegt (Hinweis auf der Rechnung, 0 % USt). Einzelne steuerpflichtige Leistungen – z. B. ein Gutachten – stellst du auf einer eigenen Rechnung ohne den Haken aus." side="bottom" /></>}>
+        <Feld label={<>Steuerfreie Umsätze nach § 4 UStG <InfoTooltip text="Für Heilberufe oder Unterricht: Neue Rechnungen werden als steuerfrei vorbelegt (Hinweis auf der Rechnung, 0 % USt). Einzelne steuerpflichtige Leistungen – z. B. ein Gutachten – stellst du auf einer eigenen Rechnung ohne den Haken aus." side="bottom" /></>}>
           <SelectFeld
             value={form.steuerbefreiung_4 ?? ''}
             onChange={ev => set('steuerbefreiung_4', ev.target.value || null)}
@@ -647,7 +653,7 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
               <option key={s.wert} value={s.wert}>{s.paragraph} – {s.label}</option>
             ))}
           </SelectFeld>
-        </Field>
+        </Feld>
 
         <label className="flex items-start gap-3 cursor-pointer">
           <input
@@ -671,20 +677,20 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
               Angaben für Anlage EKS (Jobcenter-Formular)
             </p>
             <div className="grid grid-cols-2 gap-4">
-              <Field label="Geburtsdatum">
+              <Feld label="Geburtsdatum">
                 <DateInput
                   value={form.geburtsdatum ?? ''}
                   onChange={(v) => set('geburtsdatum', v)}
                 />
-              </Field>
-              <Field label={<>BG-Nummer <InfoTooltip text="Nummer der Bedarfsgemeinschaft aus deinem Bewilligungsbescheid des Jobcenters." /></>}>
+              </Feld>
+              <Feld label={<>BG-Nummer <InfoTooltip text="Nummer der Bedarfsgemeinschaft aus deinem Bewilligungsbescheid des Jobcenters." /></>}>
                 {inp('bg_nummer', 'z.B. 12345678')}
-              </Field>
+              </Feld>
             </div>
-            <Field label="Jobcenter">
+            <Feld label="Jobcenter">
               {inp('jobcenter_name', 'z.B. Jobcenter Berlin-Mitte')}
-            </Field>
-            <Field label={<>Abrechnungszeitraum Beginn <InfoTooltip text="Startmonat deines 6-Monats-Abrechnungszeitraums aus dem Leistungsbescheid. RechnungsFee berechnet den aktuellen Zeitraum daraus automatisch." /></>}>
+            </Feld>
+            <Feld label={<>Abrechnungszeitraum Beginn <InfoTooltip text="Startmonat deines 6-Monats-Abrechnungszeitraums aus dem Leistungsbescheid. RechnungsFee berechnet den aktuellen Zeitraum daraus automatisch." /></>}>
               <SelectFeld
                 value={form.leistungsbescheid_monat?.match(/^\d{4}-(\d{2})$/) ? form.leistungsbescheid_monat.split('-')[1] : ''}
                 onChange={e => {
@@ -698,13 +704,13 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
                   <option key={i} value={String(i + 1).padStart(2, '0')}>{m}</option>
                 ))}
               </SelectFeld>
-            </Field>
+            </Feld>
           </div>
         )}
 
         <hr className="border-slate-100 dark:border-slate-700" />
 
-        <Field label={<>Voranmeldungsrhythmus <InfoTooltip text="Monatlich: wenn deine Jahres-USt-Zahllast im Vorjahr über 9.000 € lag (§18 Abs. 2 UStG). Vierteljährlich: bei Zahllast ≤ 9.000 €. Keine USt-VA: vom Finanzamt befreit, Vorjahressteuer ≤ 2.000 € (§18 Abs. 2 Satz 3 UStG). Kleinunternehmer §19 sind von der UStVA befreit." /></>}>
+        <Feld label={<>Voranmeldungsrhythmus <InfoTooltip text="Monatlich: wenn deine Jahres-USt-Zahllast im Vorjahr über 9.000 € lag (§18 Abs. 2 UStG). Vierteljährlich: bei Zahllast ≤ 9.000 €. Keine USt-VA: vom Finanzamt befreit, Vorjahressteuer ≤ 2.000 € (§18 Abs. 2 Satz 3 UStG). Kleinunternehmer §19 sind von der UStVA befreit." /></>}>
           <SelectFeld
             value={form.voranmeldungsrhythmus ?? 'quartal'}
             onChange={ev => set('voranmeldungsrhythmus', ev.target.value)}
@@ -714,7 +720,7 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
             <option value="monat">Monatlich</option>
             <option value="keine">Keine USt-VA (vom Finanzamt befreit)</option>
           </SelectFeld>
-        </Field>
+        </Feld>
 
         <hr className="border-slate-100 dark:border-slate-700" />
 
@@ -726,7 +732,7 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
           }
         </div>
 
-        <Field label={<>Bundesland <InfoTooltip text="Aktiviert die Steuer-Fristenliste. Solange kein Bundesland gesetzt ist, werden keine Fristen berechnet und der Dashboard-Banner bleibt ausgeblendet. Bundesländer haben unterschiedliche Feiertage, die Abgabefristen verschieben können." /></>}>
+        <Feld label={<>Bundesland <InfoTooltip text="Aktiviert die Steuer-Fristenliste. Solange kein Bundesland gesetzt ist, werden keine Fristen berechnet und der Dashboard-Banner bleibt ausgeblendet. Bundesländer haben unterschiedliche Feiertage, die Abgabefristen verschieben können." /></>}>
           <SelectFeld
             value={form.bundesland ?? ''}
             onChange={ev => set('bundesland', ev.target.value || null)}
@@ -750,7 +756,7 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
             <option value="ST">Sachsen-Anhalt</option>
             <option value="TH">Thüringen</option>
           </SelectFeld>
-        </Field>
+        </Feld>
 
         <div className={`flex items-center gap-3 ${!form.bundesland ? 'opacity-40 pointer-events-none' : ''}`}>
           <input
@@ -822,7 +828,7 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
           </div>
         </label>
         {form.wirtschaftsjahr_abweichend_aktiv && (
-          <Field label="Beginn Wirtschaftsjahr">
+          <Feld label="Beginn Wirtschaftsjahr">
             <SelectFeld
               value={form.geschaeftsjahr_beginn ?? 1}
               onChange={ev => set('geschaeftsjahr_beginn', Number(ev.target.value))}
@@ -832,11 +838,11 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
                 <option key={i} value={i + 1}>{m}</option>
               ))}
             </SelectFeld>
-          </Field>
+          </Feld>
         )}
 
         <div className="grid grid-cols-2 gap-4">
-          <Field label={<>Kontenrahmen <InfoTooltip text="Empfehlungen – du kannst jeden Kontenrahmen unabhängig von deiner Tätigkeit verwenden. SKR03: Freiberufler, Dienstleister & Gewerbetreibende (Handwerk, Handel, kleine Betriebe). SKR04: Handels- & Industrieunternehmen (prozessorientiert). SKR49: Vereine & Non-Profits." /></>}>
+          <Feld label={<>Kontenrahmen <InfoTooltip text="Empfehlungen – du kannst jeden Kontenrahmen unabhängig von deiner Tätigkeit verwenden. SKR03: Freiberufler, Dienstleister & Gewerbetreibende (Handwerk, Handel, kleine Betriebe). SKR04: Handels- & Industrieunternehmen (prozessorientiert). SKR49: Vereine & Non-Profits." /></>}>
             <SelectFeld
               value={form.kontenrahmen ?? 'SKR03'}
               onChange={ev => set('kontenrahmen', ev.target.value)}
@@ -846,8 +852,8 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
               <option value="SKR04">SKR04 – Handel/Industrie</option>
               <option value="SKR49">SKR49 – Vereine</option>
             </SelectFeld>
-          </Field>
-          <Field label="Rechtsform">
+          </Feld>
+          <Feld label="Rechtsform">
             <SelectFeld
               value={form.rechtsform ?? 'Einzelunternehmer'}
               onChange={ev => set('rechtsform', ev.target.value)}
@@ -863,10 +869,10 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
               <option>Eingetragener Verein (e.V.)</option>
               <option>Sonstige</option>
             </SelectFeld>
-          </Field>
+          </Feld>
         </div>
 
-        <Field label="Tätigkeitsart">
+        <Feld label="Tätigkeitsart">
           <SelectFeld
             value={form.taetigkeitsart ?? 'freiberuflich'}
             onChange={ev => set('taetigkeitsart', ev.target.value)}
@@ -876,7 +882,7 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
             <option value="gewerbe">Gewerblich</option>
             <option value="gemischt">Gemischt</option>
           </SelectFeld>
-        </Field>
+        </Feld>
 
         <hr className="border-slate-100 dark:border-slate-700" />
 
@@ -978,9 +984,9 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
           </div>
 
           {/* Immer sichtbar (nur ausgegraut), damit das Layout beim Umschalten nicht springt */}
-          <div className={`space-y-1.5 ${form.zahlungshinweis_aktiv !== false ? '' : 'opacity-50'}`}>
-            <label className="text-sm font-medium text-slate-700 dark:text-slate-200">Eigener Zahlungshinweis (optional)</label>
-            <Textarea
+          <Field className={`space-y-1.5 ${form.zahlungshinweis_aktiv !== false ? '' : 'opacity-50'}`}>
+            <FieldLabel htmlFor="firmendaten-sektion-eigener-zahlungshinweis-optional">Eigener Zahlungshinweis (optional)</FieldLabel>
+            <Textarea id="firmendaten-sektion-eigener-zahlungshinweis-optional"
               value={form.zahlungshinweis_text ?? ''}
               onChange={ev => set('zahlungshinweis_text', ev.target.value || null)}
               disabled={form.zahlungshinweis_aktiv === false}
@@ -988,7 +994,7 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
               placeholder={ZAHLUNGSHINWEIS_STANDARD}
               className="resize-y"
             />
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <FieldDescription>
               Platzhalter: <code>{'{rechnungsnummer}'}</code>, <code>{'{betrag}'}</code>, <code>{'{faellig_am}'}</code>,{' '}
               <code>{'{iban}'}</code>, <code>{'{bic}'}</code>, <code>{'{kunde}'}</code>, <code>{'{firmenname}'}</code>.
               Leer lassen für den Standardsatz (grau im Feld angezeigt).
@@ -1007,8 +1013,8 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
               {' '}Wird nur verwendet, wenn „Zahlungshinweis anzeigen" eingeschaltet ist.
               Gilt nur für die Rechnungsvorlage mit Fließtext – die tabellarische Vorlage zeigt Bankdaten
               und Zahlungsziel als feste Zeilen.
-            </p>
-          </div>
+            </FieldDescription>
+          </Field>
 
           <div className="space-y-1.5">
             <label className="text-sm font-medium text-slate-700 dark:text-slate-200">Anrede (optional)</label>
@@ -1018,16 +1024,16 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
               onChange={ev => set('anrede_text', ev.target.value || null)}
               placeholder={ANREDE_STANDARD}
             />
-            <div className="flex items-center gap-3">
-              <label className="text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">Ersatzanrede</label>
-              <Input
+            <Field>
+              <FieldLabel htmlFor="firmendaten-sektion-ersatzanrede">Ersatzanrede</FieldLabel>
+              <Input id="firmendaten-sektion-ersatzanrede"
                 type="text"
                 value={form.anrede_fallback ?? ''}
                 onChange={ev => set('anrede_fallback', ev.target.value || null)}
                 placeholder={ANREDE_FALLBACK_STANDARD}
                 className="flex-1"
               />
-            </div>
+            </Field>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Platzhalter: <code>{'{vorname}'}</code>, <code>{'{nachname}'}</code>, <code>{'{firma}'}</code>,{' '}
               <code>{'{anrede}'}</code> (Herr/Frau), <code>{'{sehr_geehrte}'}</code> („Sehr geehrte Frau" / „Sehr geehrter Herr",
@@ -1499,13 +1505,13 @@ function MailVorlageSektion({ data }: { data: Unternehmen }) {
         </p>
       )}
 
-      <Field label="Betreff">
+      <Feld label="Betreff">
         <Input type="text" value={betreff} onChange={ev => setBetreff(ev.target.value)} />
-      </Field>
+      </Feld>
 
-      <Field label="Text">
+      <Feld label="Text">
         <Textarea value={text} onChange={ev => setText(ev.target.value)} rows={10} className="resize-y font-mono text-xs" />
-      </Field>
+      </Feld>
 
       {fehler && <p className="text-sm text-red-600 dark:text-red-400">{fehler}</p>}
 
@@ -1611,13 +1617,13 @@ function SmtpSektion({ data }: { data: Unternehmen }) {
         <div className="space-y-4">
           <div className="grid grid-cols-3 gap-3">
             <div className="col-span-2">
-              <Field label="SMTP-Server (Host)">
+              <Feld label="SMTP-Server (Host)">
                 <Input type="text" value={host} onChange={e => setHost(e.target.value)} placeholder="smtp.gmail.com" />
-              </Field>
+              </Feld>
             </div>
-            <Field label="Port">
+            <Feld label="Port">
               <Input type="number" value={port} onChange={e => setPort(e.target.value)} placeholder="587" />
-            </Field>
+            </Feld>
           </div>
 
           <div className="flex items-center gap-3">
@@ -1626,21 +1632,21 @@ function SmtpSektion({ data }: { data: Unternehmen }) {
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Benutzername / E-Mail">
+            <Feld label="Benutzername / E-Mail">
               <Input type="email" value={user} onChange={e => setUser(e.target.value)} placeholder="deine@email.de" />
-            </Field>
-            <Field label="Passwort / App-Passwort">
+            </Feld>
+            <Feld label="Passwort / App-Passwort">
               <Input type="password" autoComplete="new-password" value={passwort}
                 onChange={e => { setPasswort(e.target.value); setPasswortEntfernen(false) }}
                 placeholder={passwortPlatzhalter(data.smtp_passwort_gesetzt, passwortEntfernen, '••••••••')} />
               <GespeichertesPasswort gesetzt={data.smtp_passwort_gesetzt} neuEingegeben={!!passwort}
                 entfernen={passwortEntfernen} onEntfernenChange={setPasswortEntfernen} />
-            </Field>
+            </Feld>
           </div>
 
-          <Field label={<>Absender-Adresse <span className="text-xs text-slate-400 font-normal">(optional, Standard: Benutzername)</span></>}>
+          <Feld label={<>Absender-Adresse <span className="text-xs text-slate-400 font-normal">(optional, Standard: Benutzername)</span></>}>
             <Input type="email" value={von} onChange={e => setVon(e.target.value)} placeholder="rechnungen@firma.de" />
-          </Field>
+          </Feld>
 
           <div className="bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 rounded-xl p-3 text-xs text-amber-700 dark:text-amber-300">
             <strong>Gmail:</strong> Nutze ein App-Passwort (Google-Konto → Sicherheit → 2-FA → App-Passwörter). Host: smtp.gmail.com, Port: 587 (STARTTLS).
@@ -1697,15 +1703,15 @@ function SmtpSektion({ data }: { data: Unternehmen }) {
             {gesendetAktiv && (
               <div className="ml-7 grid grid-cols-3 gap-3">
                 <div className="col-span-2">
-                  <Field label="IMAP-Server (Host)">
+                  <Feld label="IMAP-Server (Host)">
                     <Input type="text" value={gesendetHost} onChange={e => setGesendetHost(e.target.value)}
                       placeholder="imap.example.de" />
-                  </Field>
+                  </Feld>
                 </div>
-                <Field label="IMAP-Port">
+                <Feld label="IMAP-Port">
                   <Input type="number" value={gesendetPort} onChange={e => setGesendetPort(e.target.value)}
                     placeholder="993" />
-                </Field>
+                </Feld>
                 <p className="col-span-3 text-xs text-slate-400 dark:text-slate-500 -mt-1">
                   Port 993 = SSL/TLS, Port 143 = STARTTLS. Prüfen kannst du es mit der Testmail unten.
                 </p>
@@ -1836,13 +1842,13 @@ function PostfachSektion({ data }: { data: Unternehmen }) {
 
           <div className="grid grid-cols-3 gap-3">
             <div className="col-span-2">
-              <Field label="IMAP-Server (Host)">
+              <Feld label="IMAP-Server (Host)">
                 <Input type="text" value={host} onChange={e => setHost(e.target.value)} placeholder="imap.example.de" />
-              </Field>
+              </Feld>
             </div>
-            <Field label="Port">
+            <Feld label="Port">
               <Input type="number" value={port} onChange={e => setPort(e.target.value)} placeholder="993" />
-            </Field>
+            </Feld>
           </div>
 
           <div className="flex items-center gap-3">
@@ -1852,36 +1858,36 @@ function PostfachSektion({ data }: { data: Unternehmen }) {
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Benutzername / E-Mail">
+            <Feld label="Benutzername / E-Mail">
               <Input type="text" value={user} onChange={e => setUser(e.target.value)} placeholder="rechnungen@firma.de" />
-            </Field>
-            <Field label="Passwort / App-Passwort">
+            </Feld>
+            <Feld label="Passwort / App-Passwort">
               <Input type="password" autoComplete="new-password" value={passwort}
                 onChange={e => { setPasswort(e.target.value); setPasswortEntfernen(false) }}
                 placeholder={passwortPlatzhalter(data.imap_passwort_gesetzt, passwortEntfernen, '••••••••')} />
               <GespeichertesPasswort gesetzt={data.imap_passwort_gesetzt} neuEingegeben={!!passwort}
                 entfernen={passwortEntfernen} onEntfernenChange={setPasswortEntfernen} />
-            </Field>
+            </Feld>
           </div>
 
-          <Field label={<>Ordner <span className="text-xs text-slate-400 font-normal">(Standard: INBOX = Posteingang)</span></>}>
+          <Feld label={<>Ordner <span className="text-xs text-slate-400 font-normal">(Standard: INBOX = Posteingang)</span></>}>
             <Input type="text" value={ordner} onChange={e => setOrdner(e.target.value)} placeholder="INBOX" />
-          </Field>
+          </Feld>
 
           <div className="flex items-center gap-3">
             <input type="checkbox" id="imap-start" checked={beimStart} onChange={e => setBeimStart(e.target.checked)} className="rounded" />
             <label htmlFor="imap-start" className="text-sm text-slate-600 dark:text-slate-300">Beim Start von RechnungsFee automatisch abrufen</label>
           </div>
 
-          <div className="flex items-center gap-3">
-            <label htmlFor="imap-intervall" className="text-sm text-slate-600 dark:text-slate-300">Während RechnungsFee läuft abrufen</label>
+          <Field>
+            <FieldLabel htmlFor="imap-intervall">Während RechnungsFee läuft abrufen</FieldLabel>
             <SelectFeld id="imap-intervall" value={intervall} onChange={e => setIntervall(e.target.value)} className="w-full w-auto">
               <option value="0">nicht automatisch</option>
               <option value="15">alle 15 Minuten</option>
               <option value="30">alle 30 Minuten</option>
               <option value="60">alle 60 Minuten</option>
             </SelectFeld>
-          </div>
+          </Field>
           <p className="text-xs text-slate-500 dark:text-slate-400 -mt-2">
             Neue Rechnungen zeigt das Dashboard an. Übernommen wird weiterhin nur, was du selbst bestätigst.
           </p>

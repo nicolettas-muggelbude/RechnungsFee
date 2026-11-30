@@ -29,6 +29,7 @@ import MarkdownTextfeld from '../../components/MarkdownTextfeld'
 import { Input } from '@/components/ui/input'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Textarea } from '@/components/ui/textarea'
+import { Field, FieldLabel } from '@/components/ui/field'
 
 // ---------------------------------------------------------------------------
 // Hilfsfunktionen
@@ -465,14 +466,14 @@ function AngebotFormular({
   return (
     <form onSubmit={(e) => e.preventDefault()} className="space-y-5">
       <div className="grid grid-cols-2 gap-4">
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Angebotsdatum</label>
-          <DateInput value={datum} onChange={setDatum} />
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Gültig bis *</label>
-          <DateInput value={gueltigBis} onChange={setGueltigBis} required />
-        </div>
+        <Field>
+          <FieldLabel htmlFor="angebot-formular-angebotsdatum">Angebotsdatum</FieldLabel>
+          <DateInput id="angebot-formular-angebotsdatum" value={datum} onChange={setDatum} />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="angebot-formular-gueltig-bis">Gültig bis *</FieldLabel>
+          <DateInput id="angebot-formular-gueltig-bis" value={gueltigBis} onChange={setGueltigBis} required />
+        </Field>
       </div>
 
       <div>
@@ -560,15 +561,15 @@ function AngebotFormular({
         </div>
       )}
 
-      <div>
-        <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Dokumentenpaket</label>
-        <SelectFeld value={paketId} onChange={e => setPaketId(e.target.value)} className="w-full">
+      <Field>
+        <FieldLabel htmlFor="angebot-formular-dokumentenpaket">Dokumentenpaket</FieldLabel>
+        <SelectFeld id="angebot-formular-dokumentenpaket" value={paketId} onChange={e => setPaketId(e.target.value)} className="w-full">
           <option value="">— Kein Paket —</option>
           {pakete?.filter(p => p.aktiv).map(p => (
             <option key={p.id} value={p.id}>{p.name}</option>
           ))}
         </SelectFeld>
-      </div>
+      </Field>
 
       <div>
         <div className="flex items-center justify-between mb-2">
@@ -625,26 +626,26 @@ function AngebotFormular({
         />
       </div>
 
-      <div>
-        <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Einleitungstext</label>
-        <MarkdownTextfeld value={einleitungstext} onChange={setEinleitungstext} vorschau aria-label="Einleitungstext"
+      <Field>
+        <FieldLabel htmlFor="angebot-formular-einleitungstext">Einleitungstext</FieldLabel>
+        <MarkdownTextfeld id="angebot-formular-einleitungstext" value={einleitungstext} onChange={setEinleitungstext} vorschau aria-label="Einleitungstext"
           rows={3} className={`${inputCls} resize-y`}
           placeholder="Erscheint vor der Positionstabelle. Leer = Standard aus den Einstellungen für Angebote." />
-      </div>
+      </Field>
 
-      <div>
-        <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Schlusstext</label>
-        <MarkdownTextfeld value={schlusstext} onChange={setSchlusstext} vorschau aria-label="Schlusstext"
+      <Field>
+        <FieldLabel htmlFor="angebot-formular-schlusstext">Schlusstext</FieldLabel>
+        <MarkdownTextfeld id="angebot-formular-schlusstext" value={schlusstext} onChange={setSchlusstext} vorschau aria-label="Schlusstext"
           rows={3} className={`${inputCls} resize-y`}
           placeholder="Erscheint nach den Positionen/Summen. Leer = Standard aus den Einstellungen für Angebote." />
-      </div>
+      </Field>
 
-      <div>
-        <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Notizen</label>
-        <Textarea value={notizen} onChange={e => setNotizen(e.target.value)}
+      <Field>
+        <FieldLabel htmlFor="angebot-formular-notizen">Notizen</FieldLabel>
+        <Textarea id="angebot-formular-notizen" value={notizen} onChange={e => setNotizen(e.target.value)}
           rows={3} className="resize-none"
           placeholder="Erscheint als Fußtext auf dem PDF" />
-      </div>
+      </Field>
 
       {fehler && <p className="text-sm text-red-600">{fehler}</p>}
 

@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useId } from 'react'
 import { getEksEinstellungen, saveEksEinstellungen, type EksEinstellungen } from '../../api/client'
 import { Input } from '@/components/ui/input'
+import { Field, FieldLabel } from '@/components/ui/field'
 
 const LEER: EksEinstellungen = {
   taetigkeitsart_text: '',
@@ -66,16 +67,17 @@ function Inp({
 }: {
   label: string; value: string; onChange: (v: string) => void; placeholder?: string; half?: boolean
 }) {
+  const feldId = useId()
   return (
-    <div className={half ? 'w-1/2' : 'w-full'}>
-      <label className="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">{label}</label>
-      <Input
+    <Field className={half ? 'w-1/2' : 'w-full'}>
+      <FieldLabel htmlFor={`${feldId}-feld`}>{label}</FieldLabel>
+      <Input id={`${feldId}-feld`}
         type="text"
         value={value}
         onChange={e => onChange(e.target.value)}
         placeholder={placeholder}
       />
-    </div>
+    </Field>
   )
 }
 

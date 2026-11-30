@@ -9,6 +9,7 @@ import {
 import { openUrl } from '../../api/client'
 import { useMxAuto } from '../../hooks/useAnsicht'
 import { Input } from '@/components/ui/input'
+import { Field, FieldLabel } from '@/components/ui/field'
 
 // ---------------------------------------------------------------------------
 // Datei-Zeile innerhalb einer Gruppe
@@ -169,15 +170,15 @@ function DokumentHinzufuegen({ paket }: { paket: DokumentenPaket }) {
   return (
     <div className="mt-3 p-3 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700 space-y-3">
       <div className="flex gap-2 items-end flex-wrap">
-        <div className="flex-1 min-w-36">
-          <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">Bezeichnung <span className="text-slate-400">(optional, z.B. AGB)</span></label>
-          <Input
+        <Field className="flex-1 min-w-36">
+          <FieldLabel htmlFor="dokument-hinzufuegen-bezeichnung">Bezeichnung <span className="font-normal text-muted-foreground">(optional, z.B. AGB)</span></FieldLabel>
+          <Input id="dokument-hinzufuegen-bezeichnung"
             type="text"
             value={bezeichnung}
             onChange={e => setBezeichnung(e.target.value)}
             placeholder="z.B. AGB, Datenschutzerklärung"
           />
-        </div>
+        </Field>
         <div className="flex gap-2">
           <input ref={fileRef} type="file" accept=".pdf,.jpg,.jpeg,.png" className="hidden" onChange={handleDatei} />
           <button
@@ -234,15 +235,15 @@ function GruppenKarte({ paket }: { paket: DokumentenPaket }) {
       <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-700">
         {editModus ? (
           <div className="space-y-3">
-            <div>
-              <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Gruppenname</label>
-              <Input type="text" value={name} onChange={e => setName(e.target.value)} autoFocus />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Beschreibung</label>
-              <Input type="text" value={beschreibung} onChange={e => setBeschreibung(e.target.value)}
+            <Field>
+              <FieldLabel htmlFor="gruppen-karte-gruppenname">Gruppenname</FieldLabel>
+              <Input id="gruppen-karte-gruppenname" type="text" value={name} onChange={e => setName(e.target.value)} autoFocus />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="gruppen-karte-beschreibung">Beschreibung</FieldLabel>
+              <Input id="gruppen-karte-beschreibung" type="text" value={beschreibung} onChange={e => setBeschreibung(e.target.value)}
                 placeholder="z.B. Für alle B2B-Geschäftskunden" />
-            </div>
+            </Field>
             <div className="flex gap-2">
               <button onClick={() => updateMut.mutate()} disabled={!name.trim() || updateMut.isPending}
                 className="px-3 py-1.5 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50">
@@ -360,9 +361,9 @@ export function DokumentenpaketePage() {
       {zeigeNeuForm ? (
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-blue-200 dark:border-blue-800 shadow-sm p-5 space-y-4">
           <h2 className="font-semibold text-slate-800 dark:text-slate-100">Neue Gruppe anlegen</h2>
-          <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Gruppenname *</label>
-            <Input
+          <Field>
+            <FieldLabel htmlFor="dokumentenpakete-page-gruppenname">Gruppenname *</FieldLabel>
+            <Input id="dokumentenpakete-page-gruppenname"
               type="text"
               value={neuName}
               onChange={e => setNeuName(e.target.value)}
@@ -370,16 +371,16 @@ export function DokumentenpaketePage() {
               autoFocus
               onKeyDown={e => { if (e.key === 'Enter' && neuName.trim()) createMut.mutate() }}
             />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Beschreibung</label>
-            <Input
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="dokumentenpakete-page-beschreibung">Beschreibung</FieldLabel>
+            <Input id="dokumentenpakete-page-beschreibung"
               type="text"
               value={neuBeschreibung}
               onChange={e => setNeuBeschreibung(e.target.value)}
               placeholder="z.B. Für alle B2B-Geschäftskunden mit vollständigem Vertragswerk"
             />
-          </div>
+          </Field>
           {fehler && <p className="text-sm text-red-600">{fehler}</p>}
           <div className="flex gap-2">
             <button
