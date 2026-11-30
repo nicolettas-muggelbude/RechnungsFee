@@ -51,12 +51,6 @@ export interface SidebarSwitcherProps {
   actions?: ReactNode;
 }
 
-export interface SidebarSearchProps {
-  label?: string;
-  shortcut?: string;
-  onClick?: () => void;
-}
-
 export interface SidebarUserMenuProps {
   name: string;
   /** Shown under the name at the top of the menu. */

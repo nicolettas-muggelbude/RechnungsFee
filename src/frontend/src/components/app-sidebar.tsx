@@ -56,7 +56,6 @@ import {
   DropdownMenuSeparator,
 } from '@/components/dropdown-menu/components/dropdown-menu'
 import { SidebarNav } from '@/components/app-sidebar/components/sidebar-nav'
-import { SidebarSearch } from '@/components/app-sidebar/components/sidebar-search'
 import { SidebarHeaderRow } from '@/components/app-sidebar/components/sidebar-switcher'
 import { SidebarUserMenu } from '@/components/app-sidebar/components/sidebar-user-menu'
 import { useScrollMore } from '@/components/app-sidebar/hooks/use-scroll-more'
@@ -199,13 +198,6 @@ function aktiverHref(pathname: string, groups: readonly SidebarNavGroup[]) {
   return hrefs.filter((href) => istAktiv(href, pathname)).sort((a, b) => b.length - a.length)[0] ?? null
 }
 
-function seiteSuchen() {
-  const feld = document.querySelector<HTMLInputElement>('[data-search-input]')
-  if (!feld) return
-  feld.focus()
-  feld.select()
-}
-
 export function AppSidebar({ className, ...props }: ComponentProps<typeof Sidebar>) {
   const { einstellungen } = useAnsicht()
   const location = useLocation()
@@ -328,23 +320,21 @@ export function AppSidebar({ className, ...props }: ComponentProps<typeof Sideba
                 size="lg"
                 tooltip="RechnungsFee"
                 aria-label={`RechnungsFee ${__APP_VERSION__}, zur Startseite`}
-                className="h-auto p-1 [--sidebar-lg-icon:1.75rem] group-data-[collapsible=icon]:h-12 group-data-[collapsible=icon]:p-0!"
+                className="gap-2.5 px-1.5"
                 render={(props) => <NavLink to="/" end {...props} />}
               >
-                <img
-                  src="/logo.svg"
-                  alt=""
-                  className="size-16 shrink-0 transition-[width,height] duration-200 ease-(--sidebar-ease) group-data-[collapsible=icon]:size-7 motion-reduce:transition-none"
-                />
-                <span className="text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">v{__APP_VERSION__}</span>
+                <img src="/logo.svg" alt="" className="size-8 shrink-0" />
+                <span className="grid min-w-0 leading-tight group-data-[collapsible=icon]:hidden">
+                  <span className="truncate text-sm font-semibold tracking-tight text-foreground">
+                    Rechnungs<span className="text-primary dark:text-indigo-400">Fee</span>
+                  </span>
+                  <span className="truncate text-xs text-muted-foreground">v{__APP_VERSION__}</span>
+                </span>
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
         </SidebarHeaderRow>
       </SidebarHeader>
-      <div className="px-2 pt-2.5 pb-3">
-        <SidebarSearch label="Suchen" shortcut="Ctrl F" onClick={seiteSuchen} />
-      </div>
       <SidebarContent ref={scrollRef} role="navigation" aria-label="Hauptnavigation">
         <SidebarGroup>
           <SidebarNav groups={hauptGruppen} activeHref={activeHref} linkRender={linkRender} />
