@@ -488,3 +488,21 @@ html[data-kontrast="hoch"] [data-theme="dark"] {
   --badge-info: #9cc2ff;
   --badge-destructive: #ff8f8f;
 }
+
+/* Fokusmarkierung bei hohem Kontrast: voll deckender, dicker Rahmen um jedes per Tastatur
+   fokussierte Element – zusätzlich zum halbtransparenten shadcn-Ring (ring-ring/50).
+   Bewusst ohne @layer: Regeln außerhalb von Layern schlagen Tailwinds outline-none/outline-hidden,
+   damit greift die Markierung auch auf den noch nicht umgebauten Seiten. */
+html[data-kontrast="hoch"] :focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Windows-Kontrastdesign (erzwungene Farben): Box-Shadow-Ringe werden dort nicht gezeichnet,
+   deshalb immer eine Outline in der Systemfarbe. */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 3px solid CanvasText;
+    outline-offset: 2px;
+  }
+}
