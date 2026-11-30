@@ -18,7 +18,7 @@ from fpdf import FPDF
 
 from utils.pdf_rechnung_base import (
     L_MARGIN, R_MARGIN, PAGE_W, ADRESS_Y, HEADER_LINE_Y, BLOCK_X, BLOCK_W, FOOTER_H,
-    GRAU_RAND, TEXT_GRAU, TEXT_DUNKEL,
+    GRAU_RAND, TEXT_GRAU, TEXT_DUNKEL, kopf_zeilenabstand,
     _find_dejavu_dir, _adresszeilen, _logo_abmessungen, _person_bezeichnung,
 )
 from utils.logo import logo_datei
@@ -108,22 +108,17 @@ class MahnungPDF(FPDF):
 
         self.set_font("DejaVu", "", 8)
         self.set_text_color(*TEXT_GRAU)
-        if berufsbezeichnung:
-            self.set_xy(BLOCK_X, y)
-            self.cell(BLOCK_W, 4.0, berufsbezeichnung, align="L")
-            y += 4.0
-        for zeile in filter(None, [strasse, plz_ort]):
-            self.set_xy(BLOCK_X, y)
-            self.cell(BLOCK_W, 4.0, zeile, align="L")
-            y += 4.0
-        for zeile in filter(None, [
+        kleine_zeilen = list(filter(None, [
+            berufsbezeichnung, strasse, plz_ort,
             f"Tel: {telefon}" if telefon else "",
             f"E-Mail: {email}" if email else "",
             f"Web: {webseite}" if webseite else "",
-        ]):
+        ]))
+        zeile_h = kopf_zeilenabstand(top, y - top, len(kleine_zeilen))  # Issue #623
+        for zeile in kleine_zeilen:
             self.set_xy(BLOCK_X, y)
-            self.cell(BLOCK_W, 4.0, zeile, align="L")
-            y += 4.0
+            self.cell(BLOCK_W, zeile_h, zeile, align="L")
+            y += zeile_h
 
         self.set_draw_color(*GRAU_RAND)
         self.line(L_MARGIN, HEADER_LINE_Y, PAGE_W - R_MARGIN, HEADER_LINE_Y)
