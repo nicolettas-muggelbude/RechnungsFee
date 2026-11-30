@@ -36,7 +36,7 @@ export function PageHeader({ title, description, actions, className, children, .
     <header data-slot="page-header" className={cn('flex shrink-0 flex-col gap-4', className)} {...props}>
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="flex min-w-0 flex-col gap-1">
-          <h1 className="text-foreground text-3xl font-semibold tracking-tight text-balance">{title}</h1>
+          <h1 className="text-foreground text-4xl font-normal tracking-tight text-balance">{title}</h1>
           {description && <p className="text-muted-foreground max-w-prose text-sm text-pretty">{description}</p>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
