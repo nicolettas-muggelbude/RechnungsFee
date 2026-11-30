@@ -395,8 +395,9 @@ Planung und Aufgabenverteilung: [Meilenstein „v0.8.0“](https://github.com/ni
   (PR #498, Hinweis bei freier ig. Lieferung) – bisher ohne `role="dialog"`/`aria-modal`/Focus-Trap
 - [ ] Esc in offenen Auswahllisten (Land, Stammdaten, Datum) schließt nur die Liste, nicht den Dialog
 - [ ] `aria-live="polite"` für Statusmeldungen (Gespeichert, Fehler, Import-Ergebnisse)
-- [ ] Landmarken in `AppLayout.tsx`: `<main>`, `<nav>`, `<header>`
-- [ ] Dekorative Icons/Emojis mit `aria-hidden="true"`, Icon-Buttons mit `aria-label`
+- [ ] Landmarken in `AppLayout.tsx`: `<main>`, `<nav>`, `<header>` (cvreyher, PR 1)
+- [ ] Dekorative Icons/Emojis mit `aria-hidden="true"`, Icon-Buttons mit `aria-label` (Layout und
+  Sidebar: cvreyher, PR 1)
 
 ### 2. Formulare
 - [ ] `htmlFor` + `id` in allen Formular-Labels
@@ -410,7 +411,7 @@ Planung und Aufgabenverteilung: [Meilenstein „v0.8.0“](https://github.com/ni
 - [ ] Tabellen mit `<thead>`/`<tbody>`/`scope`
 
 ### 3. Kernabläufe komplett per Tastatur
-- [ ] Navigation: Seitenleiste per Tab, aktiver Punkt per Enter
+- [ ] Navigation: Seitenleiste per Tab, aktiver Punkt per Enter (cvreyher, PR 1)
 - [ ] Listen (Rechnungen, Kunden …) per Pfeiltasten, Enter öffnet das Detail-Panel
 - [ ] Sortierbare Spaltenköpfe (Issue #555, Markus): gemeinsame Komponente mit `aria-sort`, per
   Tastatur bedienbar, Sortierung je Liste gemerkt; Stammdaten (Kunden, Lieferanten, Artikel) und
@@ -439,7 +440,10 @@ Planung und Aufgabenverteilung: [Meilenstein „v0.8.0“](https://github.com/ni
 - [ ] App-Rahmen (Navigation, Kopfzeile, Inhaltsbereich) in zwei Varianten „Neu“ / „Klassisch“;
   Abstände, Rundungen und Schriftgrößen ebenfalls als Tokens, Seiten nur einmal
 - [ ] Menü-Akzentfarbe bleibt wählbar
-- [ ] PRs gegen `release/0.8.0`, in Schritten: zuerst Tokens + App-Rahmen, dann die Seiten
+- [ ] PRs gegen `release/0.8.0`, Reihenfolge laut cvreyher (#455): 1. Grundsetup (shadcn, Tokens),
+  Layout und Sidebar inkl. Rahmen-Variante „Klassisch“, 2. Formulare und Kalender, 3. Tabellen,
+  4. Dialoge – Modal-Basis (`components/Modal.tsx`) behält ihre API und läuft intern auf dem
+  Radix-Dialog, Tests aus `Modal.test.tsx` bleiben grün (Abstimmung mit Simperdy offen)
 - [ ] Prüfen in der Tauri-Hülle (WebKitGTK, WebView2, WKWebView), nicht nur im Browser
 - Kontraste nachrechnen: `scripts/kontrast_pruefen.py` (Tailwind-Namen oder Hex, Paare aus Datei,
   Rückgabewert 1 bei Verfehlung, `--zaehlen` für die Farbklassen im Code)
