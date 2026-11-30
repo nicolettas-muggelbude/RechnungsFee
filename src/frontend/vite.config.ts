@@ -2,6 +2,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { execSync } from 'child_process'
+import path from 'path'
 
 function getAppVersion(): string {
   // GitHub Actions: Tag-Name aus Umgebungsvariable (z.B. 'v0.1.0-beta' → '0.1.0-beta')
@@ -28,6 +29,9 @@ export default defineConfig({
     __APP_VERSION__: JSON.stringify(getAppVersion()),
   },
   plugins: [react(), tailwindcss()],
+  resolve: {
+    alias: { '@': path.resolve(__dirname, './src') },
+  },
   server: {
     host: '0.0.0.0',
     proxy: {

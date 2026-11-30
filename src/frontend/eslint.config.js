@@ -20,4 +20,14 @@ export default defineConfig([
       globals: globals.browser,
     },
   },
+  {
+    // shadcn/ui- und Notra-Registry-Komponenten exportieren Varianten/Hooks neben der Komponente
+    files: [
+      'src/components/ui/**/*.tsx',
+      'src/components/sidebar/**/*.tsx',
+      'src/components/tooltip/**/*.tsx',
+      'src/components/button/**/*.tsx',
+    ],
+    rules: { 'react-refresh/only-export-components': 'off' },
+  },
 ])
