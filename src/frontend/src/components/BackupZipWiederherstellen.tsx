@@ -158,6 +158,19 @@ export function BackupZipWiederherstellen() {
                     <dd>{pruefung.metadaten.profile_name ?? 'Unbekannt'}</dd>
                     <dt className="text-slate-500 dark:text-slate-400">Version</dt>
                     <dd>{pruefung.metadaten.app_version}</dd>
+                    {pruefung.metadaten.client && (
+                      <>
+                        <dt className="text-slate-500 dark:text-slate-400">Rechner</dt>
+                        <dd>
+                          {[pruefung.metadaten.client.hostname, pruefung.metadaten.client.ip && `(${pruefung.metadaten.client.ip})`]
+                            .filter(Boolean).join(' ') || 'Unbekannt'}
+                        </dd>
+                        <dt className="text-slate-500 dark:text-slate-400">Benutzer</dt>
+                        <dd>{pruefung.metadaten.client.user ?? 'Unbekannt'}</dd>
+                        <dt className="text-slate-500 dark:text-slate-400">System</dt>
+                        <dd>{pruefung.metadaten.client.os ?? 'Unbekannt'}</dd>
+                      </>
+                    )}
                   </dl>
                 ) : (
                   <p className="text-slate-500 dark:text-slate-400">Metadaten nicht vorhanden</p>

@@ -408,5 +408,20 @@ def test_verlauf_eintrag_uebernimmt_die_felder_aus_dem_manifest():
         "ziel": "/mnt/nas", "backup_type": "exit", "umfang": "voll",
         "created_at": "2026-11-07T19:45:00Z", "completed_at": "2026-11-07T19:45:06Z",
         "app_version": "0.7.8", "schema_version": 181, "profile_id": "p", "groesse": 7,
-        "integrity": manifest["integrity"],
+        "integrity": manifest["integrity"], "client": manifest["client"],
     }
+
+
+def test_manifest_enthaelt_rechnerangaben():
+    client = _manifest()["client"]
+    assert set(client) == {"hostname", "ip", "user", "os", "machine"}
+    assert client["hostname"]
+
+
+def test_client_info_bricht_bei_fehler_nicht_ab(monkeypatch):
+    def kaputt():
+        raise OSError("kein Netz")
+    monkeypatch.setattr(bm, "_lokale_ip", kaputt)
+    monkeypatch.setattr(bm.getpass, "getuser", kaputt)
+    client = bm.client_info()
+    assert client["ip"] is None and client["user"] is None

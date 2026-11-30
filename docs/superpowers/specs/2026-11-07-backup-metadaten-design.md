@@ -52,6 +52,8 @@ Profil“.
   "schema_version": 181,
   "profile_id": "5d0c3f1e-…",
   "profile_name": "Standard",
+  "client": {"hostname": "buero-pc", "ip": "192.168.1.20", "user": "anna",
+             "os": "Windows-11-10.0.26100-SP0", "machine": "AMD64"},
   "backup_type": "manual",
   "created_at": "2026-11-07T19:45:00Z",
   "completed_at": "2026-11-07T19:45:06Z",
@@ -60,6 +62,10 @@ Profil“.
 }
 ```
 
+- `client`: Rechner, lokale IP, angemeldeter Benutzer, Betriebssystem und
+  Architektur. Ordnet Backups zu, wenn mehrere Rechner abwechselnd mit demselben
+  Datenbestand arbeiten. Jedes Feld ist optional (`null`, wenn nicht ermittelbar) und
+  wird nicht geprüft; es steht auch im Verlauf.
 - `backup_type`: `manual`, `exit`, `pre_migration`, `pre_restore`.
 - `contents.format`: `sqlite`, später auch `portable`.
 - `integrity.files`: Pfad und SHA-256 der Datenbankinhalte. Uploads sichert die

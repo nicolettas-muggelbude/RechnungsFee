@@ -4,10 +4,13 @@ Das Modul greift bewusst weder auf die Datenbank noch auf die API zu. Alles, was
 braucht, bekommt es als Parameter (siehe docs/superpowers/specs/
 2026-11-07-backup-metadaten-design.md).
 """
+import getpass
 import hashlib
 import json
 import os
+import platform
 import re
+import socket
 import tempfile
 import uuid
 import zipfile
@@ -67,6 +70,33 @@ def lade_oder_erzeuge_profile_id(profil_dir: Path) -> str:
     return neu
 
 
+def _sicher(funktion):
+    """Eine fehlende Rechnerangabe darf kein Backup verhindern."""
+    try:
+        return funktion() or None
+    except Exception:
+        return None
+
+
+def _lokale_ip() -> str | None:
+    # UDP-connect sendet nichts, liefert aber die Adresse der ausgehenden Schnittstelle.
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.connect(("192.0.2.1", 9))
+        return s.getsockname()[0]
+
+
+def client_info() -> dict:
+    """Woher stammt das Backup? Hilft beim Zuordnen, wenn mehrere Rechner abwechselnd
+    mit demselben Datenbestand arbeiten."""
+    return {
+        "hostname": _sicher(socket.gethostname),
+        "ip": _sicher(_lokale_ip),
+        "user": _sicher(getpass.getuser),
+        "os": _sicher(platform.platform),
+        "machine": _sicher(platform.machine),
+    }
+
+
 def erstelle_manifest(*, backup_type: str, app_version: str, schema_version: int,
                       profile_id: str, profile_name: str, created_at: str,
                       completed_at: str, contents: dict, integrity_files: dict) -> dict:
@@ -78,6 +108,7 @@ def erstelle_manifest(*, backup_type: str, app_version: str, schema_version: int
         "schema_version": schema_version,
         "profile_id": profile_id,
         "profile_name": profile_name,
+        "client": client_info(),
         "backup_type": backup_type,
         "created_at": created_at,
         "completed_at": completed_at,
@@ -169,6 +200,7 @@ def verlauf_eintrag(manifest: dict, *, dateiname: str, ort: str, ziel: str | Non
         "app_version": manifest["app_version"],
         "schema_version": manifest["schema_version"],
         "profile_id": manifest["profile_id"],
+        "client": manifest.get("client"),
         "groesse": groesse,
         "integrity": manifest["integrity"],
     }
