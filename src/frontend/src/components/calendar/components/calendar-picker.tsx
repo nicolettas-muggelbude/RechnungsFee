@@ -249,7 +249,7 @@ function CalendarPickerGrid({ label, items, value, onPick }: CalendarPickerGridP
             CALENDAR_CELL,
             CALENDAR_DAY_RADIUS,
             CALENDAR_EASE,
-            "size-full data-pressed:font-medium data-pressed:text-white",
+            "size-full data-pressed:font-medium data-pressed:text-primary-foreground",
             item.value === value ? null : CALENDAR_CELL_IDLE,
             item.today && "font-medium",
             item.disabled && CALENDAR_CELL_DISABLED,

@@ -249,10 +249,10 @@ function CalendarDay({ day, modifiers: _modifiers, ...props }: CalendarDayProps)
 function dayClassName(state: CalendarDayState) {
   let tone: string = CALENDAR_CELL_IDLE;
   if (state.filled) {
-    tone = "font-medium text-white";
+    tone = "font-medium text-primary-foreground";
   } else if (state.inRange) {
     tone =
-      "text-violet-950 hover:bg-violet-500/10 dark:text-violet-100 dark:hover:bg-violet-400/15";
+      "text-foreground hover:bg-primary/10 dark:hover:bg-primary/15";
   }
   return cn(
     CALENDAR_CELL,

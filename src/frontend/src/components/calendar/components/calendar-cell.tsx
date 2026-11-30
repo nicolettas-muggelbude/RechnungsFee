@@ -14,7 +14,7 @@ import type { CalendarCellLayersProps } from "../types/calendar";
 
 /**
  * The layers under a day, month or year: the raised chip for today and the
- * violet fill for the picked one, with a band of light as the fill lands.
+ * primary fill for the picked one, with a band of light as the fill lands.
  */
 export function CalendarCellLayers({ today, filled }: CalendarCellLayersProps) {
   const sweepRef = useRef<HTMLSpanElement>(null);
