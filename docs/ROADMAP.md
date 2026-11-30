@@ -428,6 +428,22 @@ Planung und Aufgabenverteilung: [Meilenstein „v0.8.0“](https://github.com/ni
   `aria-valuenow/min/max`, Pfeiltasten verschieben (Umschalt = größere Schritte), Pos1/Ende = Min/Max,
   Enter oder Doppelklick setzt zurück
 
+### Redesign & Themes (Issue #614, cvreyher)
+- [ ] Neues Design auf shadcn/ui (Radix UI) mit semantischen Farb-Tokens als CSS-Variablen statt fester
+  Tailwind-Farben und `dark:`-Varianten (rund 4.500 Stellen)
+- [ ] Themes unter Einstellungen → Ansicht, je Theme hell und dunkel, alle nach WCAG AA:
+  - [ ] „Klassisch“: heutiges Aussehen samt Layout (Farben leicht angehoben, wo AA heute verfehlt
+    wird; Zuordnung im Kommentar in #614)
+  - [ ] „Neu“: Design von cvreyher
+  - [ ] „Hoher Kontrast“
+- [ ] App-Rahmen (Navigation, Kopfzeile, Inhaltsbereich) in zwei Varianten „Neu“ / „Klassisch“;
+  Abstände, Rundungen und Schriftgrößen ebenfalls als Tokens, Seiten nur einmal
+- [ ] Menü-Akzentfarbe bleibt wählbar
+- [ ] PRs gegen `release/0.8.0`, in Schritten: zuerst Tokens + App-Rahmen, dann die Seiten
+- [ ] Prüfen in der Tauri-Hülle (WebKitGTK, WebView2, WKWebView), nicht nur im Browser
+- Kontraste nachrechnen: `scripts/kontrast_pruefen.py` (Tailwind-Namen oder Hex, Paare aus Datei,
+  Rückgabewert 1 bei Verfehlung, `--zaehlen` für die Farbklassen im Code)
+
 ### 4. Prüfwerkzeuge & Abnahme
 - [ ] `eslint-plugin-jsx-a11y` im Lint
 - [ ] ESLint aufräumen (Stand main 2026-11-20: 135 Fehler, keine echten Programmfehler; Großteil aus
@@ -440,7 +456,7 @@ Planung und Aufgabenverteilung: [Meilenstein „v0.8.0“](https://github.com/ni
   - [ ] `no-explicit-any` (64) schrittweise, spätestens beim Refactoring nach 1.0
   - [ ] Danach ESLint in die CI (`ci.yml`), damit keine neuen Fehler dazukommen
 - [ ] axe-Prüfung in den Vitest-Tests der umgestellten Komponenten
-- [ ] Kontrast-Check für Hell- und Dunkelmodus
+- [ ] Kontrast-Check für Hell- und Dunkelmodus (je Theme, `scripts/kontrast_pruefen.py`)
 - [ ] Manueller Durchlauf der Kernabläufe mit NVDA (Windows) und Orca (Linux), VoiceOver (macOS)
   wenn möglich – Linux (WebKitGTK) unterstützt Screenreader schwächer, dort nur Bestätigtes zusagen
 
