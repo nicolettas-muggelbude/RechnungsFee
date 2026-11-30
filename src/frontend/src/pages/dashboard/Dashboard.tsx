@@ -7,6 +7,8 @@ import { InfoTooltip } from '../../components/InfoTooltip'
 import { UeberleitungDialog } from '../../components/UeberleitungDialog'
 import { dashboardFilter, journalFilter } from '../../store/filterStore'
 import { useMxAuto } from '../../hooks/useAnsicht'
+import { SelectFeld } from '@/components/SelectFeld'
+import { Input } from '@/components/ui/input'
 
 function formatEuro(val: string | number): string {
   const n = typeof val === 'string' ? parseFloat(val) : val
@@ -492,11 +494,11 @@ function LieferantenguthabenWidget() {
                 <p className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
                   Guthaben ausbuchen ({fmt(f.betrag)})
                 </p>
-                <select
+                <SelectFeld
                   value={kategorieId}
                   onChange={e => setKategorieId(e.target.value)}
                   aria-label="Kategorie zum Ausbuchen"
-                  className="w-full text-xs border rounded p-1.5 bg-white dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200"
+                  className="w-full text-xs"
                 >
                   <option value="">Kategorie wählen …</option>
                   <optgroup label="Forderungsausfall">
@@ -507,17 +509,17 @@ function LieferantenguthabenWidget() {
                       {privatKats.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}
                     </optgroup>
                   )}
-                </select>
+                </SelectFeld>
                 {gewaehltePrivat && (
                   <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
                     Wird mit Datum und Bankkonto der ursprünglichen Zahlung gebucht.
                   </p>
                 )}
-                <input
+                <Input
                   value={notiz}
                   onChange={e => setNotiz(e.target.value)}
                   placeholder="Notiz (optional)"
-                  className="w-full text-xs border rounded p-1.5 bg-white dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-200"
+                  className="text-xs"
                 />
                 <div className="flex gap-2">
                   <button
@@ -1019,14 +1021,12 @@ function DashboardKonfigModal({
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="text-xs text-slate-500 dark:text-slate-400 mb-1 block">Name</label>
-          <input type="text" value={label} onChange={e => onLabel(e.target.value)}
-            className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm dark:bg-slate-700 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          <Input type="text" value={label} onChange={e => onLabel(e.target.value)}
             placeholder="z.B. Online-Banking" />
         </div>
         <div>
           <label className="text-xs text-slate-500 dark:text-slate-400 mb-1 block">URL / Pfad</label>
-          <input type="text" value={url} onChange={e => onUrl(e.target.value)}
-            className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm dark:bg-slate-700 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          <Input type="text" value={url} onChange={e => onUrl(e.target.value)}
             placeholder="https://... oder C:\Programme\..." />
         </div>
       </div>
@@ -1627,20 +1627,16 @@ export function Dashboard() {
         <div className="flex flex-wrap items-center justify-between gap-2 mt-3">
           <div className="flex items-center gap-2">
             {filterModus === 'monat' && (
-              <input type="month" value={monat} onChange={(e) => setMonat(e.target.value)}
-                className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100" />
+              <Input type="month" value={monat} onChange={(e) => setMonat(e.target.value)} />
             )}
             {filterModus === 'datum' && (
-              <DateInput value={datum} onChange={setDatum}
-                className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100" />
+              <DateInput value={datum} onChange={setDatum} />
             )}
             {filterModus === 'zeitraum' && (
               <div className="flex items-center gap-2">
-                <DateInput value={datumVon} onChange={setDatumVon}
-                  className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100" />
+                <DateInput value={datumVon} onChange={setDatumVon} />
                 <span className="text-slate-400 dark:text-slate-500 text-sm">bis</span>
-                <DateInput value={datumBis} min={datumVon} onChange={setDatumBis}
-                  className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100" />
+                <DateInput value={datumBis} min={datumVon} onChange={setDatumBis} />
               </div>
             )}
           </div>

@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { getNummernkreise, updateNummernkreis, getNummernkreisVorschau, getUnternehmen, type Nummernkreis } from '../../api/client'
 import { useMxAuto } from '../../hooks/useAnsicht'
+import { Input } from '@/components/ui/input'
+import { SelectFeld } from '@/components/SelectFeld'
 
 // Seit Issue #399 setzt der Code keinen Präfix mehr automatisch vor die Nummer (das Format
 // entscheidet allein) - die Vorlagen unten bieten deshalb zusätzlich eine Variante mit
@@ -178,34 +180,32 @@ export function NummernkreisePage() {
                 <div className="space-y-4">
                   <div>
                     <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Bezeichnung</label>
-                    <input
+                    <Input
                       type="text"
                       value={editState.bezeichnung}
                       onChange={(e) => setEditState({ ...editState, bezeichnung: e.target.value })}
-                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
                     />
                   </div>
 
                   <div>
                     <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Format</label>
                     <div className="flex gap-2">
-                      <input
+                      <Input
                         type="text"
                         value={editState.format}
                         onChange={(e) => setEditState({ ...editState, format: e.target.value })}
-                        className="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
+                        className="flex-1 font-mono"
                         placeholder="z.B. YY####"
                       />
-                      <select
+                      <SelectFeld
                         onChange={(e) => e.target.value && setEditState({ ...editState, format: e.target.value })}
-                        className="border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
                         value=""
                       >
                         <option value="">Vorlage…</option>
                         {formatBeispiele(nk.typ).map((b) => (
                           <option key={b.value} value={b.value}>{b.label}</option>
                         ))}
-                      </select>
+                      </SelectFeld>
                     </div>
                     {liveVorschau && (
                       <p className="mt-1.5 text-xs text-slate-500">
@@ -223,12 +223,11 @@ export function NummernkreisePage() {
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Nächste Nummer</label>
-                      <input
+                      <Input
                         type="number"
                         min={1}
                         value={editState.naechste_nr}
                         onChange={(e) => setEditState({ ...editState, naechste_nr: parseInt(e.target.value) || 1 })}
-                        className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
                       />
                     </div>
                     <div className="flex items-end pb-2">

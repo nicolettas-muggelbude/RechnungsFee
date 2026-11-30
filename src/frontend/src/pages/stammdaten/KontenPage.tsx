@@ -8,6 +8,8 @@ import { getKontenAlle, createKonto, updateKonto, deleteKonto, getUnternehmen, g
 import { useMxAuto } from '../../hooks/useAnsicht'
 import { InfoTooltip } from '../../components/InfoTooltip'
 import { validiereIban, ladeOpenIbanDaten, OPEN_IBAN_BANK_FALLBACK, OPEN_IBAN_BIC_FALLBACK, openIbanBankdatenFehlgeschlagen, OPEN_IBAN_LAND_TOOLTIP } from '../../utils/iban'
+import { Input } from '@/components/ui/input'
+import { SelectFeld } from '@/components/SelectFeld'
 
 const KONTOARTEN: Record<Konto['kontoart'], { label: string; cls: string }> = {
   bank:                  { label: 'Bankkonto',             cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300' },
@@ -166,8 +168,6 @@ function KontoModal({ konto, initialIban, onClose }: { konto: Konto | null; init
     setBankFehler(OPEN_IBAN_BANK_FALLBACK)
     setBicFehler(OPEN_IBAN_BIC_FALLBACK)
   }
-
-  const inp = 'w-full border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500'
   const err = (msg?: string) => msg ? <p className="text-xs text-red-500 mt-0.5">{msg}</p> : null
 
   return (
@@ -204,7 +204,7 @@ function KontoModal({ konto, initialIban, onClose }: { konto: Konto | null; init
           {/* Name */}
           <div>
             <label className="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">Bezeichnung</label>
-            <input {...register('name')} placeholder="z.B. Geschäftskonto Sparkasse" className={inp} />
+            <Input {...register('name')} placeholder="z.B. Geschäftskonto Sparkasse" />
             {err(errors.name?.message)}
           </div>
 
@@ -213,10 +213,9 @@ function KontoModal({ konto, initialIban, onClose }: { konto: Konto | null; init
             <label className="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">
               {kontoart === 'bank' ? 'Bank' : 'Anbieter'}
             </label>
-            <input
+            <Input
               {...register('anbieter')}
               placeholder={kontoart === 'bank' ? 'z.B. Sparkasse München' : 'z.B. PayPal, Stripe'}
-              className={inp}
             />
             {err(errors.anbieter?.message)}
           </div>
@@ -230,11 +229,10 @@ function KontoModal({ konto, initialIban, onClose }: { konto: Konto | null; init
                   Kontoinhaber (optional)
                   <InfoTooltip text="So, wie der Name bei deiner Bank hinterlegt ist. Banken prüfen vor einer Überweisung, ob der Empfängername zum Konto passt. Ist dieses Konto die IBAN auf deinen Rechnungen, steht der Name im Überweisungs-QR-Code, im Zahlungsblock und in der E-Rechnung. Leer lassen: Firmenname bzw. dein Vor- und Nachname aus den Stammdaten." />
                 </label>
-                <input
+                <Input
                   {...register('kontoinhaber')}
                   placeholder={standardInhaber ? `Standard: ${standardInhaber}` : 'z.B. Max Mustermann'}
                   maxLength={70}
-                  className={inp}
                 />
                 {err((errors as any).kontoinhaber?.message)}
                 <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">
@@ -244,7 +242,7 @@ function KontoModal({ konto, initialIban, onClose }: { konto: Konto | null; init
               <div className="flex gap-3">
                 <div className="flex-1">
                   <label className="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">IBAN</label>
-                  <input
+                  <Input
                     {...register('iban', {
                       onChange: (e) => {
                         const el = e.target
@@ -270,14 +268,13 @@ function KontoModal({ konto, initialIban, onClose }: { konto: Konto | null; init
                       },
                     })}
                     placeholder="DE89 3704 0044 ..."
-                    className={inp}
                   />
                   {err((errors as any).iban?.message)}
                   {bankFehler && <p className="mt-1 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 inline-flex items-center gap-1">{bankFehler}{bankFehler.startsWith('Für IBANs') && <InfoTooltip text={OPEN_IBAN_LAND_TOOLTIP} />}</p>}
                 </div>
             <div className="w-36">
                   <label className="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">BIC (optional)</label>
-              <input {...register('bic')} placeholder="COBADEFF" className={inp} />
+              <Input {...register('bic')} placeholder="COBADEFF" />
               {bicFehler && <p className="mt-1 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 inline-flex items-center gap-1">{bicFehler}{bicFehler.startsWith('Für IBANs') && <InfoTooltip text={OPEN_IBAN_LAND_TOOLTIP} />}</p>}
             </div>
           </div>
@@ -299,7 +296,7 @@ function KontoModal({ konto, initialIban, onClose }: { konto: Konto | null; init
               <label className="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">
                 Kennung (E-Mail, Account-ID o.ä.)
               </label>
-              <input {...register('kennung')} placeholder="z.B. meine@email.de" className={inp} />
+              <Input {...register('kennung')} placeholder="z.B. meine@email.de" />
               {err((errors as any).kennung?.message)}
             </div>
           )}
@@ -307,11 +304,11 @@ function KontoModal({ konto, initialIban, onClose }: { konto: Konto | null; init
           {/* Kontotyp */}
           <div>
             <label className="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">Verwendung</label>
-            <select {...register('kontotyp')} className={inp}>
+            <SelectFeld {...register('kontotyp')} className="w-full">
               <option value="geschaeftlich">Geschäftlich</option>
               <option value="mischkonto">Mischkonto (privat &amp; geschäftlich)</option>
               <option value="privat">Privat (nicht für Bank-Import verfügbar)</option>
-            </select>
+            </SelectFeld>
           </div>
 
           {/* DATEV-Kontonummer */}
@@ -319,13 +316,12 @@ function KontoModal({ konto, initialIban, onClose }: { konto: Konto | null; init
             <label htmlFor="konto-datev" className="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">
               DATEV-Kontonummer
             </label>
-            <input
+            <Input
               id="konto-datev"
               {...register('datev_kontonummer')}
               placeholder="z.B. 1200"
               maxLength={8}
               aria-describedby="konto-datev-hilfe"
-              className={inp}
             />
             <p id="konto-datev-hilfe" className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">
               Unter dieser Nummer erscheint das Konto im DATEV-Export für dein Steuerbüro. Neue Konten bekommen

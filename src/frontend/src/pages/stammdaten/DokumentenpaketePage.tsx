@@ -8,8 +8,7 @@ import {
 } from '../../api/client'
 import { openUrl } from '../../api/client'
 import { useMxAuto } from '../../hooks/useAnsicht'
-
-const inputCls = "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100 dark:placeholder-slate-400"
+import { Input } from '@/components/ui/input'
 
 // ---------------------------------------------------------------------------
 // Datei-Zeile innerhalb einer Gruppe
@@ -64,11 +63,11 @@ function DateiZeile({ paket, datei, index }: { paket: DokumentenPaket; datei: Pa
       <div className="flex-1 min-w-0">
         {editBez ? (
           <div className="flex gap-2 items-center">
-            <input
+            <Input
               type="text"
               value={bez}
               onChange={e => setBez(e.target.value)}
-              className="flex-1 rounded border border-slate-300 dark:border-slate-600 px-2 py-1 text-xs dark:bg-slate-700 dark:text-slate-100"
+              className="flex-1 text-xs"
               autoFocus
               onKeyDown={e => { if (e.key === 'Enter') updateMut.mutate(); if (e.key === 'Escape') setEditBez(false) }}
             />
@@ -172,12 +171,11 @@ function DokumentHinzufuegen({ paket }: { paket: DokumentenPaket }) {
       <div className="flex gap-2 items-end flex-wrap">
         <div className="flex-1 min-w-36">
           <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">Bezeichnung <span className="text-slate-400">(optional, z.B. AGB)</span></label>
-          <input
+          <Input
             type="text"
             value={bezeichnung}
             onChange={e => setBezeichnung(e.target.value)}
             placeholder="z.B. AGB, Datenschutzerklärung"
-            className={inputCls}
           />
         </div>
         <div className="flex gap-2">
@@ -238,14 +236,12 @@ function GruppenKarte({ paket }: { paket: DokumentenPaket }) {
           <div className="space-y-3">
             <div>
               <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Gruppenname</label>
-              <input type="text" value={name} onChange={e => setName(e.target.value)}
-                className={inputCls} autoFocus />
+              <Input type="text" value={name} onChange={e => setName(e.target.value)} autoFocus />
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Beschreibung</label>
-              <input type="text" value={beschreibung} onChange={e => setBeschreibung(e.target.value)}
-                placeholder="z.B. Für alle B2B-Geschäftskunden"
-                className={inputCls} />
+              <Input type="text" value={beschreibung} onChange={e => setBeschreibung(e.target.value)}
+                placeholder="z.B. Für alle B2B-Geschäftskunden" />
             </div>
             <div className="flex gap-2">
               <button onClick={() => updateMut.mutate()} disabled={!name.trim() || updateMut.isPending}
@@ -366,24 +362,22 @@ export function DokumentenpaketePage() {
           <h2 className="font-semibold text-slate-800 dark:text-slate-100">Neue Gruppe anlegen</h2>
           <div>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Gruppenname *</label>
-            <input
+            <Input
               type="text"
               value={neuName}
               onChange={e => setNeuName(e.target.value)}
               placeholder="z.B. B2B-Kunden, Privatkunden, EU-Ausland"
-              className={inputCls}
               autoFocus
               onKeyDown={e => { if (e.key === 'Enter' && neuName.trim()) createMut.mutate() }}
             />
           </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Beschreibung</label>
-            <input
+            <Input
               type="text"
               value={neuBeschreibung}
               onChange={e => setNeuBeschreibung(e.target.value)}
               placeholder="z.B. Für alle B2B-Geschäftskunden mit vollständigem Vertragswerk"
-              className={inputCls}
             />
           </div>
           {fehler && <p className="text-sm text-red-600">{fehler}</p>}

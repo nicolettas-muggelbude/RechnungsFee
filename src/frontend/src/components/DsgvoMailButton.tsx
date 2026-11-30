@@ -12,6 +12,8 @@ import {
   type MailSendenRequest, type Unternehmen,
 } from '../api/client'
 import { sendeUeberThunderbird, ThunderbirdNichtGefundenError } from '../utils/thunderbirdVersand'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 
 type Art = 'kunde' | 'lieferant'
 
@@ -146,8 +148,6 @@ function DsgvoMailDialog({ art, id, name, email, unternehmen, onClose }: Props &
     }
   }
 
-  const inputCls = 'w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 dark:bg-slate-700 dark:text-slate-100'
-
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
       <div role="dialog" aria-modal="true" aria-labelledby="dsgvo-mail-titel"
@@ -171,20 +171,20 @@ function DsgvoMailDialog({ art, id, name, email, unternehmen, onClose }: Props &
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-1">
                 <label className="text-xs font-medium text-slate-500 dark:text-slate-400">An *</label>
-                <input type="email" value={an} onChange={e => setAn(e.target.value)} className={inputCls} placeholder="empfaenger@beispiel.de" />
+                <Input type="email" value={an} onChange={e => setAn(e.target.value)} placeholder="empfaenger@beispiel.de" />
               </div>
               <div className="flex flex-col gap-1">
                 <label className="text-xs font-medium text-slate-500 dark:text-slate-400">CC</label>
-                <input type="email" value={cc} onChange={e => setCc(e.target.value)} className={inputCls} placeholder="optional" />
+                <Input type="email" value={cc} onChange={e => setCc(e.target.value)} placeholder="optional" />
               </div>
             </div>
             <div className="flex flex-col gap-1">
               <label className="text-xs font-medium text-slate-500 dark:text-slate-400">Betreff</label>
-              <input type="text" value={betreff} onChange={e => setBetreff(e.target.value)} className={inputCls} />
+              <Input type="text" value={betreff} onChange={e => setBetreff(e.target.value)} />
             </div>
             <div className="flex flex-col gap-1">
               <label className="text-xs font-medium text-slate-500 dark:text-slate-400">Text</label>
-              <textarea value={text} onChange={e => setText(e.target.value)} rows={10} className={inputCls + ' resize-y'} />
+              <Textarea value={text} onChange={e => setText(e.target.value)} rows={10} className="resize-y" />
             </div>
             <div className="text-xs text-slate-400 dark:text-slate-500">
               Anhang: <span className="font-medium text-slate-600 dark:text-slate-300">{dateiname(name)}</span>

@@ -95,6 +95,9 @@ html[data-design="klassisch"][data-theme="dark"] select option {
   color: #f1f5f9;
 }
 
+/* Native Checkboxen und Radio-Buttons in der Markenfarbe */
+input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
+
 /* Karten auf den Seiten: Container in shadcn-Theme-Farben (bg-card, text-card-foreground,
    border-border). Die Inhalte nutzen noch fest eingetragene Slate-Klassen (text-slate-500 …);
    innerhalb einer .karte zeigen diese auf die neutralen shadcn-Grautöne statt Slate. */

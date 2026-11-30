@@ -5,6 +5,8 @@ import { z } from 'zod'
 import { createLieferant, type Lieferant } from '../api/client'
 import { LandCombobox } from './LandCombobox'
 import { Modal } from './Modal'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 
 const schema = z.object({
   firmenname: z.string().min(1, 'Firmenname erforderlich'),
@@ -30,8 +32,6 @@ const EMPTY: FormValues = {
   plz: '', ort: '', land: 'DE', ust_idnr: '', email: '', telefon: '',
   lieferantennummer: '', z_hd: '', notizen: '',
 }
-
-const inp = 'w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100'
 
 export type LieferantVorbelegung = Partial<FormValues>
 
@@ -75,34 +75,33 @@ export function LieferantErstellenModal({ onSave, onClose, initial }: Props) {
         <div className="grid grid-cols-2 gap-3">
           <div className="col-span-2">
             <label htmlFor="lieferant-firmenname" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Firmenname *</label>
-            <input
+            <Input
               id="lieferant-firmenname"
               autoFocus
               type="text"
               {...register('firmenname')}
               aria-required={true}
               aria-describedby={errors.firmenname ? 'lieferant-firmenname-error' : undefined}
-              className={inp}
             />
             {errors.firmenname && <p id="lieferant-firmenname-error" className="text-red-500 text-xs mt-0.5">{errors.firmenname.message}</p>}
           </div>
 
           <div>
             <label htmlFor="lieferant-vorname" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Vorname</label>
-            <input id="lieferant-vorname" type="text" {...register('vorname')} className={inp} />
+            <Input id="lieferant-vorname" type="text" {...register('vorname')} />
           </div>
           <div>
             <label htmlFor="lieferant-nachname" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Nachname</label>
-            <input id="lieferant-nachname" type="text" {...register('nachname')} className={inp} />
+            <Input id="lieferant-nachname" type="text" {...register('nachname')} />
           </div>
 
           <div className="col-span-2">
             <label htmlFor="lieferant-strasse" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Adresse</label>
             <div className="grid grid-cols-3 gap-2">
-              <input id="lieferant-strasse" type="text" {...register('strasse')} placeholder="Straße" className={`col-span-2 ${inp}`} />
-              <input id="lieferant-hausnummer" type="text" {...register('hausnummer')} placeholder="Nr." className={inp} />
-              <input id="lieferant-plz" type="text" {...register('plz')} placeholder="PLZ" className={inp} />
-              <input id="lieferant-ort" type="text" {...register('ort')} placeholder="Ort" className={`col-span-2 ${inp}`} />
+              <Input id="lieferant-strasse" type="text" {...register('strasse')} placeholder="Straße" className="col-span-2" />
+              <Input id="lieferant-hausnummer" type="text" {...register('hausnummer')} placeholder="Nr." />
+              <Input id="lieferant-plz" type="text" {...register('plz')} placeholder="PLZ" />
+              <Input id="lieferant-ort" type="text" {...register('ort')} placeholder="Ort" className="col-span-2" />
               <div className="col-span-3">
                 <LandCombobox value={watch('land') ?? ''} onChange={(code) => setValue('land', code)} />
               </div>
@@ -111,31 +110,31 @@ export function LieferantErstellenModal({ onSave, onClose, initial }: Props) {
 
           <div>
             <label htmlFor="lieferant-email" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">E-Mail</label>
-            <input id="lieferant-email" type="email" {...register('email')} aria-describedby={errors.email ? 'lieferant-email-error' : undefined} className={inp} />
+            <Input id="lieferant-email" type="email" {...register('email')} aria-describedby={errors.email ? 'lieferant-email-error' : undefined} />
             {errors.email && <p id="lieferant-email-error" className="text-red-500 text-xs mt-0.5">{errors.email.message}</p>}
           </div>
           <div>
             <label htmlFor="lieferant-telefon" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Telefon</label>
-            <input id="lieferant-telefon" type="text" {...register('telefon')} className={inp} />
+            <Input id="lieferant-telefon" type="text" {...register('telefon')} />
           </div>
 
           <div>
             <label htmlFor="lieferant-lieferantennummer" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Lieferantennummer</label>
-            <input id="lieferant-lieferantennummer" type="text" {...register('lieferantennummer')} placeholder="Wird automatisch vergeben" className={inp} />
+            <Input id="lieferant-lieferantennummer" type="text" {...register('lieferantennummer')} placeholder="Wird automatisch vergeben" />
           </div>
           <div>
             <label htmlFor="lieferant-ust-idnr" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">USt-IdNr.</label>
-            <input id="lieferant-ust-idnr" type="text" {...register('ust_idnr')} className={inp} />
+            <Input id="lieferant-ust-idnr" type="text" {...register('ust_idnr')} />
           </div>
 
           <div className="col-span-2">
             <label htmlFor="lieferant-z-hd" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">z.Hd. von</label>
-            <input id="lieferant-z-hd" type="text" {...register('z_hd')} placeholder="z.B. Max Mustermann oder Buchhaltung" className={inp} />
+            <Input id="lieferant-z-hd" type="text" {...register('z_hd')} placeholder="z.B. Max Mustermann oder Buchhaltung" />
           </div>
 
           <div className="col-span-2">
             <label htmlFor="lieferant-notizen" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Notizen</label>
-            <textarea id="lieferant-notizen" {...register('notizen')} rows={2} className={inp} />
+            <Textarea id="lieferant-notizen" {...register('notizen')} rows={2} />
           </div>
         </div>
 

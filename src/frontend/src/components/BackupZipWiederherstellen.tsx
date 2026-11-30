@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react'
 import { isTauri, uploadBackupWiederherstellen } from '../api/client'
-
-const inputCls = "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100 dark:placeholder-slate-400"
+import { Input } from '@/components/ui/input'
 
 /**
  * ZIP-Backup hochladen und wiederherstellen (.zip oder verschlüsseltes .zip.enc) – volle
@@ -109,12 +108,12 @@ export function BackupZipWiederherstellen() {
                   Backup-Passwort <span className="text-red-500">*</span>
                 </label>
                 <div className="relative max-w-sm">
-                  <input
+                  <Input
                     type={zeigPasswort ? 'text' : 'password'}
                     value={passwort}
                     onChange={e => setPasswort(e.target.value)}
                     placeholder="Passwort das beim Backup gesetzt wurde"
-                    className={`${inputCls} pr-24`}
+                    className="pr-24"
                   />
                   <button type="button" onClick={() => setZeigPasswort(z => !z)}
                     className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 px-2 py-1">

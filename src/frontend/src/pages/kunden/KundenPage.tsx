@@ -27,6 +27,9 @@ import {
   kundensperrungAufheben, getKundenguthaben, forderungVerrechnen,
   type Kunde, type AnonymisierungResult, type Rechnung, type KundeLieferadresse, type KundeBeleg, type KontokorrentBewegung,
 } from '../../api/client'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { SelectFeld } from '@/components/SelectFeld'
 
 function formatEuro(val: string | number): string {
   const n = typeof val === 'string' ? parseFloat(val) : val
@@ -77,7 +80,6 @@ function KundeLieferadressen({ kundeId }: { kundeId: number }) {
       hausnummer: la.hausnummer ?? '', plz: la.plz ?? '', ort: la.ort ?? '', land: la.land, ist_standard: la.ist_standard })
   }
 
-  const inp = 'border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500'
 
   return (
     <div className="space-y-2">
@@ -97,17 +99,17 @@ function KundeLieferadressen({ kundeId }: { kundeId: number }) {
         <div key={la.id} className="border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-sm">
           {editId === la.id ? (
             <div className="space-y-2">
-              <input placeholder="Bezeichnung (z.B. Lager Nord)" value={form.bezeichnung ?? ''} onChange={e => setForm(f => ({ ...f, bezeichnung: e.target.value }))} className={`${inp} w-full`} />
-              <input placeholder="Firma / Name (leer = aus den Stammdaten)" value={form.name ?? ''} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} className={`${inp} w-full`} />
-              <input placeholder="z.Hd." value={form.z_hd ?? ''} onChange={e => setForm(f => ({ ...f, z_hd: e.target.value }))} className={`${inp} w-full`} />
-              <input type="email" placeholder="E-Mail (wird beim Versand vorgeschlagen)" value={form.email ?? ''} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} className={`${inp} w-full`} />
+              <Input placeholder="Bezeichnung (z.B. Lager Nord)" value={form.bezeichnung ?? ''} onChange={e => setForm(f => ({ ...f, bezeichnung: e.target.value }))} />
+              <Input placeholder="Firma / Name (leer = aus den Stammdaten)" value={form.name ?? ''} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
+              <Input placeholder="z.Hd." value={form.z_hd ?? ''} onChange={e => setForm(f => ({ ...f, z_hd: e.target.value }))} />
+              <Input type="email" placeholder="E-Mail (wird beim Versand vorgeschlagen)" value={form.email ?? ''} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} />
               <div className="grid grid-cols-3 gap-2">
-                <input placeholder="Straße" value={form.strasse ?? ''} onChange={e => setForm(f => ({ ...f, strasse: e.target.value }))} className={`${inp} col-span-2`} />
-                <input placeholder="Nr." value={form.hausnummer ?? ''} onChange={e => setForm(f => ({ ...f, hausnummer: e.target.value }))} className={inp} />
+                <Input placeholder="Straße" value={form.strasse ?? ''} onChange={e => setForm(f => ({ ...f, strasse: e.target.value }))} className="col-span-2" />
+                <Input placeholder="Nr." value={form.hausnummer ?? ''} onChange={e => setForm(f => ({ ...f, hausnummer: e.target.value }))} />
               </div>
               <div className="grid grid-cols-3 gap-2">
-                <input placeholder="PLZ" value={form.plz ?? ''} onChange={e => setForm(f => ({ ...f, plz: e.target.value }))} className={inp} />
-                <input placeholder="Ort" value={form.ort ?? ''} onChange={e => setForm(f => ({ ...f, ort: e.target.value }))} className={`${inp} col-span-2`} />
+                <Input placeholder="PLZ" value={form.plz ?? ''} onChange={e => setForm(f => ({ ...f, plz: e.target.value }))} />
+                <Input placeholder="Ort" value={form.ort ?? ''} onChange={e => setForm(f => ({ ...f, ort: e.target.value }))} className="col-span-2" />
               </div>
               <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
                 <input type="checkbox" checked={form.ist_standard} onChange={e => setForm(f => ({ ...f, ist_standard: e.target.checked }))} />
@@ -141,17 +143,17 @@ function KundeLieferadressen({ kundeId }: { kundeId: number }) {
 
       {editId === 'neu' && (
         <div className="border border-blue-300 dark:border-blue-700 rounded-lg p-3 space-y-2">
-          <input placeholder="Bezeichnung (z.B. Lager Nord)" value={form.bezeichnung ?? ''} onChange={e => setForm(f => ({ ...f, bezeichnung: e.target.value }))} className={`${inp} w-full`} />
-          <input placeholder="Firma / Name (leer = aus den Stammdaten)" value={form.name ?? ''} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} className={`${inp} w-full`} />
-          <input placeholder="z.Hd." value={form.z_hd ?? ''} onChange={e => setForm(f => ({ ...f, z_hd: e.target.value }))} className={`${inp} w-full`} />
-          <input type="email" placeholder="E-Mail (wird beim Versand vorgeschlagen)" value={form.email ?? ''} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} className={`${inp} w-full`} />
+          <Input placeholder="Bezeichnung (z.B. Lager Nord)" value={form.bezeichnung ?? ''} onChange={e => setForm(f => ({ ...f, bezeichnung: e.target.value }))} />
+          <Input placeholder="Firma / Name (leer = aus den Stammdaten)" value={form.name ?? ''} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
+          <Input placeholder="z.Hd." value={form.z_hd ?? ''} onChange={e => setForm(f => ({ ...f, z_hd: e.target.value }))} />
+          <Input type="email" placeholder="E-Mail (wird beim Versand vorgeschlagen)" value={form.email ?? ''} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} />
           <div className="grid grid-cols-3 gap-2">
-            <input placeholder="Straße" value={form.strasse ?? ''} onChange={e => setForm(f => ({ ...f, strasse: e.target.value }))} className={`${inp} col-span-2`} />
-            <input placeholder="Nr." value={form.hausnummer ?? ''} onChange={e => setForm(f => ({ ...f, hausnummer: e.target.value }))} className={inp} />
+            <Input placeholder="Straße" value={form.strasse ?? ''} onChange={e => setForm(f => ({ ...f, strasse: e.target.value }))} className="col-span-2" />
+            <Input placeholder="Nr." value={form.hausnummer ?? ''} onChange={e => setForm(f => ({ ...f, hausnummer: e.target.value }))} />
           </div>
           <div className="grid grid-cols-3 gap-2">
-            <input placeholder="PLZ" value={form.plz ?? ''} onChange={e => setForm(f => ({ ...f, plz: e.target.value }))} className={inp} />
-            <input placeholder="Ort" value={form.ort ?? ''} onChange={e => setForm(f => ({ ...f, ort: e.target.value }))} className={`${inp} col-span-2`} />
+            <Input placeholder="PLZ" value={form.plz ?? ''} onChange={e => setForm(f => ({ ...f, plz: e.target.value }))} />
+            <Input placeholder="Ort" value={form.ort ?? ''} onChange={e => setForm(f => ({ ...f, ort: e.target.value }))} className="col-span-2" />
           </div>
           <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
             <input type="checkbox" checked={form.ist_standard} onChange={e => setForm(f => ({ ...f, ist_standard: e.target.checked }))} />
@@ -324,11 +326,11 @@ function KundeKontokorrent({ kunde, debitorNr, setDebitorNr, debitorEdit, setDeb
         <div className="flex items-center gap-2">
           {debitorEdit ? (
             <>
-              <input
+              <Input
                 type="text"
                 value={debitorNr}
                 onChange={e => setDebitorNr(e.target.value)}
-                className="text-sm font-mono border border-blue-400 rounded px-2 py-1 w-28 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-400"
+                className="font-mono w-28"
                 autoFocus
               />
               {!debitorNr && naechsteNr?.naechste_nr && (
@@ -368,13 +370,13 @@ function KundeKontokorrent({ kunde, debitorNr, setDebitorNr, debitorEdit, setDeb
       <div className="flex flex-wrap items-end gap-2">
         <div>
           <p className="text-[10px] text-slate-400 dark:text-slate-500 mb-0.5">Von</p>
-          <input type="date" value={von} onChange={e => setVon(e.target.value)}
-            className="text-xs border border-slate-300 dark:border-slate-600 rounded px-2 py-1 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200" />
+          <Input type="date" value={von} onChange={e => setVon(e.target.value)}
+            className="text-xs" />
         </div>
         <div>
           <p className="text-[10px] text-slate-400 dark:text-slate-500 mb-0.5">Bis</p>
-          <input type="date" value={bis} onChange={e => setBis(e.target.value)}
-            className="text-xs border border-slate-300 dark:border-slate-600 rounded px-2 py-1 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200" />
+          <Input type="date" value={bis} onChange={e => setBis(e.target.value)}
+            className="text-xs" />
         </div>
         <button
           onClick={() => downloadKontokorrentPdf(kunde.id!, von, bis,
@@ -396,24 +398,24 @@ function KundeKontokorrent({ kunde, debitorNr, setDebitorNr, debitorEdit, setDeb
           <div className="grid grid-cols-2 gap-2">
             <div>
               <p className="text-[10px] text-slate-400 mb-0.5">An</p>
-              <input type="email" value={mailAn} onChange={e => setMailAn(e.target.value)}
-                className="w-full text-xs border border-slate-300 dark:border-slate-600 rounded px-2 py-1 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200" />
+              <Input type="email" value={mailAn} onChange={e => setMailAn(e.target.value)}
+                className="text-xs" />
             </div>
             <div>
               <p className="text-[10px] text-slate-400 mb-0.5">CC (optional)</p>
-              <input type="email" value={mailCc} onChange={e => setMailCc(e.target.value)}
-                className="w-full text-xs border border-slate-300 dark:border-slate-600 rounded px-2 py-1 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200" />
+              <Input type="email" value={mailCc} onChange={e => setMailCc(e.target.value)}
+                className="text-xs" />
             </div>
           </div>
           <div>
             <p className="text-[10px] text-slate-400 mb-0.5">Betreff</p>
-            <input type="text" value={mailBetreff} onChange={e => setMailBetreff(e.target.value)}
-              className="w-full text-xs border border-slate-300 dark:border-slate-600 rounded px-2 py-1 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200" />
+            <Input type="text" value={mailBetreff} onChange={e => setMailBetreff(e.target.value)}
+              className="text-xs" />
           </div>
           <div>
             <p className="text-[10px] text-slate-400 mb-0.5">Nachricht</p>
-            <textarea value={mailText} onChange={e => setMailText(e.target.value)} rows={3}
-              className="w-full text-xs border border-slate-300 dark:border-slate-600 rounded px-2 py-1 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 resize-none" />
+            <Textarea value={mailText} onChange={e => setMailText(e.target.value)} rows={3}
+              className="text-xs resize-none" />
           </div>
           <div className="flex gap-2">
             <button onClick={() => mailMut.mutate()} disabled={mailMut.isPending || !mailAn}
@@ -436,10 +438,10 @@ function KundeKontokorrent({ kunde, debitorNr, setDebitorNr, debitorEdit, setDeb
             Guthaben verfügbar: {formatEuro(f.betrag)}
           </p>
           <div className="flex items-center gap-2">
-            <select
+            <SelectFeld
               value={zielRechnungJeGuthaben[f.id] ?? ''}
               onChange={(e) => setZielRechnungJeGuthaben((prev) => ({ ...prev, [f.id]: e.target.value }))}
-              className="text-xs border border-slate-300 dark:border-slate-600 rounded px-2 py-1 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex-1"
+              className="text-xs flex-1"
             >
               <option value="">Rechnung wählen…</option>
               {(offeneRechnungenFuerVerrechnung ?? []).map((r) => (
@@ -447,7 +449,7 @@ function KundeKontokorrent({ kunde, debitorNr, setDebitorNr, debitorEdit, setDeb
                   {r.rechnungsnummer} · Rest {formatEuro(parseFloat(r.brutto_gesamt) - parseFloat(r.bezahlt_betrag))}
                 </option>
               ))}
-            </select>
+            </SelectFeld>
             <button
               onClick={() => verrechnenMut.mutate({ forderungId: f.id, rechnungId: parseInt(zielRechnungJeGuthaben[f.id], 10) })}
               disabled={!zielRechnungJeGuthaben[f.id] || verrechnenMut.isPending}
@@ -593,7 +595,6 @@ function KundeDokumente({ kundeId }: { kundeId: number }) {
     return <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400">Löschen bis {formatDatum(ld)}</span>
   }
 
-  const inp = 'border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500'
 
   return (
     <div className="space-y-2">
@@ -605,12 +606,10 @@ function KundeDokumente({ kundeId }: { kundeId: number }) {
         <div key={kb.id} className={`border rounded-lg p-3 text-sm ${kb.loeschdatum && kb.loeschdatum < new Date().toISOString().slice(0,10) ? 'border-red-300 dark:border-red-700' : 'border-slate-200 dark:border-slate-700'}`}>
           {editId === kb.id ? (
             <div className="space-y-2">
-              <input value={editLabel} onChange={e => setEditLabel(e.target.value)}
-                className={`${inp} w-full`} placeholder="Bezeichnung" autoFocus />
+              <Input value={editLabel} onChange={e => setEditLabel(e.target.value)} placeholder="Bezeichnung" autoFocus />
               <div>
                 <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">Löschdatum (DSGVO)</label>
-                <DateInput value={editLoeschdatum} onChange={setEditLoeschdatum}
-                  className={`${inp} w-full`} />
+                <DateInput value={editLoeschdatum} onChange={setEditLoeschdatum} />
                 {editLoeschdatum && <button type="button" onClick={() => setEditLoeschdatum('')}
                   className="text-xs text-slate-400 hover:text-slate-600 mt-1">× Kein Löschdatum</button>}
               </div>
@@ -650,12 +649,11 @@ function KundeDokumente({ kundeId }: { kundeId: number }) {
       ))}
 
       <div className="border border-dashed border-slate-300 dark:border-slate-600 rounded-lg p-3 space-y-2">
-        <input type="text" value={uploadLabel} onChange={e => setUploadLabel(e.target.value)}
-          placeholder="Bezeichnung (optional)" className={`${inp} w-full`} />
+        <Input type="text" value={uploadLabel} onChange={e => setUploadLabel(e.target.value)}
+          placeholder="Bezeichnung (optional)" />
         <div>
           <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">Löschdatum (DSGVO, optional)</label>
-          <DateInput value={uploadLoeschdatum} onChange={setUploadLoeschdatum}
-            className={`${inp} w-full`} />
+          <DateInput value={uploadLoeschdatum} onChange={setUploadLoeschdatum} />
         </div>
         <label className={`flex items-center justify-center gap-2 px-3 py-2 text-xs rounded-lg cursor-pointer
           ${uploading
@@ -1105,13 +1103,12 @@ export function KundenPage() {
               </button>
             </div>
           </div>
-          <input
+          <Input
             type="text"
             data-search-input
             placeholder="Suchen…"
             value={suche}
             onChange={(e) => setSuche(e.target.value)}
-            className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
           />
         </div>
 
@@ -1383,23 +1380,23 @@ export function KundenPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div className="col-span-2">
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Firmenname</label>
-                  <input type="text" {...register('firmenname')} className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 ${errors.firmenname ? 'border-red-400 dark:border-red-500' : 'border-slate-300 dark:border-slate-600'}`} />
+                  <Input type="text" {...register('firmenname')} className={[(errors.firmenname ? "border-red-400 dark:border-red-500" : "")].filter(Boolean).join(' ')} />
                   {errors.firmenname && <p className="text-red-500 text-xs mt-0.5">{errors.firmenname.message}</p>}
                 </div>
                 <div className="col-span-2">
                   <div className="flex gap-3">
                     <div>
                       <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Anrede</label>
-                      <select {...register('anrede')} className="w-40 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100">
+                      <SelectFeld {...register('anrede')} className="w-40">
                         <option value="">– keine Angabe –</option>
                         <option value="frau">Frau</option>
                         <option value="herr">Herr</option>
                         <option value="divers">divers</option>
-                      </select>
+                      </SelectFeld>
                     </div>
                     <div className="flex-1">
                       <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Eigene Anrede auf Dokumenten (optional)</label>
-                      <input type="text" {...register('anrede_individuell')} placeholder="z.B. Liebe {vorname}," className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                      <Input type="text" {...register('anrede_individuell')} placeholder="z.B. Liebe {vorname}," />
                     </div>
                   </div>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -1408,19 +1405,19 @@ export function KundenPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Vorname</label>
-                  <input type="text" {...register('vorname')} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                  <Input type="text" {...register('vorname')} />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Nachname</label>
-                  <input type="text" {...register('nachname')} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                  <Input type="text" {...register('nachname')} />
                 </div>
                 <div className="col-span-2">
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Adresse</label>
                   <div className="grid grid-cols-3 gap-2">
-                    <input type="text" {...register('strasse')} placeholder="Straße" className={`col-span-2 border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 ${errors.strasse ? 'border-red-400 dark:border-red-500' : 'border-slate-300 dark:border-slate-600'}`} />
-                    <input type="text" {...register('hausnummer')} placeholder="Nr." className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
-                    <input type="text" {...register('plz')} placeholder="PLZ" className={`border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 ${errors.plz ? 'border-red-400 dark:border-red-500' : 'border-slate-300 dark:border-slate-600'}`} />
-                    <input type="text" {...register('ort')} placeholder="Ort" className={`col-span-2 border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 ${errors.ort ? 'border-red-400 dark:border-red-500' : 'border-slate-300 dark:border-slate-600'}`} />
+                    <Input type="text" {...register('strasse')} placeholder="Straße" className={["col-span-2", (errors.strasse ? "border-red-400 dark:border-red-500" : "")].filter(Boolean).join(' ')} />
+                    <Input type="text" {...register('hausnummer')} placeholder="Nr." />
+                    <Input type="text" {...register('plz')} placeholder="PLZ" className={[(errors.plz ? "border-red-400 dark:border-red-500" : "")].filter(Boolean).join(' ')} />
+                    <Input type="text" {...register('ort')} placeholder="Ort" className={["col-span-2", (errors.ort ? "border-red-400 dark:border-red-500" : "")].filter(Boolean).join(' ')} />
                     <div className="col-span-3">
                       <LandCombobox value={watchLand ?? ''} onChange={(code) => setValue('land', code)} />
                     </div>
@@ -1431,20 +1428,20 @@ export function KundenPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">E-Mail</label>
-                  <input type="email" {...register('email')} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                  <Input type="email" {...register('email')} />
                   {errors.email && <p className="text-red-500 text-xs mt-0.5">{errors.email.message}</p>}
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Telefon</label>
-                  <input type="text" {...register('telefon')} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                  <Input type="text" {...register('telefon')} />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Kundennummer</label>
-                  <input type="text" {...register('kundennummer')} placeholder="Wird automatisch vergeben" className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                  <Input type="text" {...register('kundennummer')} placeholder="Wird automatisch vergeben" />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">{ustIdnrLabel}</label>
-                  <input type="text" {...register('ust_idnr')} placeholder={ustIdnrPlaceholder} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                  <Input type="text" {...register('ust_idnr')} placeholder={ustIdnrPlaceholder} />
                   {istEuAusland && (
                     <p className="text-slate-400 dark:text-slate-500 text-xs mt-0.5">Für ig. Lieferungen/Zusammenfassende Meldung erforderlich – keine Steuernummer.</p>
                   )}
@@ -1463,23 +1460,23 @@ export function KundenPage() {
                 {istDrittland && (
                   <div>
                     <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">{steuernummerAuslandLabel}</label>
-                    <input type="text" {...register('steuernummer_ausland')} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                    <Input type="text" {...register('steuernummer_ausland')} />
                   </div>
                 )}
                 <div className="col-span-2">
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">z.Hd. von</label>
-                  <input type="text" {...register('z_hd')} placeholder="z.B. Max Mustermann oder Buchhaltung" className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                  <Input type="text" {...register('z_hd')} placeholder="z.B. Max Mustermann oder Buchhaltung" />
                 </div>
                 <div className="col-span-2">
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Notizen</label>
-                  <textarea {...register('notizen')} rows={2} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                  <Textarea {...register('notizen')} rows={2} />
                 </div>
                 <div className="col-span-2">
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Skonto (kundenspezifisch)</label>
                   <div className="flex items-center gap-2">
-                    <input type="number" min={0} max={100} step={0.5} {...register('skonto_prozent', { setValueAs: v => v === '' || v == null ? null : parseFloat(v) })} placeholder="z. B. 2" className="w-20 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                    <Input type="number" min={0} max={100} step={0.5} {...register('skonto_prozent', { setValueAs: v => v === '' || v == null ? null : parseFloat(v) })} placeholder="z. B. 2" className="w-20" />
                     <span className="text-sm text-slate-500 dark:text-slate-400">%  bei Zahlung innerhalb von</span>
-                    <input type="number" min={1} max={365} {...register('skonto_tage', { setValueAs: v => v === '' || v == null ? null : parseInt(v) })} placeholder="z. B. 10" className="w-20 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                    <Input type="number" min={1} max={365} {...register('skonto_tage', { setValueAs: v => v === '' || v == null ? null : parseInt(v) })} placeholder="z. B. 10" className="w-20" />
                     <span className="text-sm text-slate-500 dark:text-slate-400">Tagen  (leer = Standard aus Unternehmen)</span>
                   </div>
                 </div>
@@ -1522,9 +1519,9 @@ export function KundenPage() {
                     {watchOeffentlich && (
                       <div className="ml-6">
                         <label htmlFor="kunde-leitweg-id" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Leitweg-ID *</label>
-                        <input id="kunde-leitweg-id" {...register('leitweg_id')} placeholder="z. B. 991-33333TEST-33"
+                        <Input id="kunde-leitweg-id" {...register('leitweg_id')} placeholder="z. B. 991-33333TEST-33"
                           aria-invalid={!!errors.leitweg_id}
-                          className="w-64 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                          className="w-64 font-mono" />
                         {errors.leitweg_id
                           ? <p className="text-red-500 text-xs mt-1">{errors.leitweg_id.message}</p>
                           : <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Teilt dir der Auftraggeber mit (meist in der Bestellung). E-Mail-Adresse ist ebenfalls Pflicht.</p>}

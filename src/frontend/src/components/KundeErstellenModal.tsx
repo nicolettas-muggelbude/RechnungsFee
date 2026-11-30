@@ -7,6 +7,8 @@ import { createKunde, type Kunde } from '../api/client'
 import { istEuLand } from '../utils/laender'
 import { LandCombobox } from './LandCombobox'
 import { Modal } from './Modal'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 
 const schema = z.object({
   firmenname: z.string().optional(),
@@ -44,9 +46,6 @@ const EMPTY: FormValues = {
   kundennummer: '', z_hd: '', notizen: '', ist_verein: false, ist_gemeinnuetzig: false,
   zugferd_aktiv: false, skonto_prozent: null, skonto_tage: null,
 }
-
-const inp = 'w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100'
-const inpErr = 'w-full border border-red-400 dark:border-red-500 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100'
 
 interface Props {
   onSave: (neuKunde: Kunde) => void
@@ -106,34 +105,34 @@ export function KundeErstellenModal({ onSave, onClose }: Props) {
         <div className="grid grid-cols-2 gap-3">
           <div className="col-span-2">
             <label htmlFor="kunde-firmenname" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Firmenname</label>
-            <input
+            <Input
               id="kunde-firmenname"
               autoFocus
               type="text"
               {...register('firmenname')}
               aria-required={zugferdPflicht}
               aria-describedby={errors.firmenname ? 'kunde-firmenname-error' : undefined}
-              className={errors.firmenname ? inpErr : inp}
+              className={[(errors.firmenname ? "border-red-400 dark:border-red-500" : "")].filter(Boolean).join(' ')}
             />
             {errors.firmenname && <p id="kunde-firmenname-error" className="text-red-500 text-xs mt-0.5">{errors.firmenname.message}</p>}
           </div>
 
           <div>
             <label htmlFor="kunde-vorname" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Vorname</label>
-            <input id="kunde-vorname" type="text" {...register('vorname')} className={inp} />
+            <Input id="kunde-vorname" type="text" {...register('vorname')} />
           </div>
           <div>
             <label htmlFor="kunde-nachname" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Nachname</label>
-            <input id="kunde-nachname" type="text" {...register('nachname')} className={inp} />
+            <Input id="kunde-nachname" type="text" {...register('nachname')} />
           </div>
 
           <div className="col-span-2">
             <label htmlFor="kunde-strasse" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Adresse</label>
             <div className="grid grid-cols-3 gap-2">
-              <input id="kunde-strasse" type="text" {...register('strasse')} placeholder="Straße" aria-required={zugferdPflicht} aria-describedby={errors.strasse ? 'kunde-adresse-error' : undefined} className={`col-span-2 ${errors.strasse ? inpErr : inp}`} />
-              <input id="kunde-hausnummer" type="text" {...register('hausnummer')} placeholder="Nr." className={inp} />
-              <input id="kunde-plz" type="text" {...register('plz')} placeholder="PLZ" aria-required={zugferdPflicht} aria-describedby={errors.plz ? 'kunde-adresse-error' : undefined} className={errors.plz ? inpErr : inp} />
-              <input id="kunde-ort" type="text" {...register('ort')} placeholder="Ort" aria-required={zugferdPflicht} aria-describedby={errors.ort ? 'kunde-adresse-error' : undefined} className={`col-span-2 ${errors.ort ? inpErr : inp}`} />
+              <Input id="kunde-strasse" type="text" {...register('strasse')} placeholder="Straße" aria-required={zugferdPflicht} aria-describedby={errors.strasse ? 'kunde-adresse-error' : undefined} className={["col-span-2", (errors.strasse ? "border-red-400 dark:border-red-500" : "")].filter(Boolean).join(' ')} />
+              <Input id="kunde-hausnummer" type="text" {...register('hausnummer')} placeholder="Nr." />
+              <Input id="kunde-plz" type="text" {...register('plz')} placeholder="PLZ" aria-required={zugferdPflicht} aria-describedby={errors.plz ? 'kunde-adresse-error' : undefined} className={[(errors.plz ? "border-red-400 dark:border-red-500" : "")].filter(Boolean).join(' ')} />
+              <Input id="kunde-ort" type="text" {...register('ort')} placeholder="Ort" aria-required={zugferdPflicht} aria-describedby={errors.ort ? 'kunde-adresse-error' : undefined} className={["col-span-2", (errors.ort ? "border-red-400 dark:border-red-500" : "")].filter(Boolean).join(' ')} />
               <div className="col-span-3">
                 <LandCombobox value={watchLand ?? ''} onChange={(code) => setValue('land', code)} />
               </div>
@@ -145,21 +144,21 @@ export function KundeErstellenModal({ onSave, onClose }: Props) {
 
           <div>
             <label htmlFor="kunde-email" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">E-Mail</label>
-            <input id="kunde-email" type="email" {...register('email')} aria-describedby={errors.email ? 'kunde-email-error' : undefined} className={inp} />
+            <Input id="kunde-email" type="email" {...register('email')} aria-describedby={errors.email ? 'kunde-email-error' : undefined} />
             {errors.email && <p id="kunde-email-error" className="text-red-500 text-xs mt-0.5">{errors.email.message}</p>}
           </div>
           <div>
             <label htmlFor="kunde-telefon" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Telefon</label>
-            <input id="kunde-telefon" type="text" {...register('telefon')} className={inp} />
+            <Input id="kunde-telefon" type="text" {...register('telefon')} />
           </div>
 
           <div>
             <label htmlFor="kunde-kundennummer" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Kundennummer</label>
-            <input id="kunde-kundennummer" type="text" {...register('kundennummer')} placeholder="Wird automatisch vergeben" className={inp} />
+            <Input id="kunde-kundennummer" type="text" {...register('kundennummer')} placeholder="Wird automatisch vergeben" />
           </div>
           <div>
             <label htmlFor="kunde-ust-idnr" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">{ustIdnrLabel}</label>
-            <input id="kunde-ust-idnr" type="text" {...register('ust_idnr')} placeholder={ustIdnrPlaceholder} className={inp} />
+            <Input id="kunde-ust-idnr" type="text" {...register('ust_idnr')} placeholder={ustIdnrPlaceholder} />
             {istEuAusland && (
               <p className="text-slate-400 dark:text-slate-500 text-xs mt-0.5">Für ig. Lieferungen/Zusammenfassende Meldung erforderlich – keine Steuernummer.</p>
             )}
@@ -167,28 +166,28 @@ export function KundeErstellenModal({ onSave, onClose }: Props) {
 
           <div className="col-span-2">
             <label htmlFor="kunde-z-hd" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">z.Hd. von</label>
-            <input id="kunde-z-hd" type="text" {...register('z_hd')} placeholder="z.B. Max Mustermann oder Buchhaltung" className={inp} />
+            <Input id="kunde-z-hd" type="text" {...register('z_hd')} placeholder="z.B. Max Mustermann oder Buchhaltung" />
           </div>
 
           <div className="col-span-2">
             <label htmlFor="kunde-skonto-prozent" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Skonto (kundenspezifisch)</label>
             <div className="flex items-center gap-2">
-              <input id="kunde-skonto-prozent" type="number" min={0} max={100} step={0.5}
+              <Input id="kunde-skonto-prozent" type="number" min={0} max={100} step={0.5}
                 {...register('skonto_prozent', { setValueAs: v => v === '' || v == null ? null : parseFloat(v) })}
                 placeholder="z. B. 2"
-                className="w-20 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                className="w-20" />
               <span className="text-xs text-slate-500 dark:text-slate-400">% innerhalb von</span>
-              <input id="kunde-skonto-tage" type="number" min={1} max={365}
+              <Input id="kunde-skonto-tage" type="number" min={1} max={365}
                 {...register('skonto_tage', { setValueAs: v => v === '' || v == null ? null : parseInt(v) })}
                 placeholder="z. B. 10"
-                className="w-20 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                className="w-20" />
               <span className="text-xs text-slate-500 dark:text-slate-400">Tagen</span>
             </div>
           </div>
 
           <div className="col-span-2">
             <label htmlFor="kunde-notizen" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Notizen</label>
-            <textarea id="kunde-notizen" {...register('notizen')} rows={2} className={inp} />
+            <Textarea id="kunde-notizen" {...register('notizen')} rows={2} />
           </div>
 
           <div className="col-span-2 flex gap-4">

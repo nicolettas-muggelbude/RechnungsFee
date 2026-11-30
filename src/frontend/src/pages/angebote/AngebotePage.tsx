@@ -26,6 +26,9 @@ import { ThunderbirdInstallHinweis } from '../../components/ThunderbirdInstallHi
 import { PaketMailtoWarnung } from '../../components/PaketMailtoWarnung'
 import { AbschlagErstellenKnopf, AbschlagListe } from '../../components/AbschlagAusDokument'
 import MarkdownTextfeld from '../../components/MarkdownTextfeld'
+import { Input } from '@/components/ui/input'
+import { SelectFeld } from '@/components/SelectFeld'
+import { Textarea } from '@/components/ui/textarea'
 
 // ---------------------------------------------------------------------------
 // Hilfsfunktionen
@@ -139,8 +142,6 @@ function PositionenTabelle({
   // 2 Nachkommastellen (nur die Anzeige - der Wert selbst bleibt für die Berechnung exakt).
   const [editingPreisIdx, setEditingPreisIdx] = useState<number | null>(null)
 
-  const cellInput = "w-full border-0 outline-none bg-transparent text-slate-700 dark:text-slate-200 text-xs"
-
   return (
     <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
       <table className="w-full text-xs">
@@ -163,8 +164,8 @@ function PositionenTabelle({
             <tr key={i} className="border-t border-slate-100 dark:border-slate-700">
               {mitDatum && (
                 <td className="px-2 py-1.5">
-                  <input type="date" value={pos.leistungsdatum ?? ''} aria-label="Leistungsdatum"
-                    onChange={e => update(i, 'leistungsdatum', e.target.value)} className={cellInput} />
+                  <Input type="date" value={pos.leistungsdatum ?? ''} aria-label="Leistungsdatum"
+                    onChange={e => update(i, 'leistungsdatum', e.target.value)} className="border-0 bg-transparent text-xs" />
                 </td>
               )}
               <td className="px-2 py-1.5">
@@ -181,39 +182,39 @@ function PositionenTabelle({
                   <button type="button" tabIndex={-1}
                     onClick={() => update(i, 'menge', adjustMenge(pos.menge, -stepFuerEinheit(pos.einheit)))}
                     className="text-slate-300 hover:text-blue-500 dark:text-slate-600 dark:hover:text-blue-400 leading-none shrink-0 text-base">−</button>
-                  <input value={pos.menge} onChange={e => update(i, 'menge', e.target.value)}
-                    type="text" className="w-8 border-0 outline-none bg-transparent text-center text-slate-700 dark:text-slate-200 text-xs" />
+                  <Input value={pos.menge} onChange={e => update(i, 'menge', e.target.value)}
+                    type="text" className="w-8 border-0 bg-transparent text-center text-xs" />
                   <button type="button" tabIndex={-1}
                     onClick={() => update(i, 'menge', adjustMenge(pos.menge, +stepFuerEinheit(pos.einheit)))}
                     className="text-slate-300 hover:text-blue-500 dark:text-slate-600 dark:hover:text-blue-400 leading-none shrink-0 text-base">+</button>
                 </div>
               </td>
               <td className="px-2 py-1.5">
-                <input value={pos.einheit} onChange={e => update(i, 'einheit', e.target.value)}
-                  placeholder="Stk." className={cellInput} />
+                <Input value={pos.einheit} onChange={e => update(i, 'einheit', e.target.value)}
+                  placeholder="Stk." className="border-0 bg-transparent text-xs" />
               </td>
               <td className="px-2 py-1.5">
-                <input
+                <Input
                   value={editingPreisIdx === i ? pos.einzelpreis : formatPreis(pos.einzelpreis)}
                   onChange={e => update(i, 'einzelpreis', e.target.value)}
                   onFocus={() => setEditingPreisIdx(i)}
                   onBlur={() => setEditingPreisIdx(null)}
-                  type="text" placeholder="0,00" className={`${cellInput} text-right`} />
+                  type="text" placeholder="0,00" className="border-0 bg-transparent text-xs text-right" />
               </td>
               <td className="px-2 py-1.5">
-                <input value={pos.rabatt_prozent ?? ''} onChange={e => update(i, 'rabatt_prozent', e.target.value)}
-                  type="text" placeholder="0" className={`${cellInput} text-right`} />
+                <Input value={pos.rabatt_prozent ?? ''} onChange={e => update(i, 'rabatt_prozent', e.target.value)}
+                  type="text" placeholder="0" className="border-0 bg-transparent text-xs text-right" />
               </td>
               <td className="px-2 py-1.5">
                 {istKleinunternehmer ? (
                   <div className="text-right text-xs text-slate-400 dark:text-slate-500 px-1">§19</div>
                 ) : (
-                  <select value={pos.ust_satz} onChange={e => update(i, 'ust_satz', e.target.value)}
-                    className={`${cellInput} text-right`}>
+                  <SelectFeld value={pos.ust_satz} onChange={e => update(i, 'ust_satz', e.target.value)}
+                    className="w-full border-0 bg-transparent text-xs text-right">
                     {ustSaetze.map(u => (
                       <option key={u.satz} value={u.satz}>{u.satz} %</option>
                     ))}
-                  </select>
+                  </SelectFeld>
                 )}
               </td>
               <td className="px-2 py-1.5 text-center">
@@ -466,11 +467,11 @@ function AngebotFormular({
       <div className="grid grid-cols-2 gap-4">
         <div>
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Angebotsdatum</label>
-          <DateInput value={datum} onChange={setDatum} className={inputCls} />
+          <DateInput value={datum} onChange={setDatum} />
         </div>
         <div>
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Gültig bis *</label>
-          <DateInput value={gueltigBis} onChange={setGueltigBis} className={inputCls} required />
+          <DateInput value={gueltigBis} onChange={setGueltigBis} required />
         </div>
       </div>
 
@@ -543,30 +544,30 @@ function AngebotFormular({
         <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800/50 p-3 space-y-2">
           <p className="text-xs text-slate-500 dark:text-slate-400">Adresse des Einmalkunden (optional – erscheint im PDF)</p>
           <div className="flex gap-2">
-            <input type="text" value={partnerStrasse} onChange={e => setPartnerStrasse(e.target.value)} placeholder="Straße"
-              className="flex-1 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
-            <input type="text" value={partnerHausnummer} onChange={e => setPartnerHausnummer(e.target.value)} placeholder="Nr."
-              className="w-24 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+            <Input type="text" value={partnerStrasse} onChange={e => setPartnerStrasse(e.target.value)} placeholder="Straße"
+              className="flex-1" />
+            <Input type="text" value={partnerHausnummer} onChange={e => setPartnerHausnummer(e.target.value)} placeholder="Nr."
+              className="w-24" />
           </div>
           <div className="flex gap-2">
-            <input type="text" value={partnerPlz} onChange={e => setPartnerPlz(e.target.value)} placeholder="PLZ"
-              className="w-28 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
-            <input type="text" value={partnerOrt} onChange={e => setPartnerOrt(e.target.value)} placeholder="Ort"
-              className="flex-1 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
-            <input type="text" value={partnerLand} onChange={e => setPartnerLand(e.target.value.toUpperCase().slice(0, 2))} placeholder="DE" maxLength={2}
-              className="w-20 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 uppercase" />
+            <Input type="text" value={partnerPlz} onChange={e => setPartnerPlz(e.target.value)} placeholder="PLZ"
+              className="w-28" />
+            <Input type="text" value={partnerOrt} onChange={e => setPartnerOrt(e.target.value)} placeholder="Ort"
+              className="flex-1" />
+            <Input type="text" value={partnerLand} onChange={e => setPartnerLand(e.target.value.toUpperCase().slice(0, 2))} placeholder="DE" maxLength={2}
+              className="w-20 uppercase" />
           </div>
         </div>
       )}
 
       <div>
         <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Dokumentenpaket</label>
-        <select value={paketId} onChange={e => setPaketId(e.target.value)} className={selectCls}>
+        <SelectFeld value={paketId} onChange={e => setPaketId(e.target.value)} className="w-full">
           <option value="">— Kein Paket —</option>
           {pakete?.filter(p => p.aktiv).map(p => (
             <option key={p.id} value={p.id}>{p.name}</option>
           ))}
-        </select>
+        </SelectFeld>
       </div>
 
       <div>
@@ -613,7 +614,7 @@ function AngebotFormular({
             >€</button>
           </div>
         </div>
-        <input
+        <Input
           type="text"
           inputMode="decimal"
           max={rabattModus === 'prozent' ? 100 : undefined}
@@ -621,7 +622,6 @@ function AngebotFormular({
           value={rabatt}
           onChange={(e) => setRabatt(e.target.value)}
           placeholder={rabattModus === 'prozent' ? 'z. B. 5' : 'z. B. 50,00'}
-          className={inputCls}
         />
       </div>
 
@@ -641,8 +641,8 @@ function AngebotFormular({
 
       <div>
         <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Notizen</label>
-        <textarea value={notizen} onChange={e => setNotizen(e.target.value)}
-          rows={3} className={`${inputCls} resize-none`}
+        <Textarea value={notizen} onChange={e => setNotizen(e.target.value)}
+          rows={3} className="resize-none"
           placeholder="Erscheint als Fußtext auf dem PDF" />
       </div>
 
@@ -1030,12 +1030,12 @@ function AngebotDetail({
         {/* Mail-Eingabe */}
         {zeigMailEingabe && (
           <div className="flex gap-2 items-center">
-            <input
+            <Input
               type="email"
               value={mailAdresse}
               onChange={e => setMailAdresse(e.target.value)}
               placeholder="E-Mail-Adresse eingeben…"
-              className="flex-1 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 dark:bg-slate-700 dark:text-slate-100"
+              className="flex-1"
               autoFocus
               onKeyDown={e => e.key === 'Enter' && handleMail()}
             />
@@ -1347,18 +1347,17 @@ export function AngebotePage() {
             </button>
           </div>
           <div className="flex flex-wrap gap-2">
-            <input
+            <Input
               type="search"
               data-search-input
               placeholder="Nummer oder Kunde suchen…"
               value={suche}
               onChange={e => setSuche(e.target.value)}
-              className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 flex-1 min-w-[160px]"
+              className="flex-1 min-w-[160px]"
             />
-            <select
+            <SelectFeld
               value={statusFilter}
               onChange={e => setStatusFilter(e.target.value)}
-              className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
             >
               <option value="">Alle Status</option>
               <option value="offen">Offen</option>
@@ -1366,7 +1365,7 @@ export function AngebotePage() {
               <option value="abgelehnt">Abgelehnt</option>
               <option value="abgelaufen">Abgelaufen</option>
               <option value="entwurf">Entwurf</option>
-            </select>
+            </SelectFeld>
           </div>
         </div>
 

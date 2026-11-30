@@ -6,10 +6,9 @@ import { useMxAuto } from '../../hooks/useAnsicht'
 import { BackupZipWiederherstellen } from '../../components/BackupZipWiederherstellen'
 import { GespeichertesPasswort } from '../../components/GespeichertesPasswort'
 import { passwortPlatzhalter } from '../../utils/passwortPlatzhalter'
+import { Input } from '@/components/ui/input'
 
 type TabId = 'backup' | 'wiederherstellung'
-
-const inputCls = "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100 dark:placeholder-slate-400"
 
 // Datenpfad enthält seit dem Profilmanager eine zusätzliche profile/<Name>/-Ebene
 // (siehe database/connection.py) - Name dynamisch aus der API statt hartkodiert
@@ -148,9 +147,9 @@ function ExterneBackupEinstellungen() {
           <div className="space-y-1">
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Ziel 1</label>
             <div className="flex gap-2">
-              <input type="text" value={pfad1} onChange={e => setPfad1(e.target.value)}
+              <Input type="text" value={pfad1} onChange={e => setPfad1(e.target.value)}
                 placeholder="z.B. /mnt/nas/backup, \\NAS\backup oder smb://server/freigabe/backup"
-                className={`${inputCls} flex-1`} />
+                className="flex-1" />
               {isTauri() && (
                 <button type="button" onClick={() => waehlePfad(setPfad1)}
                   className="px-3 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 whitespace-nowrap">
@@ -179,9 +178,9 @@ function ExterneBackupEinstellungen() {
               Ziel 2 <span className="font-normal text-slate-400">(optional)</span>
             </label>
             <div className="flex gap-2">
-              <input type="text" value={pfad2} onChange={e => setPfad2(e.target.value)}
+              <Input type="text" value={pfad2} onChange={e => setPfad2(e.target.value)}
                 placeholder="z.B. /media/usb/backup"
-                className={`${inputCls} flex-1`} />
+                className="flex-1" />
               {isTauri() && (
                 <button type="button" onClick={() => waehlePfad(setPfad2)}
                   className="px-3 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 whitespace-nowrap">
@@ -208,9 +207,9 @@ function ExterneBackupEinstellungen() {
           <div className="space-y-1">
             <div className="flex items-center gap-3">
               <label className="text-sm font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap">Backups behalten</label>
-              <input type="number" min={1} max={999} value={anzahl}
+              <Input type="number" min={1} max={999} value={anzahl}
                 onChange={e => setAnzahl(e.target.value)}
-                className={`${inputCls} w-24 ${anzahlUngueltig ? 'border-red-400 focus:ring-red-400' : ''}`} />
+                className={["w-24", (anzahlUngueltig ? "border-red-400 focus:ring-red-400" : "")].filter(Boolean).join(' ')} />
               <span className="text-sm text-slate-500 dark:text-slate-400">je Ziel</span>
             </div>
             <p className="text-xs text-slate-400 dark:text-slate-500">
@@ -233,17 +232,16 @@ function ExterneBackupEinstellungen() {
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="block text-xs text-slate-500 dark:text-slate-400">Benutzername</label>
-                  <input type="text" value={smbBenutzer} onChange={e => setSmbBenutzer(e.target.value)}
-                    placeholder="z.B. backup-user"
-                    className={inputCls} />
+                  <Input type="text" value={smbBenutzer} onChange={e => setSmbBenutzer(e.target.value)}
+                    placeholder="z.B. backup-user" />
                 </div>
                 <div className="space-y-1">
                   <label className="block text-xs text-slate-500 dark:text-slate-400">Passwort</label>
                   <div className="relative">
-                    <input type={zeigSmbPasswort ? 'text' : 'password'} autoComplete="new-password" value={smbPasswort}
+                    <Input type={zeigSmbPasswort ? 'text' : 'password'} autoComplete="new-password" value={smbPasswort}
                       onChange={e => { setSmbPasswort(e.target.value); setSmbPasswortEntfernen(false) }}
                       placeholder={passwortPlatzhalter(data?.backup_smb_passwort_gesetzt, smbPasswortEntfernen, 'SMB-Passwort')}
-                      className={`${inputCls} pr-20`} />
+                      className="pr-20" />
                     <button type="button" onClick={() => setZeigSmbPasswort(z => !z)}
                       className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 px-2 py-1">
                       {zeigSmbPasswort ? 'Verbergen' : 'Anzeigen'}
@@ -267,11 +265,11 @@ function ExterneBackupEinstellungen() {
             Verschlüsselungs-Passwort{hatZiel && <span className="ml-1 text-red-500">*</span>}
           </label>
           <div className="relative">
-            <input type={zeigPasswort ? 'text' : 'password'} autoComplete="new-password" value={passwort}
+            <Input type={zeigPasswort ? 'text' : 'password'} autoComplete="new-password" value={passwort}
               onChange={e => { setPasswort(e.target.value); setPasswortEntfernen(false) }}
               placeholder={passwortPlatzhalter(data?.backup_extern_passwort_gesetzt, passwortEntfernen,
                 hatZiel ? 'Pflichtfeld – externes Backup ist immer verschlüsselt' : 'Wird benötigt sobald ein Ziel konfiguriert ist')}
-              className={`${inputCls} pr-24 ${passwortFehlt ? 'border-red-400 focus:ring-red-400' : ''}`} />
+              className={["pr-24", (passwortFehlt ? "border-red-400 focus:ring-red-400" : "")].filter(Boolean).join(' ')} />
             <button type="button" onClick={() => setZeigPasswort(z => !z)}
               className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 px-2 py-1">
               {zeigPasswort ? 'Verbergen' : 'Anzeigen'}

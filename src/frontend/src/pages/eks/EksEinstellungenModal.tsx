@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getEksEinstellungen, saveEksEinstellungen, type EksEinstellungen } from '../../api/client'
+import { Input } from '@/components/ui/input'
 
 const LEER: EksEinstellungen = {
   taetigkeitsart_text: '',
@@ -68,12 +69,11 @@ function Inp({
   return (
     <div className={half ? 'w-1/2' : 'w-full'}>
       <label className="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">{label}</label>
-      <input
+      <Input
         type="text"
         value={value}
         onChange={e => onChange(e.target.value)}
         placeholder={placeholder}
-        className="w-full border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
       />
     </div>
   )

@@ -5,6 +5,7 @@ import {
   type UstSatz,
 } from '../../api/client'
 import { useMxAuto } from '../../hooks/useAnsicht'
+import { Input } from '@/components/ui/input'
 
 function formatSatz(satz: string): string {
   return parseFloat(satz).toLocaleString('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' %'
@@ -147,22 +148,22 @@ export function UstSaetzePage() {
         <p className="text-sm font-medium text-slate-700 dark:text-slate-200">Neuen Steuersatz hinzufügen</p>
         <div className="flex gap-2">
           <div className="relative">
-            <input
+            <Input
               type="text"
               inputMode="decimal"
               placeholder="z.B. 5,5"
               value={neuerSatz}
               onChange={(e) => setNeuerSatz(e.target.value)}
-              className="w-28 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 pe-6 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100 dark:placeholder-slate-400"
+              className="w-28"
             />
             <span className="absolute end-2 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 text-sm">%</span>
           </div>
-          <input
+          <Input
             type="text"
             placeholder="Bezeichnung (optional)"
             value={neueBez}
             onChange={(e) => setNeueBez(e.target.value)}
-            className="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100 dark:placeholder-slate-400"
+            className="flex-1"
           />
           <button
             type="button"

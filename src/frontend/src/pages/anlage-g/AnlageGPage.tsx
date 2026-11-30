@@ -5,6 +5,8 @@ import { useMxAuto } from '../../hooks/useAnsicht'
 import { ExportButtons } from '../../components/ExportButtons'
 import { formatWirtschaftsjahrLabel } from '../../utils/wirtschaftsjahr'
 import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
+import { SelectFeld } from '@/components/SelectFeld'
+import { Input } from '@/components/ui/input'
 
 function euroFmt(v: string | number): string {
   const n = typeof v === 'string' ? parseFloat(v) : v
@@ -127,13 +129,12 @@ export function AnlageGPage() {
       <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 mb-6 flex items-center gap-4 flex-wrap">
         <div>
           <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Wirtschaftsjahr</label>
-          <select
+          <SelectFeld
             value={jahr}
             onChange={e => setJahr(Number(e.target.value))}
-            className="border border-slate-200 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
           >
             {jahre.map(j => <option key={j} value={j}>{formatWirtschaftsjahrLabel(j, unternehmen?.geschaeftsjahr_beginn)}</option>)}
-          </select>
+          </SelectFeld>
         </div>
         {isLoading && <span className="text-sm text-slate-500 dark:text-slate-400">Berechne…</span>}
         {data && !isLoading && (
@@ -211,13 +212,13 @@ export function AnlageGPage() {
                       </span>
                     )}
                   </span>
-                  <input
+                  <Input
                     type="text"
                     inputMode="decimal"
                     placeholder={richtwertMessbetrag > 0 ? euroFmt(richtwertMessbetrag) : '0,00'}
                     value={messbetragInput}
                     onChange={e => setMessbetragInput(e.target.value)}
-                    className="w-28 text-right border border-slate-200 dark:border-slate-600 rounded px-2 py-1 text-sm bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100"
+                    className="w-28 text-right"
                   />
                 </div>
                 {/* Hebesatz: optional, für korrekte §35-Deckelung bei Hebesatz < 400 % */}
@@ -227,13 +228,13 @@ export function AnlageGPage() {
                     Hebesatz der Gemeinde (%)
                     <span className="ml-2 text-xs text-slate-400 dark:text-slate-500">optional</span>
                   </span>
-                  <input
+                  <Input
                     type="text"
                     inputMode="decimal"
                     placeholder="z. B. 400"
                     value={hebesatzInput}
                     onChange={e => setHebesatzInput(e.target.value)}
-                    className="w-28 text-right border border-slate-200 dark:border-slate-600 rounded px-2 py-1 text-sm bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100"
+                    className="w-28 text-right"
                   />
                 </div>
                 {messbetrag > 0 && hebesatz > 0 && (

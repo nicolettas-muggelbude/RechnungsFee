@@ -10,6 +10,8 @@ import { SchnellbuchungenLeiste } from './SchnellbuchungenLeiste'
 import { DateInput } from '../../components/DateInput'
 import { journalFilter } from '../../store/filterStore'
 import { betragPasst, jahresAuswahl } from '../../utils/betragssuche'
+import { Input } from '@/components/ui/input'
+import { SelectFeld } from '@/components/SelectFeld'
 
 function formatEuro(val: string | number): string {
   const n = typeof val === 'string' ? parseFloat(val) : val
@@ -342,16 +344,14 @@ export function JournalPage() {
       {/* Filter */}
       <div className="flex flex-wrap gap-3 mb-4 items-center">
         {/* Suche (Issue #565) – Strg+F fokussiert sie */}
-        <input
+        <Input
           type="search"
           data-search-input
           value={suche}
           onChange={(e) => setSuche(e.target.value)}
           placeholder="Suchen: Text, Belegnr., Betrag…"
           aria-label="Journal durchsuchen"
-          className={`min-w-[200px] rounded-lg px-3 py-1.5 text-sm focus:outline-none border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 placeholder:text-slate-400 ${
-            suche ? 'ring-2 ring-blue-500' : 'focus:ring-2 focus:ring-blue-500'
-          }`}
+          className="min-w-[200px]"
         />
         {/* Modus-Umschalter */}
         <div className="flex rounded-lg border border-slate-300 dark:border-slate-600 overflow-hidden text-sm">
@@ -372,28 +372,25 @@ export function JournalPage() {
 
         {/* Datums-Eingabe je nach Modus */}
         {filterModus === 'monat' && (
-          <input
+          <Input
             type="month"
             value={monat}
             onChange={(e) => setMonat(e.target.value)}
-            className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
           />
         )}
         {filterModus === 'alle' && (
-          <select
+          <SelectFeld
             value={jahr}
             onChange={(e) => setJahr(Number(e.target.value))}
             aria-label="Jahr"
-            className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
           >
             {jahresAuswahl(bebuchteJahre, jahr).map((j) => <option key={j} value={j}>{j}</option>)}
-          </select>
+          </SelectFeld>
         )}
         {filterModus === 'datum' && (
           <DateInput
             value={datum}
             onChange={setDatum}
-            className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
           />
         )}
         {filterModus === 'zeitraum' && (
@@ -401,51 +398,38 @@ export function JournalPage() {
             <DateInput
               value={datumVon}
               onChange={setDatumVon}
-              className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
             />
             <span className="text-slate-400 dark:text-slate-500 text-sm">bis</span>
             <DateInput
               value={datumBis}
               min={datumVon}
               onChange={setDatumBis}
-              className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
             />
           </div>
         )}
 
         {/* Art */}
-        <select
+        <SelectFeld
           value={art}
           onChange={(e) => setArt(e.target.value as '' | 'Einnahme' | 'Ausgabe')}
-          className={`rounded-lg px-3 py-1.5 text-sm focus:outline-none border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 transition-shadow ${
-            art === 'Einnahme'
-              ? 'ring-2 ring-green-500'
-              : art === 'Ausgabe'
-              ? 'ring-2 ring-red-500'
-              : 'focus:ring-2 focus:ring-blue-500'
-          }`}
         >
           <option value="">Alle Arten</option>
           <option value="Einnahme">Einnahmen</option>
           <option value="Ausgabe">Ausgaben</option>
-        </select>
+        </SelectFeld>
 
         {/* Kategorie + Nur-bebuchte-Toggle als Button-Group */}
         <div className="flex">
-          <select
+          <SelectFeld
             value={kategorieId}
             onChange={(e) => setKategorieId(e.target.value)}
-            className={`rounded-l-lg px-3 py-1.5 text-sm focus:outline-none border border-r-0 border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 transition-shadow ${
-              kategorieId !== ''
-                ? 'ring-2 ring-blue-500'
-                : 'focus:ring-2 focus:ring-blue-500'
-            }`}
+            className="rounded-l-lg border-r-0"
           >
             <option value="">Alle Kategorien</option>
             {(kategorien ?? []).map((k) => (
               <option key={k.id} value={k.id}>{k.name}</option>
             ))}
-          </select>
+          </SelectFeld>
           <button
             onClick={() => { setNurBebuchte(!nurBebuchte); setKategorieId('') }}
             title="Nur Kategorien anzeigen, die mindestens eine Buchung haben"
@@ -460,19 +444,14 @@ export function JournalPage() {
         </div>
 
         {/* Zahlungsart */}
-        <select
+        <SelectFeld
           value={zahlungsartTyp}
           onChange={(e) => setZahlungsartTyp(e.target.value as '' | 'bar' | 'unbar')}
-          className={`rounded-lg px-3 py-1.5 text-sm focus:outline-none border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 transition-shadow ${
-            zahlungsartTyp !== ''
-              ? 'ring-2 ring-blue-500'
-              : 'focus:ring-2 focus:ring-blue-500'
-          }`}
         >
           <option value="">Bar &amp; Unbar</option>
           <option value="bar">Nur Bar</option>
           <option value="unbar">Nur Unbar</option>
-        </select>
+        </SelectFeld>
 
         {/* Issue #602: stornierte Buchungen ausblenden (nur Ansicht) */}
         <button

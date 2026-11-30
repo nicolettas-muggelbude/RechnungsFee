@@ -33,6 +33,8 @@ import { BuchungForm } from '../journal/BuchungForm'
 import { betragPasst, jahresAuswahl } from '../../utils/betragssuche'
 import { BuchungsHinweisDialog } from '../../components/BuchungsHinweisDialog'
 import { useMxAuto } from '../../hooks/useAnsicht'
+import { SelectFeld } from '@/components/SelectFeld'
+import { Input } from '@/components/ui/input'
 
 // Bei sehr großen Import-Dateien werden nur die ersten N Zeilen gerendert – ungebremstes
 // Rendern mehrerer Tausend Tabellenzeilen macht die App auf schwacher Hardware unbenutzbar.
@@ -66,10 +68,10 @@ function KontoSelect({ konten, value, mitLeerOption = false, onWahl }: {
   return (
     <div>
       <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">Konto</label>
-      <select
+      <SelectFeld
         value={value || ''}
         onChange={e => onWahl(Number(e.target.value))}
-        className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100"
+        className="w-full"
       >
         {mitLeerOption && <option value="">– Konto wählen –</option>}
         {konten.map(k => (
@@ -77,7 +79,7 @@ function KontoSelect({ konten, value, mitLeerOption = false, onWahl }: {
             {k.name} ({k.anbieter}){k.kontotyp === 'mischkonto' ? ' – Mischkonto' : ''}
           </option>
         ))}
-      </select>
+      </SelectFeld>
     </div>
   )
 }
@@ -343,16 +345,16 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
               {/* Template (immer sichtbar, klein) */}
               <div>
                 <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">Template</label>
-                <select
+                <SelectFeld
                   value={templateId}
                   onChange={e => setTemplateId(e.target.value)}
-                  className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100"
+                  className="w-full"
                 >
                   <option value="">– automatisch erkennen –</option>
                   {templates.map(t => (
                     <option key={t.id} value={t.id}>{t.name} ({t.bank})</option>
                   ))}
-                </select>
+                </SelectFeld>
               </div>
 
               {/* Analyse-Ergebnis */}
@@ -990,11 +992,11 @@ function KategorieWahlDialog({ onBuchen, onClose, pending }: {
             die Kategorie wird auch an der Rechnung gespeichert.
           </p>
         </div>
-        <select
+        <SelectFeld
           value={kategorieId}
           onChange={e => setKategorieId(e.target.value)}
           aria-label="Kategorie"
-          className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
+          className="w-full"
         >
           <option value="">— Kategorie wählen —</option>
           <optgroup label="Betriebsausgaben">
@@ -1005,7 +1007,7 @@ function KategorieWahlDialog({ onBuchen, onClose, pending }: {
               {anlageKat.map(k => <option key={k.id} value={String(k.id)}>{k.name}</option>)}
             </optgroup>
           )}
-        </select>
+        </SelectFeld>
         <div className="flex justify-end gap-2">
           <button onClick={onClose}
             className="px-4 py-2 text-sm text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700">
@@ -1390,12 +1392,12 @@ function Transaktionsliste({ konto }: { konto: Konto }) {
     <>
       <div className="flex flex-col gap-2 mb-3">
         <div className="flex items-center gap-3 flex-wrap">
-          <input
+          <Input
             type="search"
             placeholder="Partner, Verwendungszweck, Betrag…"
             value={suche}
             onChange={e => setSuche(e.target.value)}
-            className="flex-1 min-w-[180px] text-sm px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 placeholder:text-slate-400"
+            className="flex-1 min-w-[180px]"
           />
           <div className="flex rounded-lg border border-slate-300 dark:border-slate-600 overflow-hidden text-sm">
             {(['alle', 'jahr', 'monat', 'datum', 'zeitraum'] as BankImportFilterModus[]).map((m) => (
@@ -1414,28 +1416,25 @@ function Transaktionsliste({ konto }: { konto: Konto }) {
             ))}
           </div>
           {filterModus === 'jahr' && (
-            <select
+            <SelectFeld
               value={jahr}
               onChange={e => setJahr(Number(e.target.value))}
               aria-label="Jahr"
-              className="text-sm px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200"
             >
               {jahresAuswahl(bebuchteJahre, jahr).map(j => <option key={j} value={j}>{j}</option>)}
-            </select>
+            </SelectFeld>
           )}
           {filterModus === 'monat' && (
-            <input
+            <Input
               type="month"
               value={monat}
               onChange={e => setMonat(e.target.value)}
-              className="text-sm px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200"
             />
           )}
           {filterModus === 'datum' && (
             <DateInput
               value={datum}
               onChange={setDatum}
-              className="text-sm px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200"
             />
           )}
           {filterModus === 'zeitraum' && (
@@ -1443,28 +1442,25 @@ function Transaktionsliste({ konto }: { konto: Konto }) {
               <DateInput
                 value={datumVon}
                 onChange={setDatumVon}
-                className="text-sm px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200"
               />
               <span className="text-xs text-slate-400">–</span>
               <DateInput
                 value={datumBis}
                 min={datumVon}
                 onChange={setDatumBis}
-                className="text-sm px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200"
               />
             </div>
           )}
-          <select
+          <SelectFeld
             value={statusFilter}
             onChange={e => setStatusFilter(e.target.value as typeof statusFilter)}
-            className="text-sm px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200"
           >
             <option value="alle">Alle</option>
             <option value="offen">Offen</option>
             <option value="gebucht">Gebucht</option>
             <option value="privat">Privat</option>
             <option value="ignoriert">Ignoriert</option>
-          </select>
+          </SelectFeld>
           <button
             onClick={() => setZahnradOffen(v => !v)}
             title="Bereinigungseinstellungen"
@@ -1498,21 +1494,21 @@ function Transaktionsliste({ konto }: { konto: Konto }) {
             <div className="flex flex-wrap gap-x-6 gap-y-2 mb-4">
               <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
                 Automatisch löschen nach
-                <input
+                <Input
                   type="number" min="1" placeholder="—"
                   value={berKonfig.tage ?? ''}
                   onChange={e => saveBerKonfig({ ...berKonfig, tage: e.target.value ? parseInt(e.target.value) : null })}
-                  className="w-16 text-sm px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-center"
+                  className="w-16 text-center"
                 />
                 Tagen
               </label>
               <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
                 Maximal
-                <input
+                <Input
                   type="number" min="0" placeholder="—"
                   value={berKonfig.maxN ?? ''}
                   onChange={e => saveBerKonfig({ ...berKonfig, maxN: e.target.value ? parseInt(e.target.value) : null })}
-                  className="w-16 text-sm px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-center"
+                  className="w-16 text-center"
                 />
                 gebuchte behalten
               </label>

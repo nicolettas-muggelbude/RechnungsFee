@@ -15,6 +15,8 @@ import { sendeUeberThunderbird, ThunderbirdNichtGefundenError } from '../../util
 import { DateInput } from '../../components/DateInput'
 import { useDetailBreite, type DetailBreite } from '../../hooks/useDetailBreite'
 import { DetailTrennlinie } from '../../components/DetailTrennlinie'
+import { Input } from '@/components/ui/input'
+import { SelectFeld } from '@/components/SelectFeld'
 
 function formatEuro(v: string | number): string {
   const n = typeof v === 'string' ? parseFloat(v) : v
@@ -328,13 +330,13 @@ function KundeDetail({
         ) : zeigSperreForm ? (
           <div className="rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2.5 space-y-2">
             <p className="text-xs font-medium text-slate-600 dark:text-slate-300">Mahnsperre setzen</p>
-            <DateInput value={sperreBis} onChange={setSperreBis} min={heuteIso()} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 text-sm dark:bg-slate-700 dark:text-slate-100" />
-            <input
+            <DateInput value={sperreBis} onChange={setSperreBis} min={heuteIso()} />
+            <Input
               type="text"
               value={sperreGrund}
               onChange={(e) => setSperreGrund(e.target.value)}
               placeholder="Grund (optional, z. B. „Kunde hat angerufen, zahlt in einer Woche“)"
-              className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 text-xs dark:bg-slate-700 dark:text-slate-100"
+              className="text-xs"
             />
             <div className="flex gap-2">
               <button
@@ -381,23 +383,22 @@ function KundeDetail({
             ) : (
               <div className="space-y-1.5">
                 <div className="flex gap-1.5">
-                  <input
+                  <Input
                     type="text"
                     value={gebuehrBetrag}
                     onChange={(e) => setGebuehrBetrag(e.target.value)}
-                    className="w-24 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 text-sm dark:bg-slate-700 dark:text-slate-100"
+                    className="w-24"
                   />
-                  <DateInput value={gebuehrDatum} onChange={setGebuehrDatum} className="flex-1 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 text-sm dark:bg-slate-700 dark:text-slate-100" />
-                  <select
+                  <DateInput value={gebuehrDatum} onChange={setGebuehrDatum} className="flex-1" />
+                  <SelectFeld
                     value={gebuehrZahlungsart}
                     onChange={(e) => setGebuehrZahlungsart(e.target.value as typeof gebuehrZahlungsart)}
-                    className="border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 text-sm dark:bg-slate-700 dark:text-slate-100"
                   >
                     <option value="Bank">Bank</option>
                     <option value="Bar">Bar</option>
                     <option value="Karte">Karte</option>
                     <option value="PayPal">PayPal</option>
-                  </select>
+                  </SelectFeld>
                 </div>
                 <div className="flex gap-1.5">
                   <button
@@ -625,24 +626,23 @@ function KundeDetail({
                         Gesamtbetrag der Zahlung – wird automatisch auf {m.rechnung_ids.length} Rechnungen verteilt (älteste zuerst).
                       </p>
                       <div className="flex gap-1.5">
-                        <input
+                        <Input
                           type="text"
                           value={zahlungBetrag}
                           onChange={(e) => setZahlungBetrag(e.target.value)}
                           placeholder="Betrag €"
-                          className="w-24 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 text-sm dark:bg-slate-700 dark:text-slate-100"
+                          className="w-24"
                         />
-                        <DateInput value={zahlungDatum} onChange={setZahlungDatum} className="flex-1 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 text-sm dark:bg-slate-700 dark:text-slate-100" />
-                        <select
+                        <DateInput value={zahlungDatum} onChange={setZahlungDatum} className="flex-1" />
+                        <SelectFeld
                           value={zahlungZahlungsart}
                           onChange={(e) => setZahlungZahlungsart(e.target.value as typeof zahlungZahlungsart)}
-                          className="border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 text-sm dark:bg-slate-700 dark:text-slate-100"
                         >
                           <option value="Bank">Bank</option>
                           <option value="Bar">Bar</option>
                           <option value="Karte">Karte</option>
                           <option value="PayPal">PayPal</option>
-                        </select>
+                        </SelectFeld>
                       </div>
                       <div className="flex gap-1.5">
                         <button

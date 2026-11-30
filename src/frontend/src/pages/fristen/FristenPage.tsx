@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { getFristen, type FristenResponse } from '../../api/client'
 import { useMxAuto } from '../../hooks/useAnsicht'
+import { SelectFeld } from '@/components/SelectFeld'
 
 const TYP_STYLE: Record<string, string> = {
   UStVA:     'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300',
@@ -68,15 +69,14 @@ export function FristenPage() {
             </p>
           )}
         </div>
-        <select
+        <SelectFeld
           value={monate}
           onChange={e => setMonate(Number(e.target.value))}
-          className="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm bg-white dark:bg-slate-700 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
         >
           {MONATE_OPTIONS.map(o => (
             <option key={o.value} value={o.value}>{o.label}</option>
           ))}
-        </select>
+        </SelectFeld>
       </div>
 
       {!data?.konfiguriert && !isLoading && (

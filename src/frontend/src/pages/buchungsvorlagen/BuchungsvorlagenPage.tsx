@@ -18,6 +18,9 @@ import {
 } from '../../api/client'
 import { LieferantErstellenModal } from '../../components/LieferantErstellenModal'
 import { BuchungsHinweisDialog } from '../../components/BuchungsHinweisDialog'
+import { Input } from '@/components/ui/input'
+import { SelectFeld } from '@/components/SelectFeld'
+import { Textarea } from '@/components/ui/textarea'
 
 // ---------------------------------------------------------------------------
 // Konstanten
@@ -110,9 +113,6 @@ function fromVorlage(v: Buchungsvorlage): FormData {
   }
 }
 
-const inputCls = 'w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100'
-const selectCls = inputCls
-
 function VorlageFormular({
   initial,
   onSave,
@@ -187,8 +187,8 @@ function VorlageFormular({
     <form onSubmit={submit} className="space-y-4">
       <div>
         <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Bezeichnung *</label>
-        <input value={form.bezeichnung} onChange={e => set('bezeichnung', e.target.value)}
-          placeholder="z. B. Büromiete, Eigenverbrauch Telefon" required className={inputCls} />
+        <Input value={form.bezeichnung} onChange={e => set('bezeichnung', e.target.value)}
+          placeholder="z. B. Büromiete, Eigenverbrauch Telefon" required />
       </div>
 
       {/* Art: Einnahme / Ausgabe */}
@@ -211,51 +211,51 @@ function VorlageFormular({
       <div className="grid grid-cols-2 gap-4">
         <div>
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Modus *</label>
-          <select value={form.modus}
+          <SelectFeld value={form.modus}
             onChange={e => set('modus', e.target.value as 'direkt' | 'beleg')}
             disabled={form.art === 'Einnahme'}
-            className={selectCls + (form.art === 'Einnahme' ? ' opacity-50 cursor-not-allowed' : '')}>
+            className={["w-full", (form.art === 'Einnahme' ? "opacity-50 cursor-not-allowed" : "")].filter(Boolean).join(' ')}>
             <option value="direkt">Direkt buchen (Dauerauftrag/SEPA)</option>
             <option value="beleg" disabled={form.art === 'Einnahme'}>Warte auf Beleg (monatl. Rechnung)</option>
-          </select>
+          </SelectFeld>
           {form.art === 'Einnahme' && (
             <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Einnahmen werden immer direkt gebucht.</p>
           )}
         </div>
         <div>
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Intervall *</label>
-          <select value={form.intervall} onChange={e => set('intervall', e.target.value as 'monatlich' | 'quartalsweise' | 'jaehrlich')} className={selectCls}>
+          <SelectFeld value={form.intervall} onChange={e => set('intervall', e.target.value as 'monatlich' | 'quartalsweise' | 'jaehrlich')} className="w-full">
             <option value="monatlich">Monatlich</option>
             <option value="quartalsweise">Quartalsweise</option>
             <option value="jaehrlich">Jährlich</option>
-          </select>
+          </SelectFeld>
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-4">
         <div>
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Nächste Fälligkeit *</label>
-          <DateInput value={form.naechstes_datum} onChange={(v) => set('naechstes_datum', v)} required className={inputCls} />
+          <DateInput value={form.naechstes_datum} onChange={(v) => set('naechstes_datum', v)} required />
         </div>
         {/* Issue #566: Kunde bei Einnahme-Vorlagen (z. B. Honorar aus Honorarvertrag) */}
         {form.art === 'Einnahme' && (
           <div>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1" htmlFor="bv-kunde">Kunde</label>
-            <select id="bv-kunde" value={form.kunde_id ?? ''}
-              onChange={e => set('kunde_id', e.target.value ? Number(e.target.value) : null)} className={selectCls}>
+            <SelectFeld id="bv-kunde" value={form.kunde_id ?? ''}
+              onChange={e => set('kunde_id', e.target.value ? Number(e.target.value) : null)} className="w-full">
               <option value="">– kein Kunde –</option>
               {kunden.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}
-            </select>
+            </SelectFeld>
           </div>
         )}
         {form.art === 'Ausgabe' && (
           <div>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Lieferant</label>
             <div className="flex gap-1">
-              <select value={form.lieferant_id ?? ''} onChange={e => set('lieferant_id', e.target.value ? Number(e.target.value) : null)} className={selectCls + ' flex-1'}>
+              <SelectFeld value={form.lieferant_id ?? ''} onChange={e => set('lieferant_id', e.target.value ? Number(e.target.value) : null)} className="w-full flex-1">
                 <option value="">– kein Lieferant –</option>
                 {lieferanten.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
-              </select>
+              </SelectFeld>
               <button type="button" onClick={() => setShowNeuLieferant(true)}
                 title="Neuen Lieferanten anlegen"
                 className="shrink-0 px-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 text-base leading-none">
@@ -281,14 +281,14 @@ function VorlageFormular({
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1" title={form.ist_brutto ? 'mit MwSt' : 'ohne MwSt'}>
             {form.ist_brutto ? 'Brutto-Betrag *' : 'Netto-Betrag *'}
           </label>
-          <input type="number" step="0.01" min="0" value={form.betrag}
-            onChange={e => set('betrag', e.target.value)} placeholder="0,00 (variabel)" className={inputCls} />
+          <Input type="number" step="0.01" min="0" value={form.betrag}
+            onChange={e => set('betrag', e.target.value)} placeholder="0,00 (variabel)" />
         </div>
         <div>
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">USt-Satz (%)</label>
-          <select value={form.ust_satz} onChange={e => set('ust_satz', e.target.value)}
+          <SelectFeld value={form.ust_satz} onChange={e => set('ust_satz', e.target.value)}
             disabled={sperreUstAufNull}
-            className={selectCls + (sperreUstAufNull ? ' opacity-50 cursor-not-allowed' : '')}>
+            className={["w-full", (sperreUstAufNull ? "opacity-50 cursor-not-allowed" : "")].filter(Boolean).join(' ')}>
             {sperreUstAufNull ? (
               <option value="0">0 % (§19)</option>
             ) : (
@@ -298,7 +298,7 @@ function VorlageFormular({
                 <option value="19">19 %</option>
               </>
             )}
-          </select>
+          </SelectFeld>
         </div>
         <div className="flex items-end pb-1">
           <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 cursor-pointer">
@@ -314,31 +314,31 @@ function VorlageFormular({
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
             Kategorie ({form.art === 'Einnahme' ? 'Erlös' : 'Aufwand'})
           </label>
-          <select value={form.kategorie_id ?? ''} onChange={e => set('kategorie_id', e.target.value ? Number(e.target.value) : null)} className={selectCls}>
+          <SelectFeld value={form.kategorie_id ?? ''} onChange={e => set('kategorie_id', e.target.value ? Number(e.target.value) : null)} className="w-full">
             <option value="">– keine Kategorie –</option>
             {relevanteKategorien.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}
-          </select>
+          </SelectFeld>
         </div>
         {direkt && (
           <div>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1" htmlFor="bv-zahlungsart">Zahlungsart</label>
-            <select id="bv-zahlungsart" value={form.zahlungsart}
-              onChange={e => set('zahlungsart', e.target.value as FormData['zahlungsart'])} className={selectCls}>
+            <SelectFeld id="bv-zahlungsart" value={form.zahlungsart}
+              onChange={e => set('zahlungsart', e.target.value as FormData['zahlungsart'])} className="w-full">
               <option value="Bank">Bank</option>
               <option value="Bar">Bar</option>
               <option value="Karte">Karte</option>
               <option value="PayPal">PayPal</option>
-            </select>
+            </SelectFeld>
           </div>
         )}
         {(!direkt || kontoWaehlbar) && (
           <div>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1" htmlFor="bv-konto">Konto</label>
-            <select id="bv-konto" value={form.konto_id ?? ''} onChange={e => set('konto_id', e.target.value ? Number(e.target.value) : null)} className={selectCls}>
+            <SelectFeld id="bv-konto" value={form.konto_id ?? ''} onChange={e => set('konto_id', e.target.value ? Number(e.target.value) : null)} className="w-full">
               <option value="">– kein Konto –</option>
               {(direkt ? passendeKonten : konten.filter(k => k.kontoart === 'bank')).map(k =>
                 <option key={k.id} value={k.id}>{k.bezeichnung ?? ''}</option>)}
-            </select>
+            </SelectFeld>
           </div>
         )}
       </div>
@@ -350,8 +350,8 @@ function VorlageFormular({
 
       <div>
         <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Notizen</label>
-        <textarea value={form.notizen} onChange={e => set('notizen', e.target.value)}
-          rows={2} placeholder="z. B. Vertragsnummer, Kostenstelle…" className={inputCls} />
+        <Textarea value={form.notizen} onChange={e => set('notizen', e.target.value)}
+          rows={2} placeholder="z. B. Vertragsnummer, Kostenstelle…" />
       </div>
 
       <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 cursor-pointer">
@@ -820,22 +820,22 @@ export default function BuchungsvorlagenPage() {
             </button>
           </div>
 
-          <input data-search-input value={suche} onChange={e => setSuche(e.target.value)}
-            placeholder="Suche…" className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 mb-2" />
+          <Input data-search-input value={suche} onChange={e => setSuche(e.target.value)}
+            placeholder="Suche…" className="mb-2" />
 
           <div className="flex gap-2">
-            <select value={aktivFilter} onChange={e => setAktivFilter(e.target.value as 'alle' | 'aktiv' | 'inaktiv')}
-              className="flex-1 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 text-xs focus:outline-none dark:bg-slate-700 dark:text-slate-100">
+            <SelectFeld value={aktivFilter} onChange={e => setAktivFilter(e.target.value as 'alle' | 'aktiv' | 'inaktiv')}
+              className="flex-1 text-xs">
               <option value="aktiv">Nur aktive</option>
               <option value="alle">Alle</option>
               <option value="inaktiv">Nur inaktive</option>
-            </select>
-            <select value={modusFilter} onChange={e => setModusFilter(e.target.value as '' | 'direkt' | 'beleg')}
-              className="flex-1 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 text-xs focus:outline-none dark:bg-slate-700 dark:text-slate-100">
+            </SelectFeld>
+            <SelectFeld value={modusFilter} onChange={e => setModusFilter(e.target.value as '' | 'direkt' | 'beleg')}
+              className="flex-1 text-xs">
               <option value="">Alle Modi</option>
               <option value="direkt">⚡ Direkt</option>
               <option value="beleg">📄 Beleg</option>
-            </select>
+            </SelectFeld>
           </div>
         </div>
 

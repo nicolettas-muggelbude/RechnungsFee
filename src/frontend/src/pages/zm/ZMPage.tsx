@@ -4,6 +4,7 @@ import { berechneZM, downloadZmCsv, getUnternehmen, type ZMErgebnis } from '../.
 import { ExportButtons } from '../../components/ExportButtons'
 import { useMxAuto } from '../../hooks/useAnsicht'
 import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
+import { SelectFeld } from '@/components/SelectFeld'
 
 const MONATE = ['', 'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni',
   'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember']
@@ -86,26 +87,23 @@ export function ZMPage() {
           </div>
           <div>
             <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Jahr</label>
-            <select value={jahr} onChange={e => setJahr(Number(e.target.value))}
-              className="border border-slate-200 dark:border-slate-600 rounded-lg px-2 py-1.5 text-sm bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100">
+            <SelectFeld value={jahr} onChange={e => setJahr(Number(e.target.value))}>
               {jahre.map(j => <option key={j} value={j}>{j}</option>)}
-            </select>
+            </SelectFeld>
           </div>
           {modus === 'quartal' ? (
             <div>
               <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Quartal</label>
-              <select value={quartal} onChange={e => setQuartal(Number(e.target.value))}
-                className="border border-slate-200 dark:border-slate-600 rounded-lg px-2 py-1.5 text-sm bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100">
+              <SelectFeld value={quartal} onChange={e => setQuartal(Number(e.target.value))}>
                 {[1, 2, 3, 4].map(q => <option key={q} value={q}>Q{q}</option>)}
-              </select>
+              </SelectFeld>
             </div>
           ) : (
             <div>
               <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Monat</label>
-              <select value={monat} onChange={e => setMonat(Number(e.target.value))}
-                className="border border-slate-200 dark:border-slate-600 rounded-lg px-2 py-1.5 text-sm bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100">
+              <SelectFeld value={monat} onChange={e => setMonat(Number(e.target.value))}>
                 {MONATE.slice(1).map((m, i) => <option key={i + 1} value={i + 1}>{m}</option>)}
-              </select>
+              </SelectFeld>
             </div>
           )}
           <button onClick={() => refetch()} disabled={isLoading}

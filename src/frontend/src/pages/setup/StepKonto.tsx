@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { InfoTooltip } from '../../components/InfoTooltip'
 import { validiereIban, ladeOpenIbanDaten, OPEN_IBAN_BANK_FALLBACK, OPEN_IBAN_BIC_FALLBACK, openIbanBankdatenFehlgeschlagen, OPEN_IBAN_LAND_TOOLTIP } from '../../utils/iban'
+import { Input } from '@/components/ui/input'
 
 const schema = z.object({
   name:     z.string().min(1, 'Name ist erforderlich'),
@@ -77,8 +78,7 @@ export function StepKonto({ onNext, onBack, isLoading }: Props) {
         <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
           Kontobezeichnung <span className="text-red-500">*</span>
         </label>
-        <input {...register('name')} placeholder="z.B. Geschäftskonto"
-          className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 dark:placeholder-slate-400" />
+        <Input {...register('name')} placeholder="z.B. Geschäftskonto" />
         {errors.name && <p className="text-red-500 text-xs mt-1">{errors.name.message}</p>}
       </div>
 
@@ -86,8 +86,7 @@ export function StepKonto({ onNext, onBack, isLoading }: Props) {
         <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
           Bank <span className="text-red-500">*</span>
         </label>
-        <input {...register('anbieter')} placeholder="z.B. Sparkasse Berlin"
-          className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 dark:placeholder-slate-400" />
+        <Input {...register('anbieter')} placeholder="z.B. Sparkasse Berlin" />
         {errors.anbieter && <p className="text-red-500 text-xs mt-1">{errors.anbieter.message}</p>}
         {bankFehler && <p className="mt-1 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 inline-flex items-center gap-1">{bankFehler}{bankFehler.startsWith('Für IBANs') && <InfoTooltip text={OPEN_IBAN_LAND_TOOLTIP} />}</p>}
       </div>
@@ -96,7 +95,7 @@ export function StepKonto({ onNext, onBack, isLoading }: Props) {
         <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
           IBAN <span className="text-red-500">*</span>
         </label>
-        <input
+        <Input
           {...register('iban', {
             onChange: (e) => {
               const el = e.target
@@ -122,7 +121,7 @@ export function StepKonto({ onNext, onBack, isLoading }: Props) {
             },
           })}
           placeholder="DE89 3704 0044 0532 0130 00"
-          className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 dark:placeholder-slate-400"
+          className="font-mono"
         />
         {errors.iban && <p className="mt-1 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">{errors.iban.message}</p>}
       </div>
@@ -136,8 +135,8 @@ export function StepKonto({ onNext, onBack, isLoading }: Props) {
 
       <div>
         <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">BIC / SWIFT</label>
-        <input {...register('bic')} placeholder="COBADEFFXXX"
-          className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 dark:placeholder-slate-400" />
+        <Input {...register('bic')} placeholder="COBADEFFXXX"
+          className="font-mono" />
         {bicFehler && <p className="mt-1 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 inline-flex items-center gap-1">{bicFehler}{bicFehler.startsWith('Für IBANs') && <InfoTooltip text={OPEN_IBAN_LAND_TOOLTIP} />}</p>}
       </div>
 

@@ -16,6 +16,9 @@ import {
   type ArtikelSuche, type Rechnung,
 } from '../../api/client'
 import { ArtikelAutocomplete } from '../../components/ArtikelAutocomplete'
+import { Input } from '@/components/ui/input'
+import { SelectFeld } from '@/components/SelectFeld'
+import { Textarea } from '@/components/ui/textarea'
 
 // ---------------------------------------------------------------------------
 // Konstanten & Hilfsfunktionen
@@ -32,9 +35,6 @@ const INTERVALL_ICON: Record<string, string> = {
   quartalsweise: '📆',
   jaehrlich: '🗓️',
 }
-
-const inputCls = "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100 dark:placeholder-slate-400"
-const selectCls = `${inputCls} bg-white dark:bg-slate-700`
 
 type EingabeModus = 'netto' | 'brutto'
 
@@ -127,7 +127,6 @@ function PositionenTabelle({
   const [editingPreisIdx, setEditingPreisIdx] = useState<number | null>(null)
 
   const gesamt = berechneGesamt(positionen, eingabeModus)
-  const cellInput = "w-full border-0 outline-none bg-transparent text-slate-700 dark:text-slate-200 text-xs"
 
   return (
     <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
@@ -161,30 +160,30 @@ function PositionenTabelle({
                   <button type="button" tabIndex={-1}
                     onClick={() => update(i, 'menge', adjustMenge(pos.menge, -stepFuerEinheit(pos.einheit)))}
                     className="text-slate-300 hover:text-blue-500 dark:text-slate-600 dark:hover:text-blue-400 leading-none shrink-0 text-base">−</button>
-                  <input value={pos.menge} onChange={e => update(i, 'menge', e.target.value)}
-                    type="text" className="w-8 border-0 outline-none bg-transparent text-center text-slate-700 dark:text-slate-200 text-xs" />
+                  <Input value={pos.menge} onChange={e => update(i, 'menge', e.target.value)}
+                    type="text" className="w-8 border-0 bg-transparent text-center text-xs" />
                   <button type="button" tabIndex={-1}
                     onClick={() => update(i, 'menge', adjustMenge(pos.menge, +stepFuerEinheit(pos.einheit)))}
                     className="text-slate-300 hover:text-blue-500 dark:text-slate-600 dark:hover:text-blue-400 leading-none shrink-0 text-base">+</button>
                 </div>
               </td>
               <td className="px-2 py-1.5">
-                <input value={pos.einheit} onChange={e => update(i, 'einheit', e.target.value)}
-                  placeholder="Stk." className={cellInput} />
+                <Input value={pos.einheit} onChange={e => update(i, 'einheit', e.target.value)}
+                  placeholder="Stk." className="border-0 bg-transparent text-xs" />
               </td>
               <td className="px-2 py-1.5">
-                <input
+                <Input
                   value={editingPreisIdx === i ? pos.einzelpreis : formatPreis(pos.einzelpreis)}
                   onChange={e => onChange(positionen.map((p, idx) =>
                     idx === i ? { ...p, einzelpreis: e.target.value, artikel_id: null } : p))}
                   onFocus={() => setEditingPreisIdx(i)}
                   onBlur={() => setEditingPreisIdx(null)}
-                  type="text" placeholder="0,00" className={`${cellInput} text-right`} />
+                  type="text" placeholder="0,00" className="border-0 bg-transparent text-xs text-right" />
               </td>
               <td className="px-2 py-1.5">
-                <select value={pos.ust_satz} onChange={e => update(i, 'ust_satz', e.target.value)}
+                <SelectFeld value={pos.ust_satz} onChange={e => update(i, 'ust_satz', e.target.value)}
                   disabled={sperreUstAufNull}
-                  className={`${cellInput} text-right disabled:text-slate-400 dark:disabled:text-slate-500 disabled:cursor-not-allowed`}>
+                  className="w-full border-0 bg-transparent text-xs text-right">
                   {sperreUstAufNull ? (
                     <option value="0">0 % (§19)</option>
                   ) : (
@@ -192,7 +191,7 @@ function PositionenTabelle({
                       <option key={u.satz} value={u.satz}>{u.satz} %</option>
                     ))
                   )}
-                </select>
+                </SelectFeld>
               </td>
               <td className="px-2 py-1.5 text-center">
                 {positionen.length > 1 && (
@@ -385,29 +384,27 @@ function VorlageFormular({
     <form onSubmit={e => e.preventDefault()} className="space-y-5">
       <div>
         <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Bezeichnung *</label>
-        <input
+        <Input
           value={bezeichnung}
           onChange={e => setBezeichnung(e.target.value)}
           placeholder="z. B. Webhosting Muster GmbH"
-          className={inputCls}
         />
       </div>
 
       <div className="grid grid-cols-2 gap-4">
         <div>
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Intervall *</label>
-          <select value={intervall} onChange={e => setIntervall(e.target.value as 'monatlich' | 'quartalsweise' | 'jaehrlich')} className={selectCls}>
+          <SelectFeld value={intervall} onChange={e => setIntervall(e.target.value as 'monatlich' | 'quartalsweise' | 'jaehrlich')} className="w-full">
             <option value="monatlich">Monatlich</option>
             <option value="quartalsweise">Quartalsweise</option>
             <option value="jaehrlich">Jährlich</option>
-          </select>
+          </SelectFeld>
         </div>
         <div>
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Erster / nächster Entwurf *</label>
           <DateInput
             value={naechstesDatum}
             onChange={setNaechstesDatum}
-            className={inputCls}
           />
         </div>
       </div>
@@ -415,34 +412,33 @@ function VorlageFormular({
       <div className="grid grid-cols-2 gap-4">
         <div>
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Kunde</label>
-          <select value={kundeId} onChange={e => setKundeId(e.target.value)} className={selectCls}>
+          <SelectFeld value={kundeId} onChange={e => setKundeId(e.target.value)} className="w-full">
             <option value="">— Kein Kunde —</option>
             {kunden?.map(k => (
               <option key={k.id} value={k.id}>
                 {k.firmenname || [k.vorname, k.nachname].filter(Boolean).join(' ')}
               </option>
             ))}
-          </select>
+          </SelectFeld>
         </div>
         <div>
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Zahlungsziel (Tage)</label>
-          <input
+          <Input
             type="number"
             value={zahlungsziel}
             onChange={e => setZahlungsziel(e.target.value)}
             placeholder="Unternehmens-Standard"
-            className={inputCls}
           />
         </div>
       </div>
 
       <div>
         <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Notizen</label>
-        <textarea
+        <Textarea
           value={notizen}
           onChange={e => setNotizen(e.target.value)}
           rows={2}
-          className={`${inputCls} resize-none`}
+          className="resize-none"
           placeholder="Erscheint als Fußtext auf der Rechnung"
         />
       </div>
@@ -450,14 +446,14 @@ function VorlageFormular({
       {auftraegeAktiv && (
         <div>
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Auftrag verknüpfen</label>
-          <select value={auftragId} onChange={e => setAuftragId(e.target.value)} className={selectCls}>
+          <SelectFeld value={auftragId} onChange={e => setAuftragId(e.target.value)} className="w-full">
             <option value="">— Kein Auftrag —</option>
             {auftraege.map(a => (
               <option key={a.id} value={a.id}>
                 {a.rechnungsnummer} · {a.kunde_name ?? ''}
               </option>
             ))}
-          </select>
+          </SelectFeld>
           {auftragId && (
             <p className="text-xs text-teal-600 dark:text-teal-400 mt-1">
               Der Auftrag wird auf „Laufend" gesetzt, solange diese Vorlage aktiv ist.
@@ -973,24 +969,22 @@ export function WiederkehrendePage() {
             </button>
           </div>
           <div className="flex flex-wrap gap-2">
-            <input type="search" data-search-input placeholder="Bezeichnung oder Kunde suchen…"
+            <Input type="search" data-search-input placeholder="Bezeichnung oder Kunde suchen…"
               value={suche} onChange={e => setSuche(e.target.value)}
-              className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 flex-1 min-w-[140px]"
+              className="flex-1 min-w-[140px]"
             />
-            <select value={intervallFilter} onChange={e => setIntervallFilter(e.target.value)}
-              className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 bg-white dark:bg-slate-700">
+            <SelectFeld value={intervallFilter} onChange={e => setIntervallFilter(e.target.value)}>
               <option value="">Alle Intervalle</option>
               <option value="monatlich">Monatlich</option>
               <option value="quartalsweise">Quartalsweise</option>
               <option value="jaehrlich">Jährlich</option>
-            </select>
-            <select value={aktivFilter} onChange={e => setAktivFilter(e.target.value)}
-              className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 bg-white dark:bg-slate-700">
+            </SelectFeld>
+            <SelectFeld value={aktivFilter} onChange={e => setAktivFilter(e.target.value)}>
               <option value="">Aktiv &amp; Pausiert</option>
               <option value="aktiv">Nur aktive</option>
               <option value="pausiert">Nur pausierte</option>
               <option value="beendet">Beendete</option>
-            </select>
+            </SelectFeld>
           </div>
         </div>
 

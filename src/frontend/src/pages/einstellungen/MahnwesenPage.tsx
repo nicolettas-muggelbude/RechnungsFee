@@ -6,8 +6,9 @@ import {
   type Mahnstufe, type MahnwesenEinstellungenUpdate,
 } from '../../api/client'
 import { useMxAuto } from '../../hooks/useAnsicht'
-
-const inputCls = 'w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { SelectFeld } from '@/components/SelectFeld'
 const labelCls = 'block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1'
 
 function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
@@ -86,12 +87,12 @@ function MahnstufeCard({ stufe, istErsteStufe, istErsteAktiveStufe, onSaved }: {
         <div className="p-4 space-y-3 bg-white dark:bg-slate-800">
           <div>
             <label className={labelCls}>Bezeichnung</label>
-            <input className={inputCls} value={form.bezeichnung} onChange={(e) => setForm({ ...form, bezeichnung: e.target.value })} />
+            <Input value={form.bezeichnung} onChange={(e) => setForm({ ...form, bezeichnung: e.target.value })} />
           </div>
           {istErsteAktiveStufe ? (
             <div>
               <label className={labelCls}>Tage nach Fälligkeit der Rechnung</label>
-              <input type="number" min={0} className={inputCls} value={form.tage_nach_faelligkeit}
+              <Input type="number" min={0} value={form.tage_nach_faelligkeit}
                 onChange={(e) => setForm({ ...form, tage_nach_faelligkeit: parseInt(e.target.value) || 0 })} />
               <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
                 Diese Stufe ist aktuell die erste aktive Mahnstufe – sie greift ab der Fälligkeit der Rechnung, nicht nach einer vorherigen Mahnung.
@@ -100,7 +101,7 @@ function MahnstufeCard({ stufe, istErsteStufe, istErsteAktiveStufe, onSaved }: {
           ) : (
             <div>
               <label className={labelCls}>Tage nach vorheriger Mahnung</label>
-              <input type="number" min={0} className={inputCls} value={form.tage_nach_vorheriger}
+              <Input type="number" min={0} value={form.tage_nach_vorheriger}
                 onChange={(e) => setForm({ ...form, tage_nach_vorheriger: parseInt(e.target.value) || 0 })} />
             </div>
           )}
@@ -119,11 +120,11 @@ function MahnstufeCard({ stufe, istErsteStufe, istErsteAktiveStufe, onSaved }: {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className={labelCls}>Mahngebühr privat (€)</label>
-                    <input className={inputCls} value={form.mahngebuehr_privat} onChange={(e) => setForm({ ...form, mahngebuehr_privat: e.target.value })} />
+                    <Input value={form.mahngebuehr_privat} onChange={(e) => setForm({ ...form, mahngebuehr_privat: e.target.value })} />
                   </div>
                   <div>
                     <label className={labelCls}>Mahngebühr gewerblich (€)</label>
-                    <input className={inputCls} value={form.mahngebuehr_gewerblich} onChange={(e) => setForm({ ...form, mahngebuehr_gewerblich: e.target.value })} />
+                    <Input value={form.mahngebuehr_gewerblich} onChange={(e) => setForm({ ...form, mahngebuehr_gewerblich: e.target.value })} />
                   </div>
                 </div>
               )}
@@ -148,14 +149,14 @@ function MahnstufeCard({ stufe, istErsteStufe, istErsteAktiveStufe, onSaved }: {
           </div>
           <div>
             <label className={labelCls}>Betreff-Vorlage (optional)</label>
-            <input className={inputCls} value={form.betreff_vorlage ?? ''} onChange={(e) => setForm({ ...form, betreff_vorlage: e.target.value })} placeholder="{bezeichnung} – {rechnungsnummer}" />
+            <Input value={form.betreff_vorlage ?? ''} onChange={(e) => setForm({ ...form, betreff_vorlage: e.target.value })} placeholder="{bezeichnung} – {rechnungsnummer}" />
           </div>
           <div>
             <label className={labelCls}>
               Text-Vorlage (optional – leer = Standardtext)
             </label>
-            <textarea
-              className={`${inputCls} font-mono text-xs`}
+            <Textarea
+              className="font-mono text-xs"
               rows={5}
               value={form.text_vorlage ?? ''}
               onChange={(e) => setForm({ ...form, text_vorlage: e.target.value })}
@@ -303,13 +304,13 @@ export function MahnwesenEinstellungenPage() {
             </div>
             <div>
               <label className={labelCls}>Konsolidierung: mehrere offene Rechnungen ab Stufe zusammenfassen</label>
-              <select
-                className={inputCls}
+              <SelectFeld
+                className="w-full"
                 value={einst.konsolidiert_ab_stufe}
                 onChange={(e) => patchMut.mutate({ konsolidiert_ab_stufe: parseInt(e.target.value) })}
               >
                 {aktiveStufenSortiert.map((s) => <option key={s.id} value={s.stufe}>ab Stufe {s.stufe} ({s.bezeichnung})</option>)}
-              </select>
+              </SelectFeld>
             </div>
           </div>
 
@@ -322,25 +323,25 @@ export function MahnwesenEinstellungenPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className={labelCls}>Warnung ab Stufe</label>
-                  <select
-                    className={inputCls}
+                  <SelectFeld
+                    className="w-full"
                     value={einst.kundensperrung_warnung_ab_stufe ?? ''}
                     onChange={(e) => patchMut.mutate({ kundensperrung_warnung_ab_stufe: e.target.value === '' ? null : parseInt(e.target.value) })}
                   >
                     <option value="">— keine —</option>
                     {aktiveStufenSortiert.map((s) => <option key={s.id} value={s.stufe}>Stufe {s.stufe} ({s.bezeichnung})</option>)}
-                  </select>
+                  </SelectFeld>
                 </div>
                 <div>
                   <label className={labelCls}>Sperrung ab Stufe</label>
-                  <select
-                    className={inputCls}
+                  <SelectFeld
+                    className="w-full"
                     value={einst.kundensperrung_sperrung_ab_stufe ?? ''}
                     onChange={(e) => patchMut.mutate({ kundensperrung_sperrung_ab_stufe: e.target.value === '' ? null : parseInt(e.target.value) })}
                   >
                     <option value="">— keine —</option>
                     {aktiveStufenSortiert.map((s) => <option key={s.id} value={s.stufe}>Stufe {s.stufe} ({s.bezeichnung})</option>)}
-                  </select>
+                  </SelectFeld>
                 </div>
               </div>
             )}
@@ -355,24 +356,24 @@ export function MahnwesenEinstellungenPage() {
               <>
                 <div>
                   <label className={labelCls}>Ab Stufe</label>
-                  <select className={inputCls} value={einst.verzugszinsen_ab_stufe} onChange={(e) => patchMut.mutate({ verzugszinsen_ab_stufe: parseInt(e.target.value) })}>
+                  <SelectFeld className="w-full" value={einst.verzugszinsen_ab_stufe} onChange={(e) => patchMut.mutate({ verzugszinsen_ab_stufe: parseInt(e.target.value) })}>
                     {aktiveStufenSortiert.map((s) => <option key={s.id} value={s.stufe}>Stufe {s.stufe} ({s.bezeichnung})</option>)}
-                  </select>
+                  </SelectFeld>
                 </div>
                 <div>
                   <label className={labelCls}>
                     Basiszinssatz (%) – <a href="https://www.bundesbank.de/de/bundesbank/organisation/agb-und-regelungen/basiszinssatz-607820" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">aktueller Wert bei der Bundesbank</a>
                   </label>
-                  <input className={`${inputCls} w-32`} value={einst.basiszinssatz} onChange={(e) => patchMut.mutate({ basiszinssatz: e.target.value })} />
+                  <Input className="w-32" value={einst.basiszinssatz} onChange={(e) => patchMut.mutate({ basiszinssatz: e.target.value })} />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className={labelCls}>Aufschlag privat (Prozentpunkte)</label>
-                    <input className={inputCls} value={einst.verzugszinsen_aufschlag_privat} onChange={(e) => patchMut.mutate({ verzugszinsen_aufschlag_privat: e.target.value })} />
+                    <Input value={einst.verzugszinsen_aufschlag_privat} onChange={(e) => patchMut.mutate({ verzugszinsen_aufschlag_privat: e.target.value })} />
                   </div>
                   <div>
                     <label className={labelCls}>Aufschlag gewerblich (Prozentpunkte)</label>
-                    <input className={inputCls} value={einst.verzugszinsen_aufschlag_gewerblich} onChange={(e) => patchMut.mutate({ verzugszinsen_aufschlag_gewerblich: e.target.value })} />
+                    <Input value={einst.verzugszinsen_aufschlag_gewerblich} onChange={(e) => patchMut.mutate({ verzugszinsen_aufschlag_gewerblich: e.target.value })} />
                   </div>
                 </div>
               </>

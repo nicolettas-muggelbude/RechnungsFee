@@ -10,6 +10,8 @@ import {
   updateUnternehmen,
 } from '../api/client'
 import { useBuchungsjahre } from '../hooks/useBuchungsjahre'
+import { SelectFeld } from '@/components/SelectFeld'
+import { Input } from '@/components/ui/input'
 
 const AKTUELLES_JAHR = new Date().getFullYear()
 
@@ -32,28 +34,25 @@ function zeitraumZuDaten(z: Zeitraum, jahr: number, vonCustom: string, bisCustom
 }
 
 function ZeitraumAuswahl({
-  jahr, setJahr, zeitraum, setZeitraum, vonCustom, setVonCustom, bisCustom, setBisCustom, accent,
+  jahr, setJahr, zeitraum, setZeitraum, vonCustom, setVonCustom, bisCustom, setBisCustom,
 }: {
   jahr: number; setJahr: (v: number) => void
   zeitraum: Zeitraum; setZeitraum: (v: Zeitraum) => void
   vonCustom: string; setVonCustom: (v: string) => void
   bisCustom: string; setBisCustom: (v: string) => void
-  accent: string
 }) {
   const jahre = useBuchungsjahre()  // Issue #589
-  const sel = `border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 ${accent} bg-white dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100`
-  const inp = `border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100 focus:outline-none focus:ring-2 ${accent}`
   return (
     <div className="flex flex-wrap items-end gap-3">
       <div className="space-y-1">
         <label className="text-sm font-medium text-slate-700 dark:text-slate-200">Jahr</label>
-        <select value={jahr} onChange={(e) => setJahr(Number(e.target.value))} className={sel}>
+        <SelectFeld value={jahr} onChange={(e) => setJahr(Number(e.target.value))}>
           {jahre.map((j) => <option key={j} value={j}>{j}</option>)}
-        </select>
+        </SelectFeld>
       </div>
       <div className="space-y-1">
         <label className="text-sm font-medium text-slate-700 dark:text-slate-200">Zeitraum</label>
-        <select value={zeitraum} onChange={(e) => setZeitraum(e.target.value as Zeitraum)} className={sel}>
+        <SelectFeld value={zeitraum} onChange={(e) => setZeitraum(e.target.value as Zeitraum)}>
           <option value="q1">Q1 (Jan–Mär)</option>
           <option value="q2">Q2 (Apr–Jun)</option>
           <option value="q3">Q3 (Jul–Sep)</option>
@@ -62,17 +61,17 @@ function ZeitraumAuswahl({
           <option value="h2">Halbjahr 2 (Jul–Dez)</option>
           <option value="jahr">Ganzes Jahr</option>
           <option value="custom">Benutzerdefiniert</option>
-        </select>
+        </SelectFeld>
       </div>
       {zeitraum === 'custom' && (
         <>
           <div className="space-y-1">
             <label className="text-sm font-medium text-slate-700 dark:text-slate-200">Von</label>
-            <DateInput value={vonCustom} onChange={setVonCustom} className={inp} />
+            <DateInput value={vonCustom} onChange={setVonCustom} />
           </div>
           <div className="space-y-1">
             <label className="text-sm font-medium text-slate-700 dark:text-slate-200">Bis</label>
-            <DateInput value={bisCustom} onChange={setBisCustom} className={inp} />
+            <DateInput value={bisCustom} onChange={setBisCustom} />
           </div>
         </>
       )}
@@ -206,8 +205,6 @@ export function ExportPage() {
     catch (e) { setCsvFehler(e instanceof Error ? e.message : 'Unbekannter Fehler') }
     finally { setCsvLaedt(false) }
   }
-
-  const inputCls = 'w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-700 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500'
   const labelCls = 'block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1'
 
   const TABS: { id: Tab; label: string; icon: string; color: string }[] = [
@@ -259,10 +256,9 @@ export function ExportPage() {
             <div className="flex items-end gap-4">
               <div className="space-y-1">
                 <label className="text-sm font-medium text-slate-700 dark:text-slate-200">Wirtschaftsjahr</label>
-                <select value={gobdJahr} onChange={(e) => setGobdJahr(Number(e.target.value))}
-                  className="border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100">
+                <SelectFeld value={gobdJahr} onChange={(e) => setGobdJahr(Number(e.target.value))}>
                   {jahre.map((j) => <option key={j} value={j}>{j}</option>)}
-                </select>
+                </SelectFeld>
               </div>
               <button onClick={handleGobd} disabled={gobdLaedt}
                 className={`flex items-center gap-2 ${btnColor('blue')} text-white font-medium text-sm px-5 py-2 rounded-lg transition-colors`}>
@@ -324,7 +320,6 @@ export function ExportPage() {
               zeitraum={datevZeitraum} setZeitraum={setDatevZeitraum}
               vonCustom={datevVon} setVonCustom={setDatevVon}
               bisCustom={datevBis} setBisCustom={setDatevBis}
-              accent="focus:ring-emerald-500"
             />
 
             <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300 cursor-pointer">
@@ -397,20 +392,20 @@ export function ExportPage() {
                   </p>
                   <div className="grid grid-cols-2 gap-3">
                     <div><label className={labelCls}>Beraternummer</label>
-                      <input type="text" value={beraternr} onChange={(e) => setBeraternr(e.target.value)} placeholder="z. B. 12345" className={inputCls} /></div>
+                      <Input type="text" value={beraternr} onChange={(e) => setBeraternr(e.target.value)} placeholder="z. B. 12345" /></div>
                     <div><label className={labelCls}>Mandantennummer</label>
-                      <input type="text" value={mandantennr} onChange={(e) => setMandantennr(e.target.value)} placeholder="z. B. 1" className={inputCls} /></div>
+                      <Input type="text" value={mandantennr} onChange={(e) => setMandantennr(e.target.value)} placeholder="z. B. 1" /></div>
                   </div>
                   <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">Gegenkonto-Nummern (Zahlungsweg → DATEV-Konto)</p>
                   <div className="grid grid-cols-2 gap-3">
                     <div><label className={labelCls}>Bar (Kasse)</label>
-                      <input type="text" value={kontoBar} onChange={(e) => setKontoBar(e.target.value)} placeholder={skr === 'SKR03' ? '1000' : '1600'} className={inputCls} /></div>
+                      <Input type="text" value={kontoBar} onChange={(e) => setKontoBar(e.target.value)} placeholder={skr === 'SKR03' ? '1000' : '1600'} /></div>
                     <div><label className={labelCls}>Bank / Überweisung</label>
-                      <input type="text" value={kontoBank} onChange={(e) => setKontoBank(e.target.value)} placeholder={skr === 'SKR03' ? '1200' : '1800'} className={inputCls} /></div>
+                      <Input type="text" value={kontoBank} onChange={(e) => setKontoBank(e.target.value)} placeholder={skr === 'SKR03' ? '1200' : '1800'} /></div>
                     <div><label className={labelCls}>Karte (EC / Kredit)</label>
-                      <input type="text" value={kontoKarte} onChange={(e) => setKontoKarte(e.target.value)} placeholder={skr === 'SKR03' ? '1200' : '1800'} className={inputCls} /></div>
+                      <Input type="text" value={kontoKarte} onChange={(e) => setKontoKarte(e.target.value)} placeholder={skr === 'SKR03' ? '1200' : '1800'} /></div>
                     <div><label className={labelCls}>PayPal</label>
-                      <input type="text" value={kontoPaypal} onChange={(e) => setKontoPaypal(e.target.value)} placeholder={skr === 'SKR03' ? '1361' : '1460'} className={inputCls} /></div>
+                      <Input type="text" value={kontoPaypal} onChange={(e) => setKontoPaypal(e.target.value)} placeholder={skr === 'SKR03' ? '1361' : '1460'} /></div>
                   </div>
                   <div className="flex items-center gap-3 pt-1">
                     <button onClick={() => speicherMut.mutate()} disabled={speicherMut.isPending}
@@ -453,7 +448,6 @@ export function ExportPage() {
               zeitraum={csvZeitraum} setZeitraum={setCsvZeitraum}
               vonCustom={csvVon} setVonCustom={setCsvVon}
               bisCustom={csvBis} setBisCustom={setCsvBis}
-              accent="focus:ring-violet-500"
             />
 
             <button onClick={handleCsv} disabled={csvLaedt}

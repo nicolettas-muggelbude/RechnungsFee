@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import type { Unternehmen } from '../../api/client'
+import { Input } from '@/components/ui/input'
 
 // ---------------------------------------------------------------------------
 // Berufsgruppen-Konfiguration
@@ -85,8 +86,6 @@ export function StepUnternehmen({ onNext, defaultValues }: Props) {
     else setValue('kammer_mitgliedschaft', '')
   }
 
-  const inp = 'w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 dark:placeholder-slate-400'
-
   return (
     <form
       onSubmit={handleSubmit((data) => onNext({
@@ -127,10 +126,9 @@ export function StepUnternehmen({ onNext, defaultValues }: Props) {
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
               Berufsbezeichnung <span className="text-slate-400 font-normal">(erscheint auf Rechnungen)</span>
             </label>
-            <input
+            <Input
               {...register('berufsbezeichnung')}
               placeholder="z.B. Rechtsanwältin, IT-Berater, Grafikdesignerin"
-              className={inp}
             />
           </div>
           {selectedBeruf.label === 'Handwerk / Gewerbe' && (
@@ -138,10 +136,9 @@ export function StepUnternehmen({ onNext, defaultValues }: Props) {
               <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Bezeichnung des Gewerbes <span className="text-slate-400 font-normal">(z.B. Tischlerei, Buchhandlung – Anlage G Z. 4)</span>
               </label>
-              <input
+              <Input
                 {...register('bezeichnung_des_gewerbes')}
                 placeholder="z.B. Tischlerei, IT-Dienstleistungen, Buchhandlung"
-                className={inp}
               />
             </div>
           )}
@@ -150,10 +147,9 @@ export function StepUnternehmen({ onNext, defaultValues }: Props) {
               <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Kammermitgliedschaft <span className="text-slate-400 font-normal">(optional, erscheint im Rechnungs-Footer)</span>
               </label>
-              <input
+              <Input
                 {...register('kammer_mitgliedschaft')}
                 placeholder={`${selectedBeruf.kammer} [Stadt], Mitgl.-Nr. …`}
-                className={inp}
               />
             </div>
           )}
@@ -169,22 +165,21 @@ export function StepUnternehmen({ onNext, defaultValues }: Props) {
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
             Firmen- oder Tätigkeitsname
           </label>
-          <input
+          <Input
             {...register('firmenname')}
             placeholder="z.B. Maria Muster Webdesign"
-            className={inp}
           />
           {errors.firmenname && <p className="text-red-500 text-xs mt-1">{errors.firmenname.message}</p>}
         </div>
         <div className="grid grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Vorname</label>
-            <input {...register('vorname')} placeholder="Maria" className={inp} />
+            <Input {...register('vorname')} placeholder="Maria" />
             {errors.vorname && <p className="text-red-500 text-xs mt-1">{errors.vorname.message}</p>}
           </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Nachname</label>
-            <input {...register('nachname')} placeholder="Muster" className={inp} />
+            <Input {...register('nachname')} placeholder="Muster" />
             {errors.nachname && <p className="text-red-500 text-xs mt-1">{errors.nachname.message}</p>}
           </div>
         </div>
@@ -195,14 +190,14 @@ export function StepUnternehmen({ onNext, defaultValues }: Props) {
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
             Straße <span className="text-red-500">*</span>
           </label>
-          <input {...register('strasse')} placeholder="Musterstraße" className={inp} />
+          <Input {...register('strasse')} placeholder="Musterstraße" />
           {errors.strasse && <p className="text-red-500 text-xs mt-1">{errors.strasse.message}</p>}
         </div>
         <div>
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
             Nr. <span className="text-red-500">*</span>
           </label>
-          <input {...register('hausnummer')} placeholder="1a" className={inp} />
+          <Input {...register('hausnummer')} placeholder="1a" />
           {errors.hausnummer && <p className="text-red-500 text-xs mt-1">{errors.hausnummer.message}</p>}
         </div>
       </div>
@@ -212,14 +207,14 @@ export function StepUnternehmen({ onNext, defaultValues }: Props) {
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
             PLZ <span className="text-red-500">*</span>
           </label>
-          <input {...register('plz')} placeholder="12345" className={inp} />
+          <Input {...register('plz')} placeholder="12345" />
           {errors.plz && <p className="text-red-500 text-xs mt-1">{errors.plz.message}</p>}
         </div>
         <div className="col-span-2">
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
             Ort <span className="text-red-500">*</span>
           </label>
-          <input {...register('ort')} placeholder="Berlin" className={inp} />
+          <Input {...register('ort')} placeholder="Berlin" />
           {errors.ort && <p className="text-red-500 text-xs mt-1">{errors.ort.message}</p>}
         </div>
       </div>
@@ -227,12 +222,12 @@ export function StepUnternehmen({ onNext, defaultValues }: Props) {
       <div className="grid grid-cols-2 gap-4">
         <div>
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">E-Mail</label>
-          <input {...register('email')} type="email" placeholder="maria@beispiel.de" className={inp} />
+          <Input {...register('email')} type="email" placeholder="maria@beispiel.de" />
           {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email.message}</p>}
         </div>
         <div>
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Telefon</label>
-          <input {...register('telefon')} placeholder="+49 30 12345678" className={inp} />
+          <Input {...register('telefon')} placeholder="+49 30 12345678" />
         </div>
       </div>
 
@@ -241,7 +236,7 @@ export function StepUnternehmen({ onNext, defaultValues }: Props) {
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
             Steuernummer
           </label>
-          <input {...register('steuernummer')} placeholder="12/345/67890" className={inp} />
+          <Input {...register('steuernummer')} placeholder="12/345/67890" />
           {errors.steuernummer
             ? <p className="text-red-500 text-xs mt-1">{errors.steuernummer.message}</p>
             : <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Noch nicht vom Finanzamt zugeteilt? Kannst du leer lassen und später unter Einstellungen ergänzen – wird erst für Rechnungen nach §14 UStG benötigt.</p>
@@ -249,7 +244,7 @@ export function StepUnternehmen({ onNext, defaultValues }: Props) {
         </div>
         <div>
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Finanzamt</label>
-          <input {...register('finanzamt')} placeholder="Finanzamt Berlin-Mitte" className={inp} />
+          <Input {...register('finanzamt')} placeholder="Finanzamt Berlin-Mitte" />
         </div>
       </div>
 

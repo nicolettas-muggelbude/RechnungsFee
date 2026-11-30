@@ -50,6 +50,9 @@ import { letzteZahlungsart, merkeZahlungsart } from '../../utils/zahlungsartWahl
 import { LandCombobox } from '../../components/LandCombobox'
 import { rechnungenFilter, lieferscheinFilter, abschlagFilter } from '../../store/filterStore'
 import MarkdownTextfeld from '../../components/MarkdownTextfeld'
+import { Input } from '@/components/ui/input'
+import { SelectFeld } from '@/components/SelectFeld'
+import { Textarea } from '@/components/ui/textarea'
 
 // ---------------------------------------------------------------------------
 // Hilfsfunktionen
@@ -757,11 +760,10 @@ function ZahlungsDialog({
           {/* Betrag */}
           <div>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Betrag (€)</label>
-            <input
+            <Input
               type="text"
               value={betrag}
               onChange={(e) => setBetrag(e.target.value)}
-              className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
               placeholder="0,00"
             />
           </div>
@@ -854,7 +856,6 @@ function ZahlungsDialog({
               value={datum}
               max={new Date().toISOString().slice(0, 10)}
               onChange={setDatum}
-              className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
             />
           </div>
 
@@ -887,12 +888,11 @@ function ZahlungsDialog({
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
               Beschreibung <span className="text-slate-400 dark:text-slate-500 font-normal">(optional)</span>
             </label>
-            <input
+            <Input
               type="text"
               value={beschreibung}
               onChange={(e) => setBeschreibung(e.target.value)}
               placeholder={`Zahlung ${rechnung.rechnungsnummer ?? ''}`}
-              className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 dark:placeholder-slate-400"
             />
           </div>
 
@@ -936,18 +936,18 @@ function ZahlungsDialog({
                         <tr key={i} className={`border-t border-slate-100 dark:border-slate-700 ${!z.kategorie_id ? 'bg-amber-50 dark:bg-amber-950/50' : ''}`}>
                           <td className="px-3 py-1.5 text-slate-700 dark:text-slate-200">{z.beschreibung}</td>
                           <td className="px-2 py-1.5">
-                            <input
+                            <Input
                               type="text"
                               value={z.betrag}
                               onChange={(e) => updateSplitZeile(i, 'betrag', e.target.value)}
-                              className="w-full border-0 outline-none bg-transparent text-right text-slate-700 dark:text-slate-200"
+                              className="border-0 bg-transparent text-right"
                             />
                           </td>
                           <td className="px-2 py-1.5">
-                            <select
+                            <SelectFeld
                               value={z.kategorie_id}
                               onChange={(e) => updateSplitZeile(i, 'kategorie_id', e.target.value)}
-                              className="w-full border-0 outline-none bg-transparent text-xs text-slate-700 dark:text-slate-200"
+                              className="w-full border-0 bg-transparent text-xs"
                             >
                               <option value="">— wählen —</option>
                               <optgroup label="Betriebsausgaben">
@@ -958,7 +958,7 @@ function ZahlungsDialog({
                                   {anlageKat.map((k) => <option key={k.id} value={String(k.id)}>{katLabel(k, katModus)}</option>)}
                                 </optgroup>
                               )}
-                            </select>
+                            </SelectFeld>
                           </td>
                         </tr>
                       ))}
@@ -985,10 +985,10 @@ function ZahlungsDialog({
                 </div>
               ) : (
                 <div className="flex gap-1">
-                  <select
+                  <SelectFeld
                     value={kategorieId}
                     onChange={(e) => setKategorieId(e.target.value)}
-                    className="flex-1 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
+                    className="flex-1"
                   >
                     <option value="">— Kategorie wählen —</option>
                     <optgroup label="Betriebsausgaben">
@@ -999,7 +999,7 @@ function ZahlungsDialog({
                         {anlageKat.map((k) => <option key={k.id} value={String(k.id)}>{k.name}</option>)}
                       </optgroup>
                     )}
-                  </select>
+                  </SelectFeld>
                   <button
                     type="button"
                     onClick={() => setShowNeuKategorie(true)}
@@ -1115,22 +1115,22 @@ function AltsystemMahnstufe({ rechnung }: { rechnung: Rechnung }) {
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
       <label htmlFor="altsystem-stufe">Im Altsystem bereits gemahnt:</label>
-      <select
+      <SelectFeld
         id="altsystem-stufe"
         value={stufe}
         onChange={(e) => setStufe(e.target.value)}
-        className="border border-amber-300 dark:border-amber-700 rounded px-1.5 py-0.5 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
+        className="border-amber-300 dark:border-amber-700"
       >
         <option value="0">nein</option>
         {stufen.map((s) => <option key={s.id} value={s.stufe}>{s.bezeichnung}</option>)}
-      </select>
+      </SelectFeld>
       {stufe !== '0' && (
         <>
           <span>am</span>
           <DateInput
             value={datum}
             onChange={setDatum}
-            className="border border-amber-300 dark:border-amber-700 rounded px-1.5 py-0.5 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
+            className="border-amber-300 dark:border-amber-700"
           />
         </>
       )}
@@ -1965,12 +1965,12 @@ function RechnungDetail({
         {/* Mail-Eingabe */}
         {zeigMailEingabe && (
           <div className="flex gap-2 items-center">
-            <input
+            <Input
               type="email"
               value={mailAdresse}
               onChange={(e) => setMailAdresse(e.target.value)}
               placeholder="E-Mail-Adresse eingeben…"
-              className="flex-1 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 dark:bg-slate-700 dark:text-slate-100 dark:placeholder-slate-400"
+              className="flex-1"
               autoFocus
               onKeyDown={(e) => e.key === 'Enter' && handleMail()}
             />
@@ -2029,13 +2029,13 @@ function RechnungDetail({
               ))}
             </div>
             {stornoGrund === 'Sonstiges…' && (
-              <input
+              <Input
                 type="text"
                 autoFocus
                 placeholder="Begründung eingeben…"
                 value={stornoSonstiges}
                 onChange={e => setStornoSonstiges(e.target.value)}
-                className="w-full text-sm border border-red-300 dark:border-red-700 rounded-lg px-3 py-1.5 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-red-400"
+                className="border-red-300 dark:border-red-700 focus:ring-red-400"
               />
             )}
             <div className="flex gap-2 pt-0.5">
@@ -2595,9 +2595,8 @@ function RechnungDetail({
                           <DateInput
                             value={korrigiereDatum}
                             onChange={setKorrigiereDatum}
-                            className="border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1 text-sm bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
                           />
-                          <input
+                          <Input
                             type="number"
                             step="0.01"
                             min="0"
@@ -2605,22 +2604,21 @@ function RechnungDetail({
                             onChange={(e) => setKorrigiereBetrag(e.target.value)}
                             title="0 € nimmt die Zahlung zurück (Storno ohne Neubuchung)"
                             aria-label="Betrag (0 = Zahlung zurücknehmen)"
-                            className="w-24 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1 text-sm bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
+                            className="w-24"
                           />
                           {['Bar', 'Karte', 'Bank', 'PayPal', 'Privat'].includes(z.zahlungsart) && (
-                            <select
+                            <SelectFeld
                               value={korrigiereZahlungsart}
                               onChange={(e) => setKorrigiereZahlungsart(e.target.value)}
                               aria-label="Zahlungsart"
                               title="Das Storno läuft mit der alten Zahlungsart, die Neubuchung mit der neuen – die Kasse wird dabei automatisch berichtigt."
-                              className="border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1 text-sm bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
                             >
                               <option value="Bar">Bar</option>
                               <option value="Karte">Karte</option>
                               <option value="Bank">Bank</option>
                               <option value="PayPal">PayPal</option>
                               {z.art === 'Ausgabe' && <option value="Privat">Privat bezahlt</option>}
-                            </select>
+                            </SelectFeld>
                           )}
                           <button
                             onClick={() => {
@@ -2939,11 +2937,11 @@ function EinheitZelle({ value, onChange }: { value: string; onChange: (v: string
   if (freitext) {
     return (
       <div className="flex items-center gap-0.5">
-        <input
+        <Input
           type="text"
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className="w-full border-0 outline-none bg-transparent text-slate-700 dark:text-slate-200 min-w-0"
+          className="border-0 bg-transparent min-w-0"
           placeholder="Einheit"
         />
         <button
@@ -2959,7 +2957,7 @@ function EinheitZelle({ value, onChange }: { value: string; onChange: (v: string
   }
 
   return (
-    <select
+    <SelectFeld
       value={value}
       onChange={(e) => {
         if (e.target.value === '__freitext__') {
@@ -2969,11 +2967,11 @@ function EinheitZelle({ value, onChange }: { value: string; onChange: (v: string
           onChange(e.target.value)
         }
       }}
-      className="w-full border-0 outline-none bg-transparent text-slate-700 dark:text-slate-200 cursor-pointer"
+      className="w-full border-0 bg-transparent cursor-pointer"
     >
       {EINHEITEN.map((e) => <option key={e} value={e}>{e}</option>)}
       <option value="__freitext__">Freitext…</option>
-    </select>
+    </SelectFeld>
   )
 }
 
@@ -3915,11 +3913,10 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
             {dokumentTyp === 'Lieferschein' ? 'Lieferscheinnummer' : 'Rechnungsnummer'} <span className="text-slate-400 dark:text-slate-500 font-normal">(leer = auto)</span>
           </label>
-          <input
+          <Input
             type="text"
             value={rechnungsnummer}
             onChange={(e) => setRechnungsnummer(e.target.value)}
-            className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 dark:placeholder-slate-400"
             placeholder="wird beim Finalisieren automatisch vergeben"
           />
         </div>
@@ -3930,7 +3927,6 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
               required
               value={datum}
               onChange={setDatum}
-              className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
             />
           </div>
         </div>
@@ -3959,14 +3955,14 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
               <DateInput
                 value={leistungVon}
                 onChange={(v) => { if (v) { setLeistungVon(v); setLeistungManuell(true) } }}
-                className="flex-1 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
+                className="flex-1"
               />
               <span className="text-slate-400 dark:text-slate-500 text-sm">–</span>
               <DateInput
                 value={leistungBis}
                 min={leistungVon}
                 onChange={setLeistungBis}
-                className="flex-1 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
+                className="flex-1"
               />
             </div>
           ) : (
@@ -3978,7 +3974,6 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
                   setLeistungManuell(v !== datum)
                 }
               }}
-              className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
             />
           )}
         </div>
@@ -3989,7 +3984,6 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
               value={faelligAm}
               min={datum}
               onChange={setFaelligAm}
-              className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
             />
           </div>
         </div>}
@@ -4002,7 +3996,6 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
               value={faelligAm}
               min={datum}
               onChange={setFaelligAm}
-              className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
             />
           </div>
         </div>
@@ -4028,7 +4021,7 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
               >€</button>
             </div>
           </div>
-          <input
+          <Input
             type="number"
             min="0"
             max={rechnungRabattModus === 'prozent' ? 100 : undefined}
@@ -4036,7 +4029,6 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
             value={rechnungRabatt}
             onChange={(e) => setRechnungRabatt(e.target.value)}
             placeholder={rechnungRabattModus === 'prozent' ? 'z. B. 5' : 'z. B. 50,00'}
-            className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
           />
         </div>
       )}
@@ -4050,7 +4042,7 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
               Skonto %{' '}<span className="text-slate-400 dark:text-slate-500 font-normal">(optional)</span>
             </label>
-            <input
+            <Input
               type="number"
               min="0"
               max="100"
@@ -4058,14 +4050,13 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
               value={skontoProzent}
               onChange={(e) => setSkontoProzent(e.target.value)}
               placeholder="z. B. 2"
-              className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
             />
           </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
               Skonto-Frist{' '}<span className="text-slate-400 dark:text-slate-500 font-normal">(Tage)</span>
             </label>
-            <input
+            <Input
               type="number"
               min="1"
               max="365"
@@ -4073,7 +4064,6 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
               value={skontoTage}
               onChange={(e) => setSkontoTage(e.target.value)}
               placeholder="z. B. 7"
-              className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
             />
           </div>
         </div>
@@ -4344,41 +4334,37 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
           </p>
           <div className="flex gap-2">
             <div className="flex-1">
-              <input
+              <Input
                 type="text"
                 value={partnerStrasse}
                 onChange={e => setPartnerStrasse(e.target.value)}
                 placeholder="Straße"
-                className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
               />
             </div>
             <div className="w-24">
-              <input
+              <Input
                 type="text"
                 value={partnerHausnummer}
                 onChange={e => setPartnerHausnummer(e.target.value)}
                 placeholder="Nr."
-                className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
               />
             </div>
           </div>
           <div className="flex gap-2">
             <div className="w-28">
-              <input
+              <Input
                 type="text"
                 value={partnerPlz}
                 onChange={e => setPartnerPlz(e.target.value)}
                 placeholder="PLZ"
-                className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
               />
             </div>
             <div className="flex-1">
-              <input
+              <Input
                 type="text"
                 value={partnerOrt}
                 onChange={e => setPartnerOrt(e.target.value)}
                 placeholder="Ort"
-                className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
               />
             </div>
             <div className="w-40">
@@ -4541,11 +4527,10 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
           <div className="border border-slate-200 dark:border-slate-700 rounded-xl p-4 space-y-3">
             <div>
               <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">Beschreibung / Verwendungszweck</label>
-              <input
+              <Input
                 type="text"
                 value={positionen[0]?.beschreibung ?? ''}
                 onChange={(e) => updatePosition(0, 'beschreibung', e.target.value)}
-                className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 dark:placeholder-slate-400"
                 placeholder="z. B. Lieferantenrechnung Bürobedarf"
               />
             </div>
@@ -4555,12 +4540,12 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
                   {eingabeModus === 'netto' ? 'Nettobetrag (€)' : 'Bruttobetrag (€)'}
                 </label>
                 <div className="flex gap-2">
-                  <input
+                  <Input
                     required
                     type="text"
                     value={positionen[0]?.netto ?? ''}
                     onChange={(e) => updatePosition(0, 'netto', e.target.value)}
-                    className="flex-1 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
+                    className="flex-1"
                     placeholder="0,00"
                   />
                   {!sperreUstAufNull && (
@@ -4582,16 +4567,16 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
                     §19 – keine USt
                   </div>
                 ) : (
-                  <select
+                  <SelectFeld
                     value={positionen[0]?.ust_satz ?? defaultUstGlobal}
                     onChange={(e) => updatePosition(0, 'ust_satz', e.target.value)}
-                    className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
+                    className="w-full"
                   >
                     {aktiveSaetze.map((s) => {
                       const val = String(parseFloat(s.satz))
                       return <option key={s.id} value={val}>{val} %</option>
                     })}
-                  </select>
+                  </SelectFeld>
                 )}
               </div>
             </div>
@@ -4599,10 +4584,10 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
             <div>
               <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">Kategorie</label>
               <div className="flex gap-1">
-                <select
+                <SelectFeld
                   value={positionen[0]?.kategorie_id ?? ''}
                   onChange={(e) => updatePosition(0, 'kategorie_id', e.target.value)}
-                  className="flex-1 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
+                  className="flex-1"
                 >
                   <option value="">— keine Kategorie —</option>
                   <optgroup label="Betriebsausgaben">
@@ -4613,7 +4598,7 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
                       {anlageKat.map((k) => <option key={k.id} value={String(k.id)}>{k.name}</option>)}
                     </optgroup>
                   )}
-                </select>
+                </SelectFeld>
                 <button
                   type="button"
                   onClick={() => setShowNeuKategorieForm(true)}
@@ -4702,9 +4687,9 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
                 <tr key={i} className="border-t border-slate-100 dark:border-slate-700">
                   {zeigeDatum && (
                     <td className="px-2 py-1.5">
-                      <input type="date" value={pos.leistungsdatum ?? ''} aria-label="Leistungsdatum"
+                      <Input type="date" value={pos.leistungsdatum ?? ''} aria-label="Leistungsdatum"
                         onChange={(e) => updatePosition(i, 'leistungsdatum', e.target.value)}
-                        className="w-full border-0 outline-none bg-transparent text-slate-700 dark:text-slate-200 text-xs" />
+                        className="border-0 bg-transparent text-xs" />
                     </td>
                   )}
                   <td className={`px-2 py-1.5 ${fehlerRing(positionenFehlen && !pos.beschreibung.trim())}`}>
@@ -4721,11 +4706,11 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
                       <button type="button" tabIndex={-1}
                         onClick={() => updatePosition(i, 'menge', adjustMenge(pos.menge, -stepFuerEinheit(pos.einheit)))}
                         className="text-slate-300 hover:text-blue-500 dark:text-slate-600 dark:hover:text-blue-400 leading-none shrink-0 text-base">−</button>
-                      <input
+                      <Input
                         type="text"
                         value={pos.menge}
                         onChange={(e) => updatePosition(i, 'menge', e.target.value)}
-                        className="w-8 border-0 outline-none bg-transparent text-center text-slate-700 dark:text-slate-200"
+                        className="w-8 border-0 bg-transparent text-center"
                       />
                       <button type="button" tabIndex={-1}
                         onClick={() => updatePosition(i, 'menge', adjustMenge(pos.menge, +stepFuerEinheit(pos.einheit)))}
@@ -4740,23 +4725,23 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
                   </td>
                   {dokumentTyp !== 'Lieferschein' && <>
                     <td className="px-2 py-1.5">
-                      <input
+                      <Input
                         required
                         type="text"
                         value={editingPreisIdx === i ? pos.netto : formatPreis(pos.netto)}
                         onChange={(e) => updatePosition(i, 'netto', e.target.value)}
                         onFocus={() => setEditingPreisIdx(i)}
                         onBlur={() => setEditingPreisIdx(null)}
-                        className="w-full border-0 outline-none bg-transparent text-right text-slate-700 dark:text-slate-200"
+                        className="border-0 bg-transparent text-right"
                         placeholder="0,00"
                       />
                     </td>
                     <td className="px-2 py-1.5">
-                      <input
+                      <Input
                         type="text"
                         value={pos.rabatt_prozent ?? ''}
                         onChange={(e) => updatePosition(i, 'rabatt_prozent', e.target.value)}
-                        className="w-full border-0 outline-none bg-transparent text-right text-slate-700 dark:text-slate-200 placeholder-slate-300 dark:placeholder-slate-600"
+                        className="border-0 bg-transparent text-right"
                         placeholder="0"
                       />
                     </td>
@@ -4766,10 +4751,10 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
                       ) : sperreUstAufNull ? (
                         <div className="text-right text-xs text-slate-400 dark:text-slate-500 px-1">§19</div>
                       ) : (
-                        <select
+                        <SelectFeld
                           value={pos.ust_satz}
                           onChange={(e) => updatePosition(i, 'ust_satz', e.target.value)}
-                          className="w-full border-0 outline-none bg-transparent text-right text-slate-700 dark:text-slate-200"
+                          className="w-full border-0 bg-transparent text-right"
                         >
                           {aktiveSaetze.map((s) => {
                             const val = String(parseFloat(s.satz))
@@ -4777,37 +4762,37 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
                               <option key={s.id} value={val}>{val} %</option>
                             )
                           })}
-                        </select>
+                        </SelectFeld>
                       )}
                     </td>
                     {typ === 'eingang' && (
                       <td className="px-2 py-1.5">
-                        <select
+                        <SelectFeld
                           value={pos.kategorie_id ?? ''}
                           onChange={(e) => updatePosition(i, 'kategorie_id', e.target.value)}
-                          className="w-full border-0 outline-none bg-transparent text-slate-700 dark:text-slate-200 text-xs"
+                          className="w-full border-0 bg-transparent text-xs"
                         >
                           <option value="">— Hauptkategorie —</option>
                           {(kategorien ?? []).filter((k) => k.kontenart === 'Aufwand' || k.kontenart === 'Anlage').map((k) => (
                             <option key={k.id} value={String(k.id)}>{katLabel(k, katModus)}</option>
                           ))}
-                        </select>
+                        </SelectFeld>
                       </td>
                     )}
                     {typ === 'ausgang' && zeigeKatSpalte && (
                       <td className="px-2 py-1.5">
-                        <select
+                        <SelectFeld
                           value={pos.kategorie_id ?? ''}
                           onChange={(e) => updatePosition(i, 'kategorie_id', e.target.value)}
                           aria-label={`Kategorie Position ${i + 1}`}
                           title="Erlös-Kategorie für die Buchung der Zahlung – leer = automatisch (Betriebseinnahmen)"
-                          className="w-full border-0 outline-none bg-transparent text-slate-700 dark:text-slate-200 text-xs"
+                          className="w-full border-0 bg-transparent text-xs"
                         >
                           <option value="">— automatisch —</option>
                           {erloesKat.map((k) => (
                             <option key={k.id} value={String(k.id)}>{katLabel(k, katModus)}</option>
                           ))}
-                        </select>
+                        </SelectFeld>
                       </td>
                     )}
                   </>}
@@ -4947,11 +4932,11 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
             Bemerkung für die E-Rechnung <span className="text-slate-400 font-normal">(optional, BT-22)</span>
           </label>
-          <textarea
+          <Textarea
             value={bemerkungErechnung}
             onChange={(e) => setBemerkungErechnung(e.target.value)}
             rows={2}
-            className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-y dark:bg-slate-700 dark:text-slate-100 dark:placeholder-slate-400"
+            className="resize-y"
             placeholder="Genau so, wie dein Kunde es vorgibt. Leer = die Notizen gehen wie bisher in die E-Rechnung."
           />
           <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
@@ -4977,11 +4962,11 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
 
       <div>
         <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Notizen</label>
-        <textarea
+        <Textarea
           value={notizen}
           onChange={(e) => setNotizen(e.target.value)}
           rows={2}
-          className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none dark:bg-slate-700 dark:text-slate-100 dark:placeholder-slate-400"
+          className="resize-none"
           placeholder={typ === 'ausgang' && !bemerkungErechnung.trim() ? 'Erscheint als Fußtext auf dem PDF und als Bemerkung (BT-22) in der E-Rechnung' : 'Erscheint als Fußtext auf dem PDF'}
         />
       </div>
@@ -4993,11 +4978,10 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
             <span className="text-slate-400 dark:text-slate-500 font-normal ml-1">(optional)</span>
           </label>
           <div className={pfRing('externe_belegnr')}>
-            <input
+            <Input
               type="text"
               value={externeBelegnr}
               onChange={(e) => setExterneBelegnr(e.target.value)}
-              className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 dark:placeholder-slate-400"
               placeholder="z. B. RE-2025-0042"
             />
           </div>
@@ -5010,11 +4994,10 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
             Bestellnummer des Kunden
             <span className="text-slate-400 dark:text-slate-500 font-normal ml-1">(optional, in der E-Rechnung BT-13)</span>
           </label>
-          <input
+          <Input
             type="text"
             value={kundenBestellnummer}
             onChange={(e) => setKundenBestellnummer(e.target.value)}
-            className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 dark:placeholder-slate-400"
             placeholder="Bestell-/Referenznummer des Kunden"
           />
         </div>
@@ -5027,16 +5010,16 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
             Dokumentenpaket
             <span className="text-slate-400 dark:text-slate-500 font-normal ml-1">(optional, geht beim Mailversand mit)</span>
           </label>
-          <select
+          <SelectFeld
             value={paketId}
             onChange={(e) => setPaketId(e.target.value)}
-            className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
+            className="w-full"
           >
             <option value="">— Kein Paket —</option>
             {pakete?.filter(p => p.aktiv || p.id.toString() === paketId).map(p => (
               <option key={p.id} value={p.id}>{p.name}</option>
             ))}
-          </select>
+          </SelectFeld>
         </div>
       )}
 
@@ -6067,18 +6050,16 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
 
             {/* Datums-Eingabe je nach Modus */}
             {filterModus === 'monat' && (
-              <input
+              <Input
                 type="month"
                 value={monat}
                 onChange={(e) => setMonat(e.target.value)}
-                className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
               />
             )}
             {filterModus === 'datum' && (
               <DateInput
                 value={datum}
                 onChange={setDatum}
-                className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
               />
             )}
             {filterModus === 'zeitraum' && (
@@ -6086,40 +6067,37 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
                 <DateInput
                   value={datumVon}
                   onChange={setDatumVon}
-                  className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
                 />
                 <span className="text-slate-400 dark:text-slate-500 text-sm">bis</span>
                 <DateInput
                   value={datumBis}
                   min={datumVon}
                   onChange={setDatumBis}
-                  className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
                 />
               </div>
             )}
 
             {/* Suche */}
-            <input
+            <Input
               type="search"
               data-search-input
               placeholder={lieferscheinModus ? 'Nummer, Partner oder Rechnung suchen…' : 'Nummer oder Partner suchen…'}
               value={suche}
               onChange={(e) => setSuche(e.target.value)}
-              className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 w-56"
+              className="w-56"
             />
 
             {/* Status-Filter */}
             {lieferscheinModus ? (
-              <select
+              <SelectFeld
                 value={lsAbrechnungFilter}
                 onChange={(e) => setLsAbrechnungFilter(e.target.value as typeof lsAbrechnungFilter)}
-                className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
               >
                 <option value="">Alle Status</option>
                 <option value="offen">Nicht abgerechnet</option>
                 <option value="entwurf">Rechnungsentwurf</option>
                 <option value="abgerechnet">Abgerechnet</option>
-              </select>
+              </SelectFeld>
             ) : (
               <StatusMultiSelect value={zahlungsstatus} onChange={setZahlungsstatus} />
             )}
@@ -6539,19 +6517,16 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
             <div className="space-y-3">
               <div>
                 <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Rechnungsdatum *</label>
-                <DateInput value={srDatum} onChange={setSrDatum} required
-                  className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                <DateInput value={srDatum} onChange={setSrDatum} required />
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Leistung von</label>
-                  <DateInput value={srLeistungVon} onChange={setSrLeistungVon}
-                    className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                  <DateInput value={srLeistungVon} onChange={setSrLeistungVon} />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Leistung bis</label>
-                  <DateInput value={srLeistungBis} onChange={setSrLeistungBis}
-                    className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                  <DateInput value={srLeistungBis} onChange={setSrLeistungBis} />
                 </div>
               </div>
             </div>

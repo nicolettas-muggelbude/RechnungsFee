@@ -39,7 +39,6 @@ export function InventurlistePage() {
           <DateInput
             value={stichtag}
             onChange={setStichtag}
-            className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
           />
 
           {isLoading && <span className="text-sm text-slate-500 dark:text-slate-400">Berechne…</span>}

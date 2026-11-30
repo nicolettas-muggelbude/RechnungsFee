@@ -2,7 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { de } from 'react-day-picker/locale'
 import type { DateRange, Modifiers } from 'react-day-picker'
 
+import { cn } from 'cn'
 import { Button } from '@/components/button/components/button'
+import { Input } from '@/components/ui/input'
 import { Calendar } from '@/components/calendar/components/calendar'
 
 interface DateInputProps {
@@ -262,7 +264,7 @@ export function DateInput({ value, onChange, required, className, min, max }: Da
         if (pickerOffen && e.key === 'Escape') e.preventDefault()
       }}
     >
-      <input
+      <Input
         type="text"
         inputMode="numeric"
         value={text}
@@ -271,7 +273,8 @@ export function DateInput({ value, onChange, required, className, min, max }: Da
         required={required}
         placeholder="TT.MM.JJJJ"
         maxLength={10}
-        className={`${className ?? ''}${invalid ? ' !border-red-400 dark:!border-red-500' : ''} pr-8`}
+        aria-invalid={invalid || undefined}
+        className={cn(className, 'pr-8')}
       />
       <Button
         variant="ghost-muted"
@@ -501,11 +504,10 @@ export function DateRangeInput({ von, bis, onChange, className }: DateRangeInput
     uebernehmen(dateToIso(range.from), dateToIso(range.to))
   }
 
-  const feld = `${className ?? ''}`
 
   return (
     <div ref={rootRef} className="relative flex items-center gap-2">
-      <input
+      <Input
         type="text"
         inputMode="numeric"
         aria-label="Von"
@@ -514,10 +516,11 @@ export function DateRangeInput({ von, bis, onChange, className }: DateRangeInput
         onBlur={() => handleBlur(vonText, setVonText, setVonInvalid)}
         placeholder="TT.MM.JJJJ"
         maxLength={10}
-        className={`${feld}${vonInvalid ? ' !border-red-400 dark:!border-red-500' : ''}`}
+        aria-invalid={vonInvalid || undefined}
+        className={className}
       />
       <span className="text-sm text-muted-foreground">bis</span>
-      <input
+      <Input
         type="text"
         inputMode="numeric"
         aria-label="Bis"
@@ -526,7 +529,8 @@ export function DateRangeInput({ von, bis, onChange, className }: DateRangeInput
         onBlur={() => handleBlur(bisText, setBisText, setBisInvalid)}
         placeholder="TT.MM.JJJJ"
         maxLength={10}
-        className={`${feld} pr-8${bisInvalid ? ' !border-red-400 dark:!border-red-500' : ''}`}
+        aria-invalid={bisInvalid || undefined}
+        className={cn(className, 'pr-8')}
       />
       <Button
         variant="ghost-muted"

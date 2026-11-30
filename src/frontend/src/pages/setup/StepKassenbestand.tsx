@@ -1,3 +1,5 @@
+import { Input } from '@/components/ui/input'
+
 type Props = {
   onNext: (betrag: string) => void
   onBack: () => void
@@ -19,13 +21,12 @@ export function StepKassenbestand({ onNext, onBack, isLoading }: Props) {
         <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
           Bargeld-Anfangsbestand (€)
         </label>
-        <input
+        <Input
           id="kassenbestand"
           type="number"
           min="0"
           step="0.01"
           defaultValue="0"
-          className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
         />
       </div>
 

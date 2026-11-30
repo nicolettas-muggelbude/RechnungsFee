@@ -3,6 +3,8 @@ import { eksHalbjahr, eksHalbjahresPdf, type EksHalbjahr, type EksFeld } from '.
 import { EksEinstellungenModal } from './EksEinstellungenModal'
 import { useMxAuto } from '../../hooks/useAnsicht'
 import { ExportButtons } from '../../components/ExportButtons'
+import { Input } from '@/components/ui/input'
+import { SelectFeld } from '@/components/SelectFeld'
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -140,14 +142,14 @@ function MatrixTabelle({
                           ))}
                           <td className="px-3 py-2 bg-orange-50 dark:bg-orange-950">
                             <div className="flex items-center justify-end gap-1.5">
-                              <input
+                              <Input
                                 type="number"
                                 step="0.1"
                                 min="0"
                                 value={b64PrivKm ?? ''}
                                 onChange={e => onB64PrivKmChange?.(e.target.value)}
                                 placeholder="0"
-                                className="w-20 border border-orange-300 dark:border-orange-700 rounded px-2 py-0.5 text-xs text-right focus:outline-none focus:ring-1 focus:ring-orange-400 dark:bg-slate-700 dark:text-slate-100"
+                                className="w-20 border-orange-300 dark:border-orange-700 text-xs text-right"
                               />
                               <span className="text-xs text-orange-600 dark:text-orange-400">km</span>
                               <span className={`text-xs font-semibold tabular-nums ${hatAbzug ? 'text-red-600 dark:text-red-400' : 'text-slate-300 dark:text-slate-600'}`}>
@@ -383,25 +385,23 @@ export function EksPage() {
             <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
               Startmonat (6 Monate ab hier)
             </label>
-            <input
+            <Input
               type="month"
               value={startMonat}
               onChange={e => setStartMonat(e.target.value)}
-              className="border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
             <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">{zeitraumLabel}</p>
           </div>
 
           <div className="space-y-1">
             <label className="text-xs font-medium text-slate-600 dark:text-slate-300">Erklärungsart</label>
-            <select
+            <SelectFeld
               value={art}
               onChange={e => setArt(e.target.value as 'abschliessend' | 'vorlaeufig')}
-              className="border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
               <option value="abschliessend">Abschließend (aus Journaldaten)</option>
               <option value="vorlaeufig">Vorläufig (Prognose aus Vorjahr)</option>
-            </select>
+            </SelectFeld>
           </div>
 
           <button

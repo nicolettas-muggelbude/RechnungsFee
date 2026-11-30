@@ -14,6 +14,8 @@ import {
   type ImportZeileAktion,
 } from '../api/client'
 import { Modal } from './Modal'
+import { SelectFeld } from '@/components/SelectFeld'
+import { Input } from '@/components/ui/input'
 
 type ImportTyp = 'kunden' | 'lieferanten' | 'artikel'
 type Schritt = 1 | 2 | 3 | 4
@@ -247,11 +249,11 @@ export function ImportDialog({ typ, onClose }: ImportDialogProps) {
                     <td className="py-1.5 pr-4 font-medium text-slate-700 dark:text-slate-300 text-xs">{sp}</td>
                     <td className="py-1.5 pr-4 text-xs text-slate-400 dark:text-slate-500">{spaltenInfo.vorschau.slice(0, 2).map(r => r[i]).filter(Boolean).join(' · ')}</td>
                     <td className="py-1.5">
-                      <select id={`import-mapping-${i}`} aria-label={`Zielfeld für CSV-Spalte ${sp}`} value={mapping[sp] ?? '__ignorieren__'} onChange={e => setMapping(m => ({ ...m, [sp]: e.target.value }))}
-                        className="text-xs border border-slate-300 dark:border-slate-600 rounded px-1.5 py-0.5 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                      <SelectFeld id={`import-mapping-${i}`} aria-label={`Zielfeld für CSV-Spalte ${sp}`} value={mapping[sp] ?? '__ignorieren__'} onChange={e => setMapping(m => ({ ...m, [sp]: e.target.value }))}
+                        className="text-xs">
                         <option value="__ignorieren__">— ignorieren —</option>
                         {felder.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}
-                      </select>
+                      </SelectFeld>
                     </td>
                   </tr>
                 ))}
@@ -259,8 +261,7 @@ export function ImportDialog({ typ, onClose }: ImportDialogProps) {
             </table>
             {mappingSpeichernOffen ? (
               <div className="flex items-center gap-2">
-                <input id="import-mapping-name" aria-label="Name für Mapping-Vorlage" type="text" placeholder="Name für Mapping…" value={mappingName} onChange={e => setMappingName(e.target.value)}
-                  className="text-sm border border-slate-300 dark:border-slate-600 rounded px-2 py-1 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300" />
+                <Input id="import-mapping-name" aria-label="Name für Mapping-Vorlage" type="text" placeholder="Name für Mapping…" value={mappingName} onChange={e => setMappingName(e.target.value)} />
                 <button onClick={mappingSpeichern} className="px-3 py-1 bg-slate-700 text-white text-sm rounded hover:bg-slate-800">Speichern</button>
                 <button onClick={() => setMappingSpeichernOffen(false)} className="text-sm text-slate-400 hover:text-slate-600">Abbrechen</button>
               </div>
@@ -294,12 +295,12 @@ export function ImportDialog({ typ, onClose }: ImportDialogProps) {
                       <td className="py-1.5 pr-3"><StatusBadge status={z.status} /></td>
                       <td className="py-1.5 pr-3">
                         {z.status === 'fehler' ? <span className="text-red-500 text-xs">{z.fehler}</span> : (
-                          <select id={`import-aktion-${z.zeile}`} aria-label={`Aktion für Zeile ${z.zeile}`} value={aktionen[z.zeile] ?? 'ignorieren'} onChange={e => setAktionen(a => ({ ...a, [z.zeile]: e.target.value as ImportZeileAktion['aktion'] }))}
-                            className="border border-slate-300 dark:border-slate-600 rounded px-1.5 py-0.5 text-xs bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                          <SelectFeld id={`import-aktion-${z.zeile}`} aria-label={`Aktion für Zeile ${z.zeile}`} value={aktionen[z.zeile] ?? 'ignorieren'} onChange={e => setAktionen(a => ({ ...a, [z.zeile]: e.target.value as ImportZeileAktion['aktion'] }))}
+                            className="text-xs">
                             <option value="übernehmen">Übernehmen</option>
                             <option value="ignorieren">Ignorieren</option>
                             {z.status === 'duplikat' && <option value="überschreiben">Überschreiben</option>}
-                          </select>
+                          </SelectFeld>
                         )}
                       </td>
                       <td className="py-1.5 text-slate-500 dark:text-slate-400">

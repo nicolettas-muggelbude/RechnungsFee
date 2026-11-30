@@ -22,6 +22,8 @@ import {
   type ImportZeileAktion,
 } from '../../api/client'
 import { useMxAuto } from '../../hooks/useAnsicht'
+import { SelectFeld } from '@/components/SelectFeld'
+import { Input } from '@/components/ui/input'
 
 type ImportTyp = 'kunden' | 'lieferanten' | 'artikel' | 'gemischt'
 type Schritt = 1 | 2 | 3 | 4
@@ -314,14 +316,13 @@ function ImportFlow({ typ }: { typ: ImportTyp }) {
                       {spaltenInfo.vorschau.slice(0, 3).map(row => row[i]).filter(Boolean).join(' · ')}
                     </td>
                     <td className="py-2">
-                      <select
+                      <SelectFeld
                         value={mapping[sp] ?? '__ignorieren__'}
                         onChange={e => setMapping(m => ({ ...m, [sp]: e.target.value }))}
-                        className="text-sm border border-slate-300 dark:border-slate-600 rounded px-2 py-1 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300"
                       >
                         <option value="__ignorieren__">— ignorieren —</option>
                         {felder.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}
-                      </select>
+                      </SelectFeld>
                     </td>
                   </tr>
                 ))}
@@ -343,12 +344,11 @@ function ImportFlow({ typ }: { typ: ImportTyp }) {
 
           {mappingSpeichernOffen && (
             <div className="flex items-center gap-2">
-              <input
+              <Input
                 type="text"
                 placeholder="Name für dieses Mapping…"
                 value={mappingName}
                 onChange={e => setMappingName(e.target.value)}
-                className="text-sm border border-slate-300 dark:border-slate-600 rounded px-3 py-1.5 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300"
               />
               <button onClick={mappingSpeichern} className="px-3 py-1.5 bg-slate-700 text-white text-sm rounded-lg hover:bg-slate-800">
                 Speichern
@@ -389,15 +389,15 @@ function ImportFlow({ typ }: { typ: ImportTyp }) {
                       {z.status === 'fehler' ? (
                         <span className="text-red-500 dark:text-red-400">{z.fehler}</span>
                       ) : (
-                        <select
+                        <SelectFeld
                           value={aktionen[z.zeile] ?? 'ignorieren'}
                           onChange={e => setAktionen(a => ({ ...a, [z.zeile]: e.target.value as ImportZeileAktion['aktion'] }))}
-                          className="border border-slate-300 dark:border-slate-600 rounded px-1.5 py-0.5 text-xs bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300"
+                          className="text-xs"
                         >
                           <option value="übernehmen">Übernehmen</option>
                           <option value="ignorieren">Ignorieren</option>
                           {z.status === 'duplikat' && <option value="überschreiben">Überschreiben</option>}
-                        </select>
+                        </SelectFeld>
                       )}
                     </td>
                     <td className="py-2 text-slate-600 dark:text-slate-400">
@@ -542,9 +542,9 @@ function RechnungenBelegeImportFlow() {
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <label className="text-sm font-medium text-slate-700 dark:text-slate-300">CSV-Typ</label>
-        <select value={typ} onChange={e => { setTyp(e.target.value as RechnungsImportTyp); setDatei(null); setVorschau(null); setErgebnis(null); setMapping({}); setMappingStand('') }} className="max-w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
+        <SelectFeld value={typ} onChange={e => { setTyp(e.target.value as RechnungsImportTyp); setDatei(null); setVorschau(null); setErgebnis(null); setMapping({}); setMappingStand('') }} className="max-w-full">
           <option value="rechnungen">Ausgangsrechnungen</option><option value="belege">Eingangsrechnungen &amp; Belege</option>
-        </select>
+        </SelectFeld>
         <button onClick={musterLaden} className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300">Muster-CSV herunterladen</button>
         <input type="file" accept=".csv,.txt" onChange={e => { setDatei(e.target.files?.[0] ?? null); setVorschau(null); setErgebnis(null); setMapping({}); setMappingStand('') }} className="max-w-full min-w-0 text-sm text-slate-600 dark:text-slate-300" />
         <button onClick={vorschauLaden} disabled={!datei || laedt} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">Vorschau laden</button>
@@ -554,7 +554,7 @@ function RechnungenBelegeImportFlow() {
         {quellen.length > 0 && <section className="space-y-3 rounded-lg border border-slate-200 p-4 dark:border-slate-700">
           <h3 className="font-semibold text-slate-800 dark:text-slate-100">Kategorien ausdrücklich zuordnen</h3>
           <p className="text-xs text-slate-500 dark:text-slate-400">Die Zuordnung steuert Konten und Vorsteuer. Für jede CSV-Kategorie ist eine Zielkategorie erforderlich.</p>
-          {quellen.map(q => <label key={q} className="grid gap-2 text-sm sm:grid-cols-2 sm:items-center"><span className="text-slate-700 dark:text-slate-300">{q}</span><select value={mapping[q] ?? ''} onChange={e => setMapping(m => ({ ...m, [q]: e.target.value }))} className="min-w-0 w-full max-w-full rounded border border-slate-300 bg-white px-2 py-1.5 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"><option value="">Bitte auswählen …</option>{kategorien.filter((k: Kategorie) => k.kontenart !== 'Erlös').map(k => <option key={k.id} value={k.name}>{k.name}</option>)}</select></label>)}
+          {quellen.map(q => <label key={q} className="grid gap-2 text-sm sm:grid-cols-2 sm:items-center"><span className="text-slate-700 dark:text-slate-300">{q}</span><SelectFeld value={mapping[q] ?? ''} onChange={e => setMapping(m => ({ ...m, [q]: e.target.value }))} className="min-w-0 w-full max-w-full"><option value="">Bitte auswählen …</option>{kategorien.filter((k: Kategorie) => k.kontenart !== 'Erlös').map(k => <option key={k.id} value={k.name}>{k.name}</option>)}</SelectFeld></label>)}
           {!mappingUnveraendert && <button onClick={vorschauLaden} disabled={laedt} className="rounded-lg border border-blue-300 px-3 py-2 text-sm text-blue-700 dark:text-blue-300">Vorschau mit Zuordnung aktualisieren</button>}
         </section>}
         <div className="max-w-full overflow-x-auto"><table className="w-full text-left text-sm"><thead className="text-xs uppercase text-slate-500"><tr><th className="p-2">Zeile</th><th className="p-2">Nummer</th><th className="p-2">Partner</th><th className="p-2">Datum</th><th className="p-2">Brutto</th><th className="p-2">Prüfung</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-slate-700">{vorschau.map(z => <tr key={z.zeile}><td className="p-2">{z.zeile}</td><td className="p-2">{z.rechnungsnummer ?? '–'}</td><td className="p-2">{z.partner ?? '–'}</td><td className="p-2">{z.datum ?? '–'}</td><td className="p-2">{z.brutto ?? '–'}</td><td className="p-2 text-xs">{[...z.fehler, ...z.warnungen].join(' · ') || 'Bereit'}</td></tr>)}</tbody></table></div>

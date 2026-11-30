@@ -9,6 +9,7 @@ import { getCockpit, type CockpitDaten } from '../../api/client'
 import { useMxAuto } from '../../hooks/useAnsicht'
 import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
 import { OffeneAnschaffungenHinweis } from '../../components/OffeneAnschaffungenHinweis'
+import { SelectFeld } from '@/components/SelectFeld'
 
 // ── Hilfsfunktionen ────────────────────────────────────────────────────────────
 
@@ -151,48 +152,44 @@ export function CockpitPage() {
 
         {/* Zeitraum-Wahl */}
         <div className="flex items-center gap-2 flex-wrap">
-          <select
+          <SelectFeld
             value={zr.art}
             onChange={e => zr.setArt(e.target.value as Zeitraum)}
-            className="text-sm border border-slate-200 dark:border-slate-600 rounded-lg px-3 py-1.5 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200"
           >
             <option value="monat">Monat</option>
             <option value="quartal">Quartal</option>
             <option value="jahr">Jahr</option>
-          </select>
+          </SelectFeld>
 
           {zr.art === 'monat' && (
-            <select
+            <SelectFeld
               value={zr.monat}
               onChange={e => zr.setMonat(Number(e.target.value))}
-              className="text-sm border border-slate-200 dark:border-slate-600 rounded-lg px-3 py-1.5 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200"
             >
               {MONATE_DE.map((m, i) => (
                 <option key={i + 1} value={i + 1}>{m}</option>
               ))}
-            </select>
+            </SelectFeld>
           )}
 
           {zr.art === 'quartal' && (
-            <select
+            <SelectFeld
               value={zr.quartal}
               onChange={e => zr.setQuartal(Number(e.target.value))}
-              className="text-sm border border-slate-200 dark:border-slate-600 rounded-lg px-3 py-1.5 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200"
             >
               <option value={1}>Q1 (Jan–Mär)</option>
               <option value={2}>Q2 (Apr–Jun)</option>
               <option value={3}>Q3 (Jul–Sep)</option>
               <option value={4}>Q4 (Okt–Dez)</option>
-            </select>
+            </SelectFeld>
           )}
 
-          <select
+          <SelectFeld
             value={zr.jahr}
             onChange={e => zr.setJahr(Number(e.target.value))}
-            className="text-sm border border-slate-200 dark:border-slate-600 rounded-lg px-3 py-1.5 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200"
           >
             {zr.jahre.map(j => <option key={j} value={j}>{j}</option>)}
-          </select>
+          </SelectFeld>
         </div>
       </div>
 

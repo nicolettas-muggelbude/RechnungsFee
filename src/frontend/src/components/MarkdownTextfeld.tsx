@@ -1,5 +1,6 @@
 import { useRef, type ReactNode, type TextareaHTMLAttributes } from 'react'
 import { Button } from '@/components/button/components/button'
+import { Textarea } from '@/components/ui/textarea'
 
 /**
  * Issue #583: Textfeld mit Formatierleiste statt reinem Markdown-Hinweis.
@@ -82,7 +83,7 @@ export default function MarkdownTextfeld({ value, onChange, links = false, vorsc
         )}
         <span className="ml-1 text-[11px] text-muted-foreground">Text markieren, dann Knopf oder Strg+B / Strg+I · Zeilenumbruch mit Enter</span>
       </div>
-      <textarea ref={ref} value={value} onChange={e => onChange(e.target.value)} onKeyDown={tasten} {...rest} />
+      <Textarea ref={ref} value={value} onChange={e => onChange(e.target.value)} onKeyDown={tasten} {...rest} />
       {vorschau && value.trim() && (
         <div className="mt-1 rounded-lg border border-dashed border-border px-3 py-1.5 text-xs text-muted-foreground" aria-label="Vorschau">
           <span className="text-[10px] uppercase tracking-wide text-muted-foreground mr-2">Vorschau</span>

@@ -14,6 +14,9 @@ import { LandCombobox } from '../../components/LandCombobox'
 import { useMxAuto } from '../../hooks/useAnsicht'
 import { validiereIban, ladeOpenIbanDaten, OPEN_IBAN_BANK_FALLBACK, OPEN_IBAN_BIC_FALLBACK, openIbanBankdatenFehlgeschlagen, OPEN_IBAN_LAND_TOOLTIP } from '../../utils/iban'
 import MarkdownTextfeld from '../../components/MarkdownTextfeld'
+import { Input } from '@/components/ui/input'
+import { SelectFeld } from '@/components/SelectFeld'
+import { Textarea } from '@/components/ui/textarea'
 
 // ---------------------------------------------------------------------------
 // Hilfskomponenten
@@ -29,7 +32,6 @@ function Field({ label, children }: { label: React.ReactNode; children: React.Re
 }
 
 const inputCls = "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100 dark:placeholder-slate-400"
-const selectCls = `${inputCls} bg-white dark:bg-slate-700`
 
 // Entspricht dem Standardsatz in utils/pdf_rechnung.py (BIC-Teil entfällt dort, wenn keine BIC hinterlegt ist)
 // Issue #440 – identisch mit ANREDE_STANDARD/ANREDE_FALLBACK_STANDARD in utils/pdf_rechnung_base.py
@@ -413,12 +415,11 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
   }
 
   const inp = (key: keyof Unternehmen, placeholder = '') => (
-    <input
+    <Input
       type="text"
       value={(form[key] as string) ?? ''}
       onChange={ev => set(key, ev.target.value)}
       placeholder={placeholder}
-      className={inputCls}
     />
   )
 
@@ -467,12 +468,11 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
           </Field>
           <div className="grid grid-cols-2 gap-4">
             <Field label="E-Mail">
-              <input
+              <Input
                 type="email"
                 value={(form.email as string) ?? ''}
                 onChange={ev => set('email', ev.target.value)}
                 placeholder="maria@beispiel.de"
-                className={inputCls}
               />
             </Field>
             <Field label="Telefon">{inp('telefon', '+49 30 12345678')}</Field>
@@ -512,7 +512,7 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
         <div className="space-y-4">
           <h3 className="text-sm font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wide">Bankverbindung</h3>
           <Field label="IBAN *">
-            <input
+            <Input
               type="text"
               value={(form.iban as string) ?? ''}
               onChange={ev => {
@@ -534,7 +534,6 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
                 }, 0)
               }}
               placeholder="DE89 3704 0044 0532 0130 00"
-              className={inputCls}
             />
           </Field>
           <button
@@ -598,7 +597,6 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
           <DateInput
             value={form.taetigkeit_beginn ?? ''}
             onChange={(v) => set('taetigkeit_beginn', v || null)}
-            className={inputCls}
           />
         </Field>
 
@@ -610,30 +608,27 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <Field label="Startjahr mit RechnungsFee">
-                <input
+                <Input
                   type="number" min={2000} max={2100} step={1}
                   value={form.umsatz_extern_jahr ?? ''}
                   onChange={ev => set('umsatz_extern_jahr', ev.target.value === '' ? null : parseInt(ev.target.value))}
                   placeholder={String(new Date().getFullYear())}
-                  className={inputCls}
                 />
               </Field>
               <Field label="Umsatz im Vorjahr (€)">
-                <input
+                <Input
                   type="number" min={0} step={0.01}
                   value={form.umsatz_extern_vorjahr ?? ''}
                   onChange={ev => set('umsatz_extern_vorjahr', ev.target.value === '' ? null : ev.target.value)}
                   placeholder="0,00"
-                  className={inputCls}
                 />
               </Field>
               <Field label="Umsatz im Startjahr vor RechnungsFee (€)">
-                <input
+                <Input
                   type="number" min={0} step={0.01}
                   value={form.umsatz_extern_startjahr ?? ''}
                   onChange={ev => set('umsatz_extern_startjahr', ev.target.value === '' ? null : ev.target.value)}
                   placeholder="0,00"
-                  className={inputCls}
                 />
               </Field>
             </div>
@@ -642,16 +637,16 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
 
         {/* Issue #492: steuerfreie Umsätze nach § 4 UStG */}
         <Field label={<>Steuerfreie Umsätze nach § 4 UStG <InfoTooltip text="Für Heilberufe oder Unterricht: Neue Rechnungen werden als steuerfrei vorbelegt (Hinweis auf der Rechnung, 0 % USt). Einzelne steuerpflichtige Leistungen – z. B. ein Gutachten – stellst du auf einer eigenen Rechnung ohne den Haken aus." side="bottom" /></>}>
-          <select
+          <SelectFeld
             value={form.steuerbefreiung_4 ?? ''}
             onChange={ev => set('steuerbefreiung_4', ev.target.value || null)}
-            className={selectCls}
+            className="w-full"
           >
             <option value="">keine</option>
             {STEUERBEFREIUNGEN_4.map(s => (
               <option key={s.wert} value={s.wert}>{s.paragraph} – {s.label}</option>
             ))}
-          </select>
+          </SelectFeld>
         </Field>
 
         <label className="flex items-start gap-3 cursor-pointer">
@@ -680,7 +675,6 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
                 <DateInput
                   value={form.geburtsdatum ?? ''}
                   onChange={(v) => set('geburtsdatum', v)}
-                  className={inputCls}
                 />
               </Field>
               <Field label={<>BG-Nummer <InfoTooltip text="Nummer der Bedarfsgemeinschaft aus deinem Bewilligungsbescheid des Jobcenters." /></>}>
@@ -691,19 +685,19 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
               {inp('jobcenter_name', 'z.B. Jobcenter Berlin-Mitte')}
             </Field>
             <Field label={<>Abrechnungszeitraum Beginn <InfoTooltip text="Startmonat deines 6-Monats-Abrechnungszeitraums aus dem Leistungsbescheid. RechnungsFee berechnet den aktuellen Zeitraum daraus automatisch." /></>}>
-              <select
+              <SelectFeld
                 value={form.leistungsbescheid_monat?.match(/^\d{4}-(\d{2})$/) ? form.leistungsbescheid_monat.split('-')[1] : ''}
                 onChange={e => {
                   const y = new Date().getFullYear()
                   set('leistungsbescheid_monat', e.target.value ? `${y}-${e.target.value}` : null)
                 }}
-                className={inputCls}
+                className="w-full"
               >
                 <option value="">– nicht gesetzt –</option>
                 {['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'].map((m, i) => (
                   <option key={i} value={String(i + 1).padStart(2, '0')}>{m}</option>
                 ))}
-              </select>
+              </SelectFeld>
             </Field>
           </div>
         )}
@@ -711,15 +705,15 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
         <hr className="border-slate-100 dark:border-slate-700" />
 
         <Field label={<>Voranmeldungsrhythmus <InfoTooltip text="Monatlich: wenn deine Jahres-USt-Zahllast im Vorjahr über 9.000 € lag (§18 Abs. 2 UStG). Vierteljährlich: bei Zahllast ≤ 9.000 €. Keine USt-VA: vom Finanzamt befreit, Vorjahressteuer ≤ 2.000 € (§18 Abs. 2 Satz 3 UStG). Kleinunternehmer §19 sind von der UStVA befreit." /></>}>
-          <select
+          <SelectFeld
             value={form.voranmeldungsrhythmus ?? 'quartal'}
             onChange={ev => set('voranmeldungsrhythmus', ev.target.value)}
-            className={selectCls}
+            className="w-full"
           >
             <option value="quartal">Vierteljährlich</option>
             <option value="monat">Monatlich</option>
             <option value="keine">Keine USt-VA (vom Finanzamt befreit)</option>
-          </select>
+          </SelectFeld>
         </Field>
 
         <hr className="border-slate-100 dark:border-slate-700" />
@@ -733,10 +727,10 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
         </div>
 
         <Field label={<>Bundesland <InfoTooltip text="Aktiviert die Steuer-Fristenliste. Solange kein Bundesland gesetzt ist, werden keine Fristen berechnet und der Dashboard-Banner bleibt ausgeblendet. Bundesländer haben unterschiedliche Feiertage, die Abgabefristen verschieben können." /></>}>
-          <select
+          <SelectFeld
             value={form.bundesland ?? ''}
             onChange={ev => set('bundesland', ev.target.value || null)}
-            className={selectCls}
+            className="w-full"
           >
             <option value="">– bitte wählen –</option>
             <option value="BB">Brandenburg</option>
@@ -755,7 +749,7 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
             <option value="SN">Sachsen</option>
             <option value="ST">Sachsen-Anhalt</option>
             <option value="TH">Thüringen</option>
-          </select>
+          </SelectFeld>
         </Field>
 
         <div className={`flex items-center gap-3 ${!form.bundesland ? 'opacity-40 pointer-events-none' : ''}`}>
@@ -829,35 +823,35 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
         </label>
         {form.wirtschaftsjahr_abweichend_aktiv && (
           <Field label="Beginn Wirtschaftsjahr">
-            <select
+            <SelectFeld
               value={form.geschaeftsjahr_beginn ?? 1}
               onChange={ev => set('geschaeftsjahr_beginn', Number(ev.target.value))}
-              className={inputCls}
+              className="w-full"
             >
               {['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'].map((m, i) => (
                 <option key={i} value={i + 1}>{m}</option>
               ))}
-            </select>
+            </SelectFeld>
           </Field>
         )}
 
         <div className="grid grid-cols-2 gap-4">
           <Field label={<>Kontenrahmen <InfoTooltip text="Empfehlungen – du kannst jeden Kontenrahmen unabhängig von deiner Tätigkeit verwenden. SKR03: Freiberufler, Dienstleister & Gewerbetreibende (Handwerk, Handel, kleine Betriebe). SKR04: Handels- & Industrieunternehmen (prozessorientiert). SKR49: Vereine & Non-Profits." /></>}>
-            <select
+            <SelectFeld
               value={form.kontenrahmen ?? 'SKR03'}
               onChange={ev => set('kontenrahmen', ev.target.value)}
-              className={selectCls}
+              className="w-full"
             >
               <option value="SKR03">SKR03 – Freiberufler & Gewerbe</option>
               <option value="SKR04">SKR04 – Handel/Industrie</option>
               <option value="SKR49">SKR49 – Vereine</option>
-            </select>
+            </SelectFeld>
           </Field>
           <Field label="Rechtsform">
-            <select
+            <SelectFeld
               value={form.rechtsform ?? 'Einzelunternehmer'}
               onChange={ev => set('rechtsform', ev.target.value)}
-              className={selectCls}
+              className="w-full"
             >
               <option>Einzelunternehmer</option>
               <option>Freiberufler</option>
@@ -868,20 +862,20 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
               <option>e.K.</option>
               <option>Eingetragener Verein (e.V.)</option>
               <option>Sonstige</option>
-            </select>
+            </SelectFeld>
           </Field>
         </div>
 
         <Field label="Tätigkeitsart">
-          <select
+          <SelectFeld
             value={form.taetigkeitsart ?? 'freiberuflich'}
             onChange={ev => set('taetigkeitsart', ev.target.value)}
-            className={selectCls}
+            className="w-full"
           >
             <option value="freiberuflich">Freiberuflich</option>
             <option value="gewerbe">Gewerblich</option>
             <option value="gemischt">Gemischt</option>
-          </select>
+          </SelectFeld>
         </Field>
 
         <hr className="border-slate-100 dark:border-slate-700" />
@@ -946,20 +940,20 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
 
           <div className="flex items-center gap-3">
             <label className="text-sm font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap">Standard-Zahlungsziel</label>
-            <input
+            <Input
               type="number"
               min={0}
               max={365}
               value={form.standard_zahlungsziel ?? 14}
               onChange={ev => set('standard_zahlungsziel', parseInt(ev.target.value) || 0)}
-              className="w-20 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
+              className="w-20"
             />
             <span className="text-sm text-slate-500 dark:text-slate-400">Tage nach Rechnungsdatum</span>
           </div>
 
           <div className="flex items-center gap-3 flex-wrap">
             <label className="text-sm font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap">Standard-Skonto</label>
-            <input
+            <Input
               type="number"
               min={0}
               max={100}
@@ -967,18 +961,18 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
               value={form.standard_skonto_prozent ?? ''}
               onChange={ev => set('standard_skonto_prozent', ev.target.value === '' ? null : parseFloat(ev.target.value))}
               placeholder="z. B. 2"
-              className="w-20 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
+              className="w-20"
             />
             <span className="text-sm text-slate-500 dark:text-slate-400">%</span>
             <span className="text-sm text-slate-400 dark:text-slate-500">bei Zahlung innerhalb von</span>
-            <input
+            <Input
               type="number"
               min={1}
               max={365}
               value={form.standard_skonto_tage ?? ''}
               onChange={ev => set('standard_skonto_tage', ev.target.value === '' ? null : parseInt(ev.target.value))}
               placeholder="z. B. 10"
-              className="w-20 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
+              className="w-20"
             />
             <span className="text-sm text-slate-500 dark:text-slate-400">Tagen (leer = kein Skonto)</span>
           </div>
@@ -986,13 +980,13 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
           {/* Immer sichtbar (nur ausgegraut), damit das Layout beim Umschalten nicht springt */}
           <div className={`space-y-1.5 ${form.zahlungshinweis_aktiv !== false ? '' : 'opacity-50'}`}>
             <label className="text-sm font-medium text-slate-700 dark:text-slate-200">Eigener Zahlungshinweis (optional)</label>
-            <textarea
+            <Textarea
               value={form.zahlungshinweis_text ?? ''}
               onChange={ev => set('zahlungshinweis_text', ev.target.value || null)}
               disabled={form.zahlungshinweis_aktiv === false}
               rows={3}
               placeholder={ZAHLUNGSHINWEIS_STANDARD}
-              className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 resize-y disabled:cursor-not-allowed"
+              className="resize-y"
             />
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Platzhalter: <code>{'{rechnungsnummer}'}</code>, <code>{'{betrag}'}</code>, <code>{'{faellig_am}'}</code>,{' '}
@@ -1018,21 +1012,20 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
 
           <div className="space-y-1.5">
             <label className="text-sm font-medium text-slate-700 dark:text-slate-200">Anrede (optional)</label>
-            <input
+            <Input
               type="text"
               value={form.anrede_text ?? ''}
               onChange={ev => set('anrede_text', ev.target.value || null)}
               placeholder={ANREDE_STANDARD}
-              className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
             />
             <div className="flex items-center gap-3">
               <label className="text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">Ersatzanrede</label>
-              <input
+              <Input
                 type="text"
                 value={form.anrede_fallback ?? ''}
                 onChange={ev => set('anrede_fallback', ev.target.value || null)}
                 placeholder={ANREDE_FALLBACK_STANDARD}
-                className="flex-1 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
+                className="flex-1"
               />
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -1507,11 +1500,11 @@ function MailVorlageSektion({ data }: { data: Unternehmen }) {
       )}
 
       <Field label="Betreff">
-        <input type="text" value={betreff} onChange={ev => setBetreff(ev.target.value)} className={inputCls} />
+        <Input type="text" value={betreff} onChange={ev => setBetreff(ev.target.value)} />
       </Field>
 
       <Field label="Text">
-        <textarea value={text} onChange={ev => setText(ev.target.value)} rows={10} className={`${inputCls} resize-y font-mono text-xs`} />
+        <Textarea value={text} onChange={ev => setText(ev.target.value)} rows={10} className="resize-y font-mono text-xs" />
       </Field>
 
       {fehler && <p className="text-sm text-red-600 dark:text-red-400">{fehler}</p>}
@@ -1619,11 +1612,11 @@ function SmtpSektion({ data }: { data: Unternehmen }) {
           <div className="grid grid-cols-3 gap-3">
             <div className="col-span-2">
               <Field label="SMTP-Server (Host)">
-                <input type="text" value={host} onChange={e => setHost(e.target.value)} placeholder="smtp.gmail.com" className={inputCls} />
+                <Input type="text" value={host} onChange={e => setHost(e.target.value)} placeholder="smtp.gmail.com" />
               </Field>
             </div>
             <Field label="Port">
-              <input type="number" value={port} onChange={e => setPort(e.target.value)} placeholder="587" className={inputCls} />
+              <Input type="number" value={port} onChange={e => setPort(e.target.value)} placeholder="587" />
             </Field>
           </div>
 
@@ -1634,19 +1627,19 @@ function SmtpSektion({ data }: { data: Unternehmen }) {
 
           <div className="grid grid-cols-2 gap-3">
             <Field label="Benutzername / E-Mail">
-              <input type="email" value={user} onChange={e => setUser(e.target.value)} placeholder="deine@email.de" className={inputCls} />
+              <Input type="email" value={user} onChange={e => setUser(e.target.value)} placeholder="deine@email.de" />
             </Field>
             <Field label="Passwort / App-Passwort">
-              <input type="password" autoComplete="new-password" value={passwort}
+              <Input type="password" autoComplete="new-password" value={passwort}
                 onChange={e => { setPasswort(e.target.value); setPasswortEntfernen(false) }}
-                placeholder={passwortPlatzhalter(data.smtp_passwort_gesetzt, passwortEntfernen, '••••••••')} className={inputCls} />
+                placeholder={passwortPlatzhalter(data.smtp_passwort_gesetzt, passwortEntfernen, '••••••••')} />
               <GespeichertesPasswort gesetzt={data.smtp_passwort_gesetzt} neuEingegeben={!!passwort}
                 entfernen={passwortEntfernen} onEntfernenChange={setPasswortEntfernen} />
             </Field>
           </div>
 
           <Field label={<>Absender-Adresse <span className="text-xs text-slate-400 font-normal">(optional, Standard: Benutzername)</span></>}>
-            <input type="email" value={von} onChange={e => setVon(e.target.value)} placeholder="rechnungen@firma.de" className={inputCls} />
+            <Input type="email" value={von} onChange={e => setVon(e.target.value)} placeholder="rechnungen@firma.de" />
           </Field>
 
           <div className="bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 rounded-xl p-3 text-xs text-amber-700 dark:text-amber-300">
@@ -1705,13 +1698,13 @@ function SmtpSektion({ data }: { data: Unternehmen }) {
               <div className="ml-7 grid grid-cols-3 gap-3">
                 <div className="col-span-2">
                   <Field label="IMAP-Server (Host)">
-                    <input type="text" value={gesendetHost} onChange={e => setGesendetHost(e.target.value)}
-                      placeholder="imap.example.de" className={inputCls} />
+                    <Input type="text" value={gesendetHost} onChange={e => setGesendetHost(e.target.value)}
+                      placeholder="imap.example.de" />
                   </Field>
                 </div>
                 <Field label="IMAP-Port">
-                  <input type="number" value={gesendetPort} onChange={e => setGesendetPort(e.target.value)}
-                    placeholder="993" className={inputCls} />
+                  <Input type="number" value={gesendetPort} onChange={e => setGesendetPort(e.target.value)}
+                    placeholder="993" />
                 </Field>
                 <p className="col-span-3 text-xs text-slate-400 dark:text-slate-500 -mt-1">
                   Port 993 = SSL/TLS, Port 143 = STARTTLS. Prüfen kannst du es mit der Testmail unten.
@@ -1738,8 +1731,8 @@ function SmtpSektion({ data }: { data: Unternehmen }) {
           <hr className="border-slate-100 dark:border-slate-700" />
           <p className="text-xs text-slate-500 dark:text-slate-400">Testmail erst nach dem Speichern senden.</p>
           <div className="flex gap-2 items-center">
-            <input type="email" value={testMail} onChange={e => setTestMail(e.target.value)}
-              placeholder="Test-Empfänger eingeben…" className={`${inputCls} flex-1`} />
+            <Input type="email" value={testMail} onChange={e => setTestMail(e.target.value)}
+              placeholder="Test-Empfänger eingeben…" className="flex-1" />
             <button type="button" onClick={handleTest} disabled={!testMail.trim() || testStatus === 'sending'}
               className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 disabled:opacity-50 whitespace-nowrap">
               {testStatus === 'sending' ? 'Sende…' : '✉️ Testmail'}
@@ -1844,11 +1837,11 @@ function PostfachSektion({ data }: { data: Unternehmen }) {
           <div className="grid grid-cols-3 gap-3">
             <div className="col-span-2">
               <Field label="IMAP-Server (Host)">
-                <input type="text" value={host} onChange={e => setHost(e.target.value)} placeholder="imap.example.de" className={inputCls} />
+                <Input type="text" value={host} onChange={e => setHost(e.target.value)} placeholder="imap.example.de" />
               </Field>
             </div>
             <Field label="Port">
-              <input type="number" value={port} onChange={e => setPort(e.target.value)} placeholder="993" className={inputCls} />
+              <Input type="number" value={port} onChange={e => setPort(e.target.value)} placeholder="993" />
             </Field>
           </div>
 
@@ -1860,19 +1853,19 @@ function PostfachSektion({ data }: { data: Unternehmen }) {
 
           <div className="grid grid-cols-2 gap-3">
             <Field label="Benutzername / E-Mail">
-              <input type="text" value={user} onChange={e => setUser(e.target.value)} placeholder="rechnungen@firma.de" className={inputCls} />
+              <Input type="text" value={user} onChange={e => setUser(e.target.value)} placeholder="rechnungen@firma.de" />
             </Field>
             <Field label="Passwort / App-Passwort">
-              <input type="password" autoComplete="new-password" value={passwort}
+              <Input type="password" autoComplete="new-password" value={passwort}
                 onChange={e => { setPasswort(e.target.value); setPasswortEntfernen(false) }}
-                placeholder={passwortPlatzhalter(data.imap_passwort_gesetzt, passwortEntfernen, '••••••••')} className={inputCls} />
+                placeholder={passwortPlatzhalter(data.imap_passwort_gesetzt, passwortEntfernen, '••••••••')} />
               <GespeichertesPasswort gesetzt={data.imap_passwort_gesetzt} neuEingegeben={!!passwort}
                 entfernen={passwortEntfernen} onEntfernenChange={setPasswortEntfernen} />
             </Field>
           </div>
 
           <Field label={<>Ordner <span className="text-xs text-slate-400 font-normal">(Standard: INBOX = Posteingang)</span></>}>
-            <input type="text" value={ordner} onChange={e => setOrdner(e.target.value)} placeholder="INBOX" className={inputCls} />
+            <Input type="text" value={ordner} onChange={e => setOrdner(e.target.value)} placeholder="INBOX" />
           </Field>
 
           <div className="flex items-center gap-3">
@@ -1882,12 +1875,12 @@ function PostfachSektion({ data }: { data: Unternehmen }) {
 
           <div className="flex items-center gap-3">
             <label htmlFor="imap-intervall" className="text-sm text-slate-600 dark:text-slate-300">Während RechnungsFee läuft abrufen</label>
-            <select id="imap-intervall" value={intervall} onChange={e => setIntervall(e.target.value)} className={inputCls + " w-auto"}>
+            <SelectFeld id="imap-intervall" value={intervall} onChange={e => setIntervall(e.target.value)} className="w-full w-auto">
               <option value="0">nicht automatisch</option>
               <option value="15">alle 15 Minuten</option>
               <option value="30">alle 30 Minuten</option>
               <option value="60">alle 60 Minuten</option>
-            </select>
+            </SelectFeld>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 -mt-2">
             Neue Rechnungen zeigt das Dashboard an. Übernommen wird weiterhin nur, was du selbst bestätigst.

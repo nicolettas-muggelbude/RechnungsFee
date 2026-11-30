@@ -5,6 +5,8 @@ import { useMxAuto } from '../../hooks/useAnsicht'
 import { DateInput } from '../../components/DateInput'
 import { ExportButtons } from '../../components/ExportButtons'
 import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
+import { SelectFeld } from '@/components/SelectFeld'
+import { Input } from '@/components/ui/input'
 
 function euroFmt(v: string): string {
   return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(parseFloat(v))
@@ -79,20 +81,18 @@ export function KontenuebersichtPage() {
           </div>
 
           {filterModus === 'jahr' && (
-            <select
+            <SelectFeld
               value={jahr}
               onChange={e => setJahr(Number(e.target.value))}
-              className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
             >
               {jahre.map(j => <option key={j} value={j}>{j}</option>)}
-            </select>
+            </SelectFeld>
           )}
           {filterModus === 'monat' && (
-            <input
+            <Input
               type="month"
               value={monat}
               onChange={e => setMonat(e.target.value)}
-              className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
             />
           )}
           {filterModus === 'zeitraum' && (
@@ -100,14 +100,12 @@ export function KontenuebersichtPage() {
               <DateInput
                 value={datumVon}
                 onChange={setDatumVon}
-                className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
               />
               <span className="text-slate-400 dark:text-slate-500 text-sm">bis</span>
               <DateInput
                 value={datumBis}
                 min={datumVon}
                 onChange={setDatumBis}
-                className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
               />
             </div>
           )}

@@ -13,6 +13,9 @@ import {
   type Anlagegut, type AnlagegutCreate, type AnlagegutTyp,
 } from '../../api/client'
 import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
+import { Input } from '@/components/ui/input'
+import { SelectFeld } from '@/components/SelectFeld'
+import { Textarea } from '@/components/ui/textarea'
 
 const AKTUELLES_JAHR = new Date().getFullYear()
 
@@ -100,8 +103,6 @@ function AnlagegutFormular({
       return next
     })
   }
-
-  const inputCls = 'w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100'
   const labelCls = 'block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1'
 
   return (
@@ -113,32 +114,32 @@ function AnlagegutFormular({
       )}
       <div>
         <label className={labelCls}>Bezeichnung *</label>
-        <input className={inputCls} value={form.bezeichnung} onChange={e => set('bezeichnung', e.target.value)} placeholder="z. B. Laptop Dell XPS, Ford Transit" />
+        <Input value={form.bezeichnung} onChange={e => set('bezeichnung', e.target.value)} placeholder="z. B. Laptop Dell XPS, Ford Transit" />
       </div>
 
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className={labelCls}>Typ *</label>
-          <select className={inputCls} value={form.typ} onChange={e => set('typ', e.target.value)}>
+          <SelectFeld className="w-full" value={form.typ} onChange={e => set('typ', e.target.value)}>
             <option value="sonstig">Sonstiges Anlagevermögen</option>
             <option value="edv">EDV / Software</option>
             <option value="kfz">Kraftfahrzeug (KFZ)</option>
-          </select>
+          </SelectFeld>
         </div>
         <div>
           <label className={labelCls}>Kaufdatum *</label>
-          <DateInput className={inputCls} value={form.kaufdatum} onChange={(v) => set('kaufdatum', v)} />
+          <DateInput value={form.kaufdatum} onChange={(v) => set('kaufdatum', v)} />
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className={labelCls}>Kaufpreis netto (€) *</label>
-          <input type="number" min="0" step="0.01" className={inputCls} value={form.kaufpreis_netto} onChange={e => set('kaufpreis_netto', e.target.value)} />
+          <Input type="number" min="0" step="0.01" value={form.kaufpreis_netto} onChange={e => set('kaufpreis_netto', e.target.value)} />
         </div>
         <div>
           <label className={labelCls}>Nutzungsdauer (Jahre) *</label>
-          <input type="number" min="1" max="50" className={inputCls} value={form.nutzungsdauer_jahre} onChange={e => {
+          <Input type="number" min="1" max="50" value={form.nutzungsdauer_jahre} onChange={e => {
             const n = parseInt(e.target.value)
             set('nutzungsdauer_jahre', Number.isNaN(n) ? '' : n)
           }} />
@@ -164,8 +165,8 @@ function AnlagegutFormular({
 
       <div>
         <label className={labelCls}>AfA-Methode</label>
-        <select
-          className={inputCls}
+        <SelectFeld
+          className="w-full"
           value={form.afa_methode}
           disabled={!istDegressivMoeglich(form.kaufdatum) && form.afa_methode !== 'degressiv'}
           onChange={e => set('afa_methode', e.target.value)}
@@ -174,7 +175,7 @@ function AnlagegutFormular({
           <option value="degressiv" disabled={!istDegressivMoeglich(form.kaufdatum)}>
             Degressiv (bis zu 30 % vom Restbuchwert)
           </option>
-        </select>
+        </SelectFeld>
         <p className="text-xs text-slate-400 mt-1">
           {istDegressivMoeglich(form.kaufdatum)
             ? 'Investitionsbooster §7 Abs. 2 EStG: wechselt automatisch zu linear, sobald das günstiger ist.'
@@ -186,11 +187,11 @@ function AnlagegutFormular({
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className={labelCls}>Kennzeichen</label>
-            <input className={inputCls} value={form.kennzeichen ?? ''} onChange={e => set('kennzeichen', e.target.value || null)} placeholder="z. B. M-AB 1234" />
+            <Input value={form.kennzeichen ?? ''} onChange={e => set('kennzeichen', e.target.value || null)} placeholder="z. B. M-AB 1234" />
           </div>
           <div>
             <label className={labelCls}>Privatanteil % <span className="font-normal text-slate-400">(Nettomethode)</span></label>
-            <input type="number" min="0" max="100" step="1" className={inputCls} value={form.privat_anteil_prozent} onChange={e => set('privat_anteil_prozent', e.target.value)} />
+            <Input type="number" min="0" max="100" step="1" value={form.privat_anteil_prozent} onChange={e => set('privat_anteil_prozent', e.target.value)} />
             <p className="text-xs text-slate-400 mt-1">
               Kürzt die absetzbare AfA um den privaten Anteil (Nettomethode). <strong className="text-slate-500">Nicht</strong> für die 1%-Regelung – bei der 1%-Regelung bleibt dieses Feld 0, die private Nutzung wird stattdessen monatlich als Einnahme im Journal gebucht.
             </p>
@@ -201,7 +202,7 @@ function AnlagegutFormular({
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className={labelCls}>Verkauft am</label>
-          <DateInput className={inputCls} value={form.verkauft_am ?? ''} onChange={(v) => set('verkauft_am', v || null)} />
+          <DateInput value={form.verkauft_am ?? ''} onChange={(v) => set('verkauft_am', v || null)} />
         </div>
         <div className="flex items-end pb-1">
           <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300 cursor-pointer">
@@ -213,7 +214,7 @@ function AnlagegutFormular({
 
       <div>
         <label className={labelCls}>Notizen</label>
-        <textarea className={`${inputCls} resize-none`} rows={2} value={form.notizen ?? ''} onChange={e => set('notizen', e.target.value || null)} />
+        <Textarea className="resize-none" rows={2} value={form.notizen ?? ''} onChange={e => set('notizen', e.target.value || null)} />
       </div>
 
       <div className="flex gap-3 pt-2">
@@ -396,12 +397,11 @@ export function AnlageverzeichnisPage() {
               <p className="text-xs text-slate-500 dark:text-slate-400">Anlage AVEÜR – Abschreibungsplan</p>
             </div>
             <div className="flex gap-2 items-center">
-              <select value={jahr} onChange={e => setJahr(parseInt(e.target.value))}
-                className="border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 text-sm dark:bg-slate-700 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <SelectFeld value={jahr} onChange={e => setJahr(parseInt(e.target.value))}>
                 {buchungsjahre.map(y => (
                   <option key={y} value={y}>{y}</option>
                 ))}
-              </select>
+              </SelectFeld>
               <ExportButtons formats={['pdf']} onExport={handlePdf} />
               <button onClick={() => { setFormModus('neu'); setSelId(null) }}
                 className="bg-blue-600 text-white rounded-lg px-3 py-1.5 text-sm font-medium hover:bg-blue-700">

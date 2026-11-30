@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { abschlagAusDokument, type Rechnung } from '../api/client'
+import { Input } from '@/components/ui/input'
 
 function euro(wert: number | string) {
   const n = typeof wert === 'number' ? wert : parseFloat(wert) || 0
@@ -105,11 +106,11 @@ function AbschlagDialog({ dokument, onClose }: { dokument: Rechnung; onClose: ()
         </div>
 
         <div className="flex items-center gap-2">
-          <input autoFocus inputMode="decimal" value={eingabe} onChange={e => setEingabe(e.target.value)}
+          <Input autoFocus inputMode="decimal" value={eingabe} onChange={e => setEingabe(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter' && !ungueltig && !laedt) erstellen() }}
             placeholder={art === 'prozent' ? 'z. B. 30' : 'z. B. 2000'}
             aria-label={art === 'prozent' ? 'Prozent' : 'Betrag brutto in Euro'}
-            className="w-32 px-3 py-1.5 text-sm border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100" />
+            className="w-32" />
           <span className="text-sm text-slate-500 dark:text-slate-400">{art === 'prozent' ? '%' : '€'}</span>
           {art === 'prozent' && betrag > 0 && (
             <span className="text-sm text-slate-600 dark:text-slate-300">= {euro(betrag)}</span>

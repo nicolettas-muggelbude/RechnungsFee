@@ -3,6 +3,8 @@ import {
   sendeMailMitAnhang, type MahnungHistorieItem, type Mahnstufe, type Unternehmen, type MailSendenRequest,
 } from '../api/client'
 import { Modal } from './Modal'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 
 interface Props {
   mahnung: MahnungHistorieItem
@@ -77,8 +79,6 @@ export function MahnungMailDialog({ mahnung, unternehmen, mahnstufen, onClose, o
     }
   }
 
-  const inputCls = 'w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 dark:bg-slate-700 dark:text-slate-100'
-
   return (
     <Modal
       title={<>✉️ {mahnung.bezeichnung ?? 'Mahnung'} per Mail senden</>}
@@ -100,22 +100,22 @@ export function MahnungMailDialog({ mahnung, unternehmen, mahnstufen, onClose, o
           <div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-1">
               <label htmlFor="mahnung-mail-an" className="text-xs font-medium text-slate-500 dark:text-slate-400">An *</label>
-              <input id="mahnung-mail-an" aria-required="true" type="email" value={an} onChange={e => setAn(e.target.value)} className={inputCls} placeholder="empfaenger@beispiel.de" />
+              <Input id="mahnung-mail-an" aria-required="true" type="email" value={an} onChange={e => setAn(e.target.value)} placeholder="empfaenger@beispiel.de" />
             </div>
             <div className="flex flex-col gap-1">
               <label htmlFor="mahnung-mail-cc" className="text-xs font-medium text-slate-500 dark:text-slate-400">CC</label>
-              <input id="mahnung-mail-cc" type="email" value={cc} onChange={e => setCc(e.target.value)} className={inputCls} placeholder="optional" />
+              <Input id="mahnung-mail-cc" type="email" value={cc} onChange={e => setCc(e.target.value)} placeholder="optional" />
             </div>
           </div>
 
           <div className="flex flex-col gap-1">
             <label htmlFor="mahnung-mail-betreff" className="text-xs font-medium text-slate-500 dark:text-slate-400">Betreff</label>
-            <input id="mahnung-mail-betreff" type="text" value={betreff} onChange={e => setBetreff(e.target.value)} className={inputCls} />
+            <Input id="mahnung-mail-betreff" type="text" value={betreff} onChange={e => setBetreff(e.target.value)} />
           </div>
 
           <div className="flex flex-col gap-1">
             <label htmlFor="mahnung-mail-text" className="text-xs font-medium text-slate-500 dark:text-slate-400">Text</label>
-            <textarea id="mahnung-mail-text" value={text} onChange={e => setText(e.target.value)} rows={8} className={inputCls + ' resize-y'} />
+            <Textarea id="mahnung-mail-text" value={text} onChange={e => setText(e.target.value)} rows={8} className="resize-y" />
           </div>
 
           <div className="text-xs text-slate-400 dark:text-slate-500">

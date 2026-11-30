@@ -10,6 +10,8 @@ import { TagesabschlussDialog } from './TagesabschlussDialog'
 import { InfoTooltip } from '../../components/InfoTooltip'
 import { useMxAuto } from '../../hooks/useAnsicht'
 import { ExportButtons } from '../../components/ExportButtons'
+import { SelectFeld } from '@/components/SelectFeld'
+import { Input } from '@/components/ui/input'
 
 // ---------------------------------------------------------------------------
 // Hilfsfunktionen
@@ -433,33 +435,31 @@ export function TagesabschlussPage() {
         <div className="mb-5 flex flex-wrap items-center gap-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3">
           <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 mr-1">PDF-Export:</span>
 
-          <select
+          <SelectFeld
             value={exportZeitraum}
             onChange={(e) => setExportZeitraum(e.target.value as 'monat' | 'jahr' | 'alle')}
-            className="text-sm border border-slate-300 rounded-lg px-2 py-1.5 bg-white text-slate-700 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
           >
             <option value="monat">Monat</option>
             <option value="jahr">Jahr</option>
             <option value="alle">Alle</option>
-          </select>
+          </SelectFeld>
 
           {exportZeitraum === 'monat' && (
-            <input
+            <Input
               type="month"
               value={exportWert}
               onChange={(e) => setExportWert(e.target.value)}
-              className="text-sm border border-slate-300 rounded-lg px-2 py-1.5 bg-white text-slate-700 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
             />
           )}
 
           {exportZeitraum === 'jahr' && (
-            <input
+            <Input
               type="number"
               value={exportWert.length === 4 ? exportWert : String(heute.getFullYear())}
               onChange={(e) => setExportWert(e.target.value)}
               min="2000"
               max="2099"
-              className="text-sm border border-slate-300 rounded-lg px-2 py-1.5 bg-white text-slate-700 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100 w-24"
+              className="w-24"
             />
           )}
 

@@ -5,6 +5,7 @@ import {
 } from '../../api/client'
 import { InfoTooltip } from '../../components/InfoTooltip'
 import { sendeUeberThunderbird, ThunderbirdNichtGefundenError } from '../../utils/thunderbirdVersand'
+import { Input } from '@/components/ui/input'
 
 function BelegnrKopieren({ belegnr }: { belegnr: string }) {
   const [kopiert, setKopiert] = useState(false)
@@ -226,12 +227,12 @@ export function BuchungDetail({ eintrag: e, bereitsStorniert, onClose, onBearbei
         {/* Mail-Eingabe (wenn kein Kunde oder keine E-Mail hinterlegt) */}
         {zeigMailEingabe && (
           <div className="mb-3 flex gap-2 items-center">
-            <input
+            <Input
               type="email"
               value={mailAdresse}
               onChange={(ev) => setMailAdresse(ev.target.value)}
               placeholder="E-Mail-Adresse eingeben…"
-              className="flex-1 border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100 dark:placeholder-slate-400"
+              className="flex-1"
               autoFocus
               onKeyDown={(ev) => ev.key === 'Enter' && handleMail()}
             />
@@ -254,12 +255,12 @@ export function BuchungDetail({ eintrag: e, bereitsStorniert, onClose, onBearbei
         {/* Storno-Eingabe */}
         {zeigStornoEingabe && (
           <div className="mb-3 flex gap-2 items-center">
-            <input
+            <Input
               type="text"
               value={stornoGrund}
               onChange={(ev) => setStornoGrund(ev.target.value)}
               placeholder="Storno-Grund eingeben…"
-              className="flex-1 border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-red-400 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100 dark:placeholder-slate-400"
+              className="flex-1 focus:ring-red-400"
               autoFocus
             />
             <button

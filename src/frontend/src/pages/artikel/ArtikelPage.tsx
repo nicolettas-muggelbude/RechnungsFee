@@ -15,6 +15,9 @@ import {
   archiviereArtikel, deleteArtikel,
 } from '../../api/client'
 import { artikelNrAnzeige } from '../../utils/artikelnummer'
+import { Input } from '@/components/ui/input'
+import { SelectFeld } from '@/components/SelectFeld'
+import { Textarea } from '@/components/ui/textarea'
 
 // ---------------------------------------------------------------------------
 // Typen-Config
@@ -65,11 +68,11 @@ function EinheitAuswahl({ value, onChange }: { value: string; onChange: (v: stri
   if (freitext) {
     return (
       <div className="flex items-center gap-1 w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:bg-slate-700">
-        <input
+        <Input
           type="text"
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className="flex-1 border-0 outline-none bg-transparent text-slate-700 dark:text-slate-100 min-w-0"
+          className="flex-1 border-0 bg-transparent min-w-0"
           placeholder="Einheit eingeben"
         />
         <button
@@ -85,17 +88,17 @@ function EinheitAuswahl({ value, onChange }: { value: string; onChange: (v: stri
   }
 
   return (
-    <select
+    <SelectFeld
       value={value}
       onChange={(e) => {
         if (e.target.value === '__freitext__') { setFreitext(true); onChange('') }
         else onChange(e.target.value)
       }}
-      className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
+      className="w-full"
     >
       {EINHEITEN.map((e) => <option key={e} value={e}>{e}</option>)}
       <option value="__freitext__">Freitext…</option>
-    </select>
+    </SelectFeld>
   )
 }
 
@@ -198,11 +201,11 @@ function GruppenModal({ onClose }: { onClose: () => void }) {
             >
               {editId === g.id ? (
                 <form onSubmit={handleUpdate} className="flex-1 flex gap-2">
-                  <input
+                  <Input
                     value={editName}
                     onChange={e => setEditName(e.target.value)}
                     autoFocus
-                    className="flex-1 border border-slate-300 dark:border-slate-600 rounded px-2 py-1 text-sm dark:bg-slate-700 dark:text-slate-100"
+                    className="flex-1"
                   />
                   <button type="submit" disabled={updateMut.isPending} className="text-xs px-2 py-1 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50">
                     OK
@@ -241,11 +244,11 @@ function GruppenModal({ onClose }: { onClose: () => void }) {
         <div className="px-6 py-4 border-t border-slate-200 dark:border-slate-700 shrink-0">
           {fehler && <p className="text-red-600 dark:text-red-400 text-xs mb-2">{fehler}</p>}
           <form onSubmit={handleCreate} className="flex gap-2">
-            <input
+            <Input
               value={neuerName}
               onChange={e => setNeuerName(e.target.value)}
               placeholder={`Neue ${GRUPPE_LABELS[aktiverTyp]} …`}
-              className="flex-1 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100 dark:placeholder-slate-400"
+              className="flex-1"
             />
             <button
               type="submit"
@@ -497,7 +500,7 @@ export function ArtikelFormModal({
           {/* Bezeichnung */}
           <div>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Bezeichnung *</label>
-            <input {...register('bezeichnung')} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100" />
+            <Input {...register('bezeichnung')} />
             {errors.bezeichnung && <p className="text-red-600 dark:text-red-400 text-xs mt-1">{errors.bezeichnung.message}</p>}
           </div>
 
@@ -528,7 +531,7 @@ export function ArtikelFormModal({
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
                   {istKleinunternehmer ? 'Einkaufs-USt *' : 'Steuersatz *'}
                 </label>
-                <select {...register('steuersatz')} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100">
+                <SelectFeld {...register('steuersatz')} className="w-full">
                   {aktiveSaetze.map((s) => {
                     const val = String(parseFloat(s.satz))
                     return (
@@ -537,7 +540,7 @@ export function ArtikelFormModal({
                       </option>
                     )
                   })}
-                </select>
+                </SelectFeld>
                 {istKleinunternehmer && (
                   <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Nur für den Einkaufspreis - dein Verkauf bleibt als Kleinunternehmer ohne USt-Ausweis.</p>
                 )}
@@ -576,11 +579,10 @@ export function ArtikelFormModal({
               {!differenzbesteuerung && !istKleinunternehmer && (
                 <div>
                   <span className="text-xs text-slate-400 dark:text-slate-500 mb-1 block" title="ohne MwSt">Netto</span>
-                  <input
+                  <Input
                     type="number" step="0.01" min="0" placeholder="0,00"
                     value={vkNetto}
                     onChange={(e) => onVkNettoChange(e.target.value)}
-                    className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100 dark:placeholder-slate-400"
                   />
                 </div>
               )}
@@ -588,11 +590,10 @@ export function ArtikelFormModal({
                 <span className="text-xs text-slate-400 dark:text-slate-500 mb-1 block" title={differenzbesteuerung ? 'Verkaufspreis inklusive Margensteuer' : 'mit MwSt'}>
                   {differenzbesteuerung ? 'Verkaufspreis (inkl. Margensteuer)' : 'Brutto'}
                 </span>
-                <input
+                <Input
                   type="number" step="0.01" min="0" placeholder="0,00"
                   value={watch('vk_brutto') ?? ''}
                   onChange={(e) => onVkBruttoChange(e.target.value)}
-                  className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100 dark:placeholder-slate-400"
                 />
               </div>
             </div>
@@ -613,21 +614,19 @@ export function ArtikelFormModal({
                   <span className="text-xs text-slate-400 dark:text-slate-500 mb-1 block" title={differenzbesteuerung ? 'Ankaufspreis von Privatperson, ohne MwSt' : 'ohne MwSt'}>
                     {differenzbesteuerung ? 'Ankaufspreis' : 'Netto'}
                   </span>
-                  <input
+                  <Input
                     type="number" step="0.01" min="0" placeholder="0,00"
                     value={watch('ek_netto') ?? ''}
                     onChange={(e) => onEkNettoChange(e.target.value)}
-                    className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100 dark:placeholder-slate-400"
                   />
                 </div>
                 {!differenzbesteuerung && (
                   <div>
                     <span className="text-xs text-slate-400 dark:text-slate-500 mb-1 block" title="mit MwSt">Brutto</span>
-                    <input
+                    <Input
                       type="number" step="0.01" min="0" placeholder="0,00"
                       value={ekBrutto}
                       onChange={(e) => onEkBruttoChange(e.target.value)}
-                      className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100 dark:placeholder-slate-400"
                     />
                   </div>
                 )}
@@ -661,12 +660,12 @@ export function ArtikelFormModal({
                   Lieferant{typ === 'fremdleistung' ? ' *' : ''}
                 </label>
                 <div className="flex gap-1">
-                  <select {...register('lieferant_id')} className="flex-1 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100">
+                  <SelectFeld {...register('lieferant_id')} className="flex-1">
                     <option value="">– kein –</option>
                     {lieferanten?.map(l => (
                       <option key={l.id} value={l.id}>{l.firmenname}</option>
                     ))}
-                  </select>
+                  </SelectFeld>
                   <button
                     type="button"
                     onClick={() => setShowNeuLieferant(true)}
@@ -685,7 +684,7 @@ export function ArtikelFormModal({
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Lieferanten-ArtNr</label>
-                <input {...register('lieferanten_artikelnr')} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100" />
+                <Input {...register('lieferanten_artikelnr')} />
               </div>
             </div>
           )}
@@ -695,12 +694,12 @@ export function ArtikelFormModal({
             {hatHersteller(typ) && (
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Hersteller</label>
-                <input {...register('hersteller')} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100" />
+                <Input {...register('hersteller')} />
               </div>
             )}
             <div>
               <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1" htmlFor="artikel-code">Artikelcode</label>
-              <input id="artikel-code" {...register('artikelcode')} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100" />
+              <Input id="artikel-code" {...register('artikelcode')} />
               <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
                 Eigene Artikelnummer (optional) – erscheint statt der automatischen Nummer in Listen, in der Artikelauswahl und auf Dokumenten.
               </p>
@@ -710,16 +709,16 @@ export function ArtikelFormModal({
           {/* Gruppe */}
           <div>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">{GRUPPE_LABELS[typ]}</label>
-            <select
+            <SelectFeld
               value={watch('gruppe_id') ?? ''}
               onChange={e => setValue('gruppe_id', e.target.value, { shouldDirty: true })}
-              className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100"
+              className="w-full"
             >
               <option value="">– keine –</option>
               {gruppen.map(g => (
                 <option key={g.id} value={g.id}>{g.name}</option>
               ))}
-            </select>
+            </SelectFeld>
             {gruppen.length === 0 && (
               <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
                 Noch keine {GRUPPE_LABELS[typ]}n angelegt – über „Gruppen verwalten" erstellen.
@@ -743,19 +742,17 @@ export function ArtikelFormModal({
                     <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
                       {initial ? 'Lagerbestand' : 'Anfangsbestand'}
                     </label>
-                    <input
+                    <Input
                       type="number" step={stepFuerEinheit(einheit)} min="0" placeholder="0"
                       {...register('bestand_aktuell')}
-                      className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100"
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Mindestbestand</label>
-                      <input
+                      <Input
                         type="number" step={stepFuerEinheit(einheit)} min="0" placeholder="0"
                         {...register('mindestbestand')}
-                        className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100"
                       />
                     </div>
                     <div className="flex items-end pb-2">
@@ -773,7 +770,7 @@ export function ArtikelFormModal({
           {/* Beschreibung */}
           <div>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Beschreibung</label>
-            <textarea {...register('beschreibung')} rows={3} placeholder="Ausführlicher Text für Rechnungsposition …" className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm resize-none dark:bg-slate-700 dark:text-slate-100 dark:placeholder-slate-400" />
+            <Textarea {...register('beschreibung')} rows={3} placeholder="Ausführlicher Text für Rechnungsposition …" className="resize-none" />
           </div>
 
           {mutation.isError && (
@@ -1009,13 +1006,13 @@ function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => vo
                     </p>
                   ) : (
                     <div className="flex items-center gap-1 mt-0.5">
-                      <input
+                      <Input
                         type="number" step={stepFuerEinheit(artikel.einheit)}
                         value={bestandEdit}
                         onChange={e => setBestandEdit(e.target.value)}
                         autoFocus
                         onKeyDown={e => { if (e.key === 'Enter') bestandMut.mutate(bestandEdit); if (e.key === 'Escape') setBestandEdit(null) }}
-                        className="w-full border border-slate-300 dark:border-slate-600 rounded px-1.5 py-0.5 text-xs dark:bg-slate-700 dark:text-slate-100 text-right"
+                        className="text-xs text-right"
                       />
                       <button onClick={() => bestandMut.mutate(bestandEdit)} disabled={bestandMut.isPending} className="text-xs px-1.5 py-0.5 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50">✓</button>
                       <button onClick={() => setBestandEdit(null)} className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">×</button>
@@ -1035,13 +1032,13 @@ function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => vo
                     </p>
                   ) : (
                     <div className="flex items-center gap-1 mt-0.5">
-                      <input
+                      <Input
                         type="number" step={stepFuerEinheit(artikel.einheit)} min="0"
                         value={mindestEdit}
                         onChange={e => setMindestEdit(e.target.value)}
                         autoFocus
                         onKeyDown={e => { if (e.key === 'Enter') mindestMut.mutate(mindestEdit); if (e.key === 'Escape') setMindestEdit(null) }}
-                        className="w-full border border-slate-300 dark:border-slate-600 rounded px-1.5 py-0.5 text-xs dark:bg-slate-700 dark:text-slate-100 text-right"
+                        className="text-xs text-right"
                       />
                       <button onClick={() => mindestMut.mutate(mindestEdit)} disabled={mindestMut.isPending} className="text-xs px-1.5 py-0.5 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50">✓</button>
                       <button onClick={() => setMindestEdit(null)} className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">×</button>
@@ -1249,12 +1246,12 @@ export function ArtikelPage() {
               </button>
             </div>
           </div>
-          <input
+          <Input
             data-search-input
             value={suche}
             onChange={e => setSuche(e.target.value)}
             placeholder="Suche nach Bezeichnung, Artikelnummer, Artikelcode, Gruppe …"
-            className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm mb-3 dark:bg-slate-700 dark:text-slate-100 dark:placeholder-slate-400"
+            className="mb-3"
           />
           <div className="flex gap-2 flex-wrap">
             {(['', 'artikel', 'dienstleistung', 'fremdleistung'] as const).map(t => (
@@ -1282,14 +1279,10 @@ export function ArtikelPage() {
             </button>
           </div>
           {alleGruppen.length > 0 && (
-            <select
+            <SelectFeld
               value={gruppeFilter}
               onChange={e => setGruppeFilter(e.target.value === '' ? '' : Number(e.target.value))}
-              className={`mt-2 w-full border rounded-lg px-3 py-1.5 text-xs dark:bg-slate-700 dark:text-slate-100 transition-colors ${
-                gruppeFilter !== ''
-                  ? 'border-blue-400 dark:border-blue-500 text-slate-800 dark:text-slate-100'
-                  : 'border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400'
-              }`}
+              className="mt-2 w-full text-xs"
             >
               <option value="">Alle Gruppen</option>
               {alleGruppen.map(g => (
@@ -1297,7 +1290,7 @@ export function ArtikelPage() {
                   {typFilter === '' ? `${GRUPPE_LABELS[g.typ]}: ` : ''}{g.name}
                 </option>
               ))}
-            </select>
+            </SelectFeld>
           )}
         </div>
 
