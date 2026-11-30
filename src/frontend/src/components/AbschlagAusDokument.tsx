@@ -8,6 +8,7 @@ import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { abschlagAusDokument, type Rechnung } from '../api/client'
 import { Input } from '@/components/ui/input'
+import { Button } from '@/components/button/components/button'
 
 function euro(wert: number | string) {
   const n = typeof wert === 'number' ? wert : parseFloat(wert) || 0
@@ -126,14 +127,12 @@ function AbschlagDialog({ dokument, onClose }: { dokument: Rechnung; onClose: ()
         {fehler && <p className="text-sm text-red-600 dark:text-red-400">{fehler}</p>}
 
         <div className="flex justify-end gap-2">
-          <button onClick={onClose}
-            className="px-3 py-1.5 text-sm border border-slate-300 dark:border-slate-600 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">
+          <Button variant="outline" size="sm" onClick={onClose}>
             Abbrechen
-          </button>
-          <button onClick={erstellen} disabled={ungueltig || laedt}
-            className="px-3 py-1.5 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50">
+          </Button>
+          <Button size="sm" onClick={erstellen} disabled={ungueltig || laedt}>
             {laedt ? 'Erstelle…' : 'Erstellen'}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

@@ -4,6 +4,7 @@ import { neustart } from '../pages/profile/ProfilePage'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Input } from '@/components/ui/input'
 import { Field, FieldLabel } from '@/components/ui/field'
+import { Button } from '@/components/button/components/button'
 
 /** Issue #593: Startbildschirm vor der App. Erscheint, wenn das aktive Profil ein Passwort hat
  *  (Backend sperrt bis zur Anmeldung) oder die Profilauswahl beim Start eingeschaltet ist.
@@ -96,13 +97,13 @@ export function ProfilStart({ start, onFertig }: { start: ProfilStartDaten; onFe
           </p>
         )}
 
-        <button
+        <Button size="lg"
           type="submit"
           disabled={laeuft || neustartNoetig || !gewaehlt || (!!profil?.passwort && !passwort)}
-          className="w-full px-4 py-2 text-sm font-medium bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-lg transition-colors"
+          className="w-full"
         >
           {neustartNoetig ? 'Wird neu gestartet…' : laeuft ? 'Wird geöffnet…' : gewaehlt !== aktiv ? 'Öffnen (Neustart)' : 'Öffnen'}
-        </button>
+        </Button>
       </form>
     </div>
   )

@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
 import { PageContainer, PageHeader } from '@/components/page/page'
+import { Button } from '@/components/button/components/button'
 
 const KONTOARTEN: Record<Konto['kontoart'], { label: string; cls: string }> = {
   bank:                  { label: 'Bankkonto',             cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300' },
@@ -178,7 +179,7 @@ function KontoModal({ konto, initialIban, onClose }: { konto: Konto | null; init
           <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
             {konto ? 'Konto bearbeiten' : 'Neues Konto'}
           </h2>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xl p-1">✕</button>
+          <Button aria-label="Schließen" variant="ghost" size="icon-sm" onClick={onClose}>✕</Button>
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} className="px-6 py-5 space-y-4">
@@ -279,14 +280,14 @@ function KontoModal({ konto, initialIban, onClose }: { konto: Konto | null; init
               {bicFehler && <FieldDescription>{bicFehler}{bicFehler.startsWith('Für IBANs') && <InfoTooltip text={OPEN_IBAN_LAND_TOOLTIP} />}</FieldDescription>}
             </Field>
           </div>
-              <button
+              <Button variant="outline" size="lg"
                 type="button"
                 onClick={handleOpenIbanLookup}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-medium text-blue-700 hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-300 dark:hover:bg-blue-900"
+                className="w-full"
               >
                 <span>↗</span>
                 <span>Bankname und BIC aus IBAN per Web</span>
-              </button>
+              </Button>
               <p className="text-xs text-slate-400 dark:text-slate-500 text-center">Sendet deine IBAN an openiban.com (Fremdanbieter) zur Abfrage</p>
             </>
           )}
@@ -339,12 +340,12 @@ function KontoModal({ konto, initialIban, onClose }: { konto: Konto | null; init
           {serverFehler && <p className="text-sm text-red-600 dark:text-red-400">{serverFehler}</p>}
 
           <div className="flex justify-end gap-3 pt-2">
-            <button type="button" onClick={onClose} className="px-4 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors">
+            <Button variant="ghost" size="lg" type="button" onClick={onClose}>
               Abbrechen
-            </button>
-            <button type="submit" disabled={mutation.isPending} className="px-5 py-2 text-sm font-medium bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white rounded-lg transition-colors">
+            </Button>
+            <Button size="lg" type="submit" disabled={mutation.isPending}>
               {mutation.isPending ? 'Speichert…' : 'Speichern'}
-            </button>
+            </Button>
           </div>
         </form>
       </div>
@@ -376,14 +377,14 @@ function DatevNummerVorschlag({ konto }: { konto: Konto }) {
         womöglich auf dem Konto für Geldtransit ({data.geldtransit}), wo sie sich mit Umbuchungen vermischen.
         Vorschlag: <strong>{data.kontonummer}</strong>.
       </p>
-      <button
+      <Button size="sm"
         type="button"
         onClick={() => uebernehmen.mutate(data.kontonummer!)}
         disabled={uebernehmen.isPending}
-        className="mt-1.5 px-2.5 py-1 rounded-lg bg-amber-600 text-white font-medium hover:bg-amber-700 disabled:opacity-50"
+        className="mt-1.5"
       >
         {data.kontonummer} übernehmen
-      </button>
+      </Button>
     </div>
   )
 }
@@ -431,12 +432,11 @@ export function KontenPage() {
         title="Bankkonten"
         description="Bankkonten und Zahlungsdienstleister für den Bank-Import"
         actions={
-          <button
+          <Button size="lg"
             onClick={() => setModal('neu')}
-            className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors"
           >
             + Neues Konto
-          </button>
+          </Button>
         }
       />
 
@@ -496,21 +496,18 @@ export function KontenPage() {
               {!k.datev_kontonummer && k.aktiv && k.kontoart === 'zahlungsdienstleister' && <DatevNummerVorschlag konto={k} />}
             </div>
             <div className="flex items-center gap-1 shrink-0 pt-0.5">
-              <button
+              <Button variant="ghost"
                 onClick={() => setModal(k)}
                 title="Bearbeiten"
-                className="p-1.5 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
-              >✏️</button>
-              <button
+              >✏️</Button>
+              <Button variant="ghost"
                 onClick={() => toggleAktiv.mutate(k)}
                 title={k.aktiv ? 'Deaktivieren' : 'Aktivieren'}
-                className="p-1.5 text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
-              >{k.aktiv ? '🔒' : '🔓'}</button>
-              <button
+              >{k.aktiv ? '🔒' : '🔓'}</Button>
+              <Button variant="ghost"
                 onClick={() => { setZuLoeschen(k); setLoeschFehler(null) }}
                 title="Löschen"
-                className="p-1.5 text-slate-400 hover:text-red-600 dark:hover:text-red-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
-              >🗑️</button>
+              >🗑️</Button>
             </div>
           </div>
         ))}
@@ -538,14 +535,13 @@ export function KontenPage() {
             </p>
             {loeschFehler && <p className="text-sm text-red-600 dark:text-red-400 mb-3">{loeschFehler}</p>}
             <div className="flex justify-end gap-3">
-              <button onClick={() => setZuLoeschen(null)} className="px-4 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors">
+              <Button variant="ghost" size="lg" onClick={() => setZuLoeschen(null)}>
                 Abbrechen
-              </button>
-              <button
+              </Button>
+              <Button variant="destructive" size="lg"
                 onClick={() => loeschen.mutate(zuLoeschen.id!)}
                 disabled={loeschen.isPending}
-                className="px-4 py-2 text-sm font-medium bg-red-600 hover:bg-red-700 disabled:bg-red-300 text-white rounded-lg transition-colors"
-              >{loeschen.isPending ? 'Löscht…' : 'Löschen'}</button>
+              >{loeschen.isPending ? 'Löscht…' : 'Löschen'}</Button>
             </div>
           </div>
         </div>

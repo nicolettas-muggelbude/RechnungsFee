@@ -9,6 +9,7 @@ import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { PageContainer, PageHeader } from '@/components/page/page'
+import { Button } from '@/components/button/components/button'
 
 const KZ_META: [string, string, string, boolean][] = [
   ['A. Steuerpflichtige Ausgangsumsätze', '81', 'Umsätze 19 % – Bemessungsgrundlage', false],
@@ -124,8 +125,8 @@ export function JahresUStPage() {
 
   return (
     <PageContainer>
-      <PageHeader title="Jahresumsatzsteuererklärung" description={<>Anzeigehilfe für die USt 2A – berechnet aus allen Journalbuchungen des Wirtschaftsjahres (Ist-Versteuerung). Übertrage die Kennziffern in{' '}<button type="button" onClick={() => openUrl('https://www.elster.de')}
-          className="text-blue-600 dark:text-blue-400 hover:underline">ELSTER</button>{' '}oder gib sie an deinen Steuerberater.</>} />
+      <PageHeader title="Jahresumsatzsteuererklärung" description={<>Anzeigehilfe für die USt 2A – berechnet aus allen Journalbuchungen des Wirtschaftsjahres (Ist-Versteuerung). Übertrage die Kennziffern in{' '}<Button variant="link" type="button" onClick={() => openUrl('https://www.elster.de')}
+          className="h-auto p-0">ELSTER</Button>{' '}oder gib sie an deinen Steuerberater.</>} />
 
       {/* Jahresauswahl + PDF */}
       <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4">

@@ -59,6 +59,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { ArrowUpRight01Icon, ArrowDownLeft01Icon, Calendar03Icon, Calendar01Icon, CalendarAdd01Icon, Calendar04Icon } from '@hugeicons/core-free-icons'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { ExportButtons } from '@/components/ExportButtons'
+import { Button } from '@/components/button/components/button'
 
 // ---------------------------------------------------------------------------
 // Hilfsfunktionen
@@ -205,7 +206,7 @@ function TesseractAssistentModal({ onClose }: { onClose: () => void }) {
         {/* Header */}
         <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between">
           <h3 className="font-semibold text-slate-800 dark:text-slate-100">🔍 Texterkennung einrichten</h3>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 text-xl leading-none">×</button>
+          <Button aria-label="Schließen" variant="ghost" size="icon-sm" onClick={onClose}>×</Button>
         </div>
 
         <div className="px-6 py-5 space-y-4">
@@ -237,12 +238,12 @@ function TesseractAssistentModal({ onClose }: { onClose: () => void }) {
                   ℹ️ Dein System fragt gleich nach dem Administratorpasswort – das ist normal.
                 </p>
               )}
-              <button
+              <Button size="lg"
                 onClick={starten}
-                className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-xl transition-colors"
+                className="w-full"
               >
                 Texterkennung einrichten
-              </button>
+              </Button>
             </>
           )}
 
@@ -275,12 +276,12 @@ function TesseractAssistentModal({ onClose }: { onClose: () => void }) {
                 Bitte starte RechnungsFee neu, damit die Texterkennung aktiv wird.
                 Danach einfach den Import erneut starten.
               </p>
-              <button
+              <Button size="lg"
                 onClick={onClose}
-                className="w-full py-2.5 bg-green-600 hover:bg-green-700 text-white font-medium rounded-xl transition-colors"
+                className="w-full"
               >
                 Verstanden
-              </button>
+              </Button>
             </div>
           )}
 
@@ -291,13 +292,13 @@ function TesseractAssistentModal({ onClose }: { onClose: () => void }) {
               <p className="text-sm text-slate-600 dark:text-slate-300">
                 Homebrew ist ein kostenloser Paketmanager für macOS, der für die Installation benötigt wird.
               </p>
-              <button
+              <Button size="lg"
                 type="button"
                 onClick={() => import('../../api/client').then(m => m.openUrl('https://brew.sh'))}
-                className="block w-full py-2.5 text-center bg-slate-700 hover:bg-slate-800 text-white font-medium rounded-xl transition-colors"
+                className="block w-full"
               >
                 brew.sh öffnen →
-              </button>
+              </Button>
               <p className="text-xs text-slate-400 dark:text-slate-500">
                 Nach der Homebrew-Installation diesen Assistenten erneut öffnen.
               </p>
@@ -311,13 +312,13 @@ function TesseractAssistentModal({ onClose }: { onClose: () => void }) {
               <p className="text-sm text-slate-600 dark:text-slate-300">
                 Der Windows-Paketmanager (winget) ist nicht verfügbar. Bitte Tesseract OCR manuell installieren:
               </p>
-              <button
+              <Button size="lg"
                 type="button"
                 onClick={() => import('../../api/client').then(m => m.openUrl('https://github.com/UB-Mannheim/tesseract/wiki'))}
-                className="block w-full py-2.5 text-center bg-slate-700 hover:bg-slate-800 text-white font-medium rounded-xl transition-colors"
+                className="block w-full"
               >
                 Tesseract Installer herunterladen →
-              </button>
+              </Button>
               <p className="text-xs text-slate-400 dark:text-slate-500">
                 Nach der Installation RechnungsFee neu starten.
               </p>
@@ -337,18 +338,18 @@ function TesseractAssistentModal({ onClose }: { onClose: () => void }) {
                 Die automatische Installation konnte nicht abgeschlossen werden. Bitte versuche es erneut oder installiere Tesseract OCR manuell.
               </p>
               <div className="flex gap-2">
-                <button
+                <Button variant="outline" size="lg"
                   onClick={() => { setSchritt('bereit') }}
-                  className="flex-1 py-2 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700 text-sm transition-colors"
+                  className="flex-1"
                 >
                   Erneut versuchen
-                </button>
-                <button
+                </Button>
+                <Button variant="outline" size="lg"
                   onClick={onClose}
-                  className="flex-1 py-2 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700 text-sm transition-colors"
+                  className="flex-1"
                 >
                   Schließen
-                </button>
+                </Button>
               </div>
             </div>
           )}
@@ -394,13 +395,13 @@ function TesseractAnleitung({
             <span>
               {s.label}
               {s.url && (
-                <button
+                <Button variant="link"
                   type="button"
                   onClick={() => import('../../api/client').then(m => m.openUrl(s.url!))}
-                  className="ml-1 text-blue-600 dark:text-blue-400 underline"
+                  className="h-auto p-0 ml-1"
                 >
                   {s.url.replace('https://', '')}
-                </button>
+                </Button>
               )}
               {s.hinweis && <span className="block mt-0.5 text-xs text-slate-400 font-mono">{s.hinweis}</span>}
             </span>
@@ -428,13 +429,13 @@ function OcrInstallHinweis() {
             Für gescannte Belege und Kassenbons wird Tesseract OCR benötigt.
           </p>
         </div>
-        <button
+        <Button size="sm"
           type="button"
           onClick={() => setZeigAssistent(true)}
-          className="shrink-0 px-3 py-1.5 bg-orange-600 hover:bg-orange-700 text-white text-xs font-medium rounded-lg transition-colors"
+          className="shrink-0"
         >
           Einrichten →
-        </button>
+        </Button>
       </div>
       {zeigAssistent && <TesseractAssistentModal onClose={() => setZeigAssistent(false)} />}
     </>
@@ -724,7 +725,7 @@ function ZahlungsDialog({
               : nurMahngebuehr ? 'Mahngebühr/Verzugszinsen nachbuchen'
               : rechnung.typ === 'ausgang' ? 'Zahlung kassieren' : 'Zahlung buchen'}
           </h3>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 text-xl">×</button>
+          <Button aria-label="Schließen" variant="ghost" size="icon-sm" onClick={onClose}>×</Button>
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
@@ -840,22 +841,19 @@ function ZahlungsDialog({
           <div>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Zahlungsdatum</label>
             <div className="flex gap-1.5 mb-1.5">
-              <button type="button"
-                onClick={() => { setDatum(heuteIso()); merkeZahlungsdatumWahl('heute') }}
-                className="px-2.5 py-1 text-xs rounded-lg border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">
+              <Button variant="outline" size="sm" type="button"
+                onClick={() => { setDatum(heuteIso()); merkeZahlungsdatumWahl('heute') }}>
                 Heute
-              </button>
-              <button type="button"
-                onClick={() => { setDatum(rechnung.datum); merkeZahlungsdatumWahl('rechnungsdatum') }}
-                className="px-2.5 py-1 text-xs rounded-lg border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">
+              </Button>
+              <Button variant="outline" size="sm" type="button"
+                onClick={() => { setDatum(rechnung.datum); merkeZahlungsdatumWahl('rechnungsdatum') }}>
                 Rechnungsdatum
-              </button>
+              </Button>
               {leistungsdatum && (
-                <button type="button"
-                  onClick={() => { setDatum(leistungsdatum); merkeZahlungsdatumWahl('leistungsdatum') }}
-                  className="px-2.5 py-1 text-xs rounded-lg border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">
+                <Button variant="outline" size="sm" type="button"
+                  onClick={() => { setDatum(leistungsdatum); merkeZahlungsdatumWahl('leistungsdatum') }}>
                   Leistungsdatum
-                </button>
+                </Button>
               )}
             </div>
             <DateInput
@@ -907,13 +905,13 @@ function ZahlungsDialog({
                   Kategorie *
                 </label>
                 {rechnung.positionen.length > 1 && (
-                  <button
+                  <Button variant="link"
                     type="button"
                     onClick={() => setSplitModus((v) => !v)}
-                    className="text-xs text-blue-600 dark:text-blue-400 hover:underline"
+                    className="h-auto p-0"
                   >
                     {splitModus ? '← Einfach buchen' : 'Splitbuchung →'}
-                  </button>
+                  </Button>
                 )}
               </div>
               {/* Alle Kategorien aus Positionen gesetzt: Warnung bei fehlendem Split */}
@@ -1003,14 +1001,14 @@ function ZahlungsDialog({
                       </optgroup>
                     )}
                   </SelectFeld>
-                  <button
+                  <Button variant="outline" size="icon-sm"
                     type="button"
                     onClick={() => setShowNeuKategorie(true)}
                     title="Neue Kategorie anlegen"
-                    className="shrink-0 px-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 text-base leading-none"
+                    className="shrink-0"
                   >
                     +
-                  </button>
+                  </Button>
                 </div>
               )}
               {showNeuKategorie && (
@@ -1050,20 +1048,20 @@ function ZahlungsDialog({
           )}
 
           <div className="flex gap-3 pt-1">
-            <button
+            <Button variant="outline" size="lg"
               type="button"
               onClick={onClose}
-              className="flex-1 px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 dark:text-slate-300"
+              className="flex-1"
             >
               Abbrechen
-            </button>
-            <button
+            </Button>
+            <Button size="lg"
               type="submit"
               disabled={mutation.isPending || kassenstandUeberschritten}
-              className="flex-1 px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50"
+              className="flex-1"
             >
               {mutation.isPending ? 'Wird gebucht…' : 'Bestätigen'}
-            </button>
+            </Button>
           </div>
         </form>
       </div>
@@ -1138,14 +1136,13 @@ function AltsystemMahnstufe({ rechnung }: { rechnung: Rechnung }) {
         </>
       )}
       {geaendert && (
-        <button
+        <Button size="xs"
           type="button"
           onClick={() => mut.mutate()}
           disabled={mut.isPending || (stufe !== '0' && !datum)}
-          className="rounded bg-amber-600 px-2 py-0.5 font-medium text-white hover:bg-amber-700 disabled:opacity-50"
         >
           Speichern
-        </button>
+        </Button>
       )}
       {fehler && <FieldError role="alert">{fehler}</FieldError>}
     </Field>
@@ -1668,7 +1665,7 @@ function RechnungDetail({
           <p className="font-semibold text-slate-800 dark:text-slate-100">{rechnung.rechnungsnummer ?? (rechnung.ist_entwurf ? 'Entwurf – Nummer beim Finalisieren' : '(keine Nummer)')}</p>
           <p className="text-xs text-slate-400 dark:text-slate-500">{rechnung.typ === 'ausgang' ? 'Ausgangsrechnung' : 'Eingangsrechnung'}</p>
         </div>
-        <button onClick={onClose} className="text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 text-xl">×</button>
+        <Button aria-label="Schließen" variant="ghost" size="icon-sm" onClick={onClose}>×</Button>
       </div>
 
       <div className="p-5 space-y-5 flex-1">
@@ -1684,7 +1681,7 @@ function RechnungDetail({
 
         {externUmschaltbar && (
           <div className="text-xs">
-            <button
+            <Button variant="link"
               type="button"
               disabled={externMutation.isPending}
               onClick={() => {
@@ -1694,10 +1691,10 @@ function RechnungDetail({
                   : 'Kennzeichnung „extern erstellt" entfernen? Danach kann RechnungsFee wieder ein eigenes PDF erzeugen und versenden.'
                 if (window.confirm(frage)) externMutation.mutate(setzen)
               }}
-              className="text-amber-700 dark:text-amber-300 hover:underline disabled:opacity-50"
+              className="h-auto p-0"
             >
               {rechnung.import_quelle ? 'Kennzeichnung „extern erstellt" entfernen' : 'Als extern erstellte Rechnung kennzeichnen (Altbestand)'}
-            </button>
+            </Button>
             {externFehler && <p role="alert" className="mt-1 text-red-600 dark:text-red-400">{externFehler}</p>}
           </div>
         )}
@@ -1708,77 +1705,69 @@ function RechnungDetail({
             // Issue #591: Eingangsrechnung = Dokument des Lieferanten - kein eigenes Rechnungs-PDF,
             // kein Druck als „Original“, kein Versand. Mit Beleg das Original, sonst ein Erfassungsblatt.
             rechnung.beleg ? (
-              <button
+              <Button variant="outline" size="sm"
                 onClick={_openBeleg}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300"
               >
                 📄 Original öffnen
-              </button>
+              </Button>
             ) : (
-              <button
+              <Button variant="outline" size="sm"
                 onClick={async () => {
                   const url = dokumentPdfUrl(await getApiBase(), rechnung)
                   if (isTauri()) openInPdfWindow(url, 'Erfassungsblatt')
                   else window.open(url, '_blank')
                 }}
                 title="Internes Blatt mit den erfassten Daten – das Original des Lieferanten ist noch nicht als Beleg angehängt"
-                className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300"
               >
                 📄 Erfassungsblatt
-              </button>
+              </Button>
             )
           ) : rechnung.import_quelle ? (
             <span className="self-center text-xs text-amber-700 dark:text-amber-300">
               PDF- und Mailversand gesperrt – {rechnung.import_quelle === 'extern' ? 'Original extern erstellt' : 'Original im Altsystem'}
             </span>
           ) : rechnung.ist_entwurf || (rechnung.dokument_typ === 'Gutschrift' && rechnung.zahlungsstatus !== 'bezahlt') ? (
-            <button
+            <Button variant="outline" size="sm"
               onClick={handlePdfOeffnen}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400"
             >
               📄 Vorschau
-            </button>
+            </Button>
           ) : (
             <>
-              <button
+              <Button variant="outline" size="sm"
                 onClick={() => handleAnsehen()}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400"
               >
                 👁 {rechnung.storniert && rechnung.dokument_typ === 'Rechnung' ? 'Original ansehen' : 'Ansehen'}
-              </button>
+              </Button>
               {rechnung.storniert && rechnung.dokument_typ === 'Rechnung' && (
-                <button
+                <Button variant="outline" size="sm"
                   onClick={() => handleAnsehen(true)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400"
                 >
                   👁 Stornorechnung ansehen
-                </button>
+                </Button>
               )}
-              <button
+              <Button variant="outline" size="sm"
                 onClick={handleDrucken}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300"
               >
                 🖨️ {rechnung.storniert ? 'Stornorechnung drucken' : rechnung.ausgegeben ? 'Kopie drucken' : 'Drucken'}
-              </button>
+              </Button>
               {!rechnung.storniert && rechnung.ausgegeben && (
                 <InfoTooltip text="Das Original wurde gespeichert. Alle weiteren Ausdrucke sind Kopien des Originals – mit gleichem Inhalt und KOPIE-Wasserzeichen." side="bottom" align="right" />
               )}
-              <button
+              <Button variant="outline" size="sm"
                 onClick={handleMail}
                 disabled={pdfLaeuft || thunderbirdLaeuft}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 disabled:opacity-50"
               >
                 {pdfLaeuft ? '⏳ PDF…' : thunderbirdLaeuft ? '⏳ Thunderbird…' : rechnung.storniert ? `✉️ Stornorechnung senden${!partnerEmail ? ' …' : ''}` : rechnung.ausgegeben ? `✉️ Kopie senden${!partnerEmail ? ' …' : ''}` : `✉️ Mail senden${!partnerEmail ? ' …' : ''}`}
-              </button>
+              </Button>
             </>
           )}
           {rechnung.dokument_typ === 'Lieferschein' && !rechnung.lieferschein_zu_rechnung_id && onRechnungAusLs && (
-            <button
+            <Button variant="outline" size="sm"
               onClick={() => onRechnungAusLs(rechnung.id)}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-green-300 dark:border-green-700 rounded-lg hover:bg-green-50 dark:hover:bg-green-950 text-green-700 dark:text-green-400 font-medium"
             >
               → Rechnung erstellen
-            </button>
+            </Button>
           )}
           {rechnung.dokument_typ === 'Lieferschein' && rechnung.lieferschein_zu_rechnung_id && (
             <button
@@ -1795,134 +1784,123 @@ function RechnungDetail({
           )}
           {!rechnung.ist_entwurf && !rechnung.storniert && rechnung.typ === 'ausgang' && rechnung.dokument_typ !== 'Gutschrift' && rechnung.dokument_typ !== 'Lieferschein' && !zeigStornoEingabe && onLieferscheinAusRechnung && (
             rechnung.hat_lieferschein ? (
-              <button
+              <Button variant="outline" size="sm"
                 onClick={() => onSelectId?.(rechnung.id, true, rechnung.id)}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-teal-200 dark:border-teal-800 rounded-lg hover:bg-teal-50 dark:hover:bg-teal-950 text-teal-700 dark:text-teal-400"
               >
                 → {rechnung.lieferschein_anzahl === 1 && rechnung.linked_lieferschein_nr
                   ? rechnung.linked_lieferschein_nr
                   : `${rechnung.lieferschein_anzahl} Lieferschein${rechnung.lieferschein_anzahl !== 1 ? 'e' : ''}`}
-              </button>
+              </Button>
             ) : (
-              <button
+              <Button variant="outline" size="sm"
                 onClick={() => onLieferscheinAusRechnung(rechnung.id)}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-teal-200 dark:border-teal-800 rounded-lg hover:bg-teal-50 dark:hover:bg-teal-950 text-teal-700 dark:text-teal-400"
               >
                 → Lieferschein erstellen
-              </button>
+              </Button>
             )
           )}
           {!rechnung.ist_entwurf && !rechnung.storniert && rechnung.dokument_typ !== 'Gutschrift' && rechnung.dokument_typ !== 'Lieferschein' && !zeigStornoEingabe && (
-            <button
+            <Button variant="outline" size="sm"
               onClick={() => gutschriftMutation.mutate()}
               disabled={gutschriftMutation.isPending}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-amber-200 dark:border-amber-800 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-950 text-amber-700 dark:text-amber-400 disabled:opacity-50"
             >
               {gutschriftMutation.isPending ? '…' : '↩ Gutschrift'}
-            </button>
+            </Button>
           )}
           {!rechnung.ist_entwurf && !rechnung.storniert && !zeigStornoEingabe && !zeigForderungsausfall
             && rechnung.dokument_typ !== 'Lieferschein' && (
-            <button
+            <Button variant="outline" size="sm"
               onClick={() => setZeigStornoEingabe(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-red-200 dark:border-red-800 rounded-lg hover:bg-red-50 dark:hover:bg-red-950 text-red-600 dark:text-red-400"
             >
               ✕ Stornieren
-            </button>
+            </Button>
           )}
           {!rechnung.ist_entwurf && !rechnung.storniert && !zeigStornoEingabe && !zeigForderungsausfall
             && rechnung.dokument_typ !== 'Lieferschein' && rechnung.typ === 'ausgang'
             && (rechnung.zahlungsstatus === 'offen' || rechnung.zahlungsstatus === 'teilweise') && (
-            <button
+            <Button variant="outline" size="sm"
               onClick={() => setZeigForderungsausfall(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400"
             >
               ⚠ Uneinbringlich
-            </button>
+            </Button>
           )}
           {rechnung.zahlungsstatus === 'uneinbringlich' && rechnung.dokument_typ !== 'Lieferschein' && (
             <span className="self-center text-xs text-slate-400 dark:text-slate-500 italic">Uneinbringlich ausgebucht</span>
           )}
           {rechnung.storniert && rechnung.dokument_typ === 'Rechnung' && !rechnung.ersatzrechnung_id && (
-            <button
+            <Button variant="outline" size="sm"
               onClick={() => ersatzrechnungMutation.mutate()}
               disabled={ersatzrechnungMutation.isPending}
               title={rechnung.typ === 'eingang' ? 'Entwurf mit Lieferant, Positionen und Kategorie aus dieser Rechnung – Rechnungsnummer des Lieferanten, Datum und Beleg trägst du ein' : undefined}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-green-300 dark:border-green-700 rounded-lg hover:bg-green-50 dark:hover:bg-green-950 text-green-700 dark:text-green-400 font-medium disabled:opacity-50"
             >
               {ersatzrechnungMutation.isPending ? '…' : rechnung.typ === 'eingang' ? '→ Korrigierte Rechnung erfassen' : '→ Ersatzrechnung erstellen'}
-            </button>
+            </Button>
           )}
           {rechnung.typ === 'ausgang' && rechnung.dokument_typ === 'Rechnung' && !zeigStornoEingabe && !zeigForderungsausfall && (
             zeigDuplizieren ? (
               <span className="flex items-center gap-1.5 text-sm">
                 <span className="text-slate-500 dark:text-slate-400">Positionen übernehmen?</span>
-                <button
+                <Button variant="outline" size="sm"
                   onClick={() => duplizierenMutation.mutate(true)}
                   disabled={duplizierenMutation.isPending}
-                  className="px-2.5 py-1 border border-blue-300 dark:border-blue-700 rounded-lg hover:bg-blue-50 dark:hover:bg-blue-950 text-blue-700 dark:text-blue-400 disabled:opacity-50"
                 >
                   Ja
-                </button>
-                <button
+                </Button>
+                <Button variant="outline" size="sm"
                   onClick={() => duplizierenMutation.mutate(false)}
                   disabled={duplizierenMutation.isPending}
-                  className="px-2.5 py-1 border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 disabled:opacity-50"
                 >
                   Nein
-                </button>
-                <button
+                </Button>
+                <Button variant="ghost" size="icon-sm"
                   onClick={() => setZeigDuplizieren(false)}
-                  className="px-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
                   title="Abbrechen" aria-label="Duplizieren abbrechen"
                 >
                   ✕
-                </button>
+                </Button>
               </span>
             ) : (
-              <button
+              <Button variant="outline" size="sm"
                 onClick={() => setZeigDuplizieren(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300"
                 title="Neue Rechnung nach dem Muster dieser anlegen (Datum heute)"
               >
                 ⧉ Duplizieren
-              </button>
+              </Button>
             )
           )}
           {rechnung.ersatzrechnung_id && (
-            <button
+            <Button variant="outline" size="sm"
               onClick={() => onSelectId?.(rechnung.ersatzrechnung_id!)}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-green-300 dark:border-green-700 rounded-lg hover:bg-green-50 dark:hover:bg-green-950 text-green-700 dark:text-green-400 font-mono"
+              className="font-mono"
             >
               → {rechnung.ersatzrechnung_nr ?? `RE #${rechnung.ersatzrechnung_id}`}
-            </button>
+            </Button>
           )}
           {rechnung.ersatz_fuer_rechnung_id && (
-            <button
+            <Button variant="outline" size="sm"
               onClick={() => onSelectId?.(rechnung.ersatz_fuer_rechnung_id!)}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 font-mono"
+              className="font-mono"
             >
               Ersatz für {rechnung.ersatz_fuer_rechnung_nr ?? `RE #${rechnung.ersatz_fuer_rechnung_id}`}
-            </button>
+            </Button>
           )}
           {rechnung.storniert && (
             <span className="self-center text-xs text-slate-400 italic">Storniert</span>
           )}
           {!!rechnung.dokumentenpaket_id && (
-            <button
+            <Button variant="outline" size="sm"
               onClick={() => oeffnePaketVorschau(rechnung.dokumentenpaket_id!)}
               title="Alle Dokumente des Pakets als ein PDF ansehen und drucken"
-              className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300"
             >
               📎 Paket ansehen
-            </button>
+            </Button>
           )}
         </div>
 
         {fehler && (
           <div className="bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-xl px-4 py-2.5 text-sm text-red-700 dark:text-red-300 flex items-center justify-between">
             <span>{fehler}</span>
-            <button onClick={() => setFehler(null)} className="text-red-400 hover:text-red-600 dark:text-red-500 dark:hover:text-red-300">×</button>
+            <Button aria-label="Hinweis schließen" variant="ghost" size="icon-sm" onClick={() => setFehler(null)}>×</Button>
           </div>
         )}
 
@@ -1947,12 +1925,12 @@ function RechnungDetail({
                   ? 'Über dein Standard-Mailprogramm lassen sich keine Anhänge übergeben. Mit SMTP oder Thunderbird gehen PDF und Dokumentenpaket automatisch mit.'
                   : 'Mit SMTP-Versand werden PDF und Dokumentenpakete automatisch als Anhang beigefügt.'}
               </p>
-              <button onClick={() => { setZeigSmtpHinweis(false); navigate('/unternehmen?tab=email') }}
-                className="mt-2 text-xs text-blue-600 dark:text-blue-400 underline hover:no-underline">
+              <Button variant="link" onClick={() => { setZeigSmtpHinweis(false); navigate('/unternehmen?tab=email') }}
+                className="h-auto p-0 mt-2">
                 Jetzt einrichten →
-              </button>
+              </Button>
             </div>
-            <button onClick={() => setZeigSmtpHinweis(false)} className="text-blue-400 hover:text-blue-600 dark:text-blue-500 dark:hover:text-blue-300 text-sm leading-none">✕</button>
+            <Button aria-label="Hinweis schließen" variant="ghost" size="icon-sm" onClick={() => setZeigSmtpHinweis(false)}>✕</Button>
           </div>
         )}
 
@@ -1977,19 +1955,17 @@ function RechnungDetail({
               autoFocus
               onKeyDown={(e) => e.key === 'Enter' && handleMail()}
             />
-            <button
+            <Button size="sm"
               onClick={handleMail}
               disabled={!mailAdresse.trim()}
-              className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 disabled:opacity-50"
             >
               Öffnen
-            </button>
-            <button
+            </Button>
+            <Button variant="outline" size="sm"
               onClick={() => { setZeigMailEingabe(false); setMailAdresse('') }}
-              className="px-3 py-1.5 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg text-sm hover:bg-slate-50 dark:hover:bg-slate-700"
             >
               Abbrechen
-            </button>
+            </Button>
           </div>
         )}
 
@@ -2000,7 +1976,7 @@ function RechnungDetail({
             <span className="flex-1">
               PDF wurde gespeichert. Bitte die Datei als Anhang in dein E-Mail-Programm einfügen.
             </span>
-            <button onClick={() => setPdfHinweis(false)} className="text-blue-400 hover:text-blue-600 dark:text-blue-500 dark:hover:text-blue-300 shrink-0">×</button>
+            <Button aria-label="Hinweis schließen" variant="ghost" size="icon-sm" onClick={() => setPdfHinweis(false)} className="shrink-0">×</Button>
           </div>
         )}
 
@@ -2042,19 +2018,17 @@ function RechnungDetail({
               />
             )}
             <div className="flex gap-2 pt-0.5">
-              <button
+              <Button variant="destructive" size="sm"
                 onClick={handleStornoSubmit}
                 disabled={stornoMutation.isPending || !stornoGrund || (stornoGrund === 'Sonstiges…' && !stornoSonstiges.trim())}
-                className="px-3 py-1.5 bg-red-600 text-white rounded-lg text-sm hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 {stornoMutation.isPending ? '…' : 'Stornieren'}
-              </button>
-              <button
+              </Button>
+              <Button variant="outline" size="sm"
                 onClick={() => { setZeigStornoEingabe(false); setStornoGrund(null); setStornoSonstiges('') }}
-                className="px-3 py-1.5 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg text-sm hover:bg-slate-50 dark:hover:bg-slate-700"
               >
                 Abbrechen
-              </button>
+              </Button>
             </div>
           </div>
         )}
@@ -2078,19 +2052,17 @@ function RechnungDetail({
               </p>
             )}
             <div className="flex gap-2 pt-0.5">
-              <button
+              <Button size="sm"
                 onClick={() => forderungsausfallMutation.mutate()}
                 disabled={forderungsausfallMutation.isPending}
-                className="px-3 py-1.5 bg-slate-600 dark:bg-slate-500 text-white rounded-lg text-sm hover:bg-slate-700 dark:hover:bg-slate-400 disabled:opacity-40"
               >
                 {forderungsausfallMutation.isPending ? '…' : 'Ausbuchen bestätigen'}
-              </button>
-              <button
+              </Button>
+              <Button variant="outline" size="sm"
                 onClick={() => setZeigForderungsausfall(false)}
-                className="px-3 py-1.5 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg text-sm hover:bg-slate-50 dark:hover:bg-slate-700"
               >
                 Abbrechen
-              </button>
+              </Button>
             </div>
           </div>
         )}
@@ -2105,7 +2077,7 @@ function RechnungDetail({
               📝 <strong>Entwurf</strong>
               <InfoTooltip text="Entwürfe sind noch nicht rechtsverbindlich und können bearbeitet oder gelöscht werden. Erst nach dem Finalisieren erhält die Rechnung ihre offizielle Nummer – danach ist keine Bearbeitung mehr möglich. Entwürfe können nicht kassiert werden." />
             </span>
-            <button
+            <Button size="sm"
               onClick={async () => {
                 const kategorieFehlt = rechnung.typ === 'eingang' && !rechnung.kategorie_id &&
                   !rechnung.positionen.every((p) => p.kategorie_id != null)
@@ -2128,10 +2100,10 @@ function RechnungDetail({
                 finalisiereMutation.mutate(datumHeute)
               }}
               disabled={finalisiereMutation.isPending}
-              className="px-3 py-1 text-xs font-medium bg-amber-600 text-white rounded-lg hover:bg-amber-700 disabled:opacity-50 shrink-0"
+              className="shrink-0"
             >
               {finalisiereMutation.isPending ? '…' : 'Finalisieren'}
-            </button>
+            </Button>
           </div>
         )}
 
@@ -2206,9 +2178,9 @@ function RechnungDetail({
             <div className="flex justify-between">
               <span className="text-slate-500 dark:text-slate-400">E-Rechnung</span>
               <span className="flex items-center gap-2">
-                <button type="button" onClick={() => _openEInvoiceAnsicht(`/rechnungen/${rechnung.id}/xrechnung/ansicht`)}
+                <Button variant="link" type="button" onClick={() => _openEInvoiceAnsicht(`/rechnungen/${rechnung.id}/xrechnung/ansicht`)}
                   title="Zeigt lesbar an, was in den E-Rechnungsdaten (XML) dieser Rechnung steht"
-                  className="text-xs text-violet-700 dark:text-violet-300 hover:underline">Daten ansehen</button>
+                  className="h-auto p-0">Daten ansehen</Button>
                 <span className="text-xs px-2 py-0.5 rounded border bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950 dark:text-violet-300 dark:border-violet-800">ZUGFeRD ✓</span>
               </span>
             </div>
@@ -2218,18 +2190,17 @@ function RechnungDetail({
             && (rechnung.dokument_typ === 'Rechnung' || rechnung.dokument_typ === 'Abschlagsrechnung') && (
             <div className="flex justify-between items-center gap-2">
               <span className="text-slate-500 dark:text-slate-400">E-Rechnung</span>
-              <button type="button"
+              <Button variant="outline" size="xs" type="button"
                 onClick={async () => {
                   try { await speichereXRechnung(rechnung.id, rechnung.rechnungsnummer); qc.invalidateQueries({ queryKey: ['rechnungen'] }) }
                   catch (e) { setFehler(e instanceof Error ? e.message : 'XRechnung konnte nicht erzeugt werden') }
                 }}
-                title="XRechnung (XML) speichern – zum Hochladen ins Rechnungsportal des Auftraggebers. Die PDF ist nur eine Sichtkopie."
-                className="text-xs px-2 py-0.5 rounded border bg-violet-50 text-violet-700 border-violet-200 hover:bg-violet-100 dark:bg-violet-950 dark:text-violet-300 dark:border-violet-800 dark:hover:bg-violet-900">
+                title="XRechnung (XML) speichern – zum Hochladen ins Rechnungsportal des Auftraggebers. Die PDF ist nur eine Sichtkopie.">
                 ⬇ XRechnung (XML)
-              </button>
-              <button type="button" onClick={() => _openEInvoiceAnsicht(`/rechnungen/${rechnung.id}/xrechnung/ansicht`)}
+              </Button>
+              <Button variant="link" type="button" onClick={() => _openEInvoiceAnsicht(`/rechnungen/${rechnung.id}/xrechnung/ansicht`)}
                 title="Zeigt lesbar an, was in der XRechnung steht"
-                className="text-xs text-violet-700 dark:text-violet-300 hover:underline">Ansehen</button>
+                className="h-auto p-0">Ansehen</Button>
             </div>
           )}
           {rechnung.storniert && rechnung.storno_datum && (
@@ -2515,13 +2486,13 @@ function RechnungDetail({
                     </p>
                     {f.notiz && <p className="text-[10px] text-blue-600 dark:text-blue-400 truncate">{f.notiz}</p>}
                   </div>
-                  <button
+                  <Button size="sm"
                     onClick={() => verrechneMut.mutate(f.id)}
                     disabled={verrechneMut.isPending}
-                    className="shrink-0 px-2.5 py-1 text-xs font-medium bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-40 transition-colors"
+                    className="shrink-0"
                   >
                     {verrechneMut.isPending ? '…' : 'Verrechnen'}
-                  </button>
+                  </Button>
                 </div>
               ))}
             </div>
@@ -2540,13 +2511,13 @@ function RechnungDetail({
                       {z.rechnungsnummer}: {formatEuro(zRest)} offen
                     </p>
                   </div>
-                  <button
+                  <Button size="sm"
                     onClick={() => gutschriftVerrechnenMut.mutate(z.id)}
                     disabled={gutschriftVerrechnenMut.isPending}
-                    className="shrink-0 px-2.5 py-1 text-xs font-medium bg-purple-600 text-white rounded hover:bg-purple-700 disabled:opacity-40 transition-colors"
+                    className="shrink-0"
                   >
                     {gutschriftVerrechnenMut.isPending ? '…' : 'Mit dieser Rechnung verrechnen'}
-                  </button>
+                  </Button>
                 </div>
               )
             })}
@@ -2583,13 +2554,12 @@ function RechnungDetail({
                             {parseFloat(z.brutto_betrag) < 0 ? '−' : (z.art === 'Ausgabe' ? '−' : '+')}{formatEuro(Math.abs(parseFloat(z.brutto_betrag)))}
                           </span>
                           {istKorrigierbar(z) && (
-                            <button
+                            <Button variant="ghost" size="icon-sm"
                               onClick={() => { setKorrigiereZahlungId(z.id); setKorrigiereDatum(z.datum); setKorrigiereBetrag(String(Math.abs(parseFloat(z.brutto_betrag)))); setKorrigiereZahlungsart(z.zahlungsart) }}
                               title="Zahlung korrigieren (Datum/Betrag/Zahlungsart)"
-                              className="text-slate-400 hover:text-blue-600"
                             >
                               <span className="material-symbols-outlined text-base">edit</span>
-                            </button>
+                            </Button>
                           )}
                         </div>
                       </div>
@@ -2623,7 +2593,7 @@ function RechnungDetail({
                               {z.art === 'Ausgabe' && <option value="Privat">Privat bezahlt</option>}
                             </SelectFeld>
                           )}
-                          <button
+                          <Button size="sm"
                             onClick={() => {
                               // Issue #567-Folgefund: 0 € = Zahlung zurücknehmen (nur Storno)
                               if (parseFloat(korrigiereBetrag.replace(',', '.')) === 0
@@ -2631,16 +2601,14 @@ function RechnungDetail({
                               korrigiereZahlungMutation.mutate()
                             }}
                             disabled={korrigiereZahlungMutation.isPending}
-                            className="bg-blue-600 text-white rounded-lg px-3 py-1 text-xs font-medium hover:bg-blue-700 disabled:opacity-50"
                           >
                             Speichern
-                          </button>
-                          <button
+                          </Button>
+                          <Button variant="ghost" size="sm"
                             onClick={() => setKorrigiereZahlungId(null)}
-                            className="text-xs text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
                           >
                             Abbrechen
-                          </button>
+                          </Button>
                         </div>
                       )}
                     </div>
@@ -2768,24 +2736,24 @@ function RechnungDetail({
                     {rechnung.beleg.hochgeladen_am.slice(0, 10)}
                   </span>
                   {istXmlDatei(rechnung.beleg.mime_type, rechnung.beleg.original_name) && (
-                    <button onClick={() => _openEInvoiceAnsicht(`/rechnungen/${rechnung.id}/beleg/ansicht`)}
-                      className="ml-2 text-xs text-blue-600 dark:text-blue-400 hover:underline">
+                    <Button variant="link" onClick={() => _openEInvoiceAnsicht(`/rechnungen/${rechnung.id}/beleg/ansicht`)}
+                      className="h-auto p-0 ml-2">
                       🧾 Lesbar anzeigen
-                    </button>
+                    </Button>
                   )}
                 </div>
                 {/* Issue #575: nach dem Finalisieren ist der Beleg festgeschrieben (GoBD) */}
                 {belegFestgeschrieben ? (
                   <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400" title="Festgeschrieben – Korrekturen über ein Storno">🔒</span>
                 ) : (
-                  <button
+                  <Button variant="ghost" size="icon-xs"
                     onClick={() => belegDeleteMutation.mutate()}
                     disabled={belegDeleteMutation.isPending}
-                    className="shrink-0 text-xs text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300"
+                    className="shrink-0"
                     title="Beleg entfernen"
                   >
                     🗑
-                  </button>
+                  </Button>
                 )}
               </div>
               {belegFestgeschrieben && (
@@ -2803,13 +2771,13 @@ function RechnungDetail({
                 </p>
               )}
               {rechnung.beleg.pdfa_verfuegbar && (
-                <button
+                <Button variant="link"
                   onClick={_openBelegPdfa}
-                  className="text-xs text-emerald-600 dark:text-emerald-400 hover:underline"
+                  className="h-auto p-0"
                   title="GoBD-konforme PDF/A-3-Version öffnen"
                 >
                   ✓ PDF/A-3 (GoBD-Archiv)
-                </button>
+                </Button>
               )}
             </div>
           ) : (
@@ -2843,14 +2811,14 @@ function RechnungDetail({
                 <span className="text-sm text-slate-600 dark:text-slate-300 truncate" title={a.beleg.original_name}>
                   📎 {a.beleg.original_name}
                 </span>
-                <button
+                <Button variant="ghost" size="icon-xs"
                   onClick={() => zugferdAnhangDeleteMutation.mutate(a.id)}
                   disabled={zugferdAnhangDeleteMutation.isPending}
-                  className="shrink-0 text-xs text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300"
+                  className="shrink-0"
                   title="Anhang entfernen"
                 >
                   🗑
-                </button>
+                </Button>
               </div>
             ))}
             <label className="flex items-center gap-2 cursor-pointer text-sm text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-900 rounded-lg px-3 py-2.5 border border-dashed border-slate-300 dark:border-slate-600 hover:border-blue-400 dark:hover:border-blue-500 transition-colors">
@@ -2878,31 +2846,31 @@ function RechnungDetail({
       {/* Aktionen */}
       <div className="p-5 border-t border-slate-100 dark:border-slate-700 space-y-2">
         {hatZahlungsoption && (
-          <button
+          <Button size="lg"
             onClick={() => setZahlungsDialog(true)}
-            className="w-full py-2.5 text-sm font-medium bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors"
+            className="w-full"
           >
             {rechnung.dokument_typ === 'Gutschrift' ? 'Rückerstattung buchen'
               : Math.abs(restbetrag) <= 0.004 ? 'Mahngebühr/Zinsen nachbuchen'
               : rechnung.typ === 'ausgang' ? 'Zahlung kassieren' : 'Zahlung buchen'}
             {rechnung.zahlungsstatus === 'teilweise' && ` (Restbetrag ${formatEuro(Math.abs(restbetrag))})`}
             {Math.abs(restbetrag) <= 0.004 && offeneMahngebuehr > 0.004 && ` (${formatEuro(offeneMahngebuehr)} offen)`}
-          </button>
+          </Button>
         )}
         {rechnung.ist_entwurf && (
           <>
-            <button
+            <Button variant="outline" size="lg"
               onClick={onEdit}
-              className="w-full py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700 dark:text-slate-300 transition-colors"
+              className="w-full"
             >
               Bearbeiten
-            </button>
-            <button
+            </Button>
+            <Button variant="outline" size="lg"
               onClick={onDelete}
-              className="w-full py-2 text-sm text-red-600 dark:text-red-400 border border-red-200 dark:border-red-800 rounded-xl hover:bg-red-50 dark:hover:bg-red-950 transition-colors"
+              className="w-full"
             >
               Entwurf löschen
-            </button>
+            </Button>
           </>
         )}
       </div>
@@ -2947,14 +2915,14 @@ function EinheitZelle({ value, onChange }: { value: string; onChange: (v: string
           className="border-0 bg-transparent min-w-0"
           placeholder="Einheit"
         />
-        <button
+        <Button variant="ghost"
           type="button"
           title="Zur Liste zurück"
           onClick={() => { setFreitext(false); onChange('Stück') }}
-          className="text-slate-300 hover:text-slate-500 shrink-0 leading-none"
+          className="shrink-0"
         >
           ↩
-        </button>
+        </Button>
       </div>
     )
   }
@@ -3942,16 +3910,16 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
               {leistungZeitraum ? 'Leistungszeitraum' : 'Leistungsdatum'}
               {!leistungManuell && !leistungZeitraum && <span className="text-slate-400 dark:text-slate-500 font-normal ml-1">(= Rechnungsdatum)</span>}
             </label>
-            <button
+            <Button variant="link"
               type="button"
               onClick={() => {
                 setLeistungZeitraum((v) => !v)
                 if (leistungZeitraum) setLeistungBis('')
               }}
-              className="text-xs text-blue-500 hover:text-blue-700 dark:text-blue-400"
+              className="h-auto p-0"
             >
               {leistungZeitraum ? '← Einzeldatum' : 'Zeitraum →'}
-            </button>
+            </Button>
           </div>
           {leistungZeitraum ? (
             <DateRangeInput
@@ -4093,24 +4061,24 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
             />
           </div>
           {typ === 'eingang' && (
-            <button
+            <Button variant="outline" size="icon-sm"
               type="button"
               onClick={() => setShowNeuLieferant(true)}
               title="Neuen Lieferanten anlegen"
-              className="shrink-0 px-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 text-base leading-none"
+              className="shrink-0"
             >
               +
-            </button>
+            </Button>
           )}
           {typ === 'ausgang' && (
-            <button
+            <Button variant="outline" size="icon-sm"
               type="button"
               onClick={() => setShowNeuKunde(true)}
               title="Neuen Kunden anlegen"
-              className="shrink-0 px-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 text-base leading-none"
+              className="shrink-0"
             >
               +
-            </button>
+            </Button>
           )}
         </div>
         {zeigeValidierung && partnerFehlt && (
@@ -4437,51 +4405,51 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
           </label>
           <div className="flex items-center gap-3">
             {!schnellmodus && typ === 'eingang' && positionen.length > 1 && (
-              <button
+              <Button variant="link"
                 type="button"
                 onClick={zusammenfassenNachSteuersatz}
-                className="text-xs text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 underline"
+                className="h-auto p-0"
                 title="Alle Positionen nach Steuersatz summieren (z.B. alle 7%-Positionen → eine Zeile)"
               >
                 ∑ Nach Steuersatz zusammenfassen
-              </button>
+              </Button>
             )}
             {typ === 'eingang' && (
-              <button
+              <Button variant="link"
                 type="button"
                 onClick={() => setSchnellmodus((v) => !v)}
-                className="text-xs text-blue-600 hover:text-blue-700 underline"
+                className="h-auto p-0"
               >
                 {schnellmodus ? 'Positionen aufschlüsseln →' : '← Einfache Eingabe'}
-              </button>
+              </Button>
             )}
             {(!schnellmodus || typ === 'ausgang') && !sperreUstAufNull && dokumentTyp !== 'Lieferschein' && (
-              <button
+              <Button variant="link"
                 type="button"
                 onClick={toggleEingabeModus}
-                className="text-xs text-blue-600 hover:text-blue-700 underline"
+                className="h-auto p-0"
                 title={eingabeModus === 'netto' ? 'mit MwSt' : 'ohne MwSt'}
               >
                 {eingabeModus === 'netto' ? 'Brutto eingeben' : 'Netto eingeben'}
-              </button>
+              </Button>
             )}
             {!schnellmodus && typ === 'ausgang' && (
-              <button
+              <Button variant="link"
                 type="button"
                 onClick={() => setShowNeuArtikel(true)}
-                className="text-xs text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400"
+                className="h-auto p-0"
               >
                 + Neuer Artikel
-              </button>
+              </Button>
             )}
             {!schnellmodus && (
-              <button
+              <Button variant="link"
                 type="button"
                 onClick={addPosition}
-                className="text-xs text-blue-600 hover:text-blue-700 font-medium"
+                className="h-auto p-0"
               >
                 + Position hinzufügen
-              </button>
+              </Button>
             )}
           </div>
         </div>
@@ -4544,14 +4512,14 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
                     placeholder="0,00"
                   />
                   {!sperreUstAufNull && (
-                    <button
+                    <Button variant="outline" size="sm"
                       type="button"
                       onClick={toggleEingabeModus}
-                      className="px-2 py-1 text-xs border border-slate-300 dark:border-slate-600 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700 whitespace-nowrap"
+                      className="whitespace-nowrap"
                       title={eingabeModus === 'netto' ? 'mit MwSt' : 'ohne MwSt'}
                     >
                       {eingabeModus === 'netto' ? '→ Brutto' : '→ Netto'}
-                    </button>
+                    </Button>
                   )}
                 </div>
               </div>
@@ -4594,14 +4562,14 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
                     </optgroup>
                   )}
                 </SelectFeld>
-                <button
+                <Button variant="outline" size="icon-sm"
                   type="button"
                   onClick={() => setShowNeuKategorieForm(true)}
                   title="Neue Kategorie anlegen"
-                  className="shrink-0 px-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 text-base leading-none"
+                  className="shrink-0"
                 >
                   +
-                </button>
+                </Button>
               </div>
               {showNeuKategorieForm && (
                 <KategorieErstellenModal
@@ -4668,14 +4636,13 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
                       {zeigeKatSpalte && <td className="px-3 py-1.5"></td>}
                     </>}
                     <td className="px-2 py-1.5 text-center">
-                      <button
+                      <Button variant="ghost" size="icon-sm"
                         type="button"
                         onClick={() => abschlagEntfernen(pos.abschlag_rechnung_id!)}
-                        className="text-slate-300 hover:text-red-500 text-base leading-none"
                         title="Verrechnung entfernen"
                       >
                         ×
-                      </button>
+                      </Button>
                     </td>
                   </tr>
                 ) : (
@@ -4698,18 +4665,18 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
                   </td>
                   <td className="px-2 py-1.5">
                     <div className="flex items-center gap-0.5 justify-end">
-                      <button type="button" tabIndex={-1}
+                      <Button aria-label="Menge verringern" variant="ghost" size="icon-sm" type="button" tabIndex={-1}
                         onClick={() => updatePosition(i, 'menge', adjustMenge(pos.menge, -stepFuerEinheit(pos.einheit)))}
-                        className="text-slate-300 hover:text-blue-500 dark:text-slate-600 dark:hover:text-blue-400 leading-none shrink-0 text-base">−</button>
+                        className="shrink-0">−</Button>
                       <Input
                         type="text"
                         value={pos.menge}
                         onChange={(e) => updatePosition(i, 'menge', e.target.value)}
                         className="w-8 border-0 bg-transparent text-center"
                       />
-                      <button type="button" tabIndex={-1}
+                      <Button aria-label="Menge erhöhen" variant="ghost" size="icon-sm" type="button" tabIndex={-1}
                         onClick={() => updatePosition(i, 'menge', adjustMenge(pos.menge, +stepFuerEinheit(pos.einheit)))}
-                        className="text-slate-300 hover:text-blue-500 dark:text-slate-600 dark:hover:text-blue-400 leading-none shrink-0 text-base">+</button>
+                        className="shrink-0">+</Button>
                     </div>
                   </td>
                   <td className="px-2 py-1.5">
@@ -4793,13 +4760,12 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
                   </>}
                   <td className="px-2 py-1.5 text-center">
                     {positionen.length > 1 && (
-                      <button
+                      <Button aria-label="Position entfernen" variant="ghost" size="icon-sm"
                         type="button"
                         onClick={() => removePosition(i)}
-                        className="text-slate-300 hover:text-red-500 text-base leading-none"
                       >
                         ×
-                      </button>
+                      </Button>
                     )}
                   </td>
                 </tr>
@@ -5041,31 +5007,30 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
       )}
 
       <div className="flex gap-2">
-        <button
+        <Button variant="outline" size="lg"
           type="button"
           onClick={onCancel}
-          className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 dark:text-slate-300"
         >
           Abbrechen
-        </button>
-        <button
+        </Button>
+        <Button variant="outline" size="lg"
           type="button"
           onClick={(e) => handleSubmit(e, true)}
-          className="flex-1 px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700"
+          className="flex-1"
         >
           📝 Entwurf speichern
-        </button>
-        <button
+        </Button>
+        <Button size="lg"
           type="button"
           onClick={(e) => handleSubmit(e, false)}
           disabled={typ !== 'eingang' && positionen.some(p =>
             p.art_lager_aktiv && p.art_minusbestand_erlaubt === false &&
             parseFloat(p.menge || '1') > parseFloat(p.art_bestand || '0')
           )}
-          className="flex-1 px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="flex-1"
         >
           ✓ {initial ? 'Speichern & Finalisieren' : 'Finalisieren'}
-        </button>
+        </Button>
       </div>
     </form>
   )
@@ -5163,11 +5128,10 @@ function PostfachDialog({
         <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between gap-3">
           <h3 className="font-semibold text-slate-800 dark:text-slate-100">📬 Rechnungspostfach</h3>
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => abrufMut.mutate()} disabled={abrufMut.isPending}
-              className="px-4 py-1.5 text-sm font-medium bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50">
+            <Button size="sm" type="button" onClick={() => abrufMut.mutate()} disabled={abrufMut.isPending}>
               {abrufMut.isPending ? 'Rufe ab…' : 'Postfach abrufen'}
-            </button>
-            <button onClick={onClose} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xl leading-none px-1">×</button>
+            </Button>
+            <Button aria-label="Schließen" variant="ghost" size="icon-sm" onClick={onClose}>×</Button>
           </div>
         </div>
 
@@ -5212,23 +5176,17 @@ function PostfachDialog({
                     {verwerfenId === e.id ? (
                       <>
                         <span className="text-xs text-slate-500 dark:text-slate-400">Wirklich verwerfen?</span>
-                        <button onClick={() => verwerfenMut.mutate(e.id)} disabled={verwerfenMut.isPending}
-                          className="px-2.5 py-1 text-xs bg-red-600 hover:bg-red-700 text-white rounded-lg disabled:opacity-50">Ja</button>
-                        <button onClick={() => setVerwerfenId(null)}
-                          className="px-2.5 py-1 text-xs border border-slate-300 dark:border-slate-600 rounded-lg text-slate-600 dark:text-slate-300">Nein</button>
+                        <Button variant="destructive" size="sm" onClick={() => verwerfenMut.mutate(e.id)} disabled={verwerfenMut.isPending}>Ja</Button>
+                        <Button variant="outline" size="sm" onClick={() => setVerwerfenId(null)}>Nein</Button>
                       </>
                     ) : (
                       <>
                         {istXmlDatei(e.mime_type, e.original_name) && (
-                          <button onClick={() => lesbarAnsehen(e)} title="E-Rechnung lesbar anzeigen"
-                            className="px-2.5 py-1 text-xs border border-slate-300 dark:border-slate-600 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">Lesbar</button>
+                          <Button variant="outline" size="sm" onClick={() => lesbarAnsehen(e)} title="E-Rechnung lesbar anzeigen">Lesbar</Button>
                         )}
-                        <button onClick={() => ansehen(e)}
-                          className="px-2.5 py-1 text-xs border border-slate-300 dark:border-slate-600 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">{istXmlDatei(e.mime_type, e.original_name) ? 'XML' : 'Ansehen'}</button>
-                        <button onClick={() => setVerwerfenId(e.id)}
-                          className="px-2.5 py-1 text-xs border border-slate-300 dark:border-slate-600 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">Verwerfen</button>
-                        <button onClick={() => uebernehmen(e)} disabled={ladeId === e.id}
-                          className="px-3 py-1 text-xs font-medium bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50">Übernehmen</button>
+                        <Button variant="outline" size="sm" onClick={() => ansehen(e)}>{istXmlDatei(e.mime_type, e.original_name) ? 'XML' : 'Ansehen'}</Button>
+                        <Button variant="outline" size="sm" onClick={() => setVerwerfenId(e.id)}>Verwerfen</Button>
+                        <Button size="sm" onClick={() => uebernehmen(e)} disabled={ladeId === e.id}>Übernehmen</Button>
                       </>
                     )}
                   </div>
@@ -5351,7 +5309,7 @@ function ImportDialog({
       <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-lg">
         <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between">
           <h3 className="font-semibold text-slate-800 dark:text-slate-100">Rechnung importieren</h3>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 text-xl">×</button>
+          <Button aria-label="Schließen" variant="ghost" size="icon-sm" onClick={onClose}>×</Button>
         </div>
 
         <div className="p-6">
@@ -5405,10 +5363,10 @@ function ImportDialog({
                       : 'Keine Daten erkannt – bitte manuell ausfüllen'}
                 </span>
                 {(ergebnis.format === 'zugferd' || ergebnis.format === 'xrechnung') && ergebnis.temp_url && (
-                  <button type="button" onClick={handleLesbarOeffnen}
-                    className="ml-auto text-xs text-blue-600 dark:text-blue-400 hover:underline">
+                  <Button variant="link" type="button" onClick={handleLesbarOeffnen}
+                    className="h-auto p-0 ml-auto">
                     🧾 Lesbar anzeigen
-                  </button>
+                  </Button>
                 )}
               </div>
 
@@ -5487,21 +5445,21 @@ function ImportDialog({
               )}
 
               <div className="flex gap-3 pt-2">
-                <button
+                <Button variant="outline" size="lg"
                   onClick={() => { setSchritt('upload'); setErgebnis(null); setDatei(null) }}
-                  className="flex-1 px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 dark:text-slate-300"
+                  className="flex-1"
                 >
                   Andere Datei
-                </button>
-                <button
+                </Button>
+                <Button size="lg"
                   onClick={() => {
                     handlePdfOeffnen()   // öffnet PDF zur Kontrolle – kein-op wenn kein temp_url
                     if (datei) onWeiter(ergebnis, datei)
                   }}
-                  className="flex-1 px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                  className="flex-1"
                 >
                   Rechnung erstellen →
-                </button>
+                </Button>
               </div>
             </div>
           )}
@@ -5958,28 +5916,25 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
                 <ExportButtons onExport={handleRechnungenExport} />
               )}
               {typ === 'eingang' && postfachAktiv && (
-                <button
+                <Button variant="outline" size="lg"
                   onClick={() => setZeigPostfach(true)}
                   title="Rechnungen aus dem Mailpostfach übernehmen"
-                  className="px-4 py-2 text-sm font-medium border border-blue-300 dark:border-blue-700 text-blue-700 dark:text-blue-300 rounded-xl hover:bg-blue-50 dark:hover:bg-blue-950 transition-colors"
                 >
                   📬 Postfach{postfachOffen > 0 && <span className="ml-1.5 inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1 text-xs font-semibold bg-blue-600 text-white rounded-full">{postfachOffen}</span>}
-                </button>
+                </Button>
               )}
               {typ === 'eingang' && (
-                <button
+                <Button variant="outline" size="lg"
                   onClick={() => { setImportPostfachId(null); setImportStartDatei(null); setZeigImport(true) }}
-                  className="px-4 py-2 text-sm font-medium border border-blue-300 dark:border-blue-700 text-blue-700 dark:text-blue-300 rounded-xl hover:bg-blue-50 dark:hover:bg-blue-950 transition-colors"
                 >
                   ↑ Importieren
-                </button>
+                </Button>
               )}
-              <button
+              <Button size="lg"
                 onClick={() => { setFormModus('neu'); setSelectedId(null); setImportPrefill(null); setImportPostfachId(null) }}
-                className="px-4 py-2 text-sm font-medium bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors"
               >
                 {lieferscheinModus ? '+ Neuer Lieferschein' : istAbschlagSeite ? '+ Neue Abschlagsrechnung' : '+ Neue Rechnung'}
-              </button>
+              </Button>
           </>}
         >
           {/* Tabs + Filter */}
@@ -6066,7 +6021,7 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
           {fehler && (
             <div className="bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-xl px-4 py-2.5 text-sm text-red-700 dark:text-red-300 flex items-center justify-between">
               <span>{fehler}</span>
-              <button onClick={() => setFehler(null)} className="text-red-400 hover:text-red-600 dark:text-red-500 dark:hover:text-red-300">×</button>
+              <Button aria-label="Hinweis schließen" variant="ghost" size="icon-sm" onClick={() => setFehler(null)}>×</Button>
             </div>
           )}
         </PageHeader>
@@ -6117,9 +6072,9 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
             <div className="flex items-center gap-3 bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-800 rounded-lg px-4 py-2.5 text-sm text-blue-800 dark:text-blue-300">
               <span className="shrink-0">🔗</span>
               <span>Zeigt nur die Ersatzrechnungs-Kette dieser Rechnung – andere Filter sind währenddessen deaktiviert.</span>
-              <button onClick={() => setKetteFilterId(null)} className="ml-auto text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-200 font-medium">
+              <Button variant="link" onClick={() => setKetteFilterId(null)} className="h-auto p-0 ml-auto">
                 Zurücksetzen ✕
-              </button>
+              </Button>
             </div>
           </div>
         )}
@@ -6142,11 +6097,11 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
               <span className="text-sm text-blue-700 dark:text-blue-300 font-medium flex-1">
                 {selectedLsIds.size} Lieferschein{selectedLsIds.size !== 1 ? 'e' : ''} ausgewählt
               </span>
-              <button type="button" onClick={() => setSelectedLsIds(new Set())}
-                className="text-xs text-blue-500 dark:text-blue-400 hover:text-blue-700">
+              <Button variant="link" type="button" onClick={() => setSelectedLsIds(new Set())}
+                className="h-auto p-0">
                 Auswahl aufheben
-              </button>
-              <button type="button"
+              </Button>
+              <Button size="sm" type="button"
                 onClick={() => {
                   const selectedLs = (rechnungen ?? []).filter(r => selectedLsIds.has(r.id))
                   const dates = selectedLs.map(r => r.datum).sort()
@@ -6154,10 +6109,9 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
                   setSrLeistungVon(dates[0] ?? '')
                   setSrLeistungBis(dates[dates.length - 1] ?? '')
                   setZeigSammelrechnung(true)
-                }}
-                className="px-3 py-1.5 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 font-medium">
+                }}>
                 Sammelrechnung erstellen →
-              </button>
+              </Button>
             </div>
           )}
           <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
@@ -6376,7 +6330,7 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
                     ? 'Lieferschein bearbeiten'
                     : 'Rechnung bearbeiten'}
             </h3>
-            <button onClick={() => setFormModus(null)} className="text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 text-xl">×</button>
+            <Button aria-label="Schließen" variant="ghost" size="icon-sm" onClick={() => setFormModus(null)}>×</Button>
           </div>
           <div className="p-6">
             <RechnungForm
@@ -6457,7 +6411,7 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
           <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl w-full max-w-sm mx-4 p-6 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="font-semibold text-slate-800 dark:text-slate-100">Sammelrechnung erstellen</h3>
-              <button onClick={() => setZeigSammelrechnung(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 text-xl">×</button>
+              <Button aria-label="Schließen" variant="ghost" size="icon-sm" onClick={() => setZeigSammelrechnung(false)}>×</Button>
             </div>
             <p className="text-sm text-slate-500 dark:text-slate-400">
               Aus {selectedLsIds.size} Lieferschein{selectedLsIds.size !== 1 ? 'en' : ''} wird eine Sammelrechnung (Entwurf) erstellt.
@@ -6476,7 +6430,7 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
               <p className="text-sm text-red-600 dark:text-red-400">{(sammelrechnungMutation.error as Error).message}</p>
             )}
             <div className="flex gap-2 pt-1">
-              <button
+              <Button size="lg"
                 onClick={() => sammelrechnungMutation.mutate({
                   lieferschein_ids: Array.from(selectedLsIds),
                   datum: srDatum,
@@ -6484,14 +6438,13 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
                   leistung_bis: srLeistungBis || undefined,
                 })}
                 disabled={!srDatum || sammelrechnungMutation.isPending}
-                className="flex-1 py-2 bg-blue-600 text-white text-sm font-medium rounded-xl hover:bg-blue-700 disabled:opacity-50"
+                className="flex-1"
               >
                 {sammelrechnungMutation.isPending ? '…' : 'Sammelrechnung erstellen'}
-              </button>
-              <button onClick={() => setZeigSammelrechnung(false)}
-                className="px-4 py-2 border border-slate-300 dark:border-slate-600 text-sm rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">
+              </Button>
+              <Button variant="outline" size="lg" onClick={() => setZeigSammelrechnung(false)}>
                 Abbrechen
-              </button>
+              </Button>
             </div>
           </div>
         </div>

@@ -7,6 +7,7 @@ import { StepSteuern } from './StepSteuern'
 import { StepKonto } from './StepKonto'
 import { StepKassenbestand } from './StepKassenbestand'
 import { BackupZipWiederherstellen } from '../../components/BackupZipWiederherstellen'
+import { Button } from '@/components/button/components/button'
 
 const STEPS = [
   { label: 'Meine Daten', desc: 'Name & Adresse' },
@@ -119,13 +120,12 @@ export function SetupWizard() {
 
         {modus === 'wiederherstellen' && (
           <div className="space-y-4">
-            <button
+            <Button variant="ghost"
               type="button"
               onClick={() => setModus('wahl')}
-              className="text-sm text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
             >
               ← Zurück zur Auswahl
-            </button>
+            </Button>
             <BackupZipWiederherstellen />
           </div>
         )}
@@ -187,13 +187,12 @@ export function SetupWizard() {
 
             {step === 0 && (
               <p className="text-center text-sm mt-4">
-                <button
+                <Button variant="ghost"
                   type="button"
                   onClick={() => setModus('wahl')}
-                  className="text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
                 >
                   ← Zurück zur Auswahl
-                </button>
+                </Button>
               </p>
             )}
           </>

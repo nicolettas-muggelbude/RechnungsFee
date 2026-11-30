@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { getUnternehmen, updateUnternehmen, getPdfVorlagen, openDemoPdf } from '../../api/client'
 import { PageContainer, PageHeader } from '@/components/page/page'
+import { Button } from '@/components/button/components/button'
 
 export function VorlagenPage() {
   const qc = useQueryClient()
@@ -56,13 +57,13 @@ export function VorlagenPage() {
               <div className="font-medium text-slate-800 dark:text-slate-100">{v.name}</div>
               <div className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">{v.beschreibung}</div>
             </div>
-            <button
+            <Button variant="outline" size="sm"
               type="button"
               onClick={(e) => { e.stopPropagation(); openDemoPdf(v.id) }}
-              className="shrink-0 text-sm px-3 py-1.5 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200"
+              className="shrink-0"
             >
               Vorschau
-            </button>
+            </Button>
           </div>
         ))}
       </div>

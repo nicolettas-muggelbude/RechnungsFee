@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { PageContainer, PageHeader } from '@/components/page/page'
+import { Button } from '@/components/button/components/button'
 
 // Seit Issue #399 setzt der Code keinen Präfix mehr automatisch vor die Nummer (das Format
 // entscheidet allein) - die Vorlagen unten bieten deshalb zusätzlich eine Variante mit
@@ -242,19 +243,19 @@ export function NummernkreisePage() {
                   )}
 
                   <div className="flex gap-3 pt-1">
-                    <button
+                    <Button variant="outline" size="lg"
                       onClick={() => { setEditId(null); setEditState(null) }}
-                      className="flex-1 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-700"
+                      className="flex-1"
                     >
                       Abbrechen
-                    </button>
-                    <button
+                    </Button>
+                    <Button size="lg"
                       onClick={handleSave}
                       disabled={mutation.isPending || !editState.format.includes('#')}
-                      className="flex-1 bg-blue-600 text-white rounded-lg py-2 text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
+                      className="flex-1"
                     >
                       {mutation.isPending ? 'Speichert…' : 'Speichern'}
-                    </button>
+                    </Button>
                   </div>
                 </div>
               ) : (
@@ -274,12 +275,12 @@ export function NummernkreisePage() {
                       )}
                     </div>
                   </div>
-                  <button
+                  <Button variant="link"
                     onClick={() => openEdit(nk)}
-                    className="text-sm text-blue-600 dark:text-blue-400 hover:underline"
+                    className="h-auto p-0"
                   >
                     Bearbeiten
-                  </button>
+                  </Button>
                 </div>
               )}
             </div>

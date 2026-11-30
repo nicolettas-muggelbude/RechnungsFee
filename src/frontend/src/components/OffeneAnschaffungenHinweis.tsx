@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import type { OffeneAnschaffung } from '../api/client'
+import { Button } from '@/components/button/components/button'
 
 function euro(v: number) {
   return v.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'
@@ -30,13 +31,13 @@ export function OffeneAnschaffungenHinweis({ liste }: { liste?: OffeneAnschaffun
             <span className="tabular-nums text-amber-700 dark:text-amber-300 shrink-0">{datumDe(o.datum)}</span>
             <span className="min-w-0 truncate" title={o.beschreibung}>{o.beschreibung}</span>
             <span className="ml-auto tabular-nums font-medium shrink-0">{euro(o.betrag)}</span>
-            <button
+            <Button size="sm"
               type="button"
               onClick={() => navigate(`/anlageverzeichnis?aus_journal=${o.journal_id}`)}
-              className="shrink-0 px-2.5 py-1 rounded-lg bg-amber-600 text-white text-xs font-medium hover:bg-amber-700"
+              className="shrink-0"
             >
               Jetzt eintragen
-            </button>
+            </Button>
           </li>
         ))}
       </ul>

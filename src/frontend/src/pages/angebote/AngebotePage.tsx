@@ -32,6 +32,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { PageContainer, PageHeader } from '@/components/page/page'
+import { Button } from '@/components/button/components/button'
 
 // ---------------------------------------------------------------------------
 // Hilfsfunktionen
@@ -182,14 +183,14 @@ function PositionenTabelle({
               </td>
               <td className="px-2 py-1.5">
                 <div className="flex items-center gap-0.5 justify-end">
-                  <button type="button" tabIndex={-1}
+                  <Button aria-label="Menge verringern" variant="ghost" size="icon-sm" type="button" tabIndex={-1}
                     onClick={() => update(i, 'menge', adjustMenge(pos.menge, -stepFuerEinheit(pos.einheit)))}
-                    className="text-slate-300 hover:text-blue-500 dark:text-slate-600 dark:hover:text-blue-400 leading-none shrink-0 text-base">−</button>
+                    className="shrink-0">−</Button>
                   <Input value={pos.menge} onChange={e => update(i, 'menge', e.target.value)}
                     type="text" className="w-8 border-0 bg-transparent text-center text-xs" />
-                  <button type="button" tabIndex={-1}
+                  <Button aria-label="Menge erhöhen" variant="ghost" size="icon-sm" type="button" tabIndex={-1}
                     onClick={() => update(i, 'menge', adjustMenge(pos.menge, +stepFuerEinheit(pos.einheit)))}
-                    className="text-slate-300 hover:text-blue-500 dark:text-slate-600 dark:hover:text-blue-400 leading-none shrink-0 text-base">+</button>
+                    className="shrink-0">+</Button>
                 </div>
               </td>
               <td className="px-2 py-1.5">
@@ -222,8 +223,7 @@ function PositionenTabelle({
               </td>
               <td className="px-2 py-1.5 text-center">
                 {positionen.length > 1 && (
-                  <button type="button" onClick={() => onChange(positionen.filter((_, idx) => idx !== i))}
-                    className="text-slate-300 hover:text-red-500 text-base leading-none">×</button>
+                  <Button aria-label="Position entfernen" variant="ghost" size="icon-sm" type="button" onClick={() => onChange(positionen.filter((_, idx) => idx !== i))}>×</Button>
                 )}
               </td>
             </tr>
@@ -500,12 +500,12 @@ function AngebotFormular({
               placeholder="Kunde suchen oder frei eingeben…"
             />
           </div>
-          <button
+          <Button variant="outline" size="icon-sm"
             type="button"
             onClick={() => setShowNeuKunde(true)}
             title="Neuen Kunden anlegen"
-            className="shrink-0 px-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 text-base leading-none"
-          >+</button>
+            className="shrink-0"
+          >+</Button>
         </div>
         {showNeuKunde && (
           <KundeErstellenModal
@@ -577,16 +577,16 @@ function AngebotFormular({
         <div className="flex items-center justify-between mb-2">
           <label className="text-sm font-medium text-slate-700 dark:text-slate-200">Positionen *</label>
           <div className="flex items-center gap-3">
-            <button type="button" onClick={() => setEingabeModus(eingabeModus === 'netto' ? 'brutto' : 'netto')}
-              className="text-xs text-blue-600 hover:text-blue-700 underline"
+            <Button variant="link" type="button" onClick={() => setEingabeModus(eingabeModus === 'netto' ? 'brutto' : 'netto')}
+              className="h-auto p-0"
               title={eingabeModus === 'netto' ? 'mit MwSt' : 'ohne MwSt'}>
               {eingabeModus === 'netto' ? 'Brutto eingeben' : 'Netto eingeben'}
-            </button>
-            <button type="button"
+            </Button>
+            <Button variant="link" type="button"
               onClick={() => setPositionen(prev => [...prev, { ...leerePos(), ust_satz: defaultSatz }])}
-              className="text-xs text-blue-600 hover:text-blue-700 font-medium">
+              className="h-auto p-0">
               + Position hinzufügen
-            </button>
+            </Button>
           </div>
         </div>
         <PositionenTabelle
@@ -654,18 +654,17 @@ function AngebotFormular({
       {fehler && <p className="text-sm text-red-600">{fehler}</p>}
 
       <div className="flex gap-2">
-        <button type="button" onClick={onAbbrechen}
-          className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 dark:text-slate-300 transition-colors">
+        <Button variant="outline" size="lg" type="button" onClick={onAbbrechen}>
           Abbrechen
-        </button>
-        <button type="button" disabled={laedt} onClick={(e) => submit(e, true)}
-          className="flex-1 px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 transition-colors">
+        </Button>
+        <Button variant="outline" size="lg" type="button" disabled={laedt} onClick={(e) => submit(e, true)}
+          className="flex-1">
           📝 Entwurf speichern
-        </button>
-        <button type="button" disabled={laedt} onClick={(e) => submit(e, false)}
-          className="flex-1 px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors">
+        </Button>
+        <Button size="lg" type="button" disabled={laedt} onClick={(e) => submit(e, false)}
+          className="flex-1">
           {laedt ? 'Speichern…' : initial ? '✓ Speichern' : '✓ Angebot erstellen'}
-        </button>
+        </Button>
       </div>
     </form>
   )
@@ -890,7 +889,7 @@ function AngebotDetail({
           <p className="font-semibold text-slate-800 dark:text-slate-100">{angebot.rechnungsnummer ?? '(keine Nummer)'}</p>
           <p className="text-xs text-slate-400 dark:text-slate-500">Angebot</p>
         </div>
-        <button onClick={onClose} className="text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 text-xl">×</button>
+        <Button aria-label="Schließen" variant="ghost" size="icon-sm" onClick={onClose}>×</Button>
       </div>
 
       {/* Inhalt */}
@@ -902,10 +901,10 @@ function AngebotDetail({
             <span className="text-sm text-amber-800 dark:text-amber-300">
               📝 <strong>Entwurf</strong> – noch nicht versendbar
             </span>
-            <button onClick={handleFinalisieren} disabled={finLaedt}
-              className="px-3 py-1 text-xs font-medium bg-amber-600 text-white rounded-lg hover:bg-amber-700 disabled:opacity-50 shrink-0">
+            <Button size="sm" onClick={handleFinalisieren} disabled={finLaedt}
+              className="shrink-0">
               {finLaedt ? '…' : 'Finalisieren'}
-            </button>
+            </Button>
           </div>
         )}
 
@@ -1044,14 +1043,12 @@ function AngebotDetail({
               autoFocus
               onKeyDown={e => e.key === 'Enter' && handleMail()}
             />
-            <button onClick={handleMail} disabled={!mailAdresse.trim()}
-              className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 disabled:opacity-50">
+            <Button size="sm" onClick={handleMail} disabled={!mailAdresse.trim()}>
               Öffnen
-            </button>
-            <button onClick={() => { setZeigMailEingabe(false); setMailAdresse('') }}
-              className="px-3 py-1.5 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg text-sm hover:bg-slate-50 dark:hover:bg-slate-700">
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => { setZeigMailEingabe(false); setMailAdresse('') }}>
               Abbrechen
-            </button>
+            </Button>
           </div>
         )}
 
@@ -1076,12 +1073,12 @@ function AngebotDetail({
                   ? 'Über dein Standard-Mailprogramm lassen sich keine Anhänge übergeben. Mit SMTP oder Thunderbird gehen PDF und Dokumentenpaket automatisch mit.'
                   : 'Mit SMTP-Versand werden PDF und Dokumentenpakete automatisch als Anhang beigefügt.'}
               </p>
-              <button onClick={() => { setZeigSmtpHinweis(false); navigate('/unternehmen?tab=email') }}
-                className="mt-2 text-xs text-blue-600 dark:text-blue-400 underline hover:no-underline">
+              <Button variant="link" onClick={() => { setZeigSmtpHinweis(false); navigate('/unternehmen?tab=email') }}
+                className="h-auto p-0 mt-2">
                 Jetzt einrichten →
-              </button>
+              </Button>
             </div>
-            <button onClick={() => setZeigSmtpHinweis(false)} className="text-blue-400 hover:text-blue-600 dark:text-blue-500 dark:hover:text-blue-300 text-sm leading-none">✕</button>
+            <Button aria-label="Hinweis schließen" variant="ghost" size="icon-sm" onClick={() => setZeigSmtpHinweis(false)}>✕</Button>
           </div>
         )}
 
@@ -1344,12 +1341,11 @@ export function AngebotePage() {
         <PageHeader
           title="Angebote"
           actions={
-            <button
+            <Button size="lg"
               onClick={() => { setFormModus('neu'); setSelectedId(null) }}
-              className="px-4 py-2 text-sm font-medium bg-blue-600 hover:bg-blue-700 text-white rounded-xl"
             >
               + Neues Angebot
-            </button>
+            </Button>
           }
         >
           <div className="flex flex-wrap gap-2">
@@ -1412,7 +1408,7 @@ export function AngebotePage() {
           ) : angeboteGefiltert.length === 0 ? (
             <div className="p-10 text-center">
               <p className="text-slate-500 dark:text-slate-400">Keine Angebote für diese Filter.</p>
-              <button onClick={() => { setSuche(''); setStatusFilter('') }} className="mt-2 text-sm text-blue-600 hover:underline">Filter zurücksetzen</button>
+              <Button variant="link" onClick={() => { setSuche(''); setStatusFilter('') }} className="h-auto p-0 mt-2">Filter zurücksetzen</Button>
             </div>
           ) : (
             <table className="w-full text-sm">
@@ -1474,8 +1470,7 @@ export function AngebotePage() {
             <h3 className="font-semibold text-slate-800 dark:text-slate-100">
               {formModus === 'bearbeiten' ? 'Angebot bearbeiten' : 'Neues Angebot'}
             </h3>
-            <button type="button" onClick={() => { setFormModus(null); setVorKundeId(null) }}
-              className="text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 text-xl">×</button>
+            <Button aria-label="Schließen" variant="ghost" size="icon-sm" type="button" onClick={() => { setFormModus(null); setVorKundeId(null) }}>×</Button>
           </div>
           <div className="p-6">
             <AngebotFormular

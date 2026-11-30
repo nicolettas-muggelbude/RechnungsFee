@@ -9,6 +9,7 @@ import { Modal } from './Modal'
 import { Input } from '@/components/ui/input'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Textarea } from '@/components/ui/textarea'
+import { Button } from '@/components/button/components/button'
 
 const LEER: KategorieCreate = {
   name: '', kontenart: 'Aufwand', konto_skr03: '', konto_skr04: '',
@@ -187,21 +188,19 @@ export function KategorieErstellenModal({ onSave, onClose, kontenPflicht = false
       {err && <p className="text-xs text-red-500">{err}</p>}
 
       <div className="flex justify-end gap-2 pt-2">
-        <button
+        <Button variant="outline" size="lg"
           type="button"
           onClick={onClose}
-          className="px-4 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
         >
           Abbrechen
-        </button>
-        <button
+        </Button>
+        <Button size="lg"
           type="button"
           disabled={!kannSpeichern || mut.isPending}
           onClick={(e) => { e.stopPropagation(); mut.mutate(form) }}
-          className="px-4 py-2 text-sm rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
         >
           {mut.isPending ? 'Wird angelegt…' : 'Anlegen'}
-        </button>
+        </Button>
       </div>
     </Modal>
   )

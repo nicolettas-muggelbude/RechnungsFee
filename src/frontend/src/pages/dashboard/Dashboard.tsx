@@ -12,6 +12,7 @@ import { Field, FieldLabel } from '@/components/ui/field'
 import { SegmentTabs } from '@/components/SegmentTabs'
 import { Calendar03Icon, CalendarAdd01Icon, Calendar01Icon, Calendar04Icon } from '@hugeicons/core-free-icons'
 import { PageContainer, PageHeader } from '@/components/page/page'
+import { Button } from '@/components/button/components/button'
 
 function formatEuro(val: string | number): string {
   const n = typeof val === 'string' ? parseFloat(val) : val
@@ -247,30 +248,30 @@ function UeberzahlungWidget() {
           return (
             <div key={r.id} className="flex items-center justify-between gap-2 text-xs">
               <div className="min-w-0">
-                <button
+                <Button variant="link"
                   onClick={() => navigate(`/rechnungen/${r.id}`)}
-                  className="font-medium text-amber-800 dark:text-amber-300 hover:underline truncate block"
+                  className="h-auto p-0 truncate block"
                 >
                   {r.rechnungsnummer}
-                </button>
+                </Button>
                 <span className="text-amber-700 dark:text-amber-400 truncate block">
                   +{fmt(ueberzahlung)} zu viel erhalten
                 </span>
               </div>
               <div className="flex gap-1.5 shrink-0">
-                <button
+                <Button size="sm"
                   onClick={() => navigate(`/rechnungen/${r.id}`)}
-                  className="px-2 py-1 bg-blue-600 text-white rounded hover:bg-blue-700 whitespace-nowrap"
+                  className="whitespace-nowrap"
                 >
                   Gutschrift →
-                </button>
-                <button
+                </Button>
+                <Button variant="outline" size="sm"
                   onClick={() => anerkenneMut.mutate(r.id)}
                   disabled={anerkenneMut.isPending}
-                  className="px-2 py-1 border border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-400 rounded hover:bg-amber-100 dark:hover:bg-amber-900/50 whitespace-nowrap disabled:opacity-40"
+                  className="whitespace-nowrap"
                 >
                   OK
-                </button>
+                </Button>
               </div>
             </div>
           )
@@ -313,9 +314,9 @@ function MahnungenFaelligWidget() {
         <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">
           {faellig.length === 1 ? '1 Mahnung fällig' : `${faellig.length} Mahnungen fällig`}
         </p>
-        <button onClick={() => navigate('/mahnwesen')} className="text-xs text-amber-600 dark:text-amber-400 hover:underline">
+        <Button variant="link" onClick={() => navigate('/mahnwesen')} className="h-auto p-0">
           Zum Mahnwesen →
-        </button>
+        </Button>
       </div>
       <div className="space-y-2">
         {faellig.slice(0, ANGEZEIGT).map(f => (
@@ -337,9 +338,9 @@ function MahnungenFaelligWidget() {
           </button>
         ))}
         {rest > 0 && (
-          <button onClick={() => navigate('/mahnwesen')} className="text-xs text-amber-600 dark:text-amber-400 hover:underline">
+          <Button variant="link" onClick={() => navigate('/mahnwesen')} className="h-auto p-0">
             + {rest} weitere
-          </button>
+          </Button>
         )}
       </div>
     </div>
@@ -370,9 +371,9 @@ function PostfachWidget() {
         <p className="text-sm font-semibold text-blue-800 dark:text-blue-300">
           📬 {eintraege.length === 1 ? '1 neue Rechnung' : `${eintraege.length} neue Rechnungen`} im Rechnungspostfach
         </p>
-        <button onClick={oeffnen} className="text-xs text-blue-600 dark:text-blue-400 hover:underline">
+        <Button variant="link" onClick={oeffnen} className="h-auto p-0">
           Zum Postfach →
-        </button>
+        </Button>
       </div>
       <div className="space-y-1.5">
         {eintraege.slice(0, ANGEZEIGT).map(e => (
@@ -389,9 +390,9 @@ function PostfachWidget() {
           </button>
         ))}
         {rest > 0 && (
-          <button onClick={oeffnen} className="text-xs text-blue-600 dark:text-blue-400 hover:underline">
+          <Button variant="link" onClick={oeffnen} className="h-auto p-0">
             + {rest} weitere
-          </button>
+          </Button>
         )}
       </div>
     </div>
@@ -477,12 +478,12 @@ function LieferantenguthabenWidget() {
                   Wird bei Rück&shy;überweisung<br />oder Verrechnung geschlossen
                 </span>
               ) : (
-                <button
+                <Button variant="outline" size="sm"
                   onClick={() => { setAusbuchenId(f.id); setKategorieId(''); setNotiz('') }}
-                  className="px-2 py-1 border border-orange-300 dark:border-orange-700 text-orange-700 dark:text-orange-400 rounded hover:bg-orange-100 dark:hover:bg-orange-900/50 whitespace-nowrap shrink-0"
+                  className="whitespace-nowrap shrink-0"
                 >
                   Ausbuchen
-                </button>
+                </Button>
               )}
             </div>
             {ausbuchenId === f.id && (
@@ -518,19 +519,17 @@ function LieferantenguthabenWidget() {
                   className="text-xs"
                 />
                 <div className="flex gap-2">
-                  <button
+                  <Button size="sm"
                     onClick={() => ausbuchenMut.mutate({ id: f.id, katId: Number(kategorieId), n: notiz })}
                     disabled={!kategorieId || ausbuchenMut.isPending}
-                    className="px-3 py-1 bg-orange-600 text-white rounded text-xs hover:bg-orange-700 disabled:opacity-40"
                   >
                     Buchen & schließen
-                  </button>
-                  <button
+                  </Button>
+                  <Button variant="outline" size="sm"
                     onClick={() => setAusbuchenId(null)}
-                    className="px-3 py-1 border border-zinc-300 dark:border-zinc-600 text-zinc-600 dark:text-zinc-400 rounded text-xs hover:bg-zinc-50 dark:hover:bg-zinc-700"
                   >
                     Abbrechen
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
@@ -563,12 +562,12 @@ function LagerwarnungWidget() {
         <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">
           Lager: {artikel.length} Artikel unter Mindestbestand
         </p>
-        <button
+        <Button variant="link"
           onClick={() => navigate('/artikel')}
-          className="text-xs text-amber-700 dark:text-amber-400 hover:underline"
+          className="h-auto p-0"
         >
           Zum Artikelstamm →
-        </button>
+        </Button>
       </div>
       <div className="space-y-1">
         {artikel.map(a => {
@@ -917,11 +916,10 @@ function QuicklinksWidget({ links }: { links: DashboardQuicklink[] }) {
   return (
     <div className="flex flex-wrap gap-2 mb-4">
       {links.map(link => (
-        <button
+        <Button variant="outline" size="lg"
           key={link.id}
           onClick={() => openExternUrl(link.url)}
           title={link.anzeigemodus === 'icon' ? link.label : undefined}
-          className="flex items-center gap-1.5 px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-700 dark:text-slate-200 hover:bg-indigo-50 dark:hover:bg-slate-700 hover:border-indigo-300 dark:hover:border-indigo-600 transition-colors shadow-sm"
         >
           {(link.anzeigemodus === 'icon' || link.anzeigemodus === 'beides') && link.icon && (
             <span className="material-symbols-outlined" style={{ fontSize: '1.1rem' }}>{link.icon}</span>
@@ -930,7 +928,7 @@ function QuicklinksWidget({ links }: { links: DashboardQuicklink[] }) {
             <span>{link.label}</span>
           )}
           {link.anzeigemodus === 'icon' && !link.icon && <span>{link.label}</span>}
-        </button>
+        </Button>
       ))}
     </div>
   )
@@ -1042,9 +1040,9 @@ function DashboardKonfigModal({
       <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl w-full max-w-2xl my-8">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-700">
           <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100">Dashboard konfigurieren</h2>
-          <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+          <Button aria-label="Schließen" variant="ghost" size="icon-sm" type="button" onClick={onClose}>
             <span className="material-symbols-outlined">close</span>
-          </button>
+          </Button>
         </div>
 
         <div className="px-6 py-5 space-y-8">
@@ -1056,14 +1054,12 @@ function DashboardKonfigModal({
                 <div key={link.id} className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
                   <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 dark:bg-slate-900/40">
                     <div className="flex flex-col">
-                      <button type="button" onClick={() => moveLink(idx, -1)} disabled={idx === 0}
-                        className="text-slate-400 hover:text-slate-600 disabled:opacity-25 leading-none">
+                      <Button aria-label="Link nach oben" variant="ghost" size="icon-sm" type="button" onClick={() => moveLink(idx, -1)} disabled={idx === 0}>
                         <span className="material-symbols-outlined" style={{ fontSize: '0.9rem' }}>arrow_upward</span>
-                      </button>
-                      <button type="button" onClick={() => moveLink(idx, 1)} disabled={idx === links.length - 1}
-                        className="text-slate-400 hover:text-slate-600 disabled:opacity-25 leading-none">
+                      </Button>
+                      <Button aria-label="Link nach unten" variant="ghost" size="icon-sm" type="button" onClick={() => moveLink(idx, 1)} disabled={idx === links.length - 1}>
                         <span className="material-symbols-outlined" style={{ fontSize: '0.9rem' }}>arrow_downward</span>
-                      </button>
+                      </Button>
                     </div>
                     {link.icon && <span className="material-symbols-outlined text-slate-500 dark:text-slate-400" style={{ fontSize: '1.1rem' }}>{link.icon}</span>}
                     <span className="flex-1 text-sm font-medium text-slate-700 dark:text-slate-200 truncate">{link.label || '(kein Name)'}</span>
@@ -1073,10 +1069,9 @@ function DashboardKonfigModal({
                       className={`${editLinkId === link.id ? 'text-indigo-500' : 'text-slate-400 hover:text-indigo-500'}`}>
                       <span className="material-symbols-outlined" style={{ fontSize: '1.1rem' }}>edit</span>
                     </button>
-                    <button type="button" onClick={() => { setLinks(l => l.filter(x => x.id !== link.id)); if (editLinkId === link.id) setEditLinkId(null) }}
-                      className="text-slate-400 hover:text-red-500">
+                    <Button aria-label="Link entfernen" variant="ghost" size="icon-sm" type="button" onClick={() => { setLinks(l => l.filter(x => x.id !== link.id)); if (editLinkId === link.id) setEditLinkId(null) }}>
                       <span className="material-symbols-outlined" style={{ fontSize: '1.1rem' }}>delete</span>
-                    </button>
+                    </Button>
                   </div>
                   {editLinkId === link.id && (
                     <div className="px-3 py-3 border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
@@ -1092,11 +1087,11 @@ function DashboardKonfigModal({
               ))}
 
               {!neuLinkAktiv ? (
-                <button type="button" onClick={() => setNeuLinkAktiv(true)}
-                  className="flex items-center gap-1.5 text-sm text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 font-medium mt-1">
+                <Button variant="link" type="button" onClick={() => setNeuLinkAktiv(true)}
+                  className="h-auto p-0 mt-1">
                   <span className="material-symbols-outlined" style={{ fontSize: '1.1rem' }}>add_circle</span>
                   Link hinzufügen
-                </button>
+                </Button>
               ) : (
                 <div className="border border-indigo-300 dark:border-indigo-700 rounded-xl p-3 bg-indigo-50/40 dark:bg-indigo-950/20">
                   {linkForm(neuLink.label, neuLink.url, neuLink.icon, neuLink.anzeigemodus,
@@ -1106,14 +1101,12 @@ function DashboardKonfigModal({
                     v => setNeuLink(n => ({ ...n, anzeigemodus: v })),
                   )}
                   <div className="flex gap-2 mt-3">
-                    <button type="button" onClick={addLink} disabled={!neuLink.label.trim()}
-                      className="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm rounded-lg font-medium disabled:opacity-50">
+                    <Button size="sm" type="button" onClick={addLink} disabled={!neuLink.label.trim()}>
                       Hinzufügen
-                    </button>
-                    <button type="button" onClick={() => { setNeuLinkAktiv(false); setNeuLink({ label: '', url: '', icon: null, anzeigemodus: 'beides' }) }}
-                      className="px-4 py-1.5 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 text-sm rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700">
+                    </Button>
+                    <Button variant="outline" size="sm" type="button" onClick={() => { setNeuLinkAktiv(false); setNeuLink({ label: '', url: '', icon: null, anzeigemodus: 'beides' }) }}>
                       Abbrechen
-                    </button>
+                    </Button>
                   </div>
                 </div>
               )}
@@ -1134,14 +1127,12 @@ function DashboardKonfigModal({
                 return (
                   <div key={id} className={`flex items-center gap-2 px-3 py-2 rounded-lg border ${isVisible ? 'bg-white dark:bg-slate-800/60 border-slate-200 dark:border-slate-700' : 'bg-slate-50 dark:bg-slate-900/40 border-slate-200/60 dark:border-slate-700/50 opacity-55'}`}>
                     <div className="flex flex-col">
-                      <button type="button" onClick={() => moveWidget(idx, -1)} disabled={idx === 0}
-                        className="text-slate-400 hover:text-slate-600 disabled:opacity-25 leading-none">
+                      <Button aria-label="Kachel nach oben" variant="ghost" size="icon-sm" type="button" onClick={() => moveWidget(idx, -1)} disabled={idx === 0}>
                         <span className="material-symbols-outlined" style={{ fontSize: '0.9rem' }}>arrow_upward</span>
-                      </button>
-                      <button type="button" onClick={() => moveWidget(idx, 1)} disabled={idx === order.length - 1}
-                        className="text-slate-400 hover:text-slate-600 disabled:opacity-25 leading-none">
+                      </Button>
+                      <Button aria-label="Kachel nach unten" variant="ghost" size="icon-sm" type="button" onClick={() => moveWidget(idx, 1)} disabled={idx === order.length - 1}>
                         <span className="material-symbols-outlined" style={{ fontSize: '0.9rem' }}>arrow_downward</span>
-                      </button>
+                      </Button>
                     </div>
                     <span className="flex-1 text-sm text-slate-700 dark:text-slate-200">{def.label}</span>
                     {def.warnung ? (
@@ -1149,13 +1140,12 @@ function DashboardKonfigModal({
                     ) : NON_HIDEABLE.has(id) ? (
                       <span title="Immer eingeblendet" className="material-symbols-outlined text-slate-300 dark:text-slate-600" style={{ fontSize: '1rem' }}>lock</span>
                     ) : (
-                      <button type="button"
+                      <Button variant="ghost" size="icon-sm" type="button"
                         onClick={() => setVisibility(v => ({ ...v, [id]: !(v[id] ?? true) }))}
                         title={isVisible ? 'Widget ausblenden' : 'Widget einblenden'}
-                        className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
                       >
                         <span className="material-symbols-outlined" style={{ fontSize: '1rem' }}>{isVisible ? 'visibility' : 'visibility_off'}</span>
-                      </button>
+                      </Button>
                     )}
                   </div>
                 )
@@ -1165,16 +1155,14 @@ function DashboardKonfigModal({
         </div>
 
         <div className="flex justify-end gap-3 px-6 py-4 border-t border-slate-200 dark:border-slate-700">
-          <button type="button" onClick={onClose}
-            className="px-4 py-2 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-xl text-sm hover:bg-slate-100 dark:hover:bg-slate-700">
+          <Button variant="outline" size="lg" type="button" onClick={onClose}>
             Abbrechen
-          </button>
-          <button type="button"
+          </Button>
+          <Button size="lg" type="button"
             onClick={() => onSave({ widget_order: order, widget_visibility: visibility, quicklinks: links })}
-            disabled={saving}
-            className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-medium disabled:opacity-50">
+            disabled={saving}>
             {saving ? 'Speichern…' : 'Speichern'}
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -1267,12 +1255,12 @@ function CockpitWidget() {
           </h3>
           <p className="text-xs text-slate-400 dark:text-slate-500">{monatLabel} (immer der laufende Monat) · netto</p>
         </div>
-        <button
+        <Button variant="link"
           onClick={() => navigate('/cockpit')}
-          className="text-xs text-blue-500 hover:text-blue-700 dark:hover:text-blue-300 transition-colors"
+          className="h-auto p-0"
         >
           Zum Cockpit →
-        </button>
+        </Button>
       </div>
       <div className="grid grid-cols-3 divide-x divide-slate-100 dark:divide-slate-700">
         {kpis.map(k => {
@@ -1508,13 +1496,13 @@ export function Dashboard() {
             <p className="text-xs text-slate-400 dark:text-slate-500 mb-2 pl-1 flex items-center gap-1.5">
               Zahlungen {kachelZeitraum} · brutto
               <InfoTooltip side="bottom" text={KACHELN_HINWEIS} />
-              <button
+              <Button variant="link"
                 type="button"
                 onClick={() => setZeigUeberleitung(true)}
-                className="ml-2 text-blue-500 hover:text-blue-700 dark:hover:text-blue-300"
+                className="h-auto p-0 ml-2"
               >
                 Woher kommt der Unterschied zum Cockpit?
-              </button>
+              </Button>
             </p>
             {zeigUeberleitung && (
               <UeberleitungDialog
@@ -1613,10 +1601,9 @@ export function Dashboard() {
         title="Dashboard"
         actions={
           /* Konfigurieren */
-          <button onClick={() => setKonfModus(true)} title="Dashboard konfigurieren"
-            className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors">
+          <Button variant="ghost" size="icon-sm" onClick={() => setKonfModus(true)} title="Dashboard konfigurieren">
             <span className="material-symbols-outlined" style={{ fontSize: '1.25rem' }}>settings</span>
-          </button>
+          </Button>
         }
       >
         <div className="flex flex-wrap items-center justify-between gap-2">

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { isTauri, uploadBackupWiederherstellen } from '../api/client'
 import { Input } from '@/components/ui/input'
+import { Button } from '@/components/button/components/button'
 
 /**
  * ZIP-Backup hochladen und wiederherstellen (.zip oder verschlüsseltes .zip.enc) – volle
@@ -53,13 +54,13 @@ export function BackupZipWiederherstellen() {
           Aus einer Backup-Datei (.zip oder verschlüsselt .zip.enc) – für die vollständige Wiederherstellung
           inkl. Belege, z. B. nach einem Hardware-Wechsel oder Totalverlust.
         </p>
-        <button
+        <Button variant="link"
           type="button"
           onClick={() => import('../api/client').then(m => m.openUrl('https://github.com/nicolettas-muggelbude/RechnungsFee/wiki/Backup#aus-manuellem-zip-backup'))}
-          className="inline-block text-blue-600 dark:text-blue-400 text-xs underline mt-1.5 hover:text-blue-800 dark:hover:text-blue-300"
+          className="h-auto p-0 mt-1.5"
         >
           Mehr dazu im Handbuch →
-        </button>
+        </Button>
       </div>
       <div className="p-6 space-y-5">
         <div className="bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-lg px-4 py-3 flex gap-3">
@@ -76,10 +77,9 @@ export function BackupZipWiederherstellen() {
               ✓ Backup bereit – RechnungsFee stellt die Daten beim Neustart wieder her.
             </div>
             {isTauri() ? (
-              <button onClick={neustart}
-                className="px-5 py-2 bg-orange-600 hover:bg-orange-700 text-white text-sm font-medium rounded-lg">
+              <Button size="lg" onClick={neustart}>
                 Jetzt neu starten und wiederherstellen
-              </button>
+              </Button>
             ) : (
               <p className="text-sm text-slate-500 dark:text-slate-400">Bitte starte RechnungsFee neu um die Wiederherstellung abzuschließen.</p>
             )}
@@ -90,10 +90,9 @@ export function BackupZipWiederherstellen() {
               onChange={e => { setDatei(e.target.files?.[0] ?? null); setPasswort('') }} />
 
             <div className="flex items-center gap-3">
-              <button type="button" onClick={waehleDatei}
-                className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200">
+              <Button variant="outline" size="lg" type="button" onClick={waehleDatei}>
                 Backup-Datei wählen
-              </button>
+              </Button>
               {datei && (
                 <span className="text-sm text-slate-600 dark:text-slate-300 font-mono flex items-center gap-2">
                   {datei.name}
@@ -115,20 +114,19 @@ export function BackupZipWiederherstellen() {
                     placeholder="Passwort das beim Backup gesetzt wurde"
                     className="pr-24"
                   />
-                  <button type="button" onClick={() => setZeigPasswort(z => !z)}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 px-2 py-1">
+                  <Button variant="ghost" size="sm" type="button" onClick={() => setZeigPasswort(z => !z)}
+                    className="absolute right-2 inset-y-0 my-auto">
                     {zeigPasswort ? 'Verbergen' : 'Anzeigen'}
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
 
             {fehler && <p className="text-sm text-red-600 dark:text-red-400">{fehler}</p>}
 
-            <button onClick={wiederherstellen} disabled={!kannWiederherstellen || status === 'uploading'}
-              className="px-5 py-2 bg-orange-600 hover:bg-orange-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-medium rounded-lg">
+            <Button size="lg" onClick={wiederherstellen} disabled={!kannWiederherstellen || status === 'uploading'}>
               {status === 'uploading' ? 'Wird verarbeitet…' : 'Backup hochladen und vorbereiten'}
-            </button>
+            </Button>
           </div>
         )}
       </div>

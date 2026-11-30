@@ -8,6 +8,7 @@ import { passwortPlatzhalter } from '../../utils/passwortPlatzhalter'
 import { Input } from '@/components/ui/input'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { PageContainer, PageHeader } from '@/components/page/page'
+import { Button } from '@/components/button/components/button'
 
 type TabId = 'backup' | 'wiederherstellung'
 
@@ -152,10 +153,10 @@ function ExterneBackupEinstellungen() {
                 placeholder="z.B. /mnt/nas/backup, \\NAS\backup oder smb://server/freigabe/backup"
                 className="flex-1" />
               {isTauri() && (
-                <button type="button" onClick={() => waehlePfad(setPfad1)}
-                  className="px-3 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                <Button variant="outline" size="lg" type="button" onClick={() => waehlePfad(setPfad1)}
+                  className="whitespace-nowrap">
                   Ordner wählen
-                </button>
+                </Button>
               )}
             </div>
             {istSystemlaufwerk(pfad1) && (
@@ -183,10 +184,10 @@ function ExterneBackupEinstellungen() {
                 placeholder="z.B. /media/usb/backup"
                 className="flex-1" />
               {isTauri() && (
-                <button type="button" onClick={() => waehlePfad(setPfad2)}
-                  className="px-3 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                <Button variant="outline" size="lg" type="button" onClick={() => waehlePfad(setPfad2)}
+                  className="whitespace-nowrap">
                   Ordner wählen
-                </button>
+                </Button>
               )}
             </div>
             {istSystemlaufwerk(pfad2) && (
@@ -243,10 +244,10 @@ function ExterneBackupEinstellungen() {
                       onChange={e => { setSmbPasswort(e.target.value); setSmbPasswortEntfernen(false) }}
                       placeholder={passwortPlatzhalter(data?.backup_smb_passwort_gesetzt, smbPasswortEntfernen, 'SMB-Passwort')}
                       className="pr-20" />
-                    <button type="button" onClick={() => setZeigSmbPasswort(z => !z)}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 px-2 py-1">
+                    <Button variant="ghost" size="sm" type="button" onClick={() => setZeigSmbPasswort(z => !z)}
+                      className="absolute right-2 inset-y-0 my-auto">
                       {zeigSmbPasswort ? 'Verbergen' : 'Anzeigen'}
-                    </button>
+                    </Button>
                   </div>
                   <GespeichertesPasswort gesetzt={data?.backup_smb_passwort_gesetzt} neuEingegeben={!!smbPasswort}
                     entfernen={smbPasswortEntfernen} onEntfernenChange={setSmbPasswortEntfernen} />
@@ -271,10 +272,10 @@ function ExterneBackupEinstellungen() {
               placeholder={passwortPlatzhalter(data?.backup_extern_passwort_gesetzt, passwortEntfernen,
                 hatZiel ? 'Pflichtfeld – externes Backup ist immer verschlüsselt' : 'Wird benötigt sobald ein Ziel konfiguriert ist')}
               className={["pr-24", (passwortFehlt ? "border-red-400 focus:ring-red-400" : "")].filter(Boolean).join(' ')} />
-            <button type="button" onClick={() => setZeigPasswort(z => !z)}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 px-2 py-1">
+            <Button variant="ghost" size="sm" type="button" onClick={() => setZeigPasswort(z => !z)}
+              className="absolute right-2 inset-y-0 my-auto">
               {zeigPasswort ? 'Verbergen' : 'Anzeigen'}
-            </button>
+            </Button>
           </div>
           <GespeichertesPasswort gesetzt={data?.backup_extern_passwort_gesetzt} neuEingegeben={!!passwort}
             entfernen={passwortEntfernen} onEntfernenChange={setPasswortEntfernen} />
@@ -291,10 +292,9 @@ function ExterneBackupEinstellungen() {
         </div>
 
         <div className="flex items-center gap-3">
-          <button type="button" onClick={speichern} disabled={!kannSpeichern}
-            className="px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed">
+          <Button size="lg" type="button" onClick={speichern} disabled={!kannSpeichern}>
             {status === 'saving' ? 'Wird gespeichert…' : 'Einstellungen speichern'}
-          </button>
+          </Button>
           {status === 'ok' && <span className="text-sm text-green-600 dark:text-green-400">Gespeichert</span>}
           {status === 'err' && <span className="text-sm text-red-600 dark:text-red-400">Fehler beim Speichern</span>}
         </div>
@@ -334,10 +334,10 @@ function BackupTab() {
           {erfolg && <div className="bg-green-50 dark:bg-green-950 border border-green-200 dark:border-green-800 rounded-lg px-4 py-3 text-sm text-green-700 dark:text-green-300">✓ {erfolg}</div>}
 
           <div className="flex items-start gap-4">
-            <button onClick={handleBackup} disabled={laedt}
-              className="flex items-center gap-2 bg-green-600 hover:bg-green-700 disabled:bg-green-300 text-white font-medium text-sm px-5 py-2 rounded-lg transition-colors shrink-0">
+            <Button size="lg" onClick={handleBackup} disabled={laedt}
+              className="shrink-0">
               {laedt ? <><span className="animate-spin">⏳</span>Wird erstellt…</> : <>💾 Backup herunterladen</>}
-            </button>
+            </Button>
             <p className="text-sm text-slate-500 dark:text-slate-400 pt-1.5">
               Dateiname: <span className="font-mono text-slate-700 dark:text-slate-200">RechnungsFee-Backup-JJJJ-MM-TT.zip</span>
             </p>
@@ -470,12 +470,12 @@ function LokaleBackupListe({ onErfolg }: { onErfolg: () => void }) {
               </p>
               <p className="text-xs text-slate-400 font-mono">{eintrag.dateiname} · {formatBytes(eintrag.groesse)}</p>
             </div>
-            <button
+            <Button variant="outline" size="sm"
               type="button"
               onClick={() => setSelected(selected?.dateiname === eintrag.dateiname ? null : eintrag)}
-              className="ml-3 shrink-0 px-3 py-1.5 text-xs border border-orange-300 dark:border-orange-700 text-orange-700 dark:text-orange-300 rounded-lg hover:bg-orange-50 dark:hover:bg-orange-950 transition-colors">
+              className="ml-3 shrink-0">
               Auswählen
-            </button>
+            </Button>
           </div>
         ))}
       </div>
@@ -491,14 +491,12 @@ function LokaleBackupListe({ onErfolg }: { onErfolg: () => void }) {
           </p>
           {fehler && <p className="text-xs text-red-600 dark:text-red-400">{fehler}</p>}
           <div className="flex gap-2">
-            <button type="button" onClick={() => { setSelected(null); setFehler(null); setStatus('idle') }}
-              className="px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300">
+            <Button variant="outline" size="sm" type="button" onClick={() => { setSelected(null); setFehler(null); setStatus('idle') }}>
               Abbrechen
-            </button>
-            <button type="button" onClick={() => wiederherstellen(selected)} disabled={status === 'loading'}
-              className="px-3 py-1.5 text-xs bg-orange-600 hover:bg-orange-700 disabled:opacity-50 text-white rounded-lg">
+            </Button>
+            <Button size="sm" type="button" onClick={() => wiederherstellen(selected)} disabled={status === 'loading'}>
               {status === 'loading' ? 'Wird vorbereitet…' : 'Ja, wiederherstellen'}
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -534,13 +532,13 @@ function WiederherstellungTab() {
             Aus einem automatisch erstellten Snapshot – für die schnelle Wiederherstellung nach einem Fehler.
             Kein Passwort, kein Datei-Upload nötig.
           </p>
-          <button
+          <Button variant="link"
             type="button"
             onClick={() => import('../../api/client').then(m => m.openUrl('https://github.com/nicolettas-muggelbude/RechnungsFee/wiki/Backup#aus-lokalem-snapshot'))}
-            className="inline-block text-orange-100 text-xs underline mt-1.5 hover:text-white"
+            className="h-auto p-0 mt-1.5"
           >
             Mehr dazu im Handbuch →
-          </button>
+          </Button>
         </div>
         <div className="p-6 space-y-4">
           {neustartBereit ? (
@@ -549,10 +547,9 @@ function WiederherstellungTab() {
                 ✓ Backup bereit – RechnungsFee stellt die Daten beim Neustart wieder her.
               </div>
               {isTauri() ? (
-                <button onClick={neustart}
-                  className="px-5 py-2 bg-orange-600 hover:bg-orange-700 text-white text-sm font-medium rounded-lg">
+                <Button size="lg" onClick={neustart}>
                   Jetzt neu starten und wiederherstellen
-                </button>
+                </Button>
               ) : (
                 <p className="text-sm text-slate-500 dark:text-slate-400">Bitte starte RechnungsFee neu um die Wiederherstellung abzuschließen.</p>
               )}

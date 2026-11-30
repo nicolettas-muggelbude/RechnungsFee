@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input'
 import { SelectFeld } from '@/components/SelectFeld'
 import { SegmentTabs } from '@/components/SegmentTabs'
 import { Calendar03Icon, Calendar01Icon, CalendarAdd01Icon, Calendar04Icon } from '@hugeicons/core-free-icons'
+import { Button } from '@/components/button/components/button'
 
 function formatEuro(val: string | number): string {
   const n = typeof val === 'string' ? parseFloat(val) : val
@@ -280,18 +281,16 @@ export function JournalPage() {
             onExport={handleJournalExport}
             zusatz={zahlungsartTyp === 'bar' ? { was: 'Kassenbuch', onExport: handleKassenbuchExport } : undefined}
           />
-          <button
+          <Button variant="outline" size="lg"
             onClick={() => setShowAbschluss(true)}
-            className="border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg px-4 py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-800"
           >
             Tagesabschluss
-          </button>
-          <button
+          </Button>
+          <Button size="lg"
             onClick={() => setShowBuchung(true)}
-            className="bg-blue-600 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-blue-700"
           >
             + Neue Buchung
-          </button>
+          </Button>
           <SchnellbuchungenLeiste onAuswahl={handleSchnellbuchung} />
         </>}
       >
@@ -404,13 +403,12 @@ export function JournalPage() {
 
         {/* Reset */}
         {hatAktiveFilter && (
-          <button
+          <Button variant="outline" size="icon-sm"
             onClick={resetFilter}
             title="Filter zurücksetzen"
-            className="border border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 rounded-lg px-2.5 py-1.5 text-sm hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
           >
             ✕
-          </button>
+          </Button>
         )}
 
         {/* Summen: Saldo links, dann Zugänge/Abgänge über den jeweiligen Spalten */}
@@ -447,9 +445,9 @@ export function JournalPage() {
             <span>
               {anzahlAusgeblendet === 1 ? '1 Buchung ist' : `${anzahlAusgeblendet} Buchungen sind`} ausgeblendet (stornierte Buchungen und ihre Stornos). Die Summen oben zählen sie weiterhin mit.
             </span>
-            <button onClick={() => setStornosAusblenden(false)} className="ml-auto text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-200 font-medium whitespace-nowrap">
+            <Button variant="link" onClick={() => setStornosAusblenden(false)} className="h-auto p-0 ml-auto whitespace-nowrap">
               Einblenden
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -459,9 +457,9 @@ export function JournalPage() {
           <div className="flex items-center gap-3 bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-800 rounded-lg px-4 py-2.5 text-sm text-blue-800 dark:text-blue-300">
             <span className="shrink-0">🔗</span>
             <span>Zeigt nur die Korrektur-Kette dieser Buchung – andere Filter (Datum/Kategorie/Art) sind währenddessen deaktiviert.</span>
-            <button onClick={() => setGruppeIdFilter(null)} className="ml-auto text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-200 font-medium">
+            <Button variant="link" onClick={() => setGruppeIdFilter(null)} className="h-auto p-0 ml-auto">
               Zurücksetzen ✕
-            </button>
+            </Button>
           </div>
         </div>
       )}

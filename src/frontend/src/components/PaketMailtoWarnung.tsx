@@ -1,3 +1,5 @@
+import { Button } from '@/components/button/components/button'
+
 /** Issue #477: Hinweis an Angebot/Auftrag mit Dokumentenpaket, wenn weder SMTP noch
  *  Thunderbird eingerichtet ist - über mailto: lassen sich keine Anhänge übergeben, das Paket
  *  käme beim Kunden also nicht an. Sichtbar schon vor dem Klick auf „Mail senden“. */
@@ -8,9 +10,9 @@ export function PaketMailtoWarnung({ onEinrichten }: { onEinrichten: () => void 
       <p>
         Das Dokumentenpaket wird nur beim Versand per SMTP oder Thunderbird mitgeschickt. Über dein
         Standard-Mailprogramm geht nur das PDF raus, und auch das musst du selbst anhängen.{' '}
-        <button type="button" onClick={onEinrichten} className="underline hover:no-underline font-medium">
+        <Button variant="link" type="button" onClick={onEinrichten} className="h-auto p-0">
           Mailversand einrichten →
-        </button>
+        </Button>
       </p>
     </div>
   )

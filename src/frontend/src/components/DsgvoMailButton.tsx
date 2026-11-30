@@ -15,6 +15,7 @@ import { sendeUeberThunderbird, ThunderbirdNichtGefundenError } from '../utils/t
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Field, FieldLabel } from '@/components/ui/field'
+import { Button } from '@/components/button/components/button'
 
 type Art = 'kunde' | 'lieferant'
 
@@ -96,11 +97,11 @@ export function DsgvoMailButton({ art, id, name, email }: Props) {
 
   return (
     <>
-      <button type="button" onClick={klick} disabled={laeuft}
+      <Button variant="outline" size="sm" type="button" onClick={klick} disabled={laeuft}
         title={`Datenauskunft (PDF) per Mail senden. ${IDENTITAET_HINWEIS}`}
-        className="flex-1 text-xs border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg py-1.5 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50">
+        className="flex-1">
         {laeuft ? '…' : '✉️ Auskunft per Mail'}
-      </button>
+      </Button>
       {(fehler || hinweis) && (
         <p className={`basis-full text-xs ${fehler ? 'text-red-600 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}`}>
           {fehler ?? hinweis}
@@ -157,7 +158,7 @@ function DsgvoMailDialog({ art, id, name, email, unternehmen, onClose }: Props &
           <h2 id="dsgvo-mail-titel" className="text-base font-semibold text-slate-800 dark:text-slate-100">
             ✉️ Datenauskunft per Mail senden
           </h2>
-          <button onClick={onClose} aria-label="Schließen" className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 text-lg leading-none">✕</button>
+          <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Schließen">✕</Button>
         </div>
 
         {gesendet ? (
@@ -194,12 +195,12 @@ function DsgvoMailDialog({ art, id, name, email, unternehmen, onClose }: Props &
               <div className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 px-3 py-2 rounded-lg">{fehler}</div>
             )}
             <div className="flex gap-2 justify-end pt-1">
-              <button onClick={onClose} className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">
+              <Button variant="outline" size="lg" onClick={onClose}>
                 Abbrechen
-              </button>
-              <button onClick={senden} disabled={!an.trim() || sendet} className="px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50">
+              </Button>
+              <Button size="lg" onClick={senden} disabled={!an.trim() || sendet}>
                 {sendet ? 'Wird gesendet…' : '✉️ Senden'}
-              </button>
+              </Button>
             </div>
           </>
         )}

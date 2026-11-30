@@ -23,6 +23,7 @@ import { SelectFeld } from '@/components/SelectFeld'
 import { Textarea } from '@/components/ui/textarea'
 import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
 import { PageContainer, PageHeader } from '@/components/page/page'
+import { Button } from '@/components/button/components/button'
 
 // ---------------------------------------------------------------------------
 // Konstanten
@@ -259,11 +260,11 @@ function VorlageFormular({
                 <option value="">– kein Lieferant –</option>
                 {lieferanten.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
               </SelectFeld>
-              <button type="button" onClick={() => setShowNeuLieferant(true)}
+              <Button variant="outline" size="icon-sm" type="button" onClick={() => setShowNeuLieferant(true)}
                 title="Neuen Lieferanten anlegen"
-                className="shrink-0 px-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 text-base leading-none">
+                className="shrink-0">
                 +
-              </button>
+              </Button>
             </div>
             {showNeuLieferant && (
               <LieferantErstellenModal
@@ -364,14 +365,13 @@ function VorlageFormular({
       </label>
 
       <div className="flex gap-2 pt-2">
-        <button type="submit"
-          className="flex-1 px-4 py-2 text-sm font-medium bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
+        <Button size="lg" type="submit"
+          className="flex-1">
           {initial ? 'Speichern' : 'Vorlage erstellen'}
-        </button>
-        <button type="button" onClick={onAbbrechen}
-          className="px-4 py-2 text-sm font-medium border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors">
+        </Button>
+        <Button variant="outline" size="lg" type="button" onClick={onAbbrechen}>
           Abbrechen
-        </button>
+        </Button>
       </div>
     </form>
   )
@@ -461,18 +461,18 @@ function VorlageKarte({ vorlage, onBuchen, onEingangsrechnung }: {
 
       <div className="flex gap-2 pt-1">
         {vorlage.modus === 'direkt' ? (
-          <button
+          <Button variant="outline" size="sm"
             onClick={e => { e.stopPropagation(); onBuchen() }}
             disabled={betragNum === 0}
-            className="flex-1 px-3 py-1.5 text-xs font-medium bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+            className="flex-1">
             📒 Jetzt buchen
-          </button>
+          </Button>
         ) : (
-          <button
+          <Button variant="outline" size="sm"
             onClick={e => { e.stopPropagation(); onEingangsrechnung() }}
-            className="flex-1 px-3 py-1.5 text-xs font-medium bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors">
+            className="flex-1">
             📥 Eingangsrechnung erfassen
-          </button>
+          </Button>
         )}
       </div>
     </div>
@@ -496,11 +496,11 @@ function BelegDropzone({ dateien, onChange, vertrag }: {
       {dateien.map((d, i) => (
         <div key={`${d.name}-${i}`} className="flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-900 rounded-lg px-3 py-2.5 border border-slate-200 dark:border-slate-700">
           <span className="text-sm text-slate-600 dark:text-slate-300 truncate">📎 {d.name}</span>
-          <button type="button" onClick={() => onChange(dateien.filter((_, j) => j !== i))}
-            className="shrink-0 text-xs text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300"
+          <Button variant="ghost" size="icon-xs" type="button" onClick={() => onChange(dateien.filter((_, j) => j !== i))}
+            className="shrink-0"
             title="Entfernen" aria-label={`${d.name} entfernen`}>
             🗑
-          </button>
+          </Button>
         </div>
       ))}
       <label className="flex items-center gap-2 cursor-pointer text-sm text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-900 rounded-lg px-3 py-2.5 border border-dashed border-slate-300 dark:border-slate-600 hover:border-blue-400 dark:hover:border-blue-500 transition-colors">
@@ -570,15 +570,13 @@ function VorlageDetail({
       <div className="flex items-center justify-between">
         <h2 className="font-semibold text-slate-800 dark:text-slate-100 text-base truncate">{vorlage.bezeichnung}</h2>
         <div className="flex gap-2 shrink-0">
-          <button onClick={onBearbeiten}
-            className="px-3 py-1.5 text-xs font-medium border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors">
+          <Button variant="outline" size="sm" onClick={onBearbeiten}>
             ✏️ Bearbeiten
-          </button>
+          </Button>
           {vorlage.erstellte_buchungen === 0 && (
-            <button onClick={onLoeschen}
-              className="px-3 py-1.5 text-xs font-medium border border-red-200 dark:border-red-800 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 text-red-500 dark:text-red-400 transition-colors">
+            <Button variant="outline" size="sm" onClick={onLoeschen}>
               Löschen
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -624,10 +622,10 @@ function VorlageDetail({
               ? 'Betrag ist variabel – bitte zuerst den Betrag in der Vorlage eintragen.'
               : `Erstellt einen Journal-Eintrag über ${betragNum.toLocaleString('de-DE', { minimumFractionDigits: 2 })} € und rückt das Datum um ein Intervall vor.`}
           </p>
-          <button onClick={onBuchen} disabled={betragNum === 0}
-            className="w-full px-3 py-2 text-sm font-medium bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+          <Button size="lg" onClick={onBuchen} disabled={betragNum === 0}
+            className="w-full">
             📒 Jetzt buchen
-          </button>
+          </Button>
         </div>
       )}
 
@@ -656,12 +654,12 @@ function VorlageDetail({
             <input type="file" accept=".pdf,.jpg,.jpeg,.png" className="hidden" disabled={ocrLaed}
               onChange={e => { if (e.target.files?.[0]) handleRechnungsUpload(e.target.files[0]) }} />
           </label>
-          <button
+          <Button variant="link"
             onClick={() => navigate(`/rechnungen?typ=eingang&vorlage=${vorlage.id}`)}
-            className="w-full text-xs text-slate-400 dark:text-slate-500 hover:text-blue-600 dark:hover:text-blue-400 transition-colors py-1"
+            className="h-auto p-0 w-full"
           >
             Ohne Beleg manuell eingeben →
-          </button>
+          </Button>
         </div>
       )}
 
@@ -671,8 +669,8 @@ function VorlageDetail({
         {vorlage.beleg_id ? (
           <div className="flex items-center justify-between p-2 bg-slate-50 dark:bg-slate-700 rounded-lg">
             <span className="text-sm text-slate-700 dark:text-slate-200 truncate">📄 {vorlage.beleg_name}</span>
-            <button onClick={onBelegLoeschen}
-              className="text-xs text-red-500 hover:text-red-700 dark:text-red-400 ml-2 shrink-0">Entfernen</button>
+            <Button variant="ghost" size="sm" onClick={onBelegLoeschen}
+              className="ml-2 shrink-0">Entfernen</Button>
           </div>
         ) : (
           <label className="flex items-center gap-2 cursor-pointer p-2 border border-dashed border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">
@@ -815,10 +813,10 @@ export default function BuchungsvorlagenPage() {
             </span>
           )}
           actions={
-            <button onClick={() => { setFormModus('neu'); setSelId(null) }}
-              className="px-3 py-1.5 text-sm font-medium bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors shrink-0">
+            <Button size="sm" onClick={() => { setFormModus('neu'); setSelId(null) }}
+              className="shrink-0">
               + Neue Vorlage
-            </button>
+            </Button>
           }
           className="gap-2"
         >
@@ -941,14 +939,12 @@ export default function BuchungsvorlagenPage() {
                 </div>
                 <BelegDropzone dateien={buchenBelegDateien} onChange={setBuchenBelegDateien} vertrag={buchungsBestaetigung.vertrag} />
                 <div className="flex gap-3 justify-end mt-4">
-                  <button onClick={() => { setBuchungsBestaetigung(null); setBuchenBelegDateien([]) }}
-                    className="px-4 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">
+                  <Button variant="outline" size="lg" onClick={() => { setBuchungsBestaetigung(null); setBuchenBelegDateien([]) }}>
                     Abbrechen
-                  </button>
-                  <button onClick={() => handleBuchenBestaetigen(buchungsBestaetigung.id)} disabled={buchenBelegHochladen}
-                    className="px-4 py-2 text-sm rounded-lg bg-orange-600 text-white hover:bg-orange-700 font-medium disabled:opacity-50">
+                  </Button>
+                  <Button size="lg" onClick={() => handleBuchenBestaetigen(buchungsBestaetigung.id)} disabled={buchenBelegHochladen}>
                     {buchenBelegHochladen ? 'Beleg wird hochgeladen…' : 'Trotzdem buchen'}
-                  </button>
+                  </Button>
                 </div>
               </>
             ) : (
@@ -959,14 +955,12 @@ export default function BuchungsvorlagenPage() {
                 </p>
                 <BelegDropzone dateien={buchenBelegDateien} onChange={setBuchenBelegDateien} vertrag={buchungsBestaetigung.vertrag} />
                 <div className="flex gap-3 justify-end mt-4">
-                  <button onClick={() => { setBuchungsBestaetigung(null); setBuchenBelegDateien([]) }}
-                    className="px-4 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">
+                  <Button variant="outline" size="lg" onClick={() => { setBuchungsBestaetigung(null); setBuchenBelegDateien([]) }}>
                     Abbrechen
-                  </button>
-                  <button onClick={() => handleBuchenBestaetigen(buchungsBestaetigung.id)} disabled={buchenBelegHochladen}
-                    className="px-4 py-2 text-sm rounded-lg bg-blue-600 text-white hover:bg-blue-700 font-medium disabled:opacity-50">
+                  </Button>
+                  <Button size="lg" onClick={() => handleBuchenBestaetigen(buchungsBestaetigung.id)} disabled={buchenBelegHochladen}>
                     {buchenBelegHochladen ? 'Beleg wird hochgeladen…' : 'Jetzt buchen'}
-                  </button>
+                  </Button>
                 </div>
               </>
             )}

@@ -1,3 +1,5 @@
+import { Button } from '@/components/button/components/button'
+
 // Hinweis nach dem Buchen (Issue #497: freie ig. Lieferung ab dem Stichtag).
 // React-Modal statt window.alert(): native Dialoge erscheinen in Tauri/WebView nicht
 // zuverlaessig (vgl. Issue #156, #158). Reiner Hinweis, die Buchung ist bereits gespeichert.
@@ -19,10 +21,9 @@ export function BuchungsHinweisDialog({ text, onClose }: Props) {
           </div>
         </div>
         <div className="flex justify-end">
-          <button onClick={onClose} autoFocus
-            className="px-4 py-2 text-sm rounded-lg bg-blue-600 text-white hover:bg-blue-700 font-medium">
+          <Button size="lg" onClick={onClose} autoFocus>
             OK
-          </button>
+          </Button>
         </div>
       </div>
     </div>

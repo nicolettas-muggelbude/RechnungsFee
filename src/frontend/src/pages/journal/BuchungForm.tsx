@@ -30,6 +30,7 @@ import {
 import { SelectFeld } from '@/components/SelectFeld'
 import { Input } from '@/components/ui/input'
 import { Field, FieldLabel, FieldDescription, FieldError } from '@/components/ui/field'
+import { Button } from '@/components/button/components/button'
 
 // ---------------------------------------------------------------------------
 // Schemas
@@ -761,14 +762,14 @@ export function BuchungForm({ onClose, onSuccess, bearbeiten, initialDatum, init
                   <option value="">— keine —</option>
                   {renderKategorieOptgroups(art)}
                 </SelectFeld>
-                <button
+                <Button variant="outline" size="icon-sm"
                   type="button"
                   onClick={() => setShowNeuKategorie(true)}
                   title="Neue Kategorie anlegen"
-                  className="shrink-0 px-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 text-base leading-none"
+                  className="shrink-0"
                 >
                   +
-                </button>
+                </Button>
               </div>
               {gewaehlteKat?.beschreibung && (
                 <p className="mt-1 text-xs text-slate-400 dark:text-slate-500 pl-1">
@@ -896,14 +897,14 @@ export function BuchungForm({ onClose, onSuccess, bearbeiten, initialDatum, init
                     {istEinfuhrUst ? 'Einfuhrumsatzsteuer-Betrag (€)' : eingabeModus === 'brutto' ? 'Brutto-Betrag (€)' : 'Netto-Betrag (€)'}
                   </label>
                   {!sperreUstAufNull && !istEinfuhrUst && (
-                    <button
+                    <Button variant="link"
                       type="button"
                       onClick={toggleEingabeModus}
-                      className="text-xs text-blue-600 hover:text-blue-700 underline"
+                      className="h-auto p-0"
                       title={eingabeModus === 'brutto' ? 'ohne MwSt' : 'mit MwSt'}
                     >
                       {eingabeModus === 'brutto' ? 'Netto eingeben' : 'Brutto eingeben'}
-                    </button>
+                    </Button>
                   )}
                 </div>
                 <Input
@@ -1026,20 +1027,20 @@ export function BuchungForm({ onClose, onSuccess, bearbeiten, initialDatum, init
             )}
 
             <div className="flex gap-3 pt-2">
-              <button
+              <Button variant="outline" size="lg"
                 type="button"
                 onClick={onClose}
-                className="flex-1 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-700"
+                className="flex-1"
               >
                 Abbrechen
-              </button>
-              <button
+              </Button>
+              <Button size="lg"
                 type="submit"
                 disabled={isPending || kassenstandUeberschrittenSingle}
-                className="flex-1 bg-blue-600 text-white rounded-lg py-2 text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
+                className="flex-1"
               >
                 {isPending ? 'Speichert…' : 'Buchung speichern'}
-              </button>
+              </Button>
             </div>
           </form>
         )}
@@ -1195,14 +1196,14 @@ export function BuchungForm({ onClose, onSuccess, bearbeiten, initialDatum, init
                   Beträge eingeben als:{' '}
                   <strong title={eingabeModus === 'brutto' ? 'mit MwSt' : 'ohne MwSt'}>{eingabeModus === 'brutto' ? 'Brutto' : 'Netto'}</strong>
                 </span>
-                <button
+                <Button variant="link"
                   type="button"
                   onClick={toggleEingabeModus}
-                  className="text-xs text-blue-600 hover:text-blue-700 underline"
+                  className="h-auto p-0"
                   title={eingabeModus === 'brutto' ? 'ohne MwSt' : 'mit MwSt'}
                 >
                   {eingabeModus === 'brutto' ? 'Netto eingeben' : 'Brutto eingeben'}
-                </button>
+                </Button>
               </div>
             )}
 
@@ -1212,7 +1213,7 @@ export function BuchungForm({ onClose, onSuccess, bearbeiten, initialDatum, init
                 <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wide">
                   Positionen
                 </label>
-                <button
+                <Button variant="link"
                   type="button"
                   onClick={() =>
                     append({
@@ -1223,10 +1224,10 @@ export function BuchungForm({ onClose, onSuccess, bearbeiten, initialDatum, init
                       vorsteuerabzug: true,
                     })
                   }
-                  className="text-xs text-blue-600 hover:text-blue-700 font-medium"
+                  className="h-auto p-0"
                 >
                   + Position hinzufügen
-                </button>
+                </Button>
               </div>
 
               <div className="space-y-3">
@@ -1254,13 +1255,12 @@ export function BuchungForm({ onClose, onSuccess, bearbeiten, initialDatum, init
                           Position {i + 1}
                         </span>
                         {fields.length > 2 && (
-                          <button
+                          <Button variant="ghost" size="sm"
                             type="button"
                             onClick={() => remove(i)}
-                            className="text-xs text-red-400 hover:text-red-600"
                           >
                             Entfernen
-                          </button>
+                          </Button>
                         )}
                       </div>
 
@@ -1387,20 +1387,20 @@ export function BuchungForm({ onClose, onSuccess, bearbeiten, initialDatum, init
             )}
 
             <div className="flex gap-3 pt-2">
-              <button
+              <Button variant="outline" size="lg"
                 type="button"
                 onClick={onClose}
-                className="flex-1 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-700"
+                className="flex-1"
               >
                 Abbrechen
-              </button>
-              <button
+              </Button>
+              <Button size="lg"
                 type="submit"
                 disabled={isPending || kassenstandUeberschrittenSplit}
-                className="flex-1 bg-blue-600 text-white rounded-lg py-2 text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
+                className="flex-1"
               >
                 {isPending ? 'Speichert…' : `${fields.length} Positionen speichern`}
-              </button>
+              </Button>
             </div>
           </form>
         )}
@@ -1443,31 +1443,29 @@ function BelegeAuswahl({ vorhanden = [], onAnsehen, onEntfernen, entfernenLaeuft
             📎 {a.original_name}
           </button>
           {onEntfernen && (
-            <button
+            <Button variant="ghost" size="icon-sm"
               type="button"
               onClick={() => onEntfernen(a)}
               disabled={entfernenLaeuft}
               title="Beleg entfernen"
               aria-label={`Beleg ${a.original_name} entfernen`}
-              className="text-slate-400 hover:text-red-600 dark:hover:text-red-400 disabled:opacity-50"
             >
               ✕
-            </button>
+            </Button>
           )}
         </div>
       ))}
       {dateien.map((d, i) => (
         <div key={`${d.name}-${i}`} className={zeile}>
           <span className="flex-1 truncate">📎 {d.name} <span className="text-slate-400 dark:text-slate-500">(wird beim Speichern hochgeladen)</span></span>
-          <button
+          <Button variant="ghost" size="icon-sm"
             type="button"
             onClick={() => setDateien(dateien.filter((_, j) => j !== i))}
             title="Auswahl verwerfen"
             aria-label={`Auswahl ${d.name} verwerfen`}
-            className="text-slate-400 hover:text-red-600 dark:hover:text-red-400"
           >
             ✕
-          </button>
+          </Button>
         </div>
       ))}
       <label className="flex items-center gap-2 cursor-pointer text-sm text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-900 rounded-lg px-3 py-2.5 border border-dashed border-slate-300 dark:border-slate-600 hover:border-blue-400 dark:hover:border-blue-500 transition-colors">

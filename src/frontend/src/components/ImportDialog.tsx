@@ -16,6 +16,7 @@ import {
 import { Modal } from './Modal'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Input } from '@/components/ui/input'
+import { Button } from '@/components/button/components/button'
 
 type ImportTyp = 'kunden' | 'lieferanten' | 'artikel'
 type Schritt = 1 | 2 | 3 | 4
@@ -191,7 +192,7 @@ export function ImportDialog({ typ, onClose }: ImportDialogProps) {
             </div>
           ))}
         </div>
-        <button onClick={onClose} aria-label="Dialog schließen" className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-2xl leading-none">×</button>
+        <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Dialog schließen">×</Button>
       </div>
 
       {/* Body */}
@@ -201,9 +202,9 @@ export function ImportDialog({ typ, onClose }: ImportDialogProps) {
         {/* Schritt 1 */}
         {schritt === 1 && (
           <div className="space-y-4">
-            <button onClick={musterDownload} className="inline-flex items-center gap-2 px-3 py-1.5 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300">
+            <Button variant="outline" size="sm" onClick={musterDownload}>
               <span className="material-symbols-outlined text-base">download</span>Muster-CSV herunterladen
-            </button>
+            </Button>
             <div
               onClick={() => dateiRef.current?.click()}
               onDragOver={e => e.preventDefault()}
@@ -224,7 +225,7 @@ export function ImportDialog({ typ, onClose }: ImportDialogProps) {
                 <p className="text-xs text-slate-500 dark:text-slate-400">Gespeichertes Mapping laden:</p>
                 <div className="flex flex-wrap gap-2">
                   {mappingVorlagen.filter(v => v.typ === typ).map(v => (
-                    <button key={v.id} onClick={() => vorlageAnwenden(v)} className="px-3 py-1 text-xs rounded-full border border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300">{v.name}</button>
+                    <Button variant="outline" size="sm" key={v.id} onClick={() => vorlageAnwenden(v)}>{v.name}</Button>
                   ))}
                 </div>
               </div>
@@ -262,13 +263,13 @@ export function ImportDialog({ typ, onClose }: ImportDialogProps) {
             {mappingSpeichernOffen ? (
               <div className="flex items-center gap-2">
                 <Input id="import-mapping-name" aria-label="Name für Mapping-Vorlage" type="text" placeholder="Name für Mapping…" value={mappingName} onChange={e => setMappingName(e.target.value)} />
-                <button onClick={mappingSpeichern} className="px-3 py-1 bg-slate-700 text-white text-sm rounded hover:bg-slate-800">Speichern</button>
-                <button onClick={() => setMappingSpeichernOffen(false)} className="text-sm text-slate-400 hover:text-slate-600">Abbrechen</button>
+                <Button size="sm" onClick={mappingSpeichern}>Speichern</Button>
+                <Button variant="ghost" onClick={() => setMappingSpeichernOffen(false)}>Abbrechen</Button>
               </div>
             ) : (
-              <button onClick={() => setMappingSpeichernOffen(true)} className="text-xs text-slate-500 dark:text-slate-400 underline hover:text-slate-700 dark:hover:text-slate-200">
+              <Button variant="link" onClick={() => setMappingSpeichernOffen(true)} className="h-auto p-0">
                 Mapping für spätere Imports speichern
-              </button>
+              </Button>
             )}
           </div>
         )}
@@ -341,19 +342,18 @@ export function ImportDialog({ typ, onClose }: ImportDialogProps) {
 
       {/* Footer */}
       <div className="px-6 py-4 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between shrink-0">
-        <button onClick={onClose} className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-400">
+        <Button variant="outline" size="lg" onClick={onClose}>
           {schritt === 4 ? 'Schließen' : 'Abbrechen'}
-        </button>
+        </Button>
         <div className="flex items-center gap-2">
-          {schritt === 2 && <button onClick={() => setSchritt(1)} className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-400">Zurück</button>}
-          {schritt === 3 && <button onClick={() => setSchritt(2)} className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-400">Zurück</button>}
-          {schritt === 1 && <button onClick={weiterZuMapping} disabled={!datei} className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg disabled:opacity-50">Weiter</button>}
-          {schritt === 2 && <button onClick={weiterZuVorschau} className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg">Weiter zur Vorschau</button>}
+          {schritt === 2 && <Button variant="outline" size="lg" onClick={() => setSchritt(1)}>Zurück</Button>}
+          {schritt === 3 && <Button variant="outline" size="lg" onClick={() => setSchritt(2)}>Zurück</Button>}
+          {schritt === 1 && <Button size="lg" onClick={weiterZuMapping} disabled={!datei}>Weiter</Button>}
+          {schritt === 2 && <Button size="lg" onClick={weiterZuVorschau}>Weiter zur Vorschau</Button>}
           {schritt === 3 && (
-            <button onClick={importStarten} disabled={vorschauZeilen.filter(z => aktionen[z.zeile] !== 'ignorieren' && z.status !== 'fehler').length === 0}
-              className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg disabled:opacity-50">
+            <Button size="lg" onClick={importStarten} disabled={vorschauZeilen.filter(z => aktionen[z.zeile] !== 'ignorieren' && z.status !== 'fehler').length === 0}>
               {vorschauZeilen.filter(z => aktionen[z.zeile] !== 'ignorieren' && z.status !== 'fehler').length} Datensätze importieren
-            </button>
+            </Button>
           )}
         </div>
       </div>

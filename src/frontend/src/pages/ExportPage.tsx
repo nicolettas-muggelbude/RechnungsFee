@@ -13,6 +13,7 @@ import { SelectFeld } from '@/components/SelectFeld'
 import { Input } from '@/components/ui/input'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { PageContainer, PageHeader } from '@/components/page/page'
+import { Button } from '@/components/button/components/button'
 
 const AKTUELLES_JAHR = new Date().getFullYear()
 
@@ -402,10 +403,9 @@ export function ExportPage() {
                       <Input id="export-page-paypal" type="text" value={kontoPaypal} onChange={(e) => setKontoPaypal(e.target.value)} placeholder={skr === 'SKR03' ? '1361' : '1460'} /></Field>
                   </div>
                   <div className="flex items-center gap-3 pt-1">
-                    <button onClick={() => speicherMut.mutate()} disabled={speicherMut.isPending}
-                      className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-300 text-white font-medium text-sm px-4 py-2 rounded-lg transition-colors">
+                    <Button size="lg" onClick={() => speicherMut.mutate()} disabled={speicherMut.isPending}>
                       {speicherMut.isPending ? 'Speichert…' : 'Speichern'}
-                    </button>
+                    </Button>
                     {konfigGespeichert && <span className="text-sm text-emerald-600 dark:text-emerald-400">✓ Gespeichert</span>}
                   </div>
                 </div>

@@ -8,6 +8,7 @@ import { Field, FieldLabel } from '@/components/ui/field'
 import { SegmentTabs } from '@/components/SegmentTabs'
 import { CalendarRangeIcon, Calendar03Icon } from '@hugeicons/core-free-icons'
 import { PageContainer, PageHeader } from '@/components/page/page'
+import { Button } from '@/components/button/components/button'
 
 const MONATE = ['', 'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni',
   'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember']
@@ -105,10 +106,9 @@ export function ZMPage() {
               </SelectFeld>
             </Field>
           )}
-          <button onClick={() => refetch()} disabled={isLoading}
-            className="px-4 py-1.5 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors">
+          <Button size="sm" onClick={() => refetch()} disabled={isLoading}>
             {isLoading ? 'Berechne…' : 'Berechnen'}
-          </button>
+          </Button>
         </div>
       </div>
 

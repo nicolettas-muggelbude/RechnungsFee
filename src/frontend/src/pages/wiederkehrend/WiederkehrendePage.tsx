@@ -21,6 +21,7 @@ import { SelectFeld } from '@/components/SelectFeld'
 import { Textarea } from '@/components/ui/textarea'
 import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
 import { PageContainer, PageHeader } from '@/components/page/page'
+import { Button } from '@/components/button/components/button'
 
 // ---------------------------------------------------------------------------
 // Konstanten & Hilfsfunktionen
@@ -159,14 +160,14 @@ function PositionenTabelle({
               </td>
               <td className="px-2 py-1.5">
                 <div className="flex items-center gap-0.5 justify-end">
-                  <button type="button" tabIndex={-1}
+                  <Button aria-label="Menge verringern" variant="ghost" size="icon-sm" type="button" tabIndex={-1}
                     onClick={() => update(i, 'menge', adjustMenge(pos.menge, -stepFuerEinheit(pos.einheit)))}
-                    className="text-slate-300 hover:text-blue-500 dark:text-slate-600 dark:hover:text-blue-400 leading-none shrink-0 text-base">−</button>
+                    className="shrink-0">−</Button>
                   <Input value={pos.menge} onChange={e => update(i, 'menge', e.target.value)}
                     type="text" className="w-8 border-0 bg-transparent text-center text-xs" />
-                  <button type="button" tabIndex={-1}
+                  <Button aria-label="Menge erhöhen" variant="ghost" size="icon-sm" type="button" tabIndex={-1}
                     onClick={() => update(i, 'menge', adjustMenge(pos.menge, +stepFuerEinheit(pos.einheit)))}
-                    className="text-slate-300 hover:text-blue-500 dark:text-slate-600 dark:hover:text-blue-400 leading-none shrink-0 text-base">+</button>
+                    className="shrink-0">+</Button>
                 </div>
               </td>
               <td className="px-2 py-1.5">
@@ -197,8 +198,7 @@ function PositionenTabelle({
               </td>
               <td className="px-2 py-1.5 text-center">
                 {positionen.length > 1 && (
-                  <button type="button" onClick={() => onChange(positionen.filter((_, idx) => idx !== i))}
-                    className="text-slate-300 hover:text-red-500 text-base leading-none">×</button>
+                  <Button aria-label="Position entfernen" variant="ghost" size="icon-sm" type="button" onClick={() => onChange(positionen.filter((_, idx) => idx !== i))}>×</Button>
                 )}
               </td>
             </tr>
@@ -473,11 +473,11 @@ function VorlageFormular({
             <div className="flex items-center gap-2 bg-slate-50 dark:bg-slate-900 rounded-lg px-3 py-2">
               <span className="text-slate-400 dark:text-slate-500 text-lg">📄</span>
               <span className="text-sm text-slate-700 dark:text-slate-200 flex-1 truncate">{initial.beleg_name}</span>
-              <button type="button" onClick={onVertragDelete}
+              <Button variant="ghost" size="sm" type="button" onClick={onVertragDelete}
                 disabled={isVertragUploading}
-                className="text-xs text-red-500 hover:text-red-700 dark:text-red-400 disabled:opacity-50 shrink-0">
+                className="shrink-0">
                 Entfernen
-              </button>
+              </Button>
             </div>
           ) : (
             <label className={`flex items-center gap-3 cursor-pointer rounded-lg border border-dashed border-slate-300 dark:border-slate-600 px-4 py-3 hover:border-blue-400 dark:hover:border-blue-600 transition-colors${isVertragUploading ? ' opacity-50 pointer-events-none' : ''}`}>
@@ -504,18 +504,18 @@ function VorlageFormular({
           <label className="text-sm font-medium text-slate-700 dark:text-slate-200">Positionen</label>
           <div className="flex items-center gap-3">
             {!istKleinunternehmer && (
-              <button type="button"
+              <Button variant="link" type="button"
                 onClick={() => setEingabeModus(eingabeModus === 'netto' ? 'brutto' : 'netto')}
-                className="text-xs text-blue-600 hover:text-blue-700 underline"
+                className="h-auto p-0"
                 title={eingabeModus === 'netto' ? 'mit MwSt' : 'ohne MwSt'}>
                 {eingabeModus === 'netto' ? 'Brutto eingeben' : 'Netto eingeben'}
-              </button>
+              </Button>
             )}
-            <button type="button"
+            <Button variant="link" type="button"
               onClick={() => setPositionen(prev => [...prev, leerPosition(defaultSatz)])}
-              className="text-xs text-blue-600 hover:text-blue-700 font-medium">
+              className="h-auto p-0">
               + Position hinzufügen
-            </button>
+            </Button>
           </div>
         </div>
         <PositionenTabelle
@@ -544,14 +544,13 @@ function VorlageFormular({
       {fehler && <p className="text-sm text-red-600">{fehler}</p>}
 
       <div className="flex gap-2">
-        <button type="button" onClick={onAbbrechen}
-          className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 dark:text-slate-300 transition-colors">
+        <Button variant="outline" size="lg" type="button" onClick={onAbbrechen}>
           Abbrechen
-        </button>
-        <button type="button" onClick={handleSpeichern} disabled={isSaving}
-          className="flex-1 px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors">
+        </Button>
+        <Button size="lg" type="button" onClick={handleSpeichern} disabled={isSaving}
+          className="flex-1">
           {isSaving ? 'Speichern…' : initial ? '✓ Speichern' : '✓ Vorlage erstellen'}
-        </button>
+        </Button>
       </div>
     </form>
   )
@@ -645,15 +644,14 @@ function VorlageKarte({
       )}
 
       <div className="flex gap-2 pt-1">
-        <button onClick={e => { e.stopPropagation(); onEntwurfJetzt() }}
+        <Button variant="outline" size="sm" onClick={e => { e.stopPropagation(); onEntwurfJetzt() }}
           disabled={vorlage.beendet}
-          className="flex-1 px-3 py-1.5 text-xs font-medium bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+          className="flex-1">
           RE-Entwurf jetzt erstellen
-        </button>
-        <button onClick={e => { e.stopPropagation(); onPreisSync() }} title="Artikel-Preise auf aktuellen Stand bringen"
-          className="px-3 py-1.5 text-xs font-medium bg-slate-50 dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-600 transition-colors">
+        </Button>
+        <Button variant="outline" size="sm" onClick={e => { e.stopPropagation(); onPreisSync() }} title="Artikel-Preise auf aktuellen Stand bringen">
           Preise sync
-        </button>
+        </Button>
       </div>
     </div>
   )
@@ -699,29 +697,26 @@ function VorlageDetail({
           <p className="font-semibold text-slate-800 dark:text-slate-100 truncate max-w-[200px]">{vorlage.bezeichnung}</p>
           <p className="text-xs text-slate-400 dark:text-slate-500">{INTERVALL_LABEL[vorlage.intervall]} · {vorlage.kunde_name ?? 'Kein Kunde'}</p>
         </div>
-        <button onClick={onClose} className="text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 text-xl shrink-0">×</button>
+        <Button aria-label="Schließen" variant="ghost" size="icon-sm" onClick={onClose} className="shrink-0">×</Button>
       </div>
 
       <div className="p-5 space-y-4 flex-1 overflow-y-auto">
         {/* Schnellaktionen */}
         <div className="flex gap-2 flex-wrap">
           {!vorlage.beendet && (
-            <button onClick={onBearbeiten}
-              className="px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors">
+            <Button variant="outline" size="sm" onClick={onBearbeiten}>
               ✏️ Bearbeiten
-            </button>
+            </Button>
           )}
           {!vorlage.beendet && (
-            <button onClick={onBeenden}
-              className="px-3 py-1.5 text-xs border border-amber-300 dark:border-amber-700 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-900/20 text-amber-700 dark:text-amber-400 transition-colors">
+            <Button variant="outline" size="sm" onClick={onBeenden}>
               ⏹ Beenden
-            </button>
+            </Button>
           )}
           {kannLoeschen && (
-            <button onClick={onLoeschen}
-              className="px-3 py-1.5 text-xs border border-red-200 dark:border-red-800 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 text-red-500 dark:text-red-400 transition-colors">
+            <Button variant="outline" size="sm" onClick={onLoeschen}>
               Löschen
-            </button>
+            </Button>
           )}
         </div>
 
@@ -965,11 +960,11 @@ export function WiederkehrendePage() {
         <PageHeader
           title="Wiederkehrende Rechnungen"
           actions={<>
-            <button
+            <Button size="lg"
               onClick={() => { setFormModus('neu'); setSelId(null) }}
-              className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors shrink-0">
+              className="shrink-0">
               + Neue Vorlage
-            </button>
+            </Button>
           </>}
         >
           <div className="flex flex-wrap gap-2">
@@ -1062,8 +1057,7 @@ export function WiederkehrendePage() {
             <h3 className="font-semibold text-slate-800 dark:text-slate-100">
               {formModus === 'neu' ? 'Neue Vorlage' : 'Vorlage bearbeiten'}
             </h3>
-            <button onClick={() => setFormModus(null)}
-              className="text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 text-xl">×</button>
+            <Button aria-label="Schließen" variant="ghost" size="icon-sm" onClick={() => setFormModus(null)}>×</Button>
           </div>
           <div className="p-6">
             <VorlageFormular

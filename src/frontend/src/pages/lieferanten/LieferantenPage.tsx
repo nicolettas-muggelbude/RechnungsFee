@@ -26,6 +26,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Field, FieldLabel, FieldError } from '@/components/ui/field'
 import { PageContainer, PageHeader } from '@/components/page/page'
+import { Button } from '@/components/button/components/button'
 
 const schema = z.object({
   firmenname: z.string().min(1, 'Firmenname erforderlich'),
@@ -261,34 +262,31 @@ function LieferantDetail({ lieferant, initialTab }: { lieferant: Lieferant; init
                       autoFocus
                     />
                     {!kreditorNr && naechsteNr?.naechste_nr && (
-                      <button onClick={() => setKreditorNr(naechsteNr.naechste_nr!)}
-                        className="text-xs text-blue-500 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-200 underline underline-offset-2">
+                      <Button variant="link" onClick={() => setKreditorNr(naechsteNr.naechste_nr!)}
+                        className="h-auto p-0">
                         {naechsteNr.naechste_nr} übernehmen
-                      </button>
+                      </Button>
                     )}
-                    <button
+                    <Button size="sm"
                       onClick={() => saveMut.mutate(kreditorNr)}
-                      disabled={saveMut.isPending}
-                      className="text-xs px-2 py-1 rounded bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50">
+                      disabled={saveMut.isPending}>
                       Speichern
-                    </button>
-                    <button
-                      onClick={() => { setKreditorNr(lieferant.kreditor_nr ?? ''); setKreditorEdit(false) }}
-                      className="text-xs px-2 py-1 rounded border border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700">
+                    </Button>
+                    <Button variant="outline" size="sm"
+                      onClick={() => { setKreditorNr(lieferant.kreditor_nr ?? ''); setKreditorEdit(false) }}>
                       Abbrechen
-                    </button>
+                    </Button>
                   </>
                 ) : (
                   <>
                     <span className="text-sm font-mono text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded">
                       {kreditorNr || <span className="text-slate-400 italic">nicht vergeben</span>}
                     </span>
-                    <button
+                    <Button variant="ghost"
                       onClick={() => setKreditorEdit(true)}
-                      title="Kreditorennummer bearbeiten"
-                      className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors text-base leading-none">
+                      title="Kreditorennummer bearbeiten">
                       🔒
-                    </button>
+                    </Button>
                     {!kreditorNr && naechsteNr?.naechste_nr && (
                       <span className="text-[10px] text-slate-400 dark:text-slate-500">Nächste freie: {naechsteNr.naechste_nr}</span>
                     )}
@@ -312,17 +310,15 @@ function LieferantDetail({ lieferant, initialTab }: { lieferant: Lieferant; init
                 <Input type="date" value={bis} onChange={e => setBis(e.target.value)}
                   className="text-xs" />
               </div>
-              <button
+              <Button variant="outline" size="sm"
                 onClick={() => downloadKontokorrentPdfLieferant(lieferant.id!, von, bis,
-                  lieferant.firmenname || [lieferant.vorname, lieferant.nachname].filter(Boolean).join(' ') || undefined)}
-                className="text-xs px-2 py-1 rounded border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">
+                  lieferant.firmenname || [lieferant.vorname, lieferant.nachname].filter(Boolean).join(' ') || undefined)}>
                 ↓ PDF
-              </button>
-              <button
-                onClick={() => setShowMail(true)}
-                className="text-xs px-2 py-1 rounded border border-blue-300 dark:border-blue-700 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950">
+              </Button>
+              <Button variant="outline" size="sm"
+                onClick={() => setShowMail(true)}>
                 ✉ Mail
-              </button>
+              </Button>
             </div>
 
             {/* Mail-Dialog */}
@@ -352,14 +348,12 @@ function LieferantDetail({ lieferant, initialTab }: { lieferant: Lieferant; init
                     className="text-xs resize-none" />
                 </div>
                 <div className="flex gap-2">
-                  <button onClick={() => mailMut.mutate()} disabled={mailMut.isPending || !mailAn}
-                    className="text-xs px-3 py-1 rounded bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50">
+                  <Button size="sm" onClick={() => mailMut.mutate()} disabled={mailMut.isPending || !mailAn}>
                     {mailSent ? '✓ Gesendet' : mailMut.isPending ? 'Sende…' : 'Senden'}
-                  </button>
-                  <button onClick={() => setShowMail(false)}
-                    className="text-xs px-3 py-1 rounded border border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700">
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => setShowMail(false)}>
                     Abbrechen
-                  </button>
+                  </Button>
                 </div>
                 {mailMut.isError && <p className="text-xs text-red-500">Fehler beim Senden.</p>}
               </div>
@@ -384,13 +378,12 @@ function LieferantDetail({ lieferant, initialTab }: { lieferant: Lieferant; init
                       </option>
                     ))}
                   </SelectFeld>
-                  <button
+                  <Button size="sm"
                     onClick={() => verrechnenMut.mutate({ forderungId: f.id, rechnungId: parseInt(zielRechnungJeGuthaben[f.id], 10) })}
                     disabled={!zielRechnungJeGuthaben[f.id] || verrechnenMut.isPending}
-                    className="text-xs px-3 py-1 rounded bg-green-600 text-white hover:bg-green-700 disabled:opacity-50"
                   >
                     Verrechnen
-                  </button>
+                  </Button>
                 </div>
               </div>
             ))}
@@ -658,16 +651,15 @@ export function LieferantenPage() {
         <PageHeader
           title="Lieferanten"
           actions={<>
-            <button
+            <Button variant="ghost" size="icon-sm"
                 onClick={() => setImportOffen(true)}
                 title="CSV importieren"
-                className="p-2 text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg"
               >
                 <span className="material-symbols-outlined text-xl">upload_file</span>
-              </button>
-              <button onClick={openCreate} className="px-4 py-2 text-sm font-medium bg-blue-600 text-white rounded-xl hover:bg-blue-700">
+              </Button>
+              <Button size="lg" onClick={openCreate}>
                 + Neu
-              </button>
+              </Button>
           </>}
         >
           <Input
@@ -716,8 +708,8 @@ export function LieferantenPage() {
                     <td className="px-4 py-2.5 text-slate-400 dark:text-slate-500 font-mono text-xs">{l.lieferantennummer || '—'}</td>
                     <td className="px-4 py-2.5">
                       <div className="flex gap-2 justify-end" onClick={(e) => e.stopPropagation()}>
-                        <button onClick={() => openEdit(l)} className="text-xs text-blue-600 dark:text-blue-400 hover:underline">Bearbeiten</button>
-                        <button onClick={() => handleDelete(l)} className="text-xs text-red-500 dark:text-red-400 hover:underline">Löschen</button>
+                        <Button variant="link" onClick={() => openEdit(l)} className="h-auto p-0">Bearbeiten</Button>
+                        <Button variant="link" onClick={() => handleDelete(l)} className="h-auto p-0">Löschen</Button>
                       </div>
                     </td>
                   </tr>
@@ -733,7 +725,7 @@ export function LieferantenPage() {
           <div className="shrink-0 border-t border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-4 py-3">
             <div className="flex items-center justify-between mb-2">
               <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">{selected.firmenname}</span>
-              <button onClick={() => setSelected(null)} className="text-slate-400 hover:text-slate-600 text-sm leading-none">×</button>
+              <Button aria-label="Schließen" variant="ghost" size="icon-sm" onClick={() => setSelected(null)}>×</Button>
             </div>
             <div className="grid grid-cols-4 gap-2 text-xs">
               {selected.telefon && (
@@ -785,7 +777,7 @@ export function LieferantenPage() {
             <h3 className="font-semibold text-slate-800 dark:text-slate-100">
               {editLieferant ? 'Lieferant bearbeiten' : 'Neuer Lieferant'}
             </h3>
-            <button onClick={closeForm} className="text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 text-xl leading-none">×</button>
+            <Button aria-label="Schließen" variant="ghost" size="icon-sm" onClick={closeForm}>×</Button>
           </div>
           <div className="p-6 max-w-lg">
             {deleteFehlgeschlagen && (
@@ -865,12 +857,12 @@ export function LieferantenPage() {
               )}
 
               <div className="flex gap-3 pt-2">
-                <button type="button" onClick={closeForm} className="flex-1 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-700">
+                <Button variant="outline" size="lg" type="button" onClick={closeForm} className="flex-1">
                   Abbrechen
-                </button>
-                <button type="submit" disabled={isPending} className="flex-1 bg-blue-600 text-white rounded-lg py-2 text-sm font-medium hover:bg-blue-700 disabled:opacity-50">
+                </Button>
+                <Button size="lg" type="submit" disabled={isPending} className="flex-1">
                   {isPending ? 'Speichert…' : 'Speichern'}
-                </button>
+                </Button>
               </div>
 
               {/* DSGVO-Aktionen (nur im Bearbeitungs-Modus) */}
@@ -879,31 +871,31 @@ export function LieferantenPage() {
                   <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wide">Datenschutz (DSGVO)</p>
                   {!showDsgvoBestaetigung ? (
                     <div className="flex flex-wrap gap-2">
-                      <button
+                      <Button variant="outline" size="sm"
                         type="button"
                         onClick={() => dsgvoExportLieferantPdf(editLieferant.id!,
                           editLieferant.firmenname || [editLieferant.vorname, editLieferant.nachname].filter(Boolean).join(' ') || undefined)}
-                        className="flex-1 text-xs border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg py-1.5 hover:bg-slate-50 dark:hover:bg-slate-700"
+                        className="flex-1"
                       >
                         📄 Datenauskunft (PDF)
-                      </button>
-                      <button
+                      </Button>
+                      <Button variant="outline" size="sm"
                         type="button"
                         onClick={() => dsgvoExportLieferant(editLieferant.id!)}
-                        className="flex-1 text-xs border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg py-1.5 hover:bg-slate-50 dark:hover:bg-slate-700"
+                        className="flex-1"
                       >
                         📥 Datenauskunft (JSON)
-                      </button>
+                      </Button>
                       <DsgvoMailButton art="lieferant" id={editLieferant.id!}
                         name={editLieferant.firmenname || [editLieferant.vorname, editLieferant.nachname].filter(Boolean).join(' ')}
                         email={editLieferant.email} />
-                      <button
+                      <Button variant="outline" size="sm"
                         type="button"
                         onClick={() => setShowDsgvoBestaetigung(true)}
-                        className="flex-1 text-xs border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 rounded-lg py-1.5 hover:bg-red-50 dark:hover:bg-red-950"
+                        className="flex-1"
                       >
                         🗑 Anonymisieren (Art. 17)
-                      </button>
+                      </Button>
                     </div>
                   ) : (
                     <div className="bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-lg p-3 space-y-2">
@@ -917,21 +909,21 @@ export function LieferantenPage() {
                         <p className="text-xs text-red-600 dark:text-red-400">{(anonymisierungMutation.error as Error).message}</p>
                       )}
                       <div className="flex gap-2 pt-1">
-                        <button
+                        <Button variant="destructive" size="sm"
                           type="button"
                           onClick={() => anonymisierungMutation.mutate(editLieferant.id!)}
                           disabled={anonymisierungMutation.isPending}
-                          className="flex-1 bg-red-600 text-white rounded-lg py-1.5 text-xs font-medium hover:bg-red-700 disabled:opacity-50"
+                          className="flex-1"
                         >
                           {anonymisierungMutation.isPending ? '…' : 'Jetzt anonymisieren'}
-                        </button>
-                        <button
+                        </Button>
+                        <Button variant="outline" size="sm"
                           type="button"
                           onClick={() => setShowDsgvoBestaetigung(false)}
-                          className="flex-1 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg py-1.5 text-xs hover:bg-slate-50 dark:hover:bg-slate-700"
+                          className="flex-1"
                         >
                           Abbrechen
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   )}
@@ -947,13 +939,13 @@ export function LieferantenPage() {
                       {anonymisierungResult.anonymisierte_rechnungen} Rechnung(en) anonymisiert.
                     </p>
                   </div>
-                  <button
+                  <Button variant="outline" size="lg"
                     type="button"
                     onClick={closeForm}
-                    className="w-full mt-2 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-700"
+                    className="w-full mt-2"
                   >
                     Schließen
-                  </button>
+                  </Button>
                 </div>
               )}
             </form>

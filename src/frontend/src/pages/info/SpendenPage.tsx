@@ -1,5 +1,6 @@
 import { openUrl } from '../../api/client'
 import { PageContainer, PageHeader } from '@/components/page/page'
+import { Button } from '@/components/button/components/button'
 
 const PAYPAL_URL = 'https://www.paypal.com/ncp/payment/UYJ73YNEZ3KHL'
 const GITHUB_URL = 'https://github.com/nicolettas-muggelbude/RechnungsFee'
@@ -116,12 +117,12 @@ export function SpendenPage() {
             <span className="material-symbols-outlined text-[#4F46E5] mt-0.5 shrink-0" style={{ fontSize: '1.25rem' }}>star</span>
             <span>
               Das Projekt auf{' '}
-              <button
+              <Button variant="link"
                 onClick={() => openUrl(GITHUB_URL)}
-                className="text-blue-600 dark:text-blue-400 hover:underline"
+                className="h-auto p-0"
               >
                 GitHub mit einem Stern markieren
-              </button>{' '}
+              </Button>{' '}
               – macht das Projekt sichtbarer
             </span>
           </li>
@@ -141,13 +142,13 @@ export function SpendenPage() {
       </p>
 
       <div className="flex justify-center gap-4 text-xs text-slate-400 dark:text-slate-500">
-        <button onClick={() => openUrl(IMPRESSUM_URL)} className="hover:underline hover:text-slate-600 dark:hover:text-slate-300">
+        <Button variant="link" onClick={() => openUrl(IMPRESSUM_URL)} className="h-auto p-0">
           Impressum
-        </button>
+        </Button>
         <span>·</span>
-        <button onClick={() => openUrl(DATENSCHUTZ_URL)} className="hover:underline hover:text-slate-600 dark:hover:text-slate-300">
+        <Button variant="link" onClick={() => openUrl(DATENSCHUTZ_URL)} className="h-auto p-0">
           Datenschutz
-        </button>
+        </Button>
       </div>
     </PageContainer>
   )

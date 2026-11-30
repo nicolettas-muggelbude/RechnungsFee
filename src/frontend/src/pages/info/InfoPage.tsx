@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { CHANGELOG, type ChangelogVersion, type EintragTyp } from '../../data/changelog'
 import { useUpdateCheck } from '../../hooks/useUpdateCheck'
 import { PageContainer, PageHeader } from '@/components/page/page'
+import { Button } from '@/components/button/components/button'
 
 const TYP_CFG: Record<EintragTyp, { label: string; cls: string }> = {
   neu:          { label: 'Neu',          cls: 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300' },
@@ -91,13 +92,13 @@ export function InfoPage() {
             </div>
           </div>
           {!downloading && (
-            <button
+            <Button size="sm"
               type="button"
               onClick={installUpdate}
-              className="shrink-0 text-sm font-medium bg-green-600 hover:bg-green-700 text-white px-4 py-1.5 rounded-lg transition-colors"
+              className="shrink-0"
             >
               Jetzt installieren
-            </button>
+            </Button>
           )}
         </div>
       )}

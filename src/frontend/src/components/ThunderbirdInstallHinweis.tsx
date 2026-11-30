@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Button } from '@/components/button/components/button'
 
 interface Props {
   onClose: () => void
@@ -42,13 +43,13 @@ export function ThunderbirdInstallHinweis({ onClose, details }: Props) {
 
       {details && details.length > 0 && (
         <div className="pt-1">
-          <button
+          <Button variant="link"
             type="button"
             onClick={() => setZeigDetails(z => !z)}
-            className="text-xs text-orange-700 dark:text-orange-300 underline hover:no-underline"
+            className="h-auto p-0"
           >
             {zeigDetails ? 'Technische Details ausblenden' : 'Technische Details anzeigen'}
-          </button>
+          </Button>
           {zeigDetails && (
             <div className="mt-1.5 bg-white dark:bg-slate-900 border border-orange-200 dark:border-orange-800 rounded-lg p-2 space-y-1">
               {details.map((d, i) => (

@@ -18,6 +18,7 @@ import { SelectFeld } from '@/components/SelectFeld'
 import { Textarea } from '@/components/ui/textarea'
 import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
 import { PageContainer, PageHeader } from '@/components/page/page'
+import { Button } from '@/components/button/components/button'
 
 // ---------------------------------------------------------------------------
 // Hilfskomponenten
@@ -164,23 +165,21 @@ function LogoSektion({
           className="hidden"
           onChange={handleDatei}
         />
-        <button
+        <Button variant="outline" size="lg"
           type="button"
           onClick={() => fileRef.current?.click()}
           disabled={uploadMut.isPending}
-          className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-50"
         >
           {uploadMut.isPending ? 'Lädt…' : logoVorhanden ? 'Logo ändern' : 'Logo hochladen'}
-        </button>
+        </Button>
         {logoVorhanden && (
-          <button
+          <Button variant="outline" size="lg"
             type="button"
             onClick={() => deleteMut.mutate()}
             disabled={deleteMut.isPending}
-            className="px-4 py-2 text-sm border border-red-200 dark:border-red-800 rounded-lg hover:bg-red-50 dark:hover:bg-red-950 text-red-600 dark:text-red-400 disabled:opacity-50"
           >
             {deleteMut.isPending ? '…' : 'Entfernen'}
-          </button>
+          </Button>
         )}
         <p className="text-xs text-slate-400 dark:text-slate-500">PNG, JPEG, WEBP oder SVG · max. 2 MB</p>
         {logoFehlt && (
@@ -542,14 +541,14 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
               placeholder="DE89 3704 0044 0532 0130 00"
             />
           </Feld>
-          <button
+          <Button variant="outline" size="lg"
             type="button"
             onClick={handleBankLookup}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-medium text-blue-700 hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-300 dark:hover:bg-blue-900"
+            className="w-full"
           >
             <span>↗</span>
             <span>Bankname und BIC aus IBAN per Web</span>
-          </button>
+          </Button>
           <p className="text-xs text-slate-400 dark:text-slate-500 text-center">Sendet deine IBAN an openiban.com (Fremdanbieter) zur Abfrage</p>
           <div className="grid grid-cols-2 gap-4">
             <Feld label="BIC">
@@ -1001,13 +1000,13 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
               {!form.zahlungshinweis_text && form.zahlungshinweis_aktiv !== false && (
                 <>
                   {' '}
-                  <button
+                  <Button variant="link"
                     type="button"
                     onClick={() => set('zahlungshinweis_text', ZAHLUNGSHINWEIS_STANDARD)}
-                    className="text-blue-600 dark:text-blue-400 hover:underline"
+                    className="h-auto p-0"
                   >
                     Standardsatz als Vorlage übernehmen
-                  </button>
+                  </Button>
                 </>
               )}
               {' '}Wird nur verwendet, wenn „Zahlungshinweis anzeigen" eingeschaltet ist.
@@ -1374,13 +1373,12 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
         <>
           {fehler && <p className="text-sm text-red-600 dark:text-red-400">{fehler}</p>}
           <div className="flex items-center gap-3 pt-1">
-            <button
+            <Button size="lg"
               type="submit"
               disabled={mut.isPending}
-              className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg disabled:opacity-50 transition-colors"
             >
               {mut.isPending ? 'Speichern…' : 'Speichern'}
-            </button>
+            </Button>
             {gespeichert && <span className="text-sm text-green-600 dark:text-green-400">✓ Gespeichert</span>}
           </div>
         </>
@@ -1516,14 +1514,12 @@ function MailVorlageSektion({ data }: { data: Unternehmen }) {
       {fehler && <p className="text-sm text-red-600 dark:text-red-400">{fehler}</p>}
 
       <div className="flex items-center gap-3">
-        <button type="button" onClick={() => mut.mutate()} disabled={mut.isPending}
-          className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg disabled:opacity-50 transition-colors">
+        <Button size="lg" type="button" onClick={() => mut.mutate()} disabled={mut.isPending}>
           {mut.isPending ? 'Speichern…' : 'Vorlage speichern'}
-        </button>
-        <button type="button" onClick={() => { setBetreff(def.betreff); setText(def.text) }}
-          className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300">
+        </Button>
+        <Button variant="outline" size="lg" type="button" onClick={() => { setBetreff(def.betreff); setText(def.text) }}>
           Zurücksetzen
-        </button>
+        </Button>
         {gespeichert && <span className="text-sm text-green-600 dark:text-green-400">✓ Gespeichert</span>}
       </div>
     </div>
@@ -1672,11 +1668,11 @@ function SmtpSektion({ data }: { data: Unternehmen }) {
               {fingerprint ? (
                 <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
                   <span>Akzeptiertes Zertifikat: <span className="font-mono">{fingerprint.slice(0, 16)}…</span></span>
-                  <button type="button" onClick={() => zertifikatZuruecksetzenMut.mutate()}
+                  <Button variant="link" type="button" onClick={() => zertifikatZuruecksetzenMut.mutate()}
                     disabled={zertifikatZuruecksetzenMut.isPending}
-                    className="text-blue-600 dark:text-blue-400 hover:underline disabled:opacity-50">
+                    className="h-auto p-0">
                     Zurücksetzen
-                  </button>
+                  </Button>
                 </div>
               ) : (
                 <span className="text-slate-400 dark:text-slate-500">Noch kein Zertifikat gemerkt – wird beim nächsten Testversand/Senden akzeptiert.</span>
@@ -1725,10 +1721,9 @@ function SmtpSektion({ data }: { data: Unternehmen }) {
       {fehler && <p className="text-sm text-red-600 dark:text-red-400">{fehler}</p>}
 
       <div className="flex items-center gap-3">
-        <button type="button" onClick={() => mut.mutate()} disabled={mut.isPending}
-          className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg disabled:opacity-50 transition-colors">
+        <Button size="lg" type="button" onClick={() => mut.mutate()} disabled={mut.isPending}>
           {mut.isPending ? 'Speichern…' : 'SMTP speichern'}
-        </button>
+        </Button>
         {gespeichert && <span className="text-sm text-green-600 dark:text-green-400">✓ Gespeichert</span>}
       </div>
 
@@ -1739,10 +1734,10 @@ function SmtpSektion({ data }: { data: Unternehmen }) {
           <div className="flex gap-2 items-center">
             <Input type="email" value={testMail} onChange={e => setTestMail(e.target.value)}
               placeholder="Test-Empfänger eingeben…" className="flex-1" />
-            <button type="button" onClick={handleTest} disabled={!testMail.trim() || testStatus === 'sending'}
-              className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 disabled:opacity-50 whitespace-nowrap">
+            <Button variant="outline" size="lg" type="button" onClick={handleTest} disabled={!testMail.trim() || testStatus === 'sending'}
+              className="whitespace-nowrap">
               {testStatus === 'sending' ? 'Sende…' : '✉️ Testmail'}
-            </button>
+            </Button>
           </div>
           {testStatus === 'ok' && <p className="text-sm text-green-600 dark:text-green-400">✓ Testmail gesendet{gesendetAktiv && !testHinweis ? ' und im Ordner „Gesendet“ abgelegt' : ''}</p>}
           {testStatus === 'ok' && testHinweis && <p className="text-sm text-amber-700 dark:text-amber-300">{testHinweis}</p>}
@@ -1915,11 +1910,11 @@ function PostfachSektion({ data }: { data: Unternehmen }) {
               {fingerprint ? (
                 <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
                   <span>Akzeptiertes Zertifikat: <span className="font-mono">{fingerprint.slice(0, 16)}…</span></span>
-                  <button type="button" onClick={() => zertifikatZuruecksetzenMut.mutate()}
+                  <Button variant="link" type="button" onClick={() => zertifikatZuruecksetzenMut.mutate()}
                     disabled={zertifikatZuruecksetzenMut.isPending}
-                    className="text-blue-600 dark:text-blue-400 hover:underline disabled:opacity-50">
+                    className="h-auto p-0">
                     Zurücksetzen
-                  </button>
+                  </Button>
                 </div>
               ) : (
                 <span className="text-slate-400 dark:text-slate-500">Noch kein Zertifikat gemerkt – wird beim nächsten Test/Abruf akzeptiert.</span>
@@ -1932,15 +1927,13 @@ function PostfachSektion({ data }: { data: Unternehmen }) {
       {fehler && <p className="text-sm text-red-600 dark:text-red-400">{fehler}</p>}
 
       <div className="flex items-center gap-3 flex-wrap">
-        <button type="button" onClick={() => mut.mutate()} disabled={mut.isPending}
-          className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg disabled:opacity-50 transition-colors">
+        <Button size="lg" type="button" onClick={() => mut.mutate()} disabled={mut.isPending}>
           {mut.isPending ? 'Speichern…' : 'Postfach speichern'}
-        </button>
+        </Button>
         {aktiv && (
-          <button type="button" onClick={handleTest} disabled={testStatus === 'laeuft'}
-            className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 disabled:opacity-50">
+          <Button variant="outline" size="lg" type="button" onClick={handleTest} disabled={testStatus === 'laeuft'}>
             {testStatus === 'laeuft' ? 'Prüfe…' : 'Verbindung testen'}
-          </button>
+          </Button>
         )}
         {gespeichert && <span className="text-sm text-green-600 dark:text-green-400">✓ Gespeichert</span>}
       </div>
@@ -2003,13 +1996,13 @@ function SignaturSektion({ data }: { data: Unternehmen }) {
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Signatur-Text</label>
-            <button
+            <Button variant="link"
               type="button"
               onClick={() => setZeigHilfe(v => !v)}
-              className="text-xs text-blue-600 dark:text-blue-400 hover:underline"
+              className="h-auto p-0"
             >
               {zeigHilfe ? 'Hilfe ausblenden' : 'Markdown-Hilfe'}
-            </button>
+            </Button>
           </div>
           {zeigHilfe && (
             <div className="rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-3">
@@ -2052,21 +2045,19 @@ function SignaturSektion({ data }: { data: Unternehmen }) {
       {fehler && <p className="text-sm text-red-600 dark:text-red-400">{fehler}</p>}
 
       <div className="flex items-center gap-3">
-        <button
+        <Button size="lg"
           type="button"
           onClick={() => mut.mutate()}
           disabled={mut.isPending}
-          className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg disabled:opacity-50 transition-colors"
         >
           {mut.isPending ? 'Speichern…' : 'Signatur speichern'}
-        </button>
-        <button
+        </Button>
+        <Button variant="outline" size="lg"
           type="button"
           onClick={() => setSignatur(DEFAULT_SIGNATUR(data.firmenname))}
-          className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300"
         >
           Zurücksetzen
-        </button>
+        </Button>
         {gespeichert && <span className="text-sm text-green-600 dark:text-green-400">✓ Gespeichert</span>}
       </div>
     </div>
@@ -2115,14 +2106,13 @@ function ThunderbirdSektion({ data }: { data: Unternehmen }) {
         </div>
       </label>
       <div className="flex items-center gap-3">
-        <button
+        <Button size="lg"
           type="button"
           onClick={() => mut.mutate()}
           disabled={mut.isPending}
-          className="px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50"
         >
           {mut.isPending ? 'Wird gespeichert…' : 'Speichern'}
-        </button>
+        </Button>
         {gespeichert && <span className="text-sm text-green-600 dark:text-green-400">✓ Gespeichert</span>}
         {fehler && <span className="text-sm text-red-600 dark:text-red-400">{fehler}</span>}
       </div>
@@ -2313,19 +2303,16 @@ function UnterschriftModal({ onSpeichern, onAbbrechen }: {
               onTouchEnd={stopZeichnen}
             />
             <div className="flex gap-2 justify-between">
-              <button type="button" onClick={leeren}
-                className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300">
+              <Button variant="outline" size="lg" type="button" onClick={leeren}>
                 Leeren
-              </button>
+              </Button>
               <div className="flex gap-2">
-                <button type="button" onClick={onAbbrechen}
-                  className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300">
+                <Button variant="outline" size="lg" type="button" onClick={onAbbrechen}>
                   Abbrechen
-                </button>
-                <button type="button" disabled={!hatInhalt} onClick={uebernehmenZeichnen}
-                  className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg disabled:opacity-50">
+                </Button>
+                <Button size="lg" type="button" disabled={!hatInhalt} onClick={uebernehmenZeichnen}>
                   Übernehmen
-                </button>
+                </Button>
               </div>
             </div>
           </>
@@ -2344,14 +2331,12 @@ function UnterschriftModal({ onSpeichern, onAbbrechen }: {
             </div>
             {uploadFehler && <p className="text-sm text-red-600 dark:text-red-400">{uploadFehler}</p>}
             <div className="flex gap-2 justify-end">
-              <button type="button" onClick={onAbbrechen}
-                className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300">
+              <Button variant="outline" size="lg" type="button" onClick={onAbbrechen}>
                 Abbrechen
-              </button>
-              <button type="button" disabled={!uploadVorschau} onClick={() => uploadVorschau && onSpeichern(uploadVorschau)}
-                className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg disabled:opacity-50">
+              </Button>
+              <Button size="lg" type="button" disabled={!uploadVorschau} onClick={() => uploadVorschau && onSpeichern(uploadVorschau)}>
                 Übernehmen
-              </button>
+              </Button>
             </div>
           </>
         )}
@@ -2425,10 +2410,9 @@ function UnterschriftSektion({ data }: { data: Unternehmen }) {
         }
       </div>
       <div className="flex gap-2 items-center">
-        <button type="button" onClick={() => setZeigModal(true)}
-          className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg">
+        <Button size="lg" type="button" onClick={() => setZeigModal(true)}>
           {vorschau ? 'Unterschrift ändern' : 'Unterschrift zeichnen'}
-        </button>
+        </Button>
         {vorschau && (
           <>
             <a
@@ -2438,10 +2422,9 @@ function UnterschriftSektion({ data }: { data: Unternehmen }) {
             >
               Speichern
             </a>
-            <button type="button" onClick={handleEntfernen}
-              className="px-3 py-2 text-sm border border-red-200 rounded-lg hover:bg-red-50 text-red-600">
+            <Button variant="outline" size="lg" type="button" onClick={handleEntfernen}>
               Entfernen
-            </button>
+            </Button>
           </>
         )}
         {gespeichert && <span className="text-sm text-green-600 dark:text-green-400">✓ Gespeichert</span>}

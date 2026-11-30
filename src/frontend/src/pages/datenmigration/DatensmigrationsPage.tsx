@@ -24,6 +24,7 @@ import {
 import { SelectFeld } from '@/components/SelectFeld'
 import { Input } from '@/components/ui/input'
 import { PageContainer, PageHeader } from '@/components/page/page'
+import { Button } from '@/components/button/components/button'
 
 type ImportTyp = 'kunden' | 'lieferanten' | 'artikel' | 'gemischt'
 type Schritt = 1 | 2 | 3 | 4
@@ -240,9 +241,9 @@ function ImportFlow({ typ }: { typ: ImportTyp }) {
       {schritt === 1 && (
         <div className="space-y-4">
           <div className="flex items-center gap-3">
-            <button onClick={musterDownload} className="inline-flex items-center gap-2 px-3 py-1.5 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300">
+            <Button variant="outline" size="sm" onClick={musterDownload}>
               <span className="material-symbols-outlined text-base">download</span>Muster-CSV herunterladen
-            </button>
+            </Button>
           </div>
 
           <div
@@ -278,21 +279,20 @@ function ImportFlow({ typ }: { typ: ImportTyp }) {
               <p className="text-xs text-slate-500 dark:text-slate-400">Gespeichertes Mapping laden:</p>
               <div className="flex flex-wrap gap-2">
                 {mappingVorlagen.filter(v => v.typ === typ || v.typ === 'gemischt').map(v => (
-                  <button key={v.id} onClick={() => vorlageAnwenden(v)} className="px-3 py-1 text-xs rounded-full border border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300">
+                  <Button variant="outline" size="sm" key={v.id} onClick={() => vorlageAnwenden(v)}>
                     {v.name}
-                  </button>
+                  </Button>
                 ))}
               </div>
             </div>
           )}
 
-          <button
+          <Button size="lg"
             onClick={weiterZuMapping}
             disabled={!datei}
-            className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg disabled:opacity-50"
           >
             Weiter zur Feldzuordnung
-          </button>
+          </Button>
         </div>
       )}
 
@@ -331,15 +331,15 @@ function ImportFlow({ typ }: { typ: ImportTyp }) {
           </div>
 
           <div className="flex items-center gap-3 flex-wrap">
-            <button onClick={() => setSchritt(1)} className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300">
+            <Button variant="outline" size="lg" onClick={() => setSchritt(1)}>
               Zurück
-            </button>
-            <button onClick={weiterZuVorschau} className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg">
+            </Button>
+            <Button size="lg" onClick={weiterZuVorschau}>
               Weiter zur Vorschau
-            </button>
-            <button onClick={() => setMappingSpeichernOffen(true)} className="px-3 py-2 text-sm text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 underline">
+            </Button>
+            <Button variant="link" onClick={() => setMappingSpeichernOffen(true)} className="h-auto p-0">
               Mapping speichern
-            </button>
+            </Button>
           </div>
 
           {mappingSpeichernOffen && (
@@ -350,12 +350,12 @@ function ImportFlow({ typ }: { typ: ImportTyp }) {
                 value={mappingName}
                 onChange={e => setMappingName(e.target.value)}
               />
-              <button onClick={mappingSpeichern} className="px-3 py-1.5 bg-slate-700 text-white text-sm rounded-lg hover:bg-slate-800">
+              <Button size="sm" onClick={mappingSpeichern}>
                 Speichern
-              </button>
-              <button onClick={() => setMappingSpeichernOffen(false)} className="text-sm text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+              </Button>
+              <Button variant="ghost" onClick={() => setMappingSpeichernOffen(false)}>
                 Abbrechen
-              </button>
+              </Button>
             </div>
           )}
         </div>
@@ -410,16 +410,15 @@ function ImportFlow({ typ }: { typ: ImportTyp }) {
           </div>
 
           <div className="flex items-center gap-3">
-            <button onClick={() => setSchritt(2)} className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300">
+            <Button variant="outline" size="lg" onClick={() => setSchritt(2)}>
               Zurück
-            </button>
-            <button
+            </Button>
+            <Button size="lg"
               onClick={importStarten}
               disabled={vorschauZeilen.filter(z => aktionen[z.zeile] === 'übernehmen' || aktionen[z.zeile] === 'überschreiben').length === 0}
-              className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg disabled:opacity-50"
             >
               {vorschauZeilen.filter(z => aktionen[z.zeile] !== 'ignorieren' && z.status !== 'fehler').length} Datensätze importieren
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -454,9 +453,9 @@ function ImportFlow({ typ }: { typ: ImportTyp }) {
             </div>
           )}
 
-          <button onClick={neuStarten} className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300">
+          <Button variant="outline" size="lg" onClick={neuStarten}>
             Weiteren Import starten
-          </button>
+          </Button>
         </div>
       )}
     </div>
@@ -482,12 +481,11 @@ function MappingVorlagenListe() {
         {vorlagen.map(v => (
           <div key={v.id} className="flex items-center justify-between text-sm">
             <span className="text-slate-700 dark:text-slate-300">{v.name} <span className="text-xs text-slate-400">({TYP_LABELS[v.typ as ImportTyp] ?? v.typ})</span></span>
-            <button
+            <Button variant="ghost" size="sm"
               onClick={async () => { await deleteMappingVorlage(v.id); refetch() }}
-              className="text-xs text-red-400 hover:text-red-600 dark:hover:text-red-300"
             >
               Löschen
-            </button>
+            </Button>
           </div>
         ))}
       </div>
@@ -545,9 +543,9 @@ function RechnungenBelegeImportFlow() {
         <SelectFeld value={typ} onChange={e => { setTyp(e.target.value as RechnungsImportTyp); setDatei(null); setVorschau(null); setErgebnis(null); setMapping({}); setMappingStand('') }} className="max-w-full">
           <option value="rechnungen">Ausgangsrechnungen</option><option value="belege">Eingangsrechnungen &amp; Belege</option>
         </SelectFeld>
-        <button onClick={musterLaden} className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300">Muster-CSV herunterladen</button>
+        <Button variant="outline" size="lg" onClick={musterLaden}>Muster-CSV herunterladen</Button>
         <input type="file" accept=".csv,.txt" onChange={e => { setDatei(e.target.files?.[0] ?? null); setVorschau(null); setErgebnis(null); setMapping({}); setMappingStand('') }} className="max-w-full min-w-0 text-sm text-slate-600 dark:text-slate-300" />
-        <button onClick={vorschauLaden} disabled={!datei || laedt} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">Vorschau laden</button>
+        <Button size="lg" onClick={vorschauLaden} disabled={!datei || laedt}>Vorschau laden</Button>
       </div>
       {fehler && <div role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/20 dark:text-red-300">{fehler}</div>}
       {vorschau && <>
@@ -555,10 +553,10 @@ function RechnungenBelegeImportFlow() {
           <h3 className="font-semibold text-slate-800 dark:text-slate-100">Kategorien ausdrücklich zuordnen</h3>
           <p className="text-xs text-slate-500 dark:text-slate-400">Die Zuordnung steuert Konten und Vorsteuer. Für jede CSV-Kategorie ist eine Zielkategorie erforderlich.</p>
           {quellen.map(q => <label key={q} className="grid gap-2 text-sm sm:grid-cols-2 sm:items-center"><span className="text-slate-700 dark:text-slate-300">{q}</span><SelectFeld value={mapping[q] ?? ''} onChange={e => setMapping(m => ({ ...m, [q]: e.target.value }))} className="min-w-0 w-full max-w-full"><option value="">Bitte auswählen …</option>{kategorien.filter((k: Kategorie) => k.kontenart !== 'Erlös').map(k => <option key={k.id} value={k.name}>{k.name}</option>)}</SelectFeld></label>)}
-          {!mappingUnveraendert && <button onClick={vorschauLaden} disabled={laedt} className="rounded-lg border border-blue-300 px-3 py-2 text-sm text-blue-700 dark:text-blue-300">Vorschau mit Zuordnung aktualisieren</button>}
+          {!mappingUnveraendert && <Button variant="outline" size="lg" onClick={vorschauLaden} disabled={laedt}>Vorschau mit Zuordnung aktualisieren</Button>}
         </section>}
         <div className="max-w-full overflow-x-auto"><table className="w-full text-left text-sm"><thead className="text-xs uppercase text-slate-500"><tr><th className="p-2">Zeile</th><th className="p-2">Nummer</th><th className="p-2">Partner</th><th className="p-2">Datum</th><th className="p-2">Brutto</th><th className="p-2">Prüfung</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-slate-700">{vorschau.map(z => <tr key={z.zeile}><td className="p-2">{z.zeile}</td><td className="p-2">{z.rechnungsnummer ?? '–'}</td><td className="p-2">{z.partner ?? '–'}</td><td className="p-2">{z.datum ?? '–'}</td><td className="p-2">{z.brutto ?? '–'}</td><td className="p-2 text-xs">{[...z.fehler, ...z.warnungen].join(' · ') || 'Bereit'}</td></tr>)}</tbody></table></div>
-        <button onClick={importStarten} disabled={laedt || !mappingUnveraendert || !mappingVollstaendig || vorschau.every(z => z.fehler.length > 0)} className="rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">{laedt ? 'Import läuft …' : 'Import starten'}</button>
+        <Button size="lg" onClick={importStarten} disabled={laedt || !mappingUnveraendert || !mappingVollstaendig || vorschau.every(z => z.fehler.length > 0)}>{laedt ? 'Import läuft …' : 'Import starten'}</Button>
         {quellen.length > 0 && !mappingVollstaendig && <span className="ml-3 text-sm text-amber-700 dark:text-amber-300">Bitte alle Kategorien zuordnen.</span>}
       </>}
       {ergebnis && <section className="space-y-3 rounded-lg border border-slate-200 p-4 dark:border-slate-700"><h3 className="font-semibold text-slate-800 dark:text-slate-100">Import-Ergebnis</h3><p className="text-sm">{ergebnis.importiert} importiert · {ergebnis.uebersprungen} übersprungen · {ergebnis.fehler} Fehler</p><ul className="space-y-1 text-sm">{ergebnis.zeilen.map(z => <li key={z.zeile} className="text-slate-700 dark:text-slate-300">Zeile {z.zeile} · {z.rechnungsnummer ?? 'ohne Nummer'}: {z.status}{z.begruendung ? ` – ${z.begruendung}` : ''}{z.warnungen.length ? ` – ${z.warnungen.join('; ')}` : ''}</li>)}</ul></section>}

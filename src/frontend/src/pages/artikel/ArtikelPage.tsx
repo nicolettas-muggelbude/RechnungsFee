@@ -20,6 +20,7 @@ import { SelectFeld } from '@/components/SelectFeld'
 import { Textarea } from '@/components/ui/textarea'
 import { Field, FieldLabel, FieldDescription, FieldError } from '@/components/ui/field'
 import { PageContainer, PageHeader } from '@/components/page/page'
+import { Button } from '@/components/button/components/button'
 
 // ---------------------------------------------------------------------------
 // Typen-Config
@@ -77,14 +78,14 @@ function EinheitAuswahl({ value, onChange }: { value: string; onChange: (v: stri
           className="flex-1 border-0 bg-transparent min-w-0"
           placeholder="Einheit eingeben"
         />
-        <button
+        <Button variant="ghost"
           type="button"
           title="Zur Liste zurück"
           onClick={() => { setFreitext(false); onChange('Stück') }}
-          className="text-slate-300 hover:text-slate-500 dark:text-slate-500 dark:hover:text-slate-300 shrink-0 leading-none"
+          className="shrink-0"
         >
           ↩
-        </button>
+        </Button>
       </div>
     )
   }
@@ -169,7 +170,7 @@ function GruppenModal({ onClose }: { onClose: () => void }) {
         {/* Header */}
         <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between shrink-0">
           <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Gruppen verwalten</h2>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 text-xl leading-none">×</button>
+          <Button aria-label="Schließen" variant="ghost" size="icon-sm" onClick={onClose}>×</Button>
         </div>
 
         {/* Tabs */}
@@ -209,33 +210,31 @@ function GruppenModal({ onClose }: { onClose: () => void }) {
                     autoFocus
                     className="flex-1"
                   />
-                  <button type="submit" disabled={updateMut.isPending} className="text-xs px-2 py-1 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50">
+                  <Button size="sm" type="submit" disabled={updateMut.isPending}>
                     OK
-                  </button>
-                  <button type="button" onClick={() => setEditId(null)} className="text-xs px-2 py-1 border border-slate-300 dark:border-slate-600 rounded text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700">
+                  </Button>
+                  <Button variant="outline" size="sm" type="button" onClick={() => setEditId(null)}>
                     Abbruch
-                  </button>
+                  </Button>
                 </form>
               ) : (
                 <>
                   <span className="flex-1 text-sm text-slate-700 dark:text-slate-200">{g.name}</span>
                   <span className="text-xs text-slate-400 dark:text-slate-500">{g.artikel_anzahl} Artikel</span>
-                  <button
+                  <Button variant="ghost" size="icon-xs"
                     onClick={() => { setEditId(g.id); setEditName(g.name); setFehler('') }}
-                    className="text-xs text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 px-1"
                     title="Umbenennen"
-                  >✎</button>
+                  >✎</Button>
                   <button
                     onClick={() => toggleMut.mutate(g.id)}
                     className={`text-xs px-1 ${g.aktiv ? 'text-slate-400 hover:text-amber-600 dark:hover:text-amber-400' : 'text-green-600 dark:text-green-400 hover:text-green-700'}`}
                     title={g.aktiv ? 'Deaktivieren' : 'Aktivieren'}
                   >{g.aktiv ? '⊘' : '✓'}</button>
-                  <button
+                  <Button variant="ghost" size="icon-xs"
                     onClick={() => { setFehler(''); deleteMut.mutate(g.id) }}
                     disabled={g.artikel_anzahl > 0}
-                    className="text-xs text-slate-400 hover:text-red-600 dark:hover:text-red-400 px-1 disabled:opacity-30 disabled:cursor-not-allowed"
                     title={g.artikel_anzahl > 0 ? 'In Verwendung – nicht löschbar' : 'Löschen'}
-                  >🗑</button>
+                  >🗑</Button>
                 </>
               )}
             </div>
@@ -252,13 +251,12 @@ function GruppenModal({ onClose }: { onClose: () => void }) {
               placeholder={`Neue ${GRUPPE_LABELS[aktiverTyp]} …`}
               className="flex-1"
             />
-            <button
+            <Button size="lg"
               type="submit"
               disabled={!neuerName.trim() || createMut.isPending}
-              className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50"
             >
               Anlegen
-            </button>
+            </Button>
           </form>
         </div>
       </div>
@@ -668,14 +666,14 @@ export function ArtikelFormModal({
                       <option key={l.id} value={l.id}>{l.firmenname}</option>
                     ))}
                   </SelectFeld>
-                  <button
+                  <Button variant="outline" size="icon-sm"
                     type="button"
                     onClick={() => setShowNeuLieferant(true)}
                     title="Neuen Lieferanten anlegen"
-                    className="shrink-0 px-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 text-base leading-none"
+                    className="shrink-0"
                   >
                     +
-                  </button>
+                  </Button>
                 </div>
                 {showNeuLieferant && (
                   <LieferantErstellenModal
@@ -780,17 +778,17 @@ export function ArtikelFormModal({
           )}
 
           <div className="flex gap-3 pt-2">
-            <button type="button" onClick={onClose} className="flex-1 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-700">
+            <Button variant="outline" size="lg" type="button" onClick={onClose} className="flex-1">
               Abbrechen
-            </button>
-            <button
+            </Button>
+            <Button size="lg"
               type="button"
               disabled={mutation.isPending}
               onClick={() => handleSubmit(v => mutation.mutate(v))()}
-              className="flex-1 bg-blue-600 text-white rounded-lg py-2 text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
+              className="flex-1"
             >
               {mutation.isPending ? 'Speichert…' : initial ? 'Speichern' : 'Anlegen'}
-            </button>
+            </Button>
           </div>
         </form>
   )
@@ -879,7 +877,7 @@ function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => vo
             )}
           </p>
         </div>
-        <button onClick={onEdit} className="text-sm text-blue-600 dark:text-blue-400 hover:underline shrink-0 mt-0.5">Bearbeiten</button>
+        <Button variant="link" onClick={onEdit} className="h-auto p-0 shrink-0 mt-0.5">Bearbeiten</Button>
       </div>
 
       {/* Scrollbarer Content */}
@@ -1000,7 +998,7 @@ function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => vo
                 <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2">
                   <div className="flex items-center justify-between mb-0.5">
                     <p className="text-xs text-slate-500 dark:text-slate-400">Bestand</p>
-                    <button onClick={() => setBestandEdit(String(bestand))} className="text-xs text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 leading-none">✎</button>
+                    <Button aria-label="Bestand bearbeiten" variant="ghost" size="icon-xs" onClick={() => setBestandEdit(String(bestand))}>✎</Button>
                   </div>
                   {bestandEdit === null ? (
                     <p className={`text-sm font-semibold ${unterschritten ? 'text-red-600 dark:text-red-400' : 'text-slate-800 dark:text-slate-100'}`}>
@@ -1016,8 +1014,8 @@ function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => vo
                         onKeyDown={e => { if (e.key === 'Enter') bestandMut.mutate(bestandEdit); if (e.key === 'Escape') setBestandEdit(null) }}
                         className="text-xs text-right"
                       />
-                      <button onClick={() => bestandMut.mutate(bestandEdit)} disabled={bestandMut.isPending} className="text-xs px-1.5 py-0.5 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50">✓</button>
-                      <button onClick={() => setBestandEdit(null)} className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">×</button>
+                      <Button size="xs" onClick={() => bestandMut.mutate(bestandEdit)} disabled={bestandMut.isPending}>✓</Button>
+                      <Button aria-label="Bearbeiten abbrechen" variant="ghost" size="icon-xs" onClick={() => setBestandEdit(null)}>×</Button>
                     </div>
                   )}
                 </div>
@@ -1026,7 +1024,7 @@ function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => vo
                 <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2">
                   <div className="flex items-center justify-between mb-0.5">
                     <p className="text-xs text-slate-500 dark:text-slate-400">Schwellwert</p>
-                    <button onClick={() => setMindestEdit(String(mindest))} className="text-xs text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 leading-none">✎</button>
+                    <Button aria-label="Mindestbestand bearbeiten" variant="ghost" size="icon-xs" onClick={() => setMindestEdit(String(mindest))}>✎</Button>
                   </div>
                   {mindestEdit === null ? (
                     <p className="text-sm text-slate-700 dark:text-slate-200">
@@ -1042,8 +1040,8 @@ function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => vo
                         onKeyDown={e => { if (e.key === 'Enter') mindestMut.mutate(mindestEdit); if (e.key === 'Escape') setMindestEdit(null) }}
                         className="text-xs text-right"
                       />
-                      <button onClick={() => mindestMut.mutate(mindestEdit)} disabled={mindestMut.isPending} className="text-xs px-1.5 py-0.5 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50">✓</button>
-                      <button onClick={() => setMindestEdit(null)} className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">×</button>
+                      <Button size="xs" onClick={() => mindestMut.mutate(mindestEdit)} disabled={mindestMut.isPending}>✓</Button>
+                      <Button aria-label="Bearbeiten abbrechen" variant="ghost" size="icon-xs" onClick={() => setMindestEdit(null)}>×</Button>
                     </div>
                   )}
                 </div>
@@ -1117,37 +1115,33 @@ function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => vo
           loeschenBestaetigung ? (
             <div className="flex items-center gap-3">
               <span className="text-xs text-red-600 dark:text-red-400">Wirklich löschen?</span>
-              <button
+              <Button variant="destructive" size="xs"
                 onClick={() => { setAktionFehler(''); setLoeschenBestaetigung(false); loeschenMut.mutate() }}
                 disabled={istPending}
-                className="text-xs px-2 py-0.5 bg-red-600 text-white rounded hover:bg-red-700 disabled:opacity-50"
               >
                 Ja, löschen
-              </button>
-              <button
+              </Button>
+              <Button variant="ghost" size="sm"
                 onClick={() => setLoeschenBestaetigung(false)}
-                className="text-xs text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
               >
                 Abbrechen
-              </button>
+              </Button>
             </div>
           ) : (
-            <button
+            <Button variant="ghost" size="sm"
               onClick={() => setLoeschenBestaetigung(true)}
               disabled={istPending}
-              className="text-xs text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 disabled:opacity-50"
             >
               Löschen
-            </button>
+            </Button>
           )
         ) : (
-          <button
+          <Button variant="ghost" size="sm"
             onClick={() => { setAktionFehler(''); archiviereMut.mutate() }}
             disabled={istPending}
-            className="text-xs text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 disabled:opacity-50"
           >
             {archiviereMut.isPending ? 'Wird archiviert…' : 'Archivieren'}
-          </button>
+          </Button>
         )}
       </div>
     </div>
@@ -1227,25 +1221,22 @@ export function ArtikelPage() {
         <PageHeader
           title="Artikel"
           actions={<>
-            <button
+            <Button variant="ghost" size="icon-sm"
                 onClick={() => setImportOffen(true)}
                 title="CSV importieren"
-                className="p-2 text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg"
               >
                 <span className="material-symbols-outlined text-xl">upload_file</span>
-              </button>
-              <button
+              </Button>
+              <Button variant="outline" size="lg"
                 onClick={() => setShowGruppen(true)}
-                className="px-3 py-2 text-sm font-medium border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700"
               >
                 Gruppen
-              </button>
-              <button
+              </Button>
+              <Button size="lg"
                 onClick={() => { setEditArtikel(undefined); setShowForm(true) }}
-                className="px-4 py-2 text-sm font-medium bg-blue-600 text-white rounded-xl hover:bg-blue-700"
               >
                 + Neu
-              </button>
+              </Button>
           </>}
         >
           <Input
@@ -1367,7 +1358,7 @@ export function ArtikelPage() {
             <h3 className="font-semibold text-slate-800 dark:text-slate-100">
               {editArtikel ? 'Artikel bearbeiten' : 'Neuer Artikel'}
             </h3>
-            <button onClick={closeForm} className="text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 text-xl leading-none">×</button>
+            <Button aria-label="Schließen" variant="ghost" size="icon-sm" onClick={closeForm}>×</Button>
           </div>
           <div className="p-6">
             <ArtikelFormModal
