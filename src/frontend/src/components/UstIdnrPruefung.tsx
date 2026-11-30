@@ -1,4 +1,5 @@
 import { pruefeUstIdnrFormat } from '../utils/laender'
+import { Button } from '@/components/button/components/button'
 
 const BZST_URL = 'https://www.bzst.de/DE/Unternehmen/Identifikationsnummern/Umsatzsteuer-Identifikationsnummer/eVatR/eVatR_node.html'
 
@@ -32,23 +33,25 @@ export function UstIdnrPruefung({
         </p>
       )}
       <div className="flex items-center gap-3 flex-wrap">
-        <button
+        <Button
+          variant="link"
+          size="xs"
           type="button"
           onClick={() => import('../api/client').then((m) => m.openUrl(BZST_URL))}
-          className="text-xs text-blue-600 dark:text-blue-400 hover:underline"
+          className="h-auto px-0"
         >
           🔍 Bei BZSt online prüfen (eVatR) ↗
-        </button>
-        <label className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 cursor-pointer">
+        </Button>
+        <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer">
           <input
             type="checkbox"
             checked={validiert}
             onChange={(e) => onValidiertChange(e.target.checked)}
-            className="rounded border-slate-300 dark:border-slate-600"
+            className="rounded border-border"
           />
           Über BZSt bestätigt
           {validiert && validierungDatum && (
-            <span className="text-slate-400 dark:text-slate-500">({formatDatumKurz(validierungDatum)})</span>
+            <span className="text-muted-foreground">({formatDatumKurz(validierungDatum)})</span>
           )}
         </label>
       </div>

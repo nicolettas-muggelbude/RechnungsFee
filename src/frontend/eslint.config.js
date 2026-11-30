@@ -25,6 +25,7 @@ export default defineConfig([
     files: [
       'src/components/ui/**/*.tsx',
       'src/components/sidebar/**/*.tsx',
+      'src/components/status-badge/**/*.tsx',
       'src/components/tooltip/**/*.tsx',
       'src/components/button/**/*.tsx',
     ],

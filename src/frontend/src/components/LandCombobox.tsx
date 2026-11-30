@@ -1,4 +1,16 @@
-import { useState, useEffect, useRef, useId } from 'react'
+import { useState, useEffect, useId } from 'react'
+import { CheckIcon, ChevronsUpDownIcon } from 'lucide-react'
+import { cn } from 'cn'
+import { Button } from '@/components/button/components/button'
+import {
+  COMBOBOX_EMPTY_CLASS_NAME,
+  COMBOBOX_FOOTER_CLASS_NAME,
+  COMBOBOX_INPUT_CLASS_NAME,
+  COMBOBOX_ITEM_CLASS_NAME,
+  COMBOBOX_POPOVER_CLASS_NAME,
+} from '@/components/combobox/constants/combobox'
+import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
+import { usePortalImDialog } from '@/components/combobox/hooks/use-portal-im-dialog'
 import { LAENDER, type Land } from '../utils/laender'
 
 /**
@@ -22,26 +34,14 @@ export function LandCombobox({
   const [query, setQuery] = useState(() => aktuellesLand()?.name ?? '')
   const [offen, setOffen] = useState(false)
   const [highlightIdx, setHighlightIdx] = useState(0)
-  const listboxId = useId()
-  const containerRef = useRef<HTMLDivElement>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
+  const { feldRef: inputRef, setzeFeld, container: portalZiel } = usePortalImDialog<HTMLInputElement>()
+  const listId = useId()
 
   // Wenn value von außen geändert wird (z.B. Formular-Reset)
   useEffect(() => {
     setQuery(aktuellesLand()?.name ?? '')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value])
-
-  // Außen-Klick schließt Dropdown
-  useEffect(() => {
-    function handleClick(e: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOffen(false)
-      }
-    }
-    document.addEventListener('mousedown', handleClick)
-    return () => document.removeEventListener('mousedown', handleClick)
-  }, [])
 
   const q = query.trim().toLowerCase()
   const alleTreffer = q === ''
@@ -82,6 +82,7 @@ export function LandCombobox({
       }
       e.preventDefault()
     } else if (e.key === 'Escape') {
+      // Markiert: der umgebende Dialog bleibt offen, nur die Liste schließt
       setOffen(false)
       e.preventDefault()
     }
@@ -97,74 +98,80 @@ export function LandCombobox({
   }
 
   return (
-    <div ref={containerRef} className="relative">
+    <Popover open={offen} onOpenChange={(o) => { if (!o) setOffen(false) }}>
+      <PopoverAnchor asChild>
       <div className="relative">
         <input
-          ref={inputRef}
+          ref={setzeFeld}
           type="text"
+          role="combobox"
+          aria-label="Land"
+          aria-expanded={offen}
+          aria-controls={listId}
+          aria-autocomplete="list"
+          aria-activedescendant={offen && gefiltert[highlightIdx] ? `${listId}-${gefiltert[highlightIdx].code}` : undefined}
           value={query}
           onChange={(e) => handleInputChange(e.target.value)}
           onFocus={() => setOffen(true)}
           onBlur={handleBlur}
           onKeyDown={handleKeyDown}
-          role="combobox"
-          aria-label="Land"
-          aria-expanded={offen}
-          aria-controls={listboxId}
-          aria-activedescendant={offen && gefiltert[highlightIdx] ? `${listboxId}-${gefiltert[highlightIdx].code}` : undefined}
-          aria-autocomplete="list"
           placeholder={placeholder}
-          className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 pr-8 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 dark:placeholder-slate-400"
+          className={cn(COMBOBOX_INPUT_CLASS_NAME, 'pr-10')}
         />
-        <button
+        <Button
+          variant="ghost-muted"
+          size="icon-sm"
           type="button"
           tabIndex={-1}
           onClick={() => { setOffen((o) => !o); inputRef.current?.focus() }}
-          className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs"
+          aria-label={offen ? 'Liste schließen' : 'Liste öffnen'}
+          className="absolute top-1/2 right-1 -translate-y-1/2"
         >
-          {offen ? '▲' : '▼'}
-        </button>
+          <ChevronsUpDownIcon className="size-4" />
+        </Button>
       </div>
+      </PopoverAnchor>
 
-      <div
-        id={listboxId}
+      <PopoverContent
+        container={portalZiel}
+        id={listId}
         role="listbox"
-        hidden={!offen}
-        className="absolute z-50 w-full mt-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg max-h-64 overflow-y-auto"
+        align="start"
+        className={cn(COMBOBOX_POPOVER_CLASS_NAME, 'min-w-48')}
+        onOpenAutoFocus={(e) => e.preventDefault()}
+        onCloseAutoFocus={(e) => e.preventDefault()}
+        onInteractOutside={(e) => { if (inputRef.current?.parentElement?.contains(e.target as Node)) e.preventDefault() }}
       >
-        {gefiltert.length === 0 ? (
-          <div className="px-3 py-2.5 text-sm text-slate-400 dark:text-slate-500 italic">
-            Kein Treffer
-          </div>
-        ) : (
-          <>
-            {gefiltert.map((land, idx) => (
-              <button
-                key={land.code}
-                type="button"
-                tabIndex={-1}
-                id={`${listboxId}-${land.code}`}
-                role="option"
-                aria-selected={land.code === value}
-                onMouseDown={() => handleSelect(land)}
-                onMouseEnter={() => setHighlightIdx(idx)}
-                className={`w-full text-left px-3 py-2 text-sm transition-colors ${
-                  idx === highlightIdx
-                    ? 'bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300'
-                    : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700'
-                }`}
-              >
-                {land.name}
-              </button>
-            ))}
-            {mehrVorhanden && (
-              <div className="px-3 py-2 text-xs text-slate-400 dark:text-slate-500 border-t border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
-                Weitere Treffer – Suche verfeinern
-              </div>
-            )}
-          </>
-        )}
-      </div>
-    </div>
+          {gefiltert.length === 0 ? (
+            <div className={COMBOBOX_EMPTY_CLASS_NAME}>Kein Treffer</div>
+          ) : (
+            <>
+              {gefiltert.map((land, idx) => (
+                <button
+                  key={land.code}
+                  id={`${listId}-${land.code}`}
+                  type="button"
+                  role="option"
+                  aria-selected={land.code === value}
+                  tabIndex={-1}
+                  data-highlighted={idx === highlightIdx ? '' : undefined}
+                  onMouseDown={() => handleSelect(land)}
+                  onMouseEnter={() => setHighlightIdx(idx)}
+                  className={cn(COMBOBOX_ITEM_CLASS_NAME, 'pr-8')}
+                >
+                  <span aria-hidden="true" className="w-6 shrink-0 text-xs text-muted-foreground tabular-nums">{land.code}</span>
+                  {land.name}
+                  {land.code === value && (
+                    <CheckIcon aria-hidden="true" className="absolute right-2.5 size-4 text-muted-foreground" />
+                  )}
+                </button>
+              ))}
+              {mehrVorhanden && (
+                <div className={COMBOBOX_FOOTER_CLASS_NAME}>Weitere Treffer – Suche verfeinern</div>
+              )}
+            </>
+          )}
+      </PopoverContent>
+    </Popover>
   )
 }

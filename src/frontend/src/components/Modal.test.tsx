@@ -27,9 +27,8 @@ describe('Modal – ARIA-Grundlage', () => {
     expect(combobox.getAttribute('aria-expanded')).toBe('false')
     const listboxId = combobox.getAttribute('aria-controls')
     expect(listboxId).toBeTruthy()
-    const zugeordneteListe = document.getElementById(listboxId!)
-    expect(zugeordneteListe?.getAttribute('role')).toBe('listbox')
-    expect(zugeordneteListe?.hasAttribute('hidden')).toBe(true)
+    // Geschlossen ist die Liste nicht im DOM (Radix-Popover) – weder fokussier- noch vorlesbar
+    expect(document.getElementById(listboxId!)).toBeNull()
 
     fireEvent.focus(combobox)
     fireEvent.change(combobox, { target: { value: '' } })
@@ -38,9 +37,10 @@ describe('Modal – ARIA-Grundlage', () => {
     expect(listbox.id).toBe(listboxId)
     const optionen = screen.getAllByRole('option')
     expect(combobox.getAttribute('aria-expanded')).toBe('true')
-    expect(optionen[0].textContent).toBe('Deutschland')
+    // Zugänglicher Name ohne den rein optischen Ländercode (aria-hidden)
+    expect(optionen[0]).toBe(screen.getByRole('option', { name: 'Deutschland' }))
     expect(optionen[0].getAttribute('aria-selected')).toBe('true')
-    expect(optionen[1].textContent).toBe('Österreich')
+    expect(optionen[1]).toBe(screen.getByRole('option', { name: 'Österreich' }))
     expect(optionen[1].getAttribute('aria-selected')).toBe('false')
     expect(combobox.getAttribute('aria-activedescendant')).toBe(optionen[0].id)
 
@@ -60,7 +60,7 @@ describe('Modal – ARIA-Grundlage', () => {
     fireEvent.change(combobox, { target: { value: '' } })
     fireEvent.keyDown(combobox, { key: 'ArrowDown' })
     const aktiveOption = document.getElementById(combobox.getAttribute('aria-activedescendant')!)
-    expect(aktiveOption?.textContent).toBe('Österreich')
+    expect(aktiveOption).toBe(screen.getByRole('option', { name: 'Österreich' }))
 
     fireEvent.keyDown(combobox, { key: 'Enter' })
 
@@ -113,8 +113,8 @@ describe('Modal – ARIA-Grundlage', () => {
 
     const erstes = screen.getByRole('button', { name: 'Erstes Element' })
     const landEingabe = screen.getByRole('combobox', { name: 'Land' })
-    const listbox = document.getElementById(landEingabe.getAttribute('aria-controls')!)!
-    expect(listbox.hasAttribute('hidden')).toBe(true)
+    // Geschlossene Liste ist nicht im DOM, ihre Optionen können den Trap nicht stören
+    expect(document.getElementById(landEingabe.getAttribute('aria-controls')!)).toBeNull()
 
     erstes.focus()
     fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })
@@ -123,6 +123,20 @@ describe('Modal – ARIA-Grundlage', () => {
     const tabAmRand = fireEvent.keyDown(document, { key: 'Tab' })
     expect(tabAmRand).toBe(false)
     expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true)
+  })
+
+  it('rendert die geöffnete Länderliste innerhalb des Dialogs (aria-modal)', () => {
+    render(
+      <Modal title="Neuer Kunde" onClose={() => {}}>
+        <LandCombobox value="DE" onChange={() => {}} />
+      </Modal>,
+    )
+    const combobox = screen.getByRole('combobox', { name: 'Land' })
+    fireEvent.focus(combobox)
+    const listbox = screen.getByRole('listbox')
+    // Läge die Liste per Portal außerhalb, blendeten Screenreader sie im modalen Dialog aus
+    expect(screen.getByRole('dialog').contains(listbox)).toBe(true)
+    expect(listbox.id).toBe(combobox.getAttribute('aria-controls'))
   })
 
   it('hält den Tab-Fokus im Dialog (Focus-Trap vor und zurück)', () => {

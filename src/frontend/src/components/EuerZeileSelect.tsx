@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { getEUERZeilen } from '../api/client'
+import { SelectFeld } from '@/components/SelectFeld'
 
 const ABSCHNITT_LABEL: Record<string, string> = {
   A: 'Betriebseinnahmen',
@@ -12,15 +13,15 @@ const ABSCHNITT_LABEL: Record<string, string> = {
 export function EuerZeileSelect({
   value,
   onChange,
+  id,
   className,
   kompakt = false,
-  id,
 }: {
+  id?: string
   value: number | null | undefined
   onChange: (v: number | null) => void
   className?: string
   kompakt?: boolean
-  id?: string
 }) {
   const { data: zeilen = [] } = useQuery({
     queryKey: ['euer-zeilen'],
@@ -31,7 +32,7 @@ export function EuerZeileSelect({
   const gruppen = ['A', 'B', 'H'].map(ab => [ab, zeilen.filter(z => z.abschnitt === ab)] as const)
 
   return (
-    <select
+    <SelectFeld
       id={id}
       className={className}
       value={value ?? ''}
@@ -49,6 +50,6 @@ export function EuerZeileSelect({
           ))}
         </optgroup>
       ))}
-    </select>
+    </SelectFeld>
   )
 }

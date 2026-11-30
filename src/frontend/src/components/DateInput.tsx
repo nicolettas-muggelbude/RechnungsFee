@@ -1,4 +1,9 @@
-import { useState, useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { de } from 'react-day-picker/locale'
+import type { DateRange, Modifiers } from 'react-day-picker'
+
+import { Button } from '@/components/button/components/button'
+import { Calendar } from '@/components/calendar/components/calendar'
 
 interface DateInputProps {
   value: string
@@ -29,47 +34,161 @@ function germanToIso(s: string): string {
   return iso
 }
 
-function heuteIso(): string {
-  const h = new Date()
-  return `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, '0')}-${String(h.getDate()).padStart(2, '0')}`
+function isoToDate(iso: string): Date | undefined {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return undefined
+  const date = new Date(`${iso}T00:00:00`)
+  return Number.isNaN(date.getTime()) ? undefined : date
 }
 
-const WOCHENTAGE = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
-const MONATSNAMEN = [
-  'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni',
-  'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember',
-]
+function dateToIso(date: Date): string {
+  const monat = String(date.getMonth() + 1).padStart(2, '0')
+  const tag = String(date.getDate()).padStart(2, '0')
+  return `${date.getFullYear()}-${monat}-${tag}`
+}
+
+function monatsanfang(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), 1)
+}
+
+function heuteLokal(): Date {
+  const jetzt = new Date()
+  return new Date(jetzt.getFullYear(), jetzt.getMonth(), jetzt.getDate())
+}
+
+function shift(date: Date, tage: number): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + tage)
+}
+
+// Dropdown reicht von Januar vor fünf Jahren bis zum Standard-Ende.
+// Liegt ein bereits gesetztes Datum weiter außen, wächst das Fenster mit.
+function dropdownFenster(standardEnde: Date, punkte: Array<Date | undefined>): { start: Date; ende: Date } {
+  const jahr = new Date().getFullYear()
+  let start = new Date(jahr - 5, 0, 1)
+  let ende = monatsanfang(standardEnde)
+  for (const punkt of punkte) {
+    if (!punkt) continue
+    const monat = monatsanfang(punkt)
+    if (monat < start) start = monat
+    if (monat > ende) ende = monat
+  }
+  return { start, ende }
+}
+
+const PRESETS = [
+  { id: '7', label: 'Letzte 7 Tage', tage: 7 },
+  { id: '14', label: 'Letzte 14 Tage', tage: 14 },
+  { id: '30', label: 'Letzte 30 Tage', tage: 30 },
+  { id: '90', label: 'Letzte 90 Tage', tage: 90 },
+] as const
+
+function presetId(range: DateRange | undefined): string {
+  if (!range?.from || !range.to) return ''
+  const von = dateToIso(range.from)
+  const bis = dateToIso(range.to)
+  const heute = heuteLokal()
+  const heuteIso = dateToIso(heute)
+  for (const preset of PRESETS) {
+    if (von === dateToIso(shift(heute, 1 - preset.tage)) && bis === heuteIso) return preset.id
+  }
+  return ''
+}
+
+function tagesLabel(date: Date, modifiers: Modifiers): string {
+  const name = new Intl.DateTimeFormat('de-DE', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(date)
+  const rolle = modifiers.range_start && modifiers.range_end
+    ? 'ausgewählt'
+    : modifiers.range_start
+      ? 'Beginn des Zeitraums'
+      : modifiers.range_end
+        ? 'Ende des Zeitraums'
+        : modifiers.range_middle
+          ? 'im Zeitraum'
+          : modifiers.selected
+            ? 'ausgewählt'
+            : ''
+  const heute = modifiers.today ? `Heute, ${name}` : name
+  return rolle ? `${heute}, ${rolle}` : heute
+}
+
+function maskGermanDate(raw: string, previous: string): string {
+  const adding = raw.length >= previous.length
+  let s = raw.replace(/[^0-9.]/g, '').replace(/\.{2,}/g, '.')
+
+  if (adding) {
+    const digits = s.replace(/\./g, '')
+    if (digits.length === 2 && !s.includes('.')) {
+      s = s + '.'
+    } else if (digits.length === 4 && s.split('.').length === 2 && !s.endsWith('.')) {
+      s = s + '.'
+    }
+  }
+
+  const parts = s.split('.')
+  if (parts.length === 3 && parts[2].length > 4) {
+    s = `${parts[0]}.${parts[1]}.${parts[2].slice(0, 4)}`
+  }
+  return s
+}
+
+const KALENDER_LABELS = {
+  labelDayButton: tagesLabel,
+  labelMonthDropdown: () => 'Monat wählen',
+  labelNext: () => 'Nächster Monat',
+  labelPrevious: () => 'Vorheriger Monat',
+  labelYearDropdown: () => 'Jahr wählen',
+}
+
+const KALENDER_PICKER_LABELS = {
+  nextYear: 'Nächstes Jahr',
+  nextYears: 'Nächste Jahre',
+  previousYear: 'Vorheriges Jahr',
+  previousYears: 'Vorherige Jahre',
+}
+
+const formatKurz = new Intl.DateTimeFormat('de-DE', {
+  day: 'numeric',
+  month: 'short',
+})
+
+function bereichHinweis(range: DateRange | undefined): string {
+  if (!range?.from) return 'Wähle den ersten Tag'
+  const start = formatKurz.format(range.from)
+  if (!range.to) return `${start} – wähle den letzten Tag`
+  const tage = Math.round((range.to.getTime() - range.from.getTime()) / 86_400_000) + 1
+  return `${start} – ${formatKurz.format(range.to)} (${tage} ${tage === 1 ? 'Tag' : 'Tage'})`
+}
 
 // ---------------------------------------------------------------------------
-// Eigener Kalender-Dropdown statt nativem <input type="date">/showPicker()
+// Gerenderter Kalender statt nativem <input type="date">/showPicker()
 // ---------------------------------------------------------------------------
 // Unter WebKitGTK (Tauri auf Linux) blieb der native Picker nach der Auswahl offen
-// stehen (Issue #384/#386) - unter Windows (WebView2) trat der Fehler nicht auf. Zwei
-// gezielte Fixversuche (Anker-Größe, blur()) haben das nicht behoben, einer davon sogar
-// eine Regression verursacht (Popup ragte über den Bildschirmrand). Ein rein selbst
-// gerenderter Dropdown umgeht das Problem strukturell, da kein natives OS-Popup mehr
-// im Spiel ist - Verhalten ist damit auf allen Plattformen identisch.
+// stehen (Issue #384/#386). Ein im DOM gerenderter Kalender umgeht das, weil kein
+// natives OS-Popup mehr im Spiel ist.
 
-interface KalenderDropdownProps {
-  value: string
-  min?: string
-  max?: string
-  onSelect: (iso: string) => void
-  onClose: () => void
-}
-
-function KalenderDropdown({ value, min, max, onSelect, onClose }: KalenderDropdownProps) {
-  const basis = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00`) : new Date()
-  const [anzeigeJahr, setAnzeigeJahr] = useState(basis.getFullYear())
-  const [anzeigeMonat, setAnzeigeMonat] = useState(basis.getMonth())
-  const ref = useRef<HTMLDivElement>(null)
+export function DateInput({ value, onChange, required, className, min, max }: DateInputProps) {
+  const [text, setText] = useState(() => isoToGerman(value))
+  const [invalid, setInvalid] = useState(false)
+  const [pickerOffen, setPickerOffen] = useState(false)
+  const prevValue = useRef(value)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const ausgewaehlt = isoToDate(value)
+  const fruehestens = isoToDate(min ?? '')
+  const spaetestens = isoToDate(max ?? '')
 
   useEffect(() => {
+    if (!pickerOffen) return
     function onDocClick(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose()
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        setPickerOffen(false)
+      }
     }
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape') setPickerOffen(false)
     }
     document.addEventListener('mousedown', onDocClick)
     document.addEventListener('keydown', onKeyDown)
@@ -77,74 +196,7 @@ function KalenderDropdown({ value, min, max, onSelect, onClose }: KalenderDropdo
       document.removeEventListener('mousedown', onDocClick)
       document.removeEventListener('keydown', onKeyDown)
     }
-  }, [onClose])
-
-  function vorMonat() {
-    if (anzeigeMonat === 0) { setAnzeigeMonat(11); setAnzeigeJahr(j => j - 1) }
-    else setAnzeigeMonat(m => m - 1)
-  }
-  function naechsterMonat() {
-    if (anzeigeMonat === 11) { setAnzeigeMonat(0); setAnzeigeJahr(j => j + 1) }
-    else setAnzeigeMonat(m => m + 1)
-  }
-
-  const anzahlTage = new Date(anzeigeJahr, anzeigeMonat + 1, 0).getDate()
-  const ersterWochentag = (new Date(anzeigeJahr, anzeigeMonat, 1).getDay() + 6) % 7 // 0=Mo
-  const zellen: (number | null)[] = [
-    ...Array(ersterWochentag).fill(null),
-    ...Array.from({ length: anzahlTage }, (_, i) => i + 1),
-  ]
-  const heute = heuteIso()
-
-  return (
-    <div
-      ref={ref}
-      className="absolute z-50 right-0 mt-1 w-64 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-lg shadow-lg p-3"
-    >
-      <div className="flex items-center justify-between mb-2">
-        <button type="button" onClick={vorMonat} tabIndex={-1} className="p-1 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700">‹</button>
-        <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{MONATSNAMEN[anzeigeMonat]} {anzeigeJahr}</span>
-        <button type="button" onClick={naechsterMonat} tabIndex={-1} className="p-1 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700">›</button>
-      </div>
-      <div className="grid grid-cols-7 gap-0.5 text-center text-[11px] text-slate-400 dark:text-slate-500 mb-1">
-        {WOCHENTAGE.map(w => <div key={w}>{w}</div>)}
-      </div>
-      <div className="grid grid-cols-7 gap-0.5">
-        {zellen.map((tag, i) => {
-          if (tag === null) return <div key={`leer-${i}`} />
-          const iso = `${anzeigeJahr}-${String(anzeigeMonat + 1).padStart(2, '0')}-${String(tag).padStart(2, '0')}`
-          const gesperrt = (!!min && iso < min) || (!!max && iso > max)
-          const ausgewaehlt = iso === value
-          const istHeute = iso === heute
-          return (
-            <button
-              key={iso}
-              type="button"
-              tabIndex={-1}
-              disabled={gesperrt}
-              onClick={() => onSelect(iso)}
-              className={`text-xs rounded py-1 transition-colors ${
-                ausgewaehlt
-                  ? 'bg-blue-600 text-white'
-                  : istHeute
-                    ? 'border border-blue-400 dark:border-blue-500 text-blue-600 dark:text-blue-400'
-                    : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'
-              } ${gesperrt ? 'opacity-30 cursor-not-allowed hover:bg-transparent dark:hover:bg-transparent' : ''}`}
-            >
-              {tag}
-            </button>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
-
-export function DateInput({ value, onChange, required, className, min, max }: DateInputProps) {
-  const [text, setText] = useState(() => isoToGerman(value))
-  const [invalid, setInvalid] = useState(false)
-  const [pickerOffen, setPickerOffen] = useState(false)
-  const prevValue = useRef(value)
+  }, [pickerOffen])
 
   useEffect(() => {
     if (value !== prevValue.current) {
@@ -155,24 +207,7 @@ export function DateInput({ value, onChange, required, className, min, max }: Da
   }, [value])
 
   function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const raw = e.target.value
-    const adding = raw.length >= text.length
-
-    let s = raw.replace(/[^0-9.]/g, '').replace(/\.{2,}/g, '.')
-
-    if (adding) {
-      const digits = s.replace(/\./g, '')
-      if (digits.length === 2 && !s.includes('.')) {
-        s = s + '.'
-      } else if (digits.length === 4 && s.split('.').length === 2 && !s.endsWith('.')) {
-        s = s + '.'
-      }
-    }
-
-    const parts = s.split('.')
-    if (parts.length === 3 && parts[2].length > 4) {
-      s = `${parts[0]}.${parts[1]}.${parts[2].slice(0, 4)}`
-    }
+    const s = maskGermanDate(e.target.value, text)
 
     setText(s)
     setInvalid(false)
@@ -209,10 +244,21 @@ export function DateInput({ value, onChange, required, className, min, max }: Da
     setPickerOffen(false)
   }
 
+  const grenzen = [
+    ...(fruehestens ? [{ before: fruehestens }] : []),
+    ...(spaetestens ? [{ after: spaetestens }] : []),
+  ]
+  const fenster = dropdownFenster(
+    new Date(new Date().getFullYear() + 2, 11, 1),
+    [fruehestens, spaetestens, ausgewaehlt],
+  )
+
   return (
     <div
+      ref={rootRef}
       className="relative"
       onKeyDown={(e) => {
+        // Markiert: der umgebende Dialog bleibt offen, nur der Kalender schließt
         if (pickerOffen && e.key === 'Escape') e.preventDefault()
       }}
     >
@@ -227,12 +273,15 @@ export function DateInput({ value, onChange, required, className, min, max }: Da
         maxLength={10}
         className={`${className ?? ''}${invalid ? ' !border-red-400 dark:!border-red-500' : ''} pr-8`}
       />
-      <button
+      <Button
+        variant="ghost-muted"
+        size="icon-xs"
         type="button"
         onClick={() => setPickerOffen(o => !o)}
         tabIndex={-1}
         title="Kalender öffnen"
-        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 focus:outline-none"
+        aria-label="Kalender öffnen"
+        className="absolute right-1 top-1/2 -translate-y-1/2"
       >
         <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
@@ -240,15 +289,312 @@ export function DateInput({ value, onChange, required, className, min, max }: Da
           <line x1="8" y1="2" x2="8" y2="6"/>
           <line x1="3" y1="10" x2="21" y2="10"/>
         </svg>
-      </button>
+      </Button>
       {pickerOffen && (
-        <KalenderDropdown
-          value={value}
-          min={min}
-          max={max}
-          onSelect={handlePickerSelect}
-          onClose={() => setPickerOffen(false)}
+        <Calendar
+          autoFocus
+          captionLayout="dropdown"
+          className="bg-card border-border absolute top-full right-0 z-50 mt-1 rounded-2xl border shadow-xs"
+          defaultMonth={ausgewaehlt ?? fruehestens ?? new Date()}
+          disabled={grenzen.length > 0 ? grenzen : undefined}
+          endMonth={fenster.ende}
+          labels={KALENDER_LABELS}
+          locale={de}
+          mode="single"
+          onSelect={(tag) => {
+            if (!tag) return
+            handlePickerSelect(dateToIso(tag))
+          }}
+          pickerLabels={KALENDER_PICKER_LABELS}
+          required
+          selected={ausgewaehlt}
+          startMonth={fenster.start}
         />
+      )}
+    </div>
+  )
+}
+
+interface DateRangeInputProps {
+  von: string
+  bis: string
+  onChange: (von: string, bis: string) => void
+  className?: string
+}
+
+function bereichAusIso(von: string, bis: string): DateRange | undefined {
+  const from = isoToDate(von)
+  if (!from) return undefined
+  return { from, to: isoToDate(bis) }
+}
+
+// Zeitraum-Filter: ein Kalender im Bereichsmodus. Ein angefangener Bereich
+// (nur der erste Tag) bleibt lokal, bis das Ende gewählt ist.
+export function DateRangeInput({ von, bis, onChange, className }: DateRangeInputProps) {
+  const [vonText, setVonText] = useState(() => isoToGerman(von))
+  const [bisText, setBisText] = useState(() => isoToGerman(bis))
+  const [vonInvalid, setVonInvalid] = useState(false)
+  const [bisInvalid, setBisInvalid] = useState(false)
+  const [offen, setOffen] = useState(false)
+  const [waehltEnde, setWaehltEnde] = useState(false)
+  const [entwurf, setEntwurf] = useState<DateRange | undefined>(() => bereichAusIso(von, bis))
+  const [monat, setMonat] = useState<Date>(() => heuteLokal())
+  const [vonLinks, setVonLinks] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const kalenderRef = useRef<HTMLDivElement>(null)
+  const vorher = useRef({ von, bis })
+  const texte = useRef({ von: vonText, bis: bisText })
+  texte.current = { von: vonText, bis: bisText }
+
+  const anzeige = offen ? entwurf : bereichAusIso(von, bis)
+  const heute = heuteLokal()
+  const fenster = dropdownFenster(heute, [anzeige?.from, anzeige?.to])
+  const aktiv = presetId(anzeige)
+
+  useLayoutEffect(() => {
+    if (!offen || vonLinks) return
+    const el = kalenderRef.current
+    if (!el) return
+    if (el.getBoundingClientRect().left < 8) setVonLinks(true)
+  }, [offen, vonLinks])
+
+  // Von außen geänderte Werte (z. B. Formular-Reset) in die Textfelder übernehmen
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    if (von === vorher.current.von && bis === vorher.current.bis) return
+    vorher.current = { von, bis }
+    if (waehltEnde) return
+    if (germanToIso(texte.current.von) !== von) setVonText(isoToGerman(von))
+    if (germanToIso(texte.current.bis) !== bis) setBisText(isoToGerman(bis))
+    setVonInvalid(false)
+    setBisInvalid(false)
+  }, [von, bis, waehltEnde])
+  /* eslint-enable react-hooks/set-state-in-effect */
+
+  useEffect(() => {
+    if (!offen) return
+    function onDocClick(e: MouseEvent) {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) schliessen()
+    }
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') schliessen()
+    }
+    document.addEventListener('mousedown', onDocClick)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onDocClick)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [offen, von, bis, waehltEnde])
+
+  function schliessen() {
+    setOffen(false)
+    if (waehltEnde) {
+      setVonText(isoToGerman(von))
+      setBisText(isoToGerman(bis))
+      setVonInvalid(false)
+      setBisInvalid(false)
+      setWaehltEnde(false)
+    }
+    setEntwurf(bereichAusIso(von, bis))
+    setVonLinks(false)
+  }
+
+  function uebernehmen(start: string, ende: string) {
+    let vonIso = start
+    let bisIso = ende
+    if (vonIso && bisIso && bisIso < vonIso) {
+      vonIso = ende
+      bisIso = start
+    }
+    vorher.current = { von: vonIso, bis: bisIso }
+    setVonText(isoToGerman(vonIso))
+    setBisText(isoToGerman(bisIso))
+    setVonInvalid(false)
+    setBisInvalid(false)
+    setWaehltEnde(false)
+    setEntwurf(bereichAusIso(vonIso, bisIso))
+    setOffen(false)
+    onChange(vonIso, bisIso)
+  }
+
+  function handleVonChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const s = maskGermanDate(e.target.value, vonText)
+    if (waehltEnde) {
+      setWaehltEnde(false)
+      setBisText(isoToGerman(bis))
+    }
+    setVonText(s)
+    setVonInvalid(false)
+    if (!s) {
+      onChange('', bis)
+      return
+    }
+    const iso = germanToIso(s)
+    if (iso) onChange(iso, bis)
+  }
+
+  function handleBisChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const s = maskGermanDate(e.target.value, bisText)
+    const start = waehltEnde && entwurf?.from ? dateToIso(entwurf.from) : von
+    if (waehltEnde) setWaehltEnde(false)
+    setBisText(s)
+    setBisInvalid(false)
+    if (!s) {
+      onChange(start, '')
+      return
+    }
+    const iso = germanToIso(s)
+    if (!iso) return
+    if (start && iso < start) {
+      setBisInvalid(true)
+      return
+    }
+    onChange(start, iso)
+  }
+
+  function handleBlur(wert: string, setText: (v: string) => void, setInvalid: (v: boolean) => void) {
+    if (!wert) {
+      setInvalid(false)
+      return
+    }
+    const iso = germanToIso(wert)
+    if (iso) {
+      setInvalid(false)
+      setText(isoToGerman(iso))
+    } else {
+      setInvalid(true)
+    }
+  }
+
+  function toggle() {
+    if (offen) {
+      schliessen()
+      return
+    }
+    const start = bereichAusIso(von, bis)
+    setEntwurf(start)
+    setMonat(start?.from ?? heuteLokal())
+    setVonLinks(false)
+    setWaehltEnde(false)
+    setOffen(true)
+  }
+
+  function handlePreset(tage: number) {
+    const ende = heuteLokal()
+    const start = shift(ende, 1 - tage)
+    setMonat(ende)
+    uebernehmen(dateToIso(start), dateToIso(ende))
+  }
+
+  function handleRangeSelect(range: DateRange | undefined) {
+    if (!range?.from) return
+    if (!range.to) {
+      setEntwurf({ from: range.from, to: undefined })
+      setVonText(isoToGerman(dateToIso(range.from)))
+      setBisText('')
+      setVonInvalid(false)
+      setBisInvalid(false)
+      setWaehltEnde(true)
+      return
+    }
+    uebernehmen(dateToIso(range.from), dateToIso(range.to))
+  }
+
+  const feld = `${className ?? ''}`
+
+  return (
+    <div ref={rootRef} className="relative flex items-center gap-2">
+      <input
+        type="text"
+        inputMode="numeric"
+        aria-label="Von"
+        value={vonText}
+        onChange={handleVonChange}
+        onBlur={() => handleBlur(vonText, setVonText, setVonInvalid)}
+        placeholder="TT.MM.JJJJ"
+        maxLength={10}
+        className={`${feld}${vonInvalid ? ' !border-red-400 dark:!border-red-500' : ''}`}
+      />
+      <span className="text-sm text-muted-foreground">bis</span>
+      <input
+        type="text"
+        inputMode="numeric"
+        aria-label="Bis"
+        value={bisText}
+        onChange={handleBisChange}
+        onBlur={() => handleBlur(bisText, setBisText, setBisInvalid)}
+        placeholder="TT.MM.JJJJ"
+        maxLength={10}
+        className={`${feld} pr-8${bisInvalid ? ' !border-red-400 dark:!border-red-500' : ''}`}
+      />
+      <Button
+        variant="ghost-muted"
+        size="icon-xs"
+        type="button"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={toggle}
+        tabIndex={-1}
+        title="Zeitraum im Kalender wählen"
+        aria-label="Zeitraum im Kalender wählen"
+        aria-expanded={offen}
+        className="absolute right-1 top-1/2 -translate-y-1/2"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+          <line x1="16" y1="2" x2="16" y2="6"/>
+          <line x1="8" y1="2" x2="8" y2="6"/>
+          <line x1="3" y1="10" x2="21" y2="10"/>
+        </svg>
+      </Button>
+      {offen && (
+        <div
+          ref={kalenderRef}
+          className={`absolute top-full z-50 mt-1 max-h-[min(40rem,calc(100dvh-5rem))] w-max max-w-[calc(100vw-2rem)] overflow-auto ${vonLinks ? 'left-0' : 'right-0'}`}
+        >
+          <div className="bg-card border-border flex flex-col rounded-2xl border shadow-xs sm:flex-row">
+            <div className="border-border flex flex-col gap-2 border-b p-3 sm:border-e sm:border-b-0">
+              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-1" role="group" aria-label="Schnellauswahl">
+                {PRESETS.map((preset) => (
+                  <Button
+                    key={preset.id}
+                    type="button"
+                    size="sm"
+                    variant={aktiv === preset.id ? 'outline' : 'ghost-muted'}
+                    aria-pressed={aktiv === preset.id}
+                    onClick={() => handlePreset(preset.tage)}
+                    className="w-full justify-start"
+                  >
+                    {preset.label}
+                  </Button>
+                ))}
+              </div>
+            </div>
+            <div className="flex flex-col">
+              <Calendar
+                autoFocus
+                captionLayout="dropdown"
+                className="bg-transparent shadow-none sm:[--cell-size:--spacing(10)]"
+                disabled={{ after: heute }}
+                endMonth={fenster.ende}
+                labels={KALENDER_LABELS}
+                locale={de}
+                mode="range"
+                month={monat}
+                onMonthChange={setMonat}
+                onSelect={handleRangeSelect}
+                pickerLabels={KALENDER_PICKER_LABELS}
+                required
+                resetOnSelect
+                selected={anzeige}
+                startMonth={fenster.start}
+              />
+              <p className="text-muted-foreground px-3 pb-3 text-sm tabular-nums" aria-live="polite">
+                {bereichHinweis(anzeige)}
+              </p>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )
