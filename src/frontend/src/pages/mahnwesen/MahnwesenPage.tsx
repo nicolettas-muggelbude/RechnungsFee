@@ -17,6 +17,7 @@ import { useDetailBreite, type DetailBreite } from '../../hooks/useDetailBreite'
 import { DetailTrennlinie } from '../../components/DetailTrennlinie'
 import { Input } from '@/components/ui/input'
 import { SelectFeld } from '@/components/SelectFeld'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 
 function formatEuro(v: string | number): string {
   const n = typeof v === 'string' ? parseFloat(v) : v
@@ -751,22 +752,21 @@ export function MahnwesenPage() {
             <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100">Mahnwesen</h2>
           </div>
 
-          <div className="flex rounded-lg border border-slate-300 dark:border-slate-600 overflow-hidden text-sm w-fit">
+          <ToggleGroup
+            type="multiple"
+            variant="outline"
+            spacing={0}
+            value={ALLE_STATUS.filter((s) => statusFilter.has(s))}
+            onValueChange={(werte) => ALLE_STATUS.forEach((s) => { if (statusFilter.has(s) !== werte.includes(s)) toggleStatusFilter(s) })}
+            aria-label="Angezeigte Mahnstufen"
+            className="w-fit"
+          >
             {ALLE_STATUS.map((s) => (
-              <button
-                key={s}
-                onClick={() => toggleStatusFilter(s)}
-                title={`„${STATUS_LABEL[s]}" ein-/ausblenden`}
-                className={`px-3 py-1.5 transition-colors ${
-                  statusFilter.has(s)
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
-                }`}
-              >
+              <ToggleGroupItem key={s} value={s} title={`„${STATUS_LABEL[s]}" ein-/ausblenden`}>
                 {STATUS_LABEL[s]}
-              </button>
+              </ToggleGroupItem>
             ))}
-          </div>
+          </ToggleGroup>
         </div>
 
         {/* Kennzahlen */}

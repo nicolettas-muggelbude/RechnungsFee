@@ -10,6 +10,8 @@ import { useMxAuto } from '../../hooks/useAnsicht'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Input } from '@/components/ui/input'
 import { Field, FieldLabel } from '@/components/ui/field'
+import { SegmentTabs } from '@/components/SegmentTabs'
+import { Calendar03Icon, CalendarAdd01Icon, Calendar01Icon, Calendar04Icon } from '@hugeicons/core-free-icons'
 
 function formatEuro(val: string | number): string {
   const n = typeof val === 'string' ? parseFloat(val) : val
@@ -126,22 +128,15 @@ function ZuflussMonitor({
         </div>
         <div className="flex items-center gap-2">
           {hatZeitraum && (
-            <div className="flex rounded-md border border-slate-300 dark:border-slate-600 overflow-hidden text-xs">
-              <button
-                type="button"
-                onClick={() => onAnsichtWechsel('monat')}
-                className={`px-2 py-1 transition-colors ${ansicht === 'monat' ? 'bg-blue-600 text-white' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'}`}
-              >
-                Monat
-              </button>
-              <button
-                type="button"
-                onClick={() => onAnsichtWechsel('zeitraum')}
-                className={`px-2 py-1 transition-colors ${ansicht === 'zeitraum' ? 'bg-blue-600 text-white' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'}`}
-              >
-                Leistungszeitraum
-              </button>
-            </div>
+            <SegmentTabs<ZuflussAnsicht>
+              value={ansicht}
+              onChange={onAnsichtWechsel}
+              aria-label="Zufluss-Ansicht"
+              tabs={[
+                { value: 'monat', label: 'Monat', icon: Calendar03Icon },
+                { value: 'zeitraum', label: 'Leistungszeitraum', icon: CalendarAdd01Icon },
+              ]}
+            />
           )}
           <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${farben.bg} ${farben.text} border ${farben.border}`}>
             {stufe === 'ok' ? 'Im Freibetrag' : stufe === 'warn' ? 'Achtung' : 'Grenze überschritten'}
@@ -1642,14 +1637,17 @@ export function Dashboard() {
             )}
           </div>
           {/* Zeitfilter */}
-          <div className="flex rounded-lg border border-slate-300 dark:border-slate-600 overflow-hidden text-sm">
-            {(['monat', 'datum', 'zeitraum', 'alle'] as FilterModus[]).map((m) => (
-              <button key={m} onClick={() => setFilterModus(m)}
-                className={`px-3 py-1.5 transition-colors ${filterModus === m ? 'bg-blue-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'}`}>
-                {m === 'monat' ? 'Monat' : m === 'datum' ? 'Tag' : m === 'zeitraum' ? 'Zeitraum' : 'Jahr'}
-              </button>
-            ))}
-          </div>
+          <SegmentTabs<FilterModus>
+            value={filterModus}
+            onChange={setFilterModus}
+            aria-label="Filtermodus"
+            tabs={[
+              { value: 'monat', label: 'Monat', icon: Calendar03Icon },
+              { value: 'datum', label: 'Tag', icon: Calendar01Icon },
+              { value: 'zeitraum', label: 'Zeitraum', icon: CalendarAdd01Icon },
+              { value: 'alle' as FilterModus, label: 'Jahr', icon: Calendar04Icon },
+            ]}
+          />
         </div>
       </div>
 

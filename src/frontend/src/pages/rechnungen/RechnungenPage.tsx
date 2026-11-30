@@ -54,6 +54,9 @@ import { Input } from '@/components/ui/input'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Textarea } from '@/components/ui/textarea'
 import { Field, FieldLabel, FieldDescription, FieldError } from '@/components/ui/field'
+import { SegmentTabs } from '@/components/SegmentTabs'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { ArrowUpRight01Icon, ArrowDownLeft01Icon, Calendar03Icon, Calendar01Icon, CalendarAdd01Icon, Calendar04Icon } from '@hugeicons/core-free-icons'
 
 // ---------------------------------------------------------------------------
 // Hilfsfunktionen
@@ -863,25 +866,22 @@ function ZahlungsDialog({
           {/* Zahlungsart */}
           <div>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Zahlungsart</label>
-            <div className="flex rounded-lg border border-slate-300 dark:border-slate-600 overflow-hidden text-sm">
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              spacing={0}
+              value={zahlungsart}
+              onValueChange={(v) => { if (v) setZahlungsart(v as typeof zahlungsart) }}
+              aria-label="Zahlungsart"
+              className="w-full"
+            >
               {((rechnung.typ === 'eingang' && !istGutschrift
                 ? [['Bar', 'Bar'], ['Karte', 'Karte'], ['PayPal', 'PayPal'], ['Bank', 'Bank'], ['Privat', 'Privat bezahlt']]
                 : [['Bar', 'Bar'], ['Karte', 'Karte'], ['PayPal', 'PayPal'], ['Bank', 'Bank']]
               ) as ['Bar' | 'Karte' | 'PayPal' | 'Bank' | 'Privat', string][]).map(([val, label]) => (
-                <button
-                  key={val}
-                  type="button"
-                  onClick={() => setZahlungsart(val)}
-                  className={`flex-1 py-2 transition-colors ${
-                    zahlungsart === val
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
-                  }`}
-                >
-                  {label}
-                </button>
+                <ToggleGroupItem key={val} value={val} className="flex-1">{label}</ToggleGroupItem>
               ))}
-            </div>
+            </ToggleGroup>
           </div>
 
           {/* Beschreibung (optional) */}
@@ -4009,18 +4009,18 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
             <label className="text-sm font-medium text-slate-700 dark:text-slate-200">
               Rechnungsrabatt{' '}<span className="text-slate-400 dark:text-slate-500 font-normal">(optional, auf Gesamtbetrag)</span>
             </label>
-            <div className="flex rounded-md overflow-hidden border border-slate-300 dark:border-slate-600 text-xs">
-              <button
-                type="button"
-                onClick={() => { setRechnungRabattModus('prozent'); setRechnungRabatt('') }}
-                className={`px-2 py-1 ${rechnungRabattModus === 'prozent' ? 'bg-blue-600 text-white' : 'bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-600'}`}
-              >%</button>
-              <button
-                type="button"
-                onClick={() => { setRechnungRabattModus('betrag'); setRechnungRabatt('') }}
-                className={`px-2 py-1 border-l border-slate-300 dark:border-slate-600 ${rechnungRabattModus === 'betrag' ? 'bg-blue-600 text-white' : 'bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-600'}`}
-              >€</button>
-            </div>
+            <ToggleGroup
+              type="single"
+              size="sm"
+              variant="outline"
+              spacing={0}
+              value={rechnungRabattModus}
+              onValueChange={(v) => { if (v) { setRechnungRabattModus(v as 'prozent' | 'betrag'); setRechnungRabatt('') } }}
+              aria-label="Rabatt in Prozent oder Euro"
+            >
+              <ToggleGroupItem value="prozent" className="h-6 px-2 text-xs">%</ToggleGroupItem>
+              <ToggleGroupItem value="betrag" className="h-6 px-2 text-xs">€</ToggleGroupItem>
+            </ToggleGroup>
           </div>
           <Input
             type="number"
@@ -6017,37 +6017,29 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
           <div className="flex flex-wrap items-center gap-3">
             {/* Eingang/Ausgang – nur auf Rechnungen-Seite */}
             {!istLieferscheinSeite && !istAbschlagSeite && (
-              <div className="flex rounded-lg border border-slate-300 dark:border-slate-600 overflow-hidden text-sm">
-                {(['ausgang', 'eingang'] as const).map((t) => (
-                  <button
-                    key={t}
-                    onClick={() => { setTyp(t); setSelectedId(null); setSelectedLsIds(new Set()); setLsFilterRechnungId(null) }}
-                    className={`px-4 py-1.5 transition-colors ${
-                      typ === t ? 'bg-blue-600 text-white' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
-                    }`}
-                  >
-                    {t === 'ausgang' ? 'Ausgang' : 'Eingang'}
-                  </button>
-                ))}
-              </div>
+              <SegmentTabs<'ausgang' | 'eingang'>
+                value={typ}
+                onChange={(t) => { setTyp(t); setSelectedId(null); setSelectedLsIds(new Set()); setLsFilterRechnungId(null) }}
+                aria-label="Rechnungstyp"
+                tabs={[
+                  { value: 'ausgang', label: 'Ausgang', icon: ArrowUpRight01Icon },
+                  { value: 'eingang', label: 'Eingang', icon: ArrowDownLeft01Icon },
+                ]}
+              />
             )}
 
             {/* Zeitraum-Modus */}
-            <div className="flex rounded-lg border border-slate-300 dark:border-slate-600 overflow-hidden text-sm">
-              {(['monat', 'datum', 'zeitraum', 'alle'] as FilterModus[]).map((m) => (
-                <button
-                  key={m}
-                  onClick={() => setFilterModus(m)}
-                  className={`px-3 py-1.5 transition-colors ${
-                    filterModus === m
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
-                  }`}
-                >
-                  {m === 'monat' ? 'Monat' : m === 'datum' ? 'Tag' : m === 'zeitraum' ? 'Zeitraum' : 'Jahr'}
-                </button>
-              ))}
-            </div>
+            <SegmentTabs<FilterModus>
+              value={filterModus}
+              onChange={setFilterModus}
+              aria-label="Filtermodus"
+              tabs={[
+                { value: 'monat', label: 'Monat', icon: Calendar03Icon },
+                { value: 'datum', label: 'Tag', icon: Calendar01Icon },
+                { value: 'zeitraum', label: 'Zeitraum', icon: CalendarAdd01Icon },
+                { value: 'alle', label: 'Jahr', icon: Calendar04Icon },
+              ]}
+            />
 
             {/* Datums-Eingabe je nach Modus */}
             {filterModus === 'monat' && (

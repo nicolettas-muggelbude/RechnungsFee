@@ -36,6 +36,8 @@ import { useMxAuto } from '../../hooks/useAnsicht'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Input } from '@/components/ui/input'
 import { Field, FieldLabel } from '@/components/ui/field'
+import { SegmentTabs } from '@/components/SegmentTabs'
+import { Calendar04Icon, Calendar03Icon, Calendar01Icon, CalendarAdd01Icon } from '@hugeicons/core-free-icons'
 
 // Bei sehr großen Import-Dateien werden nur die ersten N Zeilen gerendert – ungebremstes
 // Rendern mehrerer Tausend Tabellenzeilen macht die App auf schwacher Hardware unbenutzbar.
@@ -1401,22 +1403,18 @@ function Transaktionsliste({ konto }: { konto: Konto }) {
             onChange={e => setSuche(e.target.value)}
             className="flex-1 min-w-[180px]"
           />
-          <div className="flex rounded-lg border border-slate-300 dark:border-slate-600 overflow-hidden text-sm">
-            {(['alle', 'jahr', 'monat', 'datum', 'zeitraum'] as BankImportFilterModus[]).map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => setFilterModus(m)}
-                className={`px-3 py-1.5 capitalize transition-colors ${
-                  filterModus === m
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-white text-slate-600 hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
-                }`}
-              >
-                {m === 'alle' ? 'Alle' : m === 'jahr' ? 'Jahr' : m === 'monat' ? 'Monat' : m === 'datum' ? 'Tag' : 'Zeitraum'}
-              </button>
-            ))}
-          </div>
+          <SegmentTabs<BankImportFilterModus>
+            value={filterModus}
+            onChange={setFilterModus}
+            aria-label="Zeitfilter"
+            tabs={[
+              { value: 'alle', label: 'Alle', icon: Calendar04Icon },
+              { value: 'jahr', label: 'Jahr', icon: Calendar04Icon },
+              { value: 'monat', label: 'Monat', icon: Calendar03Icon },
+              { value: 'datum', label: 'Tag', icon: Calendar01Icon },
+              { value: 'zeitraum', label: 'Zeitraum', icon: CalendarAdd01Icon },
+            ]}
+          />
           {filterModus === 'jahr' && (
             <SelectFeld
               value={jahr}

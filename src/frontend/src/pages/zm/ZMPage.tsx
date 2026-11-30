@@ -6,6 +6,8 @@ import { useMxAuto } from '../../hooks/useAnsicht'
 import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Field, FieldLabel } from '@/components/ui/field'
+import { SegmentTabs } from '@/components/SegmentTabs'
+import { CalendarRangeIcon, Calendar03Icon } from '@hugeicons/core-free-icons'
 
 const MONATE = ['', 'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni',
   'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember']
@@ -77,14 +79,15 @@ export function ZMPage() {
         <div className="flex flex-wrap items-end gap-3">
           <div>
             <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Typ</label>
-            <div className="flex rounded-lg border border-slate-200 dark:border-slate-600 overflow-hidden">
-              {(['quartal', 'monat'] as const).map(m => (
-                <button key={m} type="button" onClick={() => setModus(m)}
-                  className={`px-3 py-1.5 text-sm font-medium transition-colors ${modus === m ? 'bg-blue-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'}`}>
-                  {m === 'quartal' ? 'Quartal' : 'Monat'}
-                </button>
-              ))}
-            </div>
+            <SegmentTabs
+              value={modus}
+              onChange={setModus}
+              aria-label="Meldezeitraum"
+              tabs={[
+                { value: 'quartal', label: 'Quartal', icon: CalendarRangeIcon },
+                { value: 'monat', label: 'Monat', icon: Calendar03Icon },
+              ]}
+            />
           </div>
           <Field>
             <FieldLabel htmlFor="zmpage-jahr">Jahr</FieldLabel>

@@ -193,7 +193,8 @@ copyright notices are reproduced below as required.
 
    NOTE: Notra UI components are copied into the source tree
    (src/frontend/src/components/, e.g. sidebar/, app-sidebar/, button/,
-   tooltip/, dropdown-menu/, calendar/, select/, combobox/, status-badge/)
+   tooltip/, dropdown-menu/, calendar/, select/, combobox/, status-badge/,
+   icon-tabs/)
    and may have been modified for RechnungsFee. The original MIT license
    applies to the original code; the modified files are distributed as
    part of RechnungsFee under AGPL-3.0.

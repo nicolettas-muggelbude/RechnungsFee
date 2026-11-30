@@ -30,6 +30,7 @@ import { Input } from '@/components/ui/input'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Textarea } from '@/components/ui/textarea'
 import { Field, FieldLabel } from '@/components/ui/field'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 
 // ---------------------------------------------------------------------------
 // Hilfsfunktionen
@@ -623,16 +624,18 @@ function AuftragFormular({
           <label className="text-sm font-medium text-slate-700 dark:text-slate-200">
             Rabatt{' '}<span className="text-slate-400 dark:text-slate-500 font-normal">(optional, auf Gesamtbetrag)</span>
           </label>
-          <div className="flex rounded-md overflow-hidden border border-slate-300 dark:border-slate-600 text-xs">
-            <button type="button"
-              onClick={() => { setRabattModus('prozent'); setRabatt('') }}
-              className={`px-2 py-1 ${rabattModus === 'prozent' ? 'bg-blue-600 text-white' : 'bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-600'}`}
-            >%</button>
-            <button type="button"
-              onClick={() => { setRabattModus('betrag'); setRabatt('') }}
-              className={`px-2 py-1 border-l border-slate-300 dark:border-slate-600 ${rabattModus === 'betrag' ? 'bg-blue-600 text-white' : 'bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-600'}`}
-            >€</button>
-          </div>
+          <ToggleGroup
+            type="single"
+            size="sm"
+            variant="outline"
+            spacing={0}
+            value={rabattModus}
+            onValueChange={(v) => { if (v) { setRabattModus(v as 'prozent' | 'betrag'); setRabatt('') } }}
+            aria-label="Rabatt in Prozent oder Euro"
+          >
+            <ToggleGroupItem value="prozent" className="h-6 px-2 text-xs">%</ToggleGroupItem>
+            <ToggleGroupItem value="betrag" className="h-6 px-2 text-xs">€</ToggleGroupItem>
+          </ToggleGroup>
         </div>
         <Input
           type="text"

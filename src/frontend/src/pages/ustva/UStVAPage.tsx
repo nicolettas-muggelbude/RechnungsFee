@@ -12,6 +12,8 @@ import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Input } from '@/components/ui/input'
 import { Field, FieldLabel } from '@/components/ui/field'
+import { SegmentTabs } from '@/components/SegmentTabs'
+import { CalendarRangeIcon, Calendar03Icon } from '@hugeicons/core-free-icons'
 
 // ---------------------------------------------------------------------------
 // KZ-Metadaten – Reihenfolge wie im amtlichen Formular USt 1 A 2026
@@ -370,14 +372,15 @@ export function UStVAPage() {
         <div className="flex flex-wrap items-end gap-3">
           <div>
             <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Typ</label>
-            <div className="flex rounded-lg border border-slate-200 dark:border-slate-600 overflow-hidden">
-              {(['quartal', 'monat'] as const).map(m => (
-                <button key={m} type="button" onClick={() => setModus(m)}
-                  className={`px-3 py-1.5 text-sm font-medium transition-colors ${modus === m ? 'bg-blue-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'}`}>
-                  {m === 'quartal' ? 'Vierteljährlich' : 'Monatlich'}
-                </button>
-              ))}
-            </div>
+            <SegmentTabs
+              value={modus}
+              onChange={setModus}
+              aria-label="Voranmeldungszeitraum"
+              tabs={[
+                { value: 'quartal', label: 'Vierteljährlich', icon: CalendarRangeIcon },
+                { value: 'monat', label: 'Monatlich', icon: Calendar03Icon },
+              ]}
+            />
           </div>
           <Field>
             <FieldLabel htmlFor="ust-vapage-jahr">Jahr</FieldLabel>

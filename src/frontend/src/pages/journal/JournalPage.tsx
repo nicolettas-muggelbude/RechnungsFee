@@ -12,6 +12,8 @@ import { journalFilter } from '../../store/filterStore'
 import { betragPasst, jahresAuswahl } from '../../utils/betragssuche'
 import { Input } from '@/components/ui/input'
 import { SelectFeld } from '@/components/SelectFeld'
+import { SegmentTabs } from '@/components/SegmentTabs'
+import { Calendar03Icon, Calendar01Icon, CalendarAdd01Icon, Calendar04Icon } from '@hugeicons/core-free-icons'
 
 function formatEuro(val: string | number): string {
   const n = typeof val === 'string' ? parseFloat(val) : val
@@ -354,21 +356,17 @@ export function JournalPage() {
           className="min-w-[200px]"
         />
         {/* Modus-Umschalter */}
-        <div className="flex rounded-lg border border-slate-300 dark:border-slate-600 overflow-hidden text-sm">
-          {(['monat', 'datum', 'zeitraum', 'alle'] as FilterModus[]).map((m) => (
-            <button
-              key={m}
-              onClick={() => setFilterModus(m)}
-              className={`px-3 py-1.5 capitalize transition-colors ${
-                filterModus === m
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-white text-slate-600 hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
-              }`}
-            >
-              {m === 'monat' ? 'Monat' : m === 'datum' ? 'Tag' : m === 'zeitraum' ? 'Zeitraum' : 'Jahr'}
-            </button>
-          ))}
-        </div>
+        <SegmentTabs<FilterModus>
+          value={filterModus}
+          onChange={setFilterModus}
+          aria-label="Filtermodus"
+          tabs={[
+            { value: 'monat', label: 'Monat', icon: Calendar03Icon },
+            { value: 'datum', label: 'Tag', icon: Calendar01Icon },
+            { value: 'zeitraum', label: 'Zeitraum', icon: CalendarAdd01Icon },
+            { value: 'alle', label: 'Jahr', icon: Calendar04Icon },
+          ]}
+        />
 
         {/* Datums-Eingabe je nach Modus */}
         {filterModus === 'monat' && (
