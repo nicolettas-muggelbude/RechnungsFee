@@ -58,6 +58,7 @@ import { SegmentTabs } from '@/components/SegmentTabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { ArrowUpRight01Icon, ArrowDownLeft01Icon, Calendar03Icon, Calendar01Icon, CalendarAdd01Icon, Calendar04Icon } from '@hugeicons/core-free-icons'
 import { PageContainer, PageHeader } from '@/components/page/page'
+import { ExportButtons } from '@/components/ExportButtons'
 
 // ---------------------------------------------------------------------------
 // Hilfsfunktionen
@@ -5671,7 +5672,6 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
   const [srLeistungBis, setSrLeistungBis] = useState('')
   const [lsFilterRechnungId, setLsFilterRechnungId] = useState<number | null>(null)
   const [lsFilterLabel, setLsFilterLabel] = useState<string>('')
-  const [exportLaedt, setExportLaedt] = useState(false)
 
   const aktivesJahr = new Date().getFullYear()
   const filterParams =
@@ -5686,15 +5686,10 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
             : { datum_von: `${aktivesJahr}-01-01`, datum_bis: `${aktivesJahr}-12-31` }
 
   async function handleRechnungenExport(format: 'pdf' | 'csv') {
-    setExportLaedt(true)
-    try {
-      const url = await getRechnungenExportUrl({
-        typ, zahlungsstatus: zahlungsstatus.length ? zahlungsstatus : undefined, ...filterParams, format,
-      })
-      await openUrl(url)
-    } finally {
-      setExportLaedt(false)
-    }
+    const url = await getRechnungenExportUrl({
+      typ, zahlungsstatus: zahlungsstatus.length ? zahlungsstatus : undefined, ...filterParams, format,
+    })
+    await openUrl(url)
   }
 
   const { data: unternehmen } = useQuery({ queryKey: ['unternehmen'], queryFn: getUnternehmen })
@@ -5960,25 +5955,7 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
           title={lieferscheinModus ? 'Lieferscheine' : istAbschlagSeite ? 'Abschlagsrechnungen' : 'Rechnungen'}
           actions={<>
             {!lieferscheinModus && (
-                <div className="flex rounded-lg overflow-hidden border border-slate-300 dark:border-slate-600">
-                  <button
-                    onClick={() => handleRechnungenExport('pdf')}
-                    disabled={exportLaedt}
-                    title="Rechnungsliste als PDF exportieren"
-                    className="px-3 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
-                  >
-                    {exportLaedt ? '⏳' : '📄'} PDF
-                  </button>
-                  <div className="w-px bg-slate-300 dark:bg-slate-600" />
-                  <button
-                    onClick={() => handleRechnungenExport('csv')}
-                    disabled={exportLaedt}
-                    title="Rechnungsliste als CSV exportieren"
-                    className="px-3 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
-                  >
-                    CSV
-                  </button>
-                </div>
+                <ExportButtons onExport={handleRechnungenExport} />
               )}
               {typ === 'eingang' && postfachAktiv && (
                 <button

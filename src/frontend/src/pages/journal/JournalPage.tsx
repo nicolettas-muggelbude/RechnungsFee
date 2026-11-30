@@ -9,6 +9,7 @@ import { BuchungDetail } from './BuchungDetail'
 import { SchnellbuchungenLeiste } from './SchnellbuchungenLeiste'
 import { DateInput, DateRangeInput, MonthInput } from '../../components/DateInput'
 import { PageContainer, PageHeader } from '@/components/page/page'
+import { ExportButtons } from '@/components/ExportButtons'
 import { journalFilter } from '../../store/filterStore'
 import { betragPasst, jahresAuswahl } from '../../utils/betragssuche'
 import { Input } from '@/components/ui/input'
@@ -89,8 +90,6 @@ export function JournalPage() {
   const [showAbschluss, setShowAbschluss] = useState(false)
   const [bearbeitenEintrag, setBearbeitenEintrag] = useState<JournalEintrag | null>(null)
   const [aktiverEintragId, setAktiverEintragId] = useState<number | null>(null)
-  const [kassenbuchLaedt, setKassenbuchLaedt] = useState(false)
-  const [exportLaedt, setExportLaedt] = useState(false)
   const [csvErfolg, setCsvErfolg] = useState<string | null>(null)
 
   const aktivesJahr = jahr
@@ -149,44 +148,34 @@ export function JournalPage() {
   }
 
   async function handleKassenbuchExport(format: 'pdf' | 'csv') {
-    setKassenbuchLaedt(true)
     setCsvErfolg(null)
-    try {
-      const { von, bis } = kassenbuchDatumsbereich()
-      const url = await getKassenbuchExportUrl(von, bis, format)
-      await openUrl(url)
-      if (format === 'csv') setCsvErfolg('Kassenbuch als CSV exportiert und in deinen Downloads gespeichert.')
-    } finally {
-      setKassenbuchLaedt(false)
-    }
+    const { von, bis } = kassenbuchDatumsbereich()
+    const url = await getKassenbuchExportUrl(von, bis, format)
+    await openUrl(url)
+    if (format === 'csv') setCsvErfolg('Kassenbuch als CSV exportiert und in deinen Downloads gespeichert.')
   }
 
   async function handleJournalExport(format: 'pdf' | 'csv') {
-    setExportLaedt(true)
     setCsvErfolg(null)
-    try {
-      const p: Parameters<typeof getJournalExportUrl>[0] = { format }
-      if (filterModus === 'monat') {
-        p.monat = monat
-      } else if (filterModus === 'datum') {
-        p.datum_von = datum
-        p.datum_bis = datum
-      } else if (filterModus === 'zeitraum') {
-        p.datum_von = datumVon
-        p.datum_bis = datumBis
-      } else {
-        p.datum_von = `${aktivesJahr}-01-01`
-        p.datum_bis = `${aktivesJahr}-12-31`
-      }
-      if (art) p.art = art
-      if (kategorieId) p.kategorie_id = Number(kategorieId)
-      if (zahlungsartTyp) p.zahlungsart_typ = zahlungsartTyp
-      const url = await getJournalExportUrl(p)
-      await openUrl(url)
-      if (format === 'csv') setCsvErfolg('Journal als CSV exportiert und in deinen Downloads gespeichert.')
-    } finally {
-      setExportLaedt(false)
+    const p: Parameters<typeof getJournalExportUrl>[0] = { format }
+    if (filterModus === 'monat') {
+      p.monat = monat
+    } else if (filterModus === 'datum') {
+      p.datum_von = datum
+      p.datum_bis = datum
+    } else if (filterModus === 'zeitraum') {
+      p.datum_von = datumVon
+      p.datum_bis = datumBis
+    } else {
+      p.datum_von = `${aktivesJahr}-01-01`
+      p.datum_bis = `${aktivesJahr}-12-31`
     }
+    if (art) p.art = art
+    if (kategorieId) p.kategorie_id = Number(kategorieId)
+    if (zahlungsartTyp) p.zahlungsart_typ = zahlungsartTyp
+    const url = await getJournalExportUrl(p)
+    await openUrl(url)
+    if (format === 'csv') setCsvErfolg('Journal als CSV exportiert und in deinen Downloads gespeichert.')
   }
 
   const { data: eintraege, isLoading } = useQuery({
@@ -286,47 +275,11 @@ export function JournalPage() {
       <PageHeader
         title="Journal"
         actions={<>
-          {/* Journal-Export immer sichtbar */}
-          <div className="flex rounded-lg overflow-hidden border border-slate-300 dark:border-slate-600">
-            <button
-              onClick={() => handleJournalExport('pdf')}
-              disabled={exportLaedt}
-              title="Journal als PDF exportieren"
-              className="px-3 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
-            >
-              {exportLaedt ? '⏳' : '📄'} PDF
-            </button>
-            <div className="w-px bg-slate-300 dark:bg-slate-600" />
-            <button
-              onClick={() => handleJournalExport('csv')}
-              disabled={exportLaedt}
-              title="Journal als CSV exportieren"
-              className="px-3 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
-            >
-              CSV
-            </button>
-          </div>
-          {zahlungsartTyp === 'bar' && (
-            <div className="flex rounded-lg overflow-hidden border border-slate-300 dark:border-slate-600">
-              <button
-                onClick={() => handleKassenbuchExport('pdf')}
-                disabled={kassenbuchLaedt}
-                title="Kassenbuch als PDF exportieren"
-                className="px-3 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
-              >
-                {kassenbuchLaedt ? '⏳' : '📒'} Kassenbuch PDF
-              </button>
-              <div className="w-px bg-slate-300 dark:bg-slate-600" />
-              <button
-                onClick={() => handleKassenbuchExport('csv')}
-                disabled={kassenbuchLaedt}
-                title="Kassenbuch als CSV exportieren"
-                className="px-3 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
-              >
-                CSV
-              </button>
-            </div>
-          )}
+          {/* Journal-Export immer, Kassenbuch nur bei „Nur Bar“ */}
+          <ExportButtons
+            onExport={handleJournalExport}
+            zusatz={zahlungsartTyp === 'bar' ? { was: 'Kassenbuch', onExport: handleKassenbuchExport } : undefined}
+          />
           <button
             onClick={() => setShowAbschluss(true)}
             className="border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg px-4 py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-800"
