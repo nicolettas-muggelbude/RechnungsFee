@@ -103,7 +103,7 @@ export function DsgvoMailButton({ art, id, name, email }: Props) {
         {laeuft ? '…' : '✉️ Auskunft per Mail'}
       </Button>
       {(fehler || hinweis) && (
-        <p className={`basis-full text-xs ${fehler ? 'text-red-600 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}`}>
+        <p className={`basis-full text-xs ${fehler ? 'text-red-600 dark:text-red-400' : 'text-muted-foreground'}`}>
           {fehler ?? hinweis}
         </p>
       )}
@@ -153,9 +153,9 @@ function DsgvoMailDialog({ art, id, name, email, unternehmen, onClose }: Props &
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
       <div role="dialog" aria-modal="true" aria-labelledby="dsgvo-mail-titel"
-        className="bg-white dark:bg-slate-800 rounded-xl shadow-2xl w-full max-w-2xl flex flex-col gap-4 p-6 max-h-[90vh] overflow-y-auto">
+        className="bg-card rounded-xl shadow-2xl w-full max-w-2xl flex flex-col gap-4 p-6 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between">
-          <h2 id="dsgvo-mail-titel" className="text-base font-semibold text-slate-800 dark:text-slate-100">
+          <h2 id="dsgvo-mail-titel" className="text-base font-semibold text-foreground">
             ✉️ Datenauskunft per Mail senden
           </h2>
           <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Schließen">✕</Button>
@@ -188,8 +188,8 @@ function DsgvoMailDialog({ art, id, name, email, unternehmen, onClose }: Props &
               <FieldLabel htmlFor="dsgvo-mail-dialog-text">Text</FieldLabel>
               <Textarea id="dsgvo-mail-dialog-text" value={text} onChange={e => setText(e.target.value)} rows={10} className="resize-y" />
             </Field>
-            <div className="text-xs text-slate-400 dark:text-slate-500">
-              Anhang: <span className="font-medium text-slate-600 dark:text-slate-300">{dateiname(name)}</span>
+            <div className="text-xs text-muted-foreground">
+              Anhang: <span className="font-medium text-muted-foreground">{dateiname(name)}</span>
             </div>
             {fehler && (
               <div className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 px-3 py-2 rounded-lg">{fehler}</div>

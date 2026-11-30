@@ -39,7 +39,7 @@ export function ProfilStart({ start, onFertig }: { start: ProfilStartDaten; onFe
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-900 px-4">
+    <div className="min-h-screen flex items-center justify-center bg-muted px-4">
       {/* Startkarte: Titel als h1 im Kartenkopf, Formular im Inhalt */}
       <TitleCard
         className="w-full max-w-sm"
@@ -52,7 +52,7 @@ export function ProfilStart({ start, onFertig }: { start: ProfilStartDaten; onFe
         onSubmit={(e) => { e.preventDefault(); void oeffnen() }}
         className="space-y-4"
       >
-        <p className="text-sm text-slate-500 dark:text-slate-400">
+        <p className="text-sm text-muted-foreground">
           {mitAuswahl ? 'Wähle dein Profil.' : `Profil „${gewaehlt}“ ist mit einem Passwort geschützt.`}
         </p>
 

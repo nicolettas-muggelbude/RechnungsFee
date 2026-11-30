@@ -33,7 +33,7 @@ function Tabelle({ titel, zeilen, seite, onKategorie }: {
 }) {
   return (
     <section className="space-y-2">
-      <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-200">{titel}</h3>
+      <h3 className="text-sm font-semibold text-foreground">{titel}</h3>
       <Table>
         <TableHeader>
           <TableRow>
@@ -102,13 +102,13 @@ export function UeberleitungDialog({ von, bis, zeitraumLabel, onClose, onKategor
         role="dialog"
         aria-modal="true"
         aria-labelledby="ueberleitung-titel"
-        className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col"
+        className="bg-card rounded-2xl shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-700 flex items-start justify-between gap-4">
+        <div className="px-6 py-4 border-b border-border flex items-start justify-between gap-4">
           <div>
-            <h2 id="ueberleitung-titel" className="font-semibold text-slate-800 dark:text-slate-100">Woher kommt der Unterschied?</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <h2 id="ueberleitung-titel" className="font-semibold text-foreground">Woher kommt der Unterschied?</h2>
+            <p className="text-xs text-muted-foreground mt-0.5">
               {zeitraumLabel}: Kacheln (brutto, alle Zahlungen) im Vergleich zum Cockpit (netto, nur was für den Gewinn zählt)
             </p>
           </div>
@@ -116,7 +116,7 @@ export function UeberleitungDialog({ von, bis, zeitraumLabel, onClose, onKategor
         </div>
 
         <div className="overflow-y-auto px-6 py-4 space-y-6">
-          {isLoading && <p className="text-sm text-slate-400">Lade…</p>}
+          {isLoading && <p className="text-sm text-muted-foreground">Lade…</p>}
           {isError && <p className="text-sm text-red-600">Die Aufschlüsselung konnte nicht geladen werden.</p>}
           {data && s && (
             <>
@@ -125,14 +125,14 @@ export function UeberleitungDialog({ von, bis, zeitraumLabel, onClose, onKategor
                   ['Eingänge', s.kachel_eingaenge, 'Einnahmen', s.cockpit_einnahmen],
                   ['Ausgänge', s.kachel_ausgaenge, 'Ausgaben', s.cockpit_ausgaben],
                 ] as const).map(([kLabel, kWert, cLabel, cWert]) => (
-                  <div key={kLabel} className="rounded-xl border border-slate-200 dark:border-slate-700 p-4 space-y-1">
-                    <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400">Kachel Zahlungs{kLabel.toLowerCase()} (brutto)</span><span className="tabular-nums font-medium">{euro(kWert)}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400">Cockpit {cLabel} (netto)</span><span className="tabular-nums font-medium">{euro(cWert)}</span></div>
-                    <div className="flex justify-between border-t border-slate-100 dark:border-slate-700 pt-1"><span className="text-slate-500 dark:text-slate-400">Unterschied</span><span className="tabular-nums font-semibold">{euro(kWert - cWert)}</span></div>
+                  <div key={kLabel} className="rounded-xl border border-border p-4 space-y-1">
+                    <div className="flex justify-between"><span className="text-muted-foreground">Kachel Zahlungs{kLabel.toLowerCase()} (brutto)</span><span className="tabular-nums font-medium">{euro(kWert)}</span></div>
+                    <div className="flex justify-between"><span className="text-muted-foreground">Cockpit {cLabel} (netto)</span><span className="tabular-nums font-medium">{euro(cWert)}</span></div>
+                    <div className="flex justify-between border-t border-border pt-1"><span className="text-muted-foreground">Unterschied</span><span className="tabular-nums font-semibold">{euro(kWert - cWert)}</span></div>
                   </div>
                 ))}
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-muted-foreground">
                 Die Tabellen zeigen je Kategorie, was in der Kachel steht und was davon im Cockpit zählt. Ein Storno steht bei der Gegenrichtung (das Storno einer Ausgabe ist ein Zahlungseingang) und mindert im Cockpit die ursprüngliche Seite. Ein Klick auf eine Kategorie öffnet ihre Buchungen im Journal. Das Cockpit-Widget auf dem Dashboard zeigt immer den laufenden Monat, diese Aufschlüsselung dagegen den Zeitraum der Kacheln.
               </p>
               <Tabelle titel="Zahlungseingänge" zeilen={data.eingaenge} seite="eingaenge" onKategorie={onKategorie} />

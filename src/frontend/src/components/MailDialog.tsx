@@ -108,7 +108,7 @@ export function MailDialog({ dokument, dokumentTyp, unternehmen, onClose }: Prop
     <Modal
       title={<>✉️ {dokumentTyp} per Mail senden</>}
       onClose={onClose}
-      panelClassName="bg-white dark:bg-slate-800 rounded-xl shadow-2xl w-full max-w-2xl flex flex-col gap-4 p-6 max-h-[90vh] overflow-y-auto"
+      panelClassName="bg-card rounded-xl shadow-2xl w-full max-w-2xl flex flex-col gap-4 p-6 max-h-[90vh] overflow-y-auto"
      
     >
       <div className="flex items-center justify-end">
@@ -143,13 +143,13 @@ export function MailDialog({ dokument, dokumentTyp, unternehmen, onClose }: Prop
             <Textarea id="mail-text" value={text} onChange={e => setText(e.target.value)} rows={8} className="resize-y" />
           </Field>
 
-          <div className="text-xs text-slate-400 dark:text-slate-500">
+          <div className="text-xs text-muted-foreground">
             Anhänge:{' '}
             {/* Issue #530: öffentlicher Auftraggeber – Backend hängt die XRechnung-XML (Original) vorn an */}
             {dokument.kunde_oeffentlich && !dokument.ist_entwurf && !dokument.storniert && (
-              <span className="font-medium text-slate-600 dark:text-slate-300">XRechnung_{dokument.rechnungsnummer ?? dokument.id}.xml + </span>
+              <span className="font-medium text-muted-foreground">XRechnung_{dokument.rechnungsnummer ?? dokument.id}.xml + </span>
             )}
-            <span className="font-medium text-slate-600 dark:text-slate-300">{dokumentTyp}_{dokument.rechnungsnummer ?? dokument.id}.pdf</span>
+            <span className="font-medium text-muted-foreground">{dokumentTyp}_{dokument.rechnungsnummer ?? dokument.id}.pdf</span>
             {dokument.kunde_oeffentlich && !dokument.ist_entwurf && <span className="ml-1">(Sichtkopie)</span>}
             {dokument.dokumentenpaket_id && <span className="ml-2">+ Dokumentenpaket</span>}
           </div>

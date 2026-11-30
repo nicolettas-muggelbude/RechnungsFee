@@ -51,10 +51,10 @@ export function ThunderbirdInstallHinweis({ onClose, details }: Props) {
             {zeigDetails ? 'Technische Details ausblenden' : 'Technische Details anzeigen'}
           </Button>
           {zeigDetails && (
-            <div className="mt-1.5 bg-white dark:bg-slate-900 border border-orange-200 dark:border-orange-800 rounded-lg p-2 space-y-1">
+            <div className="mt-1.5 bg-card border border-orange-200 dark:border-orange-800 rounded-lg p-2 space-y-1">
               {details.map((d, i) => (
-                <p key={i} className="text-[11px] font-mono text-slate-600 dark:text-slate-300 break-all">
-                  <span className="text-slate-400 dark:text-slate-500">{d.programm}:</span> {d.fehler}
+                <p key={i} className="text-[11px] font-mono text-muted-foreground break-all">
+                  <span className="text-muted-foreground">{d.programm}:</span> {d.fehler}
                 </p>
               ))}
             </div>

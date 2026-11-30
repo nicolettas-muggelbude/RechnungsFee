@@ -181,16 +181,16 @@ export function ImportDialog({ typ, onClose }: ImportDialogProps) {
       title="CSV importieren"
       onClose={onClose}
       klickZumSchliessen={false}
-      panelClassName="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col [&_h3]:px-6 [&_h3]:pt-4 [&_h3]:mb-0"
+      panelClassName="bg-card rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col [&_h3]:px-6 [&_h3]:pt-4 [&_h3]:mb-0"
     >
       {/* Header */}
-      <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between shrink-0">
+      <div className="px-6 py-4 border-b border-border flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2 mt-1">
           {schrittLabels.map((label, i) => (
             <div key={i} className="flex items-center gap-1.5 text-xs">
-              <span className={`w-5 h-5 rounded-full flex items-center justify-center font-bold ${schritt === i + 1 ? 'bg-blue-600 text-white' : schritt > i + 1 ? 'bg-green-500 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-400'}`}>{i + 1}</span>
-              <span className={schritt === i + 1 ? 'text-slate-700 dark:text-slate-200' : 'text-slate-400 dark:text-slate-500'}>{label}</span>
-              {i < 3 && <span className="text-slate-300 dark:text-slate-600">›</span>}
+              <span className={`w-5 h-5 rounded-full flex items-center justify-center font-bold ${schritt === i + 1 ? 'bg-blue-600 text-white' : schritt > i + 1 ? 'bg-green-500 text-white' : 'bg-border text-muted-foreground'}`}>{i + 1}</span>
+              <span className={schritt === i + 1 ? 'text-foreground' : 'text-muted-foreground'}>{label}</span>
+              {i < 3 && <span className="text-muted-foreground">›</span>}
             </div>
           ))}
         </div>
@@ -211,20 +211,20 @@ export function ImportDialog({ typ, onClose }: ImportDialogProps) {
               onClick={() => dateiRef.current?.click()}
               onDragOver={e => e.preventDefault()}
               onDrop={e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) setDatei(f) }}
-              className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-colors ${datei ? 'border-blue-400 bg-blue-50 dark:bg-blue-900/20' : 'border-slate-300 dark:border-slate-600 hover:border-blue-400'}`}
+              className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-colors ${datei ? 'border-blue-400 bg-blue-50 dark:bg-blue-900/20' : 'border-border hover:border-blue-400'}`}
             >
               <input ref={dateiRef} type="file" accept=".csv,.txt" className="hidden" onChange={e => setDatei(e.target.files?.[0] ?? null)} />
-              <span className="material-symbols-outlined text-3xl text-slate-400">upload_file</span>
+              <span className="material-symbols-outlined text-3xl text-muted-foreground">upload_file</span>
               {datei ? <p className="mt-1 text-sm font-medium text-blue-700 dark:text-blue-300">{datei.name}</p>
-                     : <p className="mt-1 text-sm text-slate-400">CSV-Datei ablegen oder klicken</p>}
+                     : <p className="mt-1 text-sm text-muted-foreground">CSV-Datei ablegen oder klicken</p>}
             </div>
-            <label htmlFor="import-hat-header" className="flex items-center gap-2 cursor-pointer text-sm text-slate-700 dark:text-slate-300">
-              <input id="import-hat-header" type="checkbox" checked={hatHeader} onChange={e => setHatHeader(e.target.checked)} className="h-4 w-4 rounded border-slate-300 text-blue-600" />
+            <label htmlFor="import-hat-header" className="flex items-center gap-2 cursor-pointer text-sm text-foreground">
+              <input id="import-hat-header" type="checkbox" checked={hatHeader} onChange={e => setHatHeader(e.target.checked)} className="h-4 w-4 rounded border-border text-blue-600" />
               Erste Zeile ist Kopfzeile
             </label>
             {mappingVorlagen.filter(v => v.typ === typ).length > 0 && (
               <div className="space-y-1">
-                <p className="text-xs text-slate-500 dark:text-slate-400">Gespeichertes Mapping laden:</p>
+                <p className="text-xs text-muted-foreground">Gespeichertes Mapping laden:</p>
                 <div className="flex flex-wrap gap-2">
                   {mappingVorlagen.filter(v => v.typ === typ).map(v => (
                     <Button variant="outline" size="sm" key={v.id} onClick={() => vorlageAnwenden(v)}>{v.name}</Button>
@@ -318,7 +318,7 @@ export function ImportDialog({ typ, onClose }: ImportDialogProps) {
               </Table>
             </div>
             {vorschauZeilen.length > VORSCHAU_MAX_ZEILEN && (
-              <p className="text-xs text-slate-400 dark:text-slate-500 text-center">
+              <p className="text-xs text-muted-foreground text-center">
                 Zeige die ersten {VORSCHAU_MAX_ZEILEN} von {vorschauZeilen.length} Zeilen – die restlichen {vorschauZeilen.length - VORSCHAU_MAX_ZEILEN} werden mit ihrer Standard-Aktion ebenfalls importiert.
               </p>
             )}
@@ -331,9 +331,9 @@ export function ImportDialog({ typ, onClose }: ImportDialogProps) {
             <div className="p-4 rounded-xl bg-green-50 dark:bg-green-900/20">
               <p className="font-semibold text-green-800 dark:text-green-300 mb-3">Import abgeschlossen</p>
               <div className="grid grid-cols-3 gap-4 text-center text-sm">
-                <div><p className="text-2xl font-bold text-green-700 dark:text-green-300">{ergebnis.importiert}</p><p className="text-slate-500">Importiert</p></div>
-                <div><p className="text-2xl font-bold text-blue-700 dark:text-blue-300">{ergebnis.aktualisiert}</p><p className="text-slate-500">Aktualisiert</p></div>
-                <div><p className="text-2xl font-bold text-slate-500">{ergebnis.ignoriert}</p><p className="text-slate-500">Ignoriert</p></div>
+                <div><p className="text-2xl font-bold text-green-700 dark:text-green-300">{ergebnis.importiert}</p><p className="text-muted-foreground">Importiert</p></div>
+                <div><p className="text-2xl font-bold text-blue-700 dark:text-blue-300">{ergebnis.aktualisiert}</p><p className="text-muted-foreground">Aktualisiert</p></div>
+                <div><p className="text-2xl font-bold text-muted-foreground">{ergebnis.ignoriert}</p><p className="text-muted-foreground">Ignoriert</p></div>
               </div>
             </div>
             {ergebnis.fehler.length > 0 && (
@@ -346,7 +346,7 @@ export function ImportDialog({ typ, onClose }: ImportDialogProps) {
       </div>
 
       {/* Footer */}
-      <div className="px-6 py-4 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between shrink-0">
+      <div className="px-6 py-4 border-t border-border flex items-center justify-between shrink-0">
         <Button variant="outline" size="lg" onClick={onClose}>
           {schritt === 4 ? 'Schließen' : 'Abbrechen'}
         </Button>

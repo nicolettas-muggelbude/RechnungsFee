@@ -85,7 +85,7 @@ export function MahnungMailDialog({ mahnung, unternehmen, mahnstufen, onClose, o
     <Modal
       title={<>✉️ {mahnung.bezeichnung ?? 'Mahnung'} per Mail senden</>}
       onClose={onClose}
-      panelClassName="bg-white dark:bg-slate-800 rounded-xl shadow-2xl w-full max-w-2xl flex flex-col gap-4 p-6 max-h-[90vh] overflow-y-auto"
+      panelClassName="bg-card rounded-xl shadow-2xl w-full max-w-2xl flex flex-col gap-4 p-6 max-h-[90vh] overflow-y-auto"
      
     >
       <div className="flex items-center justify-end">
@@ -120,8 +120,8 @@ export function MahnungMailDialog({ mahnung, unternehmen, mahnstufen, onClose, o
             <Textarea id="mahnung-mail-text" value={text} onChange={e => setText(e.target.value)} rows={8} className="resize-y" />
           </Field>
 
-          <div className="text-xs text-slate-400 dark:text-slate-500">
-            Anhang: <span className="font-medium text-slate-600 dark:text-slate-300">{mahnung.mahnnummer ?? 'Mahnung'}.pdf</span>
+          <div className="text-xs text-muted-foreground">
+            Anhang: <span className="font-medium text-muted-foreground">{mahnung.mahnnummer ?? 'Mahnung'}.pdf</span>
             <span className="ml-2 text-amber-600 dark:text-amber-400">Gilt nach dem Versand als zugestellt – kein Entwurf mehr.</span>
           </div>
 

@@ -99,7 +99,7 @@ export function Modal({
         className={panelClassName}
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 id={titelId} className="font-semibold text-slate-800 dark:text-slate-100 mb-4">
+        <h3 id={titelId} className="font-semibold text-foreground mb-4">
           {title}
         </h3>
         {children}

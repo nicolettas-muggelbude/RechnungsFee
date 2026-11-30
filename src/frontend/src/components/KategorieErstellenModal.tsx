@@ -50,7 +50,7 @@ export function KategorieErstellenModal({ onSave, onClose, kontenPflicht = false
     (!hatEks || !!form.eks_kategorie?.trim())
 
   const label = (text: string, pflicht: boolean, id: string) => (
-    <label htmlFor={id} className="text-xs font-medium text-slate-500 dark:text-slate-400">
+    <label htmlFor={id} className="text-xs font-medium text-muted-foreground">
       {text} {pflicht && <span className="text-red-500">*</span>}
     </label>
   )
@@ -59,7 +59,7 @@ export function KategorieErstellenModal({ onSave, onClose, kontenPflicht = false
     <Modal
       title="Neue Kategorie anlegen"
       onClose={onClose}
-      panelClassName="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-lg p-6 space-y-4"
+      panelClassName="bg-card rounded-2xl shadow-2xl w-full max-w-lg p-6 space-y-4"
     >
       <div className="grid grid-cols-2 gap-3">
         <div className="col-span-2">

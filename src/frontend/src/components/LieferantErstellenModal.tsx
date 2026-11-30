@@ -71,7 +71,7 @@ export function LieferantErstellenModal({ onSave, onClose, initial }: Props) {
     <Modal
       title="Neuer Lieferant"
       onClose={onClose}
-      panelClassName="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto"
+      panelClassName="bg-card rounded-2xl shadow-2xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto"
     >
       <form onSubmit={(e) => { e.preventDefault(); e.stopPropagation() }} className="space-y-3">
         <div className="grid grid-cols-2 gap-3">
@@ -98,7 +98,7 @@ export function LieferantErstellenModal({ onSave, onClose, initial }: Props) {
           </Field>
 
           <div className="col-span-2">
-            <label htmlFor="lieferant-strasse" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Adresse</label>
+            <label htmlFor="lieferant-strasse" className="block text-xs font-medium text-muted-foreground mb-1">Adresse</label>
             <div className="grid grid-cols-3 gap-2">
               <Input id="lieferant-strasse" type="text" {...register('strasse')} placeholder="Straße" className="col-span-2" />
               <Input id="lieferant-hausnummer" type="text" {...register('hausnummer')} placeholder="Nr." />

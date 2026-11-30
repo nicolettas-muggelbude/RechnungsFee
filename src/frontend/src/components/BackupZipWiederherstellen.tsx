@@ -84,7 +84,7 @@ export function BackupZipWiederherstellen() {
                 Jetzt neu starten und wiederherstellen
               </Button>
             ) : (
-              <p className="text-sm text-slate-500 dark:text-slate-400">Bitte starte RechnungsFee neu um die Wiederherstellung abzuschließen.</p>
+              <p className="text-sm text-muted-foreground">Bitte starte RechnungsFee neu um die Wiederherstellung abzuschließen.</p>
             )}
           </div>
         ) : (
@@ -97,7 +97,7 @@ export function BackupZipWiederherstellen() {
                 Backup-Datei wählen
               </Button>
               {datei && (
-                <span className="text-sm text-slate-600 dark:text-slate-300 font-mono flex items-center gap-2">
+                <span className="text-sm text-muted-foreground font-mono flex items-center gap-2">
                   {datei.name}
                   {istVerschluesselt && <span className="text-xs bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 px-1.5 py-0.5 rounded">verschlüsselt</span>}
                 </span>
@@ -106,7 +106,7 @@ export function BackupZipWiederherstellen() {
 
             {istVerschluesselt && (
               <div className="space-y-1">
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">
+                <label className="block text-sm font-medium text-foreground">
                   Backup-Passwort <span className="text-red-500">*</span>
                 </label>
                 <div className="relative max-w-sm">

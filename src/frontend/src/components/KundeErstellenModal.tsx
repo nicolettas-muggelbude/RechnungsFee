@@ -101,7 +101,7 @@ export function KundeErstellenModal({ onSave, onClose }: Props) {
     <Modal
       title="Neuer Kunde"
       onClose={onClose}
-      panelClassName="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto"
+      panelClassName="bg-card rounded-2xl shadow-2xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto"
     >
       <form onSubmit={(e) => { e.preventDefault(); e.stopPropagation() }} className="space-y-3">
         <div className="grid grid-cols-2 gap-3">
@@ -129,7 +129,7 @@ export function KundeErstellenModal({ onSave, onClose }: Props) {
           </Field>
 
           <div className="col-span-2">
-            <label htmlFor="kunde-strasse" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Adresse</label>
+            <label htmlFor="kunde-strasse" className="block text-xs font-medium text-muted-foreground mb-1">Adresse</label>
             <div className="grid grid-cols-3 gap-2">
               <Input id="kunde-strasse" type="text" {...register('strasse')} placeholder="Straße" aria-required={zugferdPflicht} aria-describedby={errors.strasse ? 'kunde-adresse-error' : undefined} className={["col-span-2", (errors.strasse ? "border-red-400 dark:border-red-500" : "")].filter(Boolean).join(' ')} />
               <Input id="kunde-hausnummer" type="text" {...register('hausnummer')} placeholder="Nr." />
@@ -172,18 +172,18 @@ export function KundeErstellenModal({ onSave, onClose }: Props) {
           </Field>
 
           <div className="col-span-2">
-            <label htmlFor="kunde-skonto-prozent" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Skonto (kundenspezifisch)</label>
+            <label htmlFor="kunde-skonto-prozent" className="block text-xs font-medium text-muted-foreground mb-1">Skonto (kundenspezifisch)</label>
             <div className="flex items-center gap-2">
               <Input id="kunde-skonto-prozent" type="number" min={0} max={100} step={0.5}
                 {...register('skonto_prozent', { setValueAs: v => v === '' || v == null ? null : parseFloat(v) })}
                 placeholder="z. B. 2"
                 className="w-20" />
-              <span className="text-xs text-slate-500 dark:text-slate-400">% innerhalb von</span>
+              <span className="text-xs text-muted-foreground">% innerhalb von</span>
               <Input id="kunde-skonto-tage" type="number" min={1} max={365}
                 {...register('skonto_tage', { setValueAs: v => v === '' || v == null ? null : parseInt(v) })}
                 placeholder="z. B. 10"
                 className="w-20" />
-              <span className="text-xs text-slate-500 dark:text-slate-400">Tagen</span>
+              <span className="text-xs text-muted-foreground">Tagen</span>
             </div>
           </div>
 
@@ -193,16 +193,16 @@ export function KundeErstellenModal({ onSave, onClose }: Props) {
           </Field>
 
           <div className="col-span-2 flex gap-4">
-            <label htmlFor="kunde-ist-verein" className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300 cursor-pointer">
+            <label htmlFor="kunde-ist-verein" className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer">
               <input id="kunde-ist-verein" type="checkbox" {...register('ist_verein')} className="rounded" /> Verein
             </label>
-            <label htmlFor="kunde-ist-gemeinnuetzig" className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300 cursor-pointer">
+            <label htmlFor="kunde-ist-gemeinnuetzig" className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer">
               <input id="kunde-ist-gemeinnuetzig" type="checkbox" {...register('ist_gemeinnuetzig')} className="rounded" /> Gemeinnützig
             </label>
           </div>
 
           <div className="col-span-2">
-            <label htmlFor="kunde-zugferd-aktiv" className={`flex items-start gap-2 text-sm cursor-pointer ${zugferdAutoAktiv ? 'text-slate-400 dark:text-slate-500' : 'text-slate-600 dark:text-slate-300'}`}>
+            <label htmlFor="kunde-zugferd-aktiv" className={`flex items-start gap-2 text-sm cursor-pointer ${zugferdAutoAktiv ? 'text-muted-foreground' : 'text-muted-foreground'}`}>
               <input
                 id="kunde-zugferd-aktiv"
                 type="checkbox"
@@ -216,7 +216,7 @@ export function KundeErstellenModal({ onSave, onClose }: Props) {
                 ZUGFeRD / E-Rechnung
                 {zugferdAutoAktiv
                   ? <span className="ml-1 text-xs text-blue-500 dark:text-blue-400">(automatisch aktiv)</span>
-                  : <span className="ml-1 text-xs text-slate-400 dark:text-slate-500">PDF enthält maschinenlesbares XML</span>}
+                  : <span className="ml-1 text-xs text-muted-foreground">PDF enthält maschinenlesbares XML</span>}
               </span>
             </label>
             {zugferdOhneUstId && (
