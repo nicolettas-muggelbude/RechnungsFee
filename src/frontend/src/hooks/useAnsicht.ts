@@ -6,6 +6,8 @@ export interface AnsichtEinstellungen {
   farbschema: 'system' | 'hell' | 'dunkel'
   /** Theme (Farb- und Formsatz), unabhängig von hell/dunkel. */
   design: Design
+  /** Hoher Kontrast: eigener Token-Satz, gilt für jedes Theme in hell und dunkel. */
+  hoherKontrast: boolean
   menueFarben: boolean
 }
 
@@ -13,7 +15,7 @@ export type Design = 'neu' | 'klassisch'
 export const DESIGNS: Design[] = ['neu', 'klassisch']
 
 const STORAGE_KEY = 'ansicht_einstellungen'
-const DEFAULTS: AnsichtEinstellungen = { ausrichtung: 'links', splitter: 'auto', farbschema: 'system', design: 'neu', menueFarben: false }
+const DEFAULTS: AnsichtEinstellungen = { ausrichtung: 'links', splitter: 'auto', farbschema: 'system', design: 'neu', hoherKontrast: false, menueFarben: false }
 
 export function applyTheme(farbschema: 'system' | 'hell' | 'dunkel') {
   const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
@@ -23,6 +25,10 @@ export function applyTheme(farbschema: 'system' | 'hell' | 'dunkel') {
 
 export function applyDesign(design: Design) {
   document.documentElement.setAttribute('data-design', DESIGNS.includes(design) ? design : 'neu')
+}
+
+export function applyKontrast(hoch: boolean) {
+  document.documentElement.setAttribute('data-kontrast', hoch ? 'hoch' : 'normal')
 }
 
 function laden(): AnsichtEinstellungen {
@@ -55,6 +61,7 @@ export function useAnsichtState() {
     const e = laden()
     applyTheme(e.farbschema)
     applyDesign(e.design)
+    applyKontrast(e.hoherKontrast)
     return e
   })
 
@@ -71,6 +78,7 @@ export function useAnsichtState() {
     setEinstellungenState(e)
     applyTheme(e.farbschema)
     applyDesign(e.design)
+    applyKontrast(e.hoherKontrast)
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(e)) } catch {}
   }, [])
 

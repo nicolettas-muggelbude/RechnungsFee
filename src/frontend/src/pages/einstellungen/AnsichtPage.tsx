@@ -74,6 +74,20 @@ export function AnsichtPage() {
             beschreibung="Immer dunkles Design, unabhängig von der Systemeinstellung."
           />
         </div>
+        <label className="flex items-start gap-3 px-4 py-3 rounded-xl border-2 border-border cursor-pointer">
+          <input
+            type="checkbox"
+            className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+            checked={einstellungen.hoherKontrast}
+            onChange={e => set({ hoherKontrast: e.target.checked })}
+          />
+          <span>
+            <span className="block text-sm font-medium text-foreground">Hoher Kontrast</span>
+            <span className="block text-xs text-muted-foreground mt-0.5">
+              Kräftigere Schrift, Rahmen und Fokusmarkierung – hell und dunkel, für jedes Theme.
+            </span>
+          </span>
+        </label>
       </section>
 
       {/* Theme */}

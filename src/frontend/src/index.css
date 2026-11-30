@@ -402,3 +402,89 @@ html[data-theme="dark"] select option {
   --color-slate-900: #0f172b;
   --color-slate-950: #020618;
 }
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   Hoher Kontrast (Schalter unter Ansicht → Farbschema, data-kontrast="hoch").
+   Überschreibt die Tokens jedes Themes. Ziel: Text ≥ 7:1 (AAA), Rahmen und Fokus ≥ 3:1.
+   Spezifität: html-Präfix (0,1,1 bzw. 0,2,1) schlägt die Theme-Blöcke (max. 0,2,0).
+   ───────────────────────────────────────────────────────────────────────────── */
+html[data-kontrast="hoch"] {
+  --background: #ffffff;
+  --foreground: #000000;
+  --card: #ffffff;
+  --card-foreground: #000000;
+  --popover: #ffffff;
+  --popover-foreground: #000000;
+  --primary: #0a3db0;
+  --primary-foreground: #ffffff;
+  --link: #0a3db0;
+  --secondary: #ebebeb;
+  --secondary-foreground: #000000;
+  --muted: #ebebeb;
+  --muted-foreground: #333333;
+  --accent: #dcdcdc;
+  --accent-foreground: #000000;
+  --destructive: #a30000;
+  --border: #595959;
+  --input: #000000;
+  --ring: #000000;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #000000;
+  --sidebar-accent: #dcdcdc;
+  --sidebar-accent-foreground: #000000;
+  --sidebar-border: #595959;
+  --sidebar-ring: var(--ring);
+  --table-shell: #ffffff;
+  --table-shell-border: #595959;
+  --table-card: #ffffff;
+  --table-card-border: #595959;
+  --table-row-border: #8c8c8c;
+  --success: #005c1f;
+  --warning: #6e3700;
+  --info: #0a3db0;
+  --badge-success: #005c1f;
+  --badge-warning: #6e3700;
+  --badge-info: #0a3db0;
+  --badge-destructive: #a30000;
+}
+
+html[data-kontrast="hoch"][data-theme="dark"],
+html[data-kontrast="hoch"] [data-theme="dark"] {
+  --background: #000000;
+  --foreground: #ffffff;
+  --card: #000000;
+  --card-foreground: #ffffff;
+  --popover: #0d0d0d;
+  --popover-foreground: #ffffff;
+  --primary: #9cc2ff;
+  --primary-foreground: #000000;
+  --link: #9cc2ff;
+  --secondary: #262626;
+  --secondary-foreground: #ffffff;
+  --muted: #1f1f1f;
+  --muted-foreground: #d9d9d9;
+  --accent: #333333;
+  --accent-foreground: #ffffff;
+  --destructive: #ff8f8f;
+  --border: #a6a6a6;
+  --input: #ffffff;
+  --ring: #ffd60a;                  /* gelbe Fokusmarkierung, auf Schwarz und Blau gut sichtbar */
+  --sidebar: #000000;
+  --sidebar-foreground: #ffffff;
+  --sidebar-accent: #333333;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #a6a6a6;
+  --sidebar-ring: var(--ring);
+  --table-shell: #000000;
+  --table-shell-border: #a6a6a6;
+  --table-card: #000000;
+  --table-card-border: #a6a6a6;
+  --table-row-border: #595959;
+  --success: #6ee79a;
+  --warning: #ffcc4d;
+  --info: #9cc2ff;
+  --badge-success: #6ee79a;
+  --badge-warning: #ffcc4d;
+  --badge-info: #9cc2ff;
+  --badge-destructive: #ff8f8f;
+}
