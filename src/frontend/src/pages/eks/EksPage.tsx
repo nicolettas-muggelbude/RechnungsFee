@@ -6,6 +6,7 @@ import { ExportButtons } from '../../components/ExportButtons'
 import { Input } from '@/components/ui/input'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
+import { MonthInput } from '../../components/DateInput'
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -386,11 +387,7 @@ export function EksPage() {
             <FieldLabel htmlFor="eks-page-startmonat-6-monate-ab">
               Startmonat (6 Monate ab hier)
             </FieldLabel>
-            <Input id="eks-page-startmonat-6-monate-ab"
-              type="month"
-              value={startMonat}
-              onChange={e => setStartMonat(e.target.value)}
-            />
+            <MonthInput id="eks-page-startmonat-6-monate-ab" value={startMonat} onChange={setStartMonat} />
             <FieldDescription>{zeitraumLabel}</FieldDescription>
           </Field>
 

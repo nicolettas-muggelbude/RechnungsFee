@@ -12,6 +12,7 @@ import { useMxAuto } from '../../hooks/useAnsicht'
 import { ExportButtons } from '../../components/ExportButtons'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Input } from '@/components/ui/input'
+import { MonthInput } from '../../components/DateInput'
 
 // ---------------------------------------------------------------------------
 // Hilfsfunktionen
@@ -445,11 +446,7 @@ export function TagesabschlussPage() {
           </SelectFeld>
 
           {exportZeitraum === 'monat' && (
-            <Input
-              type="month"
-              value={exportWert}
-              onChange={(e) => setExportWert(e.target.value)}
-            />
+            <MonthInput value={exportWert} onChange={setExportWert} />
           )}
 
           {exportZeitraum === 'jahr' && (

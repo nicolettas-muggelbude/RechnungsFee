@@ -1,6 +1,7 @@
 import type { RefObject } from "react";
 import type {
   CalendarMonth,
+  DateRange,
   ChevronProps,
   DayProps,
   DayButtonProps,
@@ -35,6 +36,12 @@ export type CalendarProps = WithoutCaptionLayout<DayPickerProps> & {
   captionLayout?: CalendarCaptionLayout;
   /** Names of the arrows while the month or year picker is open. */
   pickerLabels?: Partial<CalendarPickerLabels>;
+  /**
+   * In range mode, once the first end is picked, the band follows the pointer
+   * or focus to show the range the next click would pick. Turns on
+   * `resetOnSelect` unless it is set.
+   */
+  rangePreview?: boolean;
 };
 
 export interface CalendarPickerLabels {
@@ -73,6 +80,21 @@ export interface CalendarDayState {
   disabled: boolean;
 }
 
+export interface CalendarPreviewRange {
+  from: Date;
+  to: Date;
+  /** The day under the pointer or focus, where the range would end. */
+  end: Date;
+}
+
+export interface CalendarPreviewContextValue {
+  /** The range a click on the hovered or focused day would pick. */
+  range: CalendarPreviewRange | undefined;
+  setDay: (day: Date | undefined) => void;
+}
+
+export type CalendarSelectedRange = DateRange | undefined;
+
 export interface CalendarCellLayersProps {
   today: boolean;
   filled: boolean;
@@ -88,6 +110,8 @@ export interface CalendarPickerItem {
 }
 
 export interface CalendarPickerGridProps {
+  /** Overrides the grid's placement, e.g. to show it outside a calendar. */
+  className?: string;
   /** Names the group for screen readers. */
   label: string;
   items: CalendarPickerItem[];

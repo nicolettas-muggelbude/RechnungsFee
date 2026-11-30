@@ -71,7 +71,6 @@ export function CalendarCaption({
   return (
     <div className={className} {...props}>
       <Button
-        type="button"
         aria-expanded={isOpen}
         className="-mx-1 gap-1 px-2 text-sm font-medium tabular-nums"
         onClick={() => {
@@ -144,7 +143,6 @@ export function CalendarNav({
   return (
     <nav {...props}>
       <Button
-        type="button"
         aria-label={isPicker ? pageLabels.previous : labels.labelPrevious(previousMonth)}
         className={classNames.button_previous}
         disabled={!canGoBack}
@@ -165,7 +163,6 @@ export function CalendarNav({
         />
       </Button>
       <Button
-        type="button"
         aria-label={isPicker ? pageLabels.next : labels.labelNext(nextMonth)}
         className={classNames.button_next}
         disabled={!canGoForward}
@@ -196,7 +193,7 @@ const GRID_COLUMNS = 3;
  * arrow keys between the cells, and the one on show marked as pressed.
  * Picking the pressed one again still counts as a pick.
  */
-function CalendarPickerGrid({ label, items, value, onPick }: CalendarPickerGridProps) {
+export function CalendarPickerGrid({ className, label, items, value, onPick }: CalendarPickerGridProps) {
   const ref = useRef<HTMLDivElement>(null);
 
   // Opening a picker moves focus to the month or year on show, or the first
@@ -235,7 +232,10 @@ function CalendarPickerGrid({ label, items, value, onPick }: CalendarPickerGridP
   return (
     <ToggleGroup
       aria-label={label}
-      className="absolute inset-x-0 top-10 bottom-0 grid grid-cols-3 grid-rows-4 gap-1 animate-in fade-in-0 zoom-in-[0.98] duration-200 motion-reduce:animate-none"
+      className={cn(
+        "absolute inset-x-0 top-10 bottom-0 grid grid-cols-3 grid-rows-4 gap-1 animate-in fade-in-0 zoom-in-[0.98] duration-200 motion-reduce:animate-none",
+        className,
+      )}
       data-slot="calendar-picker"
       onKeyDown={handleKeyDown}
       onValueChange={(next) => onPick(next[0] ?? value)}

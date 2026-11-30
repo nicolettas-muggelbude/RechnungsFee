@@ -10,7 +10,11 @@ import {
 } from "lucide-react";
 import {
   type ComponentProps,
+  type FocusEvent,
   type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+  use,
   useEffect,
   useMemo,
   useRef,
@@ -34,7 +38,19 @@ import {
   CalendarPickerContext,
   useCalendarPicker,
 } from "../hooks/use-calendar-picker";
-import { getCalendarViews, getDayState, isRepeatedDay } from "../lib/calendar";
+import {
+  CalendarPreviewContext,
+  CalendarRangePreviewEnabledContext,
+  useCalendarPreview,
+} from "../hooks/use-calendar-preview";
+import {
+  getCalendarViews,
+  getDayState,
+  getRangePreview,
+  isInRange,
+  isRepeatedDay,
+  isSameDay,
+} from "../lib/calendar";
 import type {
   CalendarChevronProps,
   CalendarDayButtonProps,
@@ -43,6 +59,7 @@ import type {
   CalendarMonthProps,
   CalendarProps,
   CalendarRootProps,
+  CalendarSelectedRange,
   CalendarView,
 } from "../types/calendar";
 import { CalendarCellLayers } from "./calendar-cell";
@@ -60,11 +77,16 @@ const NOT_OUTSIDE = "data-repeat:bg-transparent";
 // the range and of a week, next to a week number, and next to a repeated or
 // hidden day. The ends need it too, or the band's square corners show behind
 // the fill when a range starts on the last day of a week or ends on the first.
-const RANGE_BAND = cn(
-  CALENDAR_RANGE_BAND,
-  NOT_OUTSIDE,
-  "[corner-shape:squircle] first:rounded-s-[0.625rem] last:rounded-e-[0.625rem] [:not([data-selected]:not([data-repeat],[data-hidden]))+&]:rounded-s-[0.625rem] [&:not(:has(+[data-selected]:not([data-repeat],[data-hidden])))]:rounded-e-[0.625rem]"
+const BAND_SHAPE =
+  "[corner-shape:squircle] first:rounded-s-[0.625rem] last:rounded-e-[0.625rem] [:not(:is([data-selected],[data-preview]):not([data-repeat],[data-hidden]))+&]:rounded-s-[0.625rem] [&:not(:has(+:is([data-selected],[data-preview]):not([data-repeat],[data-hidden])))]:rounded-e-[0.625rem]";
+const RANGE_BAND = cn(CALENDAR_RANGE_BAND, NOT_OUTSIDE, BAND_SHAPE);
+// While the first end of a range is set, the band follows the pointer or
+// focus to show what the next click would pick.
+const PREVIEW_BAND = cn(
+  "data-preview:bg-primary/10 dark:data-preview:bg-primary/[0.14]",
+  BAND_SHAPE
 );
+const NO_PREVIEW = () => undefined;
 const CHEVRONS = {
   down: ChevronDownIcon,
   left: ChevronLeftIcon,
@@ -81,6 +103,7 @@ function Calendar({
   components,
   captionLayout,
   pickerLabels,
+  rangePreview = false,
   showOutsideDays = true,
   ...props
 }: CalendarProps) {
@@ -102,8 +125,16 @@ function Calendar({
     [pickerLabels, view, views, year]
   );
 
+  // The preview only shows while one end is set, so a click on a finished
+  // range starts a new one unless `resetOnSelect` says otherwise.
+  const dayPickerProps =
+    rangePreview && props.mode === "range"
+      ? { ...props, resetOnSelect: props.resetOnSelect ?? true }
+      : props;
+
   return (
     <CalendarPickerContext value={picker}>
+      <CalendarRangePreviewEnabledContext value={rangePreview}>
       <DayPicker
         className={cn(
           "group/calendar w-fit p-3 [--cell-size:--spacing(9)] sm:[--cell-size:--spacing(8)]",
@@ -129,7 +160,10 @@ function Calendar({
           week_number_header: "min-w-(--cell-size) select-none",
           week_number:
             "text-muted-foreground/70 min-w-(--cell-size) text-xs tabular-nums select-none",
-          day: "relative aspect-square min-w-(--cell-size) flex-1 p-0 text-center",
+          day: cn(
+            "relative aspect-square min-w-(--cell-size) flex-1 p-0 text-center",
+            PREVIEW_BAND
+          ),
           range_start: RANGE_BAND,
           range_middle: RANGE_BAND,
           range_end: RANGE_BAND,
@@ -158,8 +192,9 @@ function Calendar({
         // Rebuilds the server-rendered grid with the browser's dates.
         key={hydrated ? "client" : "server"}
         showOutsideDays={showOutsideDays}
-        {...props}
+        {...dayPickerProps}
       />
+      </CalendarRangePreviewEnabledContext>
     </CalendarPickerContext>
   );
 }
@@ -173,9 +208,32 @@ function CalendarRoot({
   className,
   rootRef,
   onKeyDown,
+  onBlur,
+  onFocus,
+  onPointerLeave,
+  onPointerOver,
   ...props
 }: CalendarRootProps) {
   const { view, setView, captionRef } = useCalendarPicker();
+  const { selected, dayPickerProps } = useDayPicker();
+  const [previewDay, setPreviewDay] = useState<Date>();
+  const previewing =
+    use(CalendarRangePreviewEnabledContext) && dayPickerProps.mode === "range";
+  const resetOnSelect =
+    dayPickerProps.mode === "range" && Boolean(dayPickerProps.resetOnSelect);
+  const preview = useMemo(
+    () => ({
+      range: previewing
+        ? getRangePreview(
+            selected as CalendarSelectedRange,
+            previewDay,
+            resetOnSelect
+          )
+        : undefined,
+      setDay: previewing ? setPreviewDay : NO_PREVIEW,
+    }),
+    [previewing, selected, previewDay, resetOnSelect]
+  );
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     onKeyDown?.(event);
@@ -186,14 +244,53 @@ function CalendarRoot({
     }
   };
 
+  // The caption, the arrows and the weekday row end the preview; the gaps
+  // between the weeks of a month don't.
+  const clearOutsideDays = (target: EventTarget) => {
+    if (
+      target instanceof Element &&
+      !target.closest("[data-slot=calendar-weeks]")
+    ) {
+      setPreviewDay(undefined);
+    }
+  };
+
+  const handleFocus = (event: FocusEvent<HTMLDivElement>) => {
+    onFocus?.(event);
+    clearOutsideDays(event.target);
+  };
+
+  const handlePointerOver = (event: PointerEvent<HTMLDivElement>) => {
+    onPointerOver?.(event);
+    clearOutsideDays(event.target);
+  };
+
+  const handleBlur = (event: FocusEvent<HTMLDivElement>) => {
+    onBlur?.(event);
+    if (!event.currentTarget.contains(event.relatedTarget)) {
+      setPreviewDay(undefined);
+    }
+  };
+
+  const handlePointerLeave = (event: PointerEvent<HTMLDivElement>) => {
+    onPointerLeave?.(event);
+    setPreviewDay(undefined);
+  };
+
   return (
-    <div
-      className={className}
-      data-slot="calendar"
-      onKeyDown={handleKeyDown}
-      ref={rootRef}
-      {...props}
-    />
+    <CalendarPreviewContext value={preview}>
+      <div
+        className={className}
+        data-slot="calendar"
+        onBlur={handleBlur}
+        onFocus={handleFocus}
+        onKeyDown={handleKeyDown}
+        onPointerLeave={handlePointerLeave}
+        onPointerOver={handlePointerOver}
+        ref={rootRef}
+        {...props}
+      />
+    </CalendarPreviewContext>
   );
 }
 
@@ -233,26 +330,37 @@ function CalendarWeeks(props: ComponentProps<"tbody">) {
   return <tbody data-slot="calendar-weeks" {...props} />;
 }
 
-/** The day cell. It marks repeated days so the range band can skip them. */
-// `modifiers` wird nur herausgezogen, damit es nicht als Attribut im <td> landet
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-function CalendarDay({ day, modifiers: _modifiers, ...props }: CalendarDayProps) {
+/**
+ * The day cell. It marks repeated days so the range band can skip them, and
+ * the days a click would add to the range.
+ */
+function CalendarDay({ day, modifiers, ...props }: CalendarDayProps) {
   const { months } = useDayPicker();
+  const { range } = useCalendarPreview();
+  const repeat = isRepeatedDay(day, months);
+  const inPreview =
+    range !== undefined &&
+    !repeat &&
+    !modifiers.hidden &&
+    isInRange(day.date, range);
   return (
     <td
-      data-repeat={isRepeatedDay(day, months) ? "" : undefined}
+      data-preview={inPreview ? "" : undefined}
+      data-repeat={repeat ? "" : undefined}
       {...(props as ComponentProps<"td">)}
     />
   );
 }
 
-function dayClassName(state: CalendarDayState) {
+function dayClassName(
+  state: CalendarDayState,
+  preview: "middle" | "end" | null
+) {
   let tone: string = CALENDAR_CELL_IDLE;
   if (state.filled) {
     tone = "font-medium text-primary-foreground";
-  } else if (state.inRange) {
-    tone =
-      "text-foreground hover:bg-primary/10 dark:hover:bg-primary/15";
+  } else if (state.inRange || preview) {
+    tone = "text-foreground hover:bg-primary/10 dark:hover:bg-primary/15";
   }
   return cn(
     CALENDAR_CELL,
@@ -260,6 +368,8 @@ function dayClassName(state: CalendarDayState) {
     CALENDAR_EASE,
     "size-full",
     tone,
+    preview === "end" &&
+      "ring-1 ring-primary/45 ring-inset",
     state.outside && !state.selected && "text-muted-foreground/60",
     state.disabled && CALENDAR_CELL_DISABLED,
     state.today && !state.selected && "font-medium"
@@ -271,11 +381,20 @@ function CalendarDayButton({
   day,
   modifiers,
   children,
+  onFocus,
+  onMouseEnter,
   ...props
 }: CalendarDayButtonProps) {
   const ref = useRef<HTMLButtonElement>(null);
   const { months } = useDayPicker();
-  const state = getDayState(modifiers, isRepeatedDay(day, months));
+  const { range, setDay } = useCalendarPreview();
+  const repeat = isRepeatedDay(day, months);
+  const state = getDayState(modifiers, repeat);
+  let preview: "middle" | "end" | null = null;
+  if (range && !repeat && !state.selected && isInRange(day.date, range)) {
+    preview = isSameDay(day.date, range.end) ? "end" : "middle";
+  }
+  const showPreview = () => setDay(modifiers.disabled ? undefined : day.date);
 
   // DayPicker moves focus between days by flagging the one to focus.
   useEffect(() => {
@@ -286,11 +405,19 @@ function CalendarDayButton({
 
   return (
     <ButtonPrimitive
-      className={cn(dayClassName(state), className)}
+      className={cn(dayClassName(state, preview), className)}
       data-filled={state.filled ? "" : undefined}
       data-range-middle={state.inRange ? "" : undefined}
       data-slot="calendar-day"
       data-today={state.today ? "" : undefined}
+      onFocus={(event: FocusEvent<HTMLButtonElement>) => {
+        onFocus?.(event);
+        showPreview();
+      }}
+      onMouseEnter={(event: MouseEvent<HTMLButtonElement>) => {
+        onMouseEnter?.(event);
+        showPreview();
+      }}
       ref={ref}
       {...props}
     >

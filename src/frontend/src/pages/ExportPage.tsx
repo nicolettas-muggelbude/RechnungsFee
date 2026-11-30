@@ -1,5 +1,5 @@
 import { useState, useId } from 'react'
-import { DateInput } from '../components/DateInput'
+import { DateRangeInput } from '../components/DateInput'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useMxAuto } from '../hooks/useAnsicht'
 import {
@@ -66,16 +66,10 @@ function ZeitraumAuswahl({
         </SelectFeld>
       </Field>
       {zeitraum === 'custom' && (
-        <>
-          <Field>
-            <FieldLabel htmlFor={`${feldId}-von`}>Von</FieldLabel>
-            <DateInput id={`${feldId}-von`} value={vonCustom} onChange={setVonCustom} />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor={`${feldId}-bis`}>Bis</FieldLabel>
-            <DateInput id={`${feldId}-bis`} value={bisCustom} onChange={setBisCustom} />
-          </Field>
-        </>
+        <Field>
+          <FieldLabel htmlFor={`${feldId}-zeitraum`}>Zeitraum</FieldLabel>
+          <DateRangeInput id={`${feldId}-zeitraum`} von={vonCustom} bis={bisCustom} onChange={(v, b) => { setVonCustom(v); setBisCustom(b) }} />
+        </Field>
       )}
     </div>
   )

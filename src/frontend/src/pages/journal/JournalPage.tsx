@@ -7,7 +7,7 @@ import { BuchungsHinweisDialog } from '../../components/BuchungsHinweisDialog'
 import { TagesabschlussDialog } from './TagesabschlussDialog'
 import { BuchungDetail } from './BuchungDetail'
 import { SchnellbuchungenLeiste } from './SchnellbuchungenLeiste'
-import { DateInput } from '../../components/DateInput'
+import { DateInput, DateRangeInput, MonthInput } from '../../components/DateInput'
 import { journalFilter } from '../../store/filterStore'
 import { betragPasst, jahresAuswahl } from '../../utils/betragssuche'
 import { Input } from '@/components/ui/input'
@@ -370,11 +370,7 @@ export function JournalPage() {
 
         {/* Datums-Eingabe je nach Modus */}
         {filterModus === 'monat' && (
-          <Input
-            type="month"
-            value={monat}
-            onChange={(e) => setMonat(e.target.value)}
-          />
+          <MonthInput value={monat} onChange={setMonat} />
         )}
         {filterModus === 'alle' && (
           <SelectFeld
@@ -392,18 +388,7 @@ export function JournalPage() {
           />
         )}
         {filterModus === 'zeitraum' && (
-          <div className="flex items-center gap-2">
-            <DateInput
-              value={datumVon}
-              onChange={setDatumVon}
-            />
-            <span className="text-slate-400 dark:text-slate-500 text-sm">bis</span>
-            <DateInput
-              value={datumBis}
-              min={datumVon}
-              onChange={setDatumBis}
-            />
-          </div>
+          <DateRangeInput von={datumVon} bis={datumBis} onChange={(v, b) => { setDatumVon(v); setDatumBis(b) }} />
         )}
 
         {/* Art */}

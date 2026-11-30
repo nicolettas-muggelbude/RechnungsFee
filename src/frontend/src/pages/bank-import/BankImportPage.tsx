@@ -2,7 +2,7 @@ import { useState, useCallback, useEffect, useMemo, useRef, useId } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { listen } from '@tauri-apps/api/event'
-import { DateInput } from '../../components/DateInput'
+import { DateInput, DateRangeInput, MonthInput } from '../../components/DateInput'
 import { bankImportFilter, type BankImportFilterModus } from '../../store/filterStore'
 import {
   getKonten,
@@ -1425,11 +1425,7 @@ function Transaktionsliste({ konto }: { konto: Konto }) {
             </SelectFeld>
           )}
           {filterModus === 'monat' && (
-            <Input
-              type="month"
-              value={monat}
-              onChange={e => setMonat(e.target.value)}
-            />
+            <MonthInput value={monat} onChange={setMonat} />
           )}
           {filterModus === 'datum' && (
             <DateInput
@@ -1438,18 +1434,7 @@ function Transaktionsliste({ konto }: { konto: Konto }) {
             />
           )}
           {filterModus === 'zeitraum' && (
-            <div className="flex items-center gap-2">
-              <DateInput
-                value={datumVon}
-                onChange={setDatumVon}
-              />
-              <span className="text-xs text-slate-400">–</span>
-              <DateInput
-                value={datumBis}
-                min={datumVon}
-                onChange={setDatumBis}
-              />
-            </div>
+            <DateRangeInput von={datumVon} bis={datumBis} onChange={(v, b) => { setDatumVon(v); setDatumBis(b) }} />
           )}
           <SelectFeld
             value={statusFilter}

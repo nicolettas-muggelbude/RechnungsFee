@@ -2,11 +2,10 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { berechneKontenuebersicht, getKontenuebersichtExportUrl, openUrl, type KontenuebersichtErgebnis } from '../../api/client'
 import { useMxAuto } from '../../hooks/useAnsicht'
-import { DateInput } from '../../components/DateInput'
+import { DateRangeInput, MonthInput } from '../../components/DateInput'
 import { ExportButtons } from '../../components/ExportButtons'
 import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
 import { SelectFeld } from '@/components/SelectFeld'
-import { Input } from '@/components/ui/input'
 import { SegmentTabs } from '@/components/SegmentTabs'
 import { Calendar04Icon, Calendar03Icon, CalendarAdd01Icon } from '@hugeicons/core-free-icons'
 
@@ -86,25 +85,10 @@ export function KontenuebersichtPage() {
             </SelectFeld>
           )}
           {filterModus === 'monat' && (
-            <Input
-              type="month"
-              value={monat}
-              onChange={e => setMonat(e.target.value)}
-            />
+            <MonthInput value={monat} onChange={setMonat} />
           )}
           {filterModus === 'zeitraum' && (
-            <div className="flex items-center gap-2">
-              <DateInput
-                value={datumVon}
-                onChange={setDatumVon}
-              />
-              <span className="text-slate-400 dark:text-slate-500 text-sm">bis</span>
-              <DateInput
-                value={datumBis}
-                min={datumVon}
-                onChange={setDatumBis}
-              />
-            </div>
+            <DateRangeInput von={datumVon} bis={datumBis} onChange={(v, b) => { setDatumVon(v); setDatumBis(b) }} />
           )}
 
           {isLoading && <span className="text-sm text-slate-500 dark:text-slate-400">Berechne…</span>}

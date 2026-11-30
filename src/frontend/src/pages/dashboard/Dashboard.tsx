@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
 import { getJournal, getUnternehmen, updateUnternehmen, getKleinunternehmerUmsatz, getFaelligeRechnungen, pruefZM, getLagerwarnungListe, getFristen, getGUVSchwellenwert, getUeberzahlungen, ueberzahlungAnerkennen, getOffeneForderungen, forderungAusbuchen, getKategorien, getCockpit, getMahnwesenEinstellungen, getMahnungenFaellig, getPostfachEingang, type Rechnung, type Forderung, type CockpitDaten } from '../../api/client'
-import { DateInput } from '../../components/DateInput'
+import { DateInput, DateRangeInput, MonthInput } from '../../components/DateInput'
 import { InfoTooltip } from '../../components/InfoTooltip'
 import { UeberleitungDialog } from '../../components/UeberleitungDialog'
 import { dashboardFilter, journalFilter } from '../../store/filterStore'
@@ -1623,17 +1623,13 @@ export function Dashboard() {
         <div className="flex flex-wrap items-center justify-between gap-2 mt-3">
           <div className="flex items-center gap-2">
             {filterModus === 'monat' && (
-              <Input type="month" value={monat} onChange={(e) => setMonat(e.target.value)} />
+              <MonthInput value={monat} onChange={setMonat} />
             )}
             {filterModus === 'datum' && (
               <DateInput value={datum} onChange={setDatum} />
             )}
             {filterModus === 'zeitraum' && (
-              <div className="flex items-center gap-2">
-                <DateInput value={datumVon} onChange={setDatumVon} />
-                <span className="text-slate-400 dark:text-slate-500 text-sm">bis</span>
-                <DateInput value={datumBis} min={datumVon} onChange={setDatumBis} />
-              </div>
+              <DateRangeInput von={datumVon} bis={datumBis} onChange={(v, b) => { setDatumVon(v); setDatumBis(b) }} />
             )}
           </div>
           {/* Zeitfilter */}

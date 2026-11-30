@@ -41,7 +41,7 @@ import { sendeUeberThunderbird, ThunderbirdNichtGefundenError, paketAnhaenge } f
 import { PaketMailtoWarnung } from '../../components/PaketMailtoWarnung'
 import { StammdatenCombobox } from '../../components/StammdatenCombobox'
 import { LieferadresseAuswahl, RechnungsadresseAuswahl } from '../../components/EmpfaengerAuswahl'
-import { DateInput } from '../../components/DateInput'
+import { DateInput, DateRangeInput, MonthInput } from '../../components/DateInput'
 import { useRechnungsdatumFrage } from '../../hooks/useRechnungsdatumFrage'
 import { getKontorahmenModus, katLabel, KONTORAHMEN_LS_KEY, type KontorahmenModus } from '../../utils/kontorahmen'
 import { istEuLand } from '../../utils/laender'
@@ -3952,20 +3952,12 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
             </button>
           </div>
           {leistungZeitraum ? (
-            <div className="flex items-center gap-2">
-              <DateInput
-                value={leistungVon}
-                onChange={(v) => { if (v) { setLeistungVon(v); setLeistungManuell(true) } }}
-                className="flex-1"
-              />
-              <span className="text-slate-400 dark:text-slate-500 text-sm">–</span>
-              <DateInput
-                value={leistungBis}
-                min={leistungVon}
-                onChange={setLeistungBis}
-                className="flex-1"
-              />
-            </div>
+            <DateRangeInput
+              von={leistungVon}
+              bis={leistungBis}
+              onChange={(v, b) => { setLeistungVon(v); setLeistungBis(b); setLeistungManuell(true) }}
+              className="w-full"
+            />
           ) : (
             <DateInput
               value={leistungVon}
@@ -6043,11 +6035,7 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
 
             {/* Datums-Eingabe je nach Modus */}
             {filterModus === 'monat' && (
-              <Input
-                type="month"
-                value={monat}
-                onChange={(e) => setMonat(e.target.value)}
-              />
+              <MonthInput value={monat} onChange={setMonat} />
             )}
             {filterModus === 'datum' && (
               <DateInput
@@ -6056,18 +6044,7 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
               />
             )}
             {filterModus === 'zeitraum' && (
-              <div className="flex items-center gap-2">
-                <DateInput
-                  value={datumVon}
-                  onChange={setDatumVon}
-                />
-                <span className="text-slate-400 dark:text-slate-500 text-sm">bis</span>
-                <DateInput
-                  value={datumBis}
-                  min={datumVon}
-                  onChange={setDatumBis}
-                />
-              </div>
+              <DateRangeInput von={datumVon} bis={datumBis} onChange={(v, b) => { setDatumVon(v); setDatumBis(b) }} />
             )}
 
             {/* Suche */}
@@ -6512,16 +6489,10 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
                 <FieldLabel htmlFor="rechnungen-page-rechnungsdatum">Rechnungsdatum *</FieldLabel>
                 <DateInput id="rechnungen-page-rechnungsdatum" value={srDatum} onChange={setSrDatum} required />
               </Field>
-              <div className="grid grid-cols-2 gap-2">
-                <Field>
-                  <FieldLabel htmlFor="rechnungen-page-leistung-von">Leistung von</FieldLabel>
-                  <DateInput id="rechnungen-page-leistung-von" value={srLeistungVon} onChange={setSrLeistungVon} />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="rechnungen-page-leistung-bis">Leistung bis</FieldLabel>
-                  <DateInput id="rechnungen-page-leistung-bis" value={srLeistungBis} onChange={setSrLeistungBis} />
-                </Field>
-              </div>
+              <Field>
+                <FieldLabel htmlFor="rechnungen-page-leistungszeitraum">Leistungszeitraum</FieldLabel>
+                <DateRangeInput id="rechnungen-page-leistungszeitraum" von={srLeistungVon} bis={srLeistungBis} onChange={(v, b) => { setSrLeistungVon(v); setSrLeistungBis(b) }} />
+              </Field>
             </div>
             {sammelrechnungMutation.isError && (
               <p className="text-sm text-red-600 dark:text-red-400">{(sammelrechnungMutation.error as Error).message}</p>

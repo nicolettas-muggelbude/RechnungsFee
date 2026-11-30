@@ -5,6 +5,8 @@ import type {
   CalendarCaptionLayout,
   CalendarDayState,
   CalendarDisplayedMonth,
+  CalendarPreviewRange,
+  CalendarSelectedRange,
   CalendarView,
 } from "../types/calendar";
 
@@ -94,6 +96,40 @@ export function getDayState(
     disabled: Boolean(modifiers.disabled),
   };
 }
+
+const dayStart = (date: Date) =>
+  new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+
+export const isSameDay = (a: Date, b: Date) => dayStart(a) === dayStart(b);
+
+/**
+ * The range a click on `day` would pick, while only the first end is set.
+ * DayPicker keeps a fresh start as `{ from }`, or as `{ from, to }` on the
+ * same day; either way the next click sets the other end, on whichever side.
+ * With `resetOnSelect`, a one-day `{ from, to }` is a finished range, and the
+ * next click starts a new one instead.
+ */
+export function getRangePreview(
+  selected: CalendarSelectedRange,
+  day: Date | undefined,
+  resetOnSelect = false
+): CalendarPreviewRange | undefined {
+  const from = selected?.from;
+  const to = selected?.to;
+  if (
+    !(from && day) ||
+    (to && (resetOnSelect || !isSameDay(to, from))) ||
+    isSameDay(day, from)
+  ) {
+    return undefined;
+  }
+  return day < from
+    ? { from: day, to: from, end: day }
+    : { from, to: day, end: day };
+}
+
+export const isInRange = (date: Date, range: CalendarPreviewRange) =>
+  dayStart(date) >= dayStart(range.from) && dayStart(date) <= dayStart(range.to);
 
 /** Formats months in UTC, so the server and the browser agree on the name. */
 export const utcMonth = (year: number, month: number) =>
