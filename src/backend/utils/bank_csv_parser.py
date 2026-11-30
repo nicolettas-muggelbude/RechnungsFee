@@ -157,6 +157,10 @@ def parse_datum(wert: str, fmt: str) -> Optional[date]:
             return datetime.strptime(wert, fallback).date()
         except ValueError:
             continue
+    # Datum mit angehängter Uhrzeit, z. B. Finom-Kurzexport "27.11.2026 09:42:03"
+    m = re.match(r'^(\S+)[ T]\d{1,2}:\d{2}(?::\d{2})?$', wert)
+    if m:
+        return parse_datum(m.group(1), fmt)
     return None
 
 
