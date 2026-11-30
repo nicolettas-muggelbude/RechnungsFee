@@ -102,6 +102,19 @@ export function istAktiv(to: string, pathname: string): boolean {
   return pathname === to || pathname.startsWith(`${to}/`)
 }
 
+/** Bereich der Seitenleiste, zu dem der Pfad gehört (für die Brotkrumen). */
+export function seitenBereich(pathname: string): { label: string; to: string } | undefined {
+  const bereiche: Array<[string, string, NavPunkt[]]> = [
+    ['Fakturierung', '/rechnungen', [...fakturierungAlle, mahnwesenPunkt]],
+    ['Buchhaltung', '/journal', [...buchhaltungBasis, buchungsvorlagenPunkt, ...buchhaltungOptional]],
+    ['Auswertung', '/cockpit', auswertungAlle],
+    ['Stammdaten', '/kunden', stammdaten],
+    ['Einstellungen', '/ansicht', einstellungen],
+  ]
+  const treffer = bereiche.find(([, , punkte]) => punkte.some((n) => istAktiv(n.to, pathname)))
+  return treffer ? { label: treffer[0], to: treffer[1] } : undefined
+}
+
 /** Seitentitel für den Kopfbereich, abgeleitet aus den Menüpunkten. */
 export function seitenTitel(pathname: string): string {
   if (pathname === '/') return 'Dashboard'

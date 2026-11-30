@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { getRechnungen, type Rechnung } from '../../api/client'
-import { useMxAuto } from '../../hooks/useAnsicht'
+import { PageContainer, PageHeader } from '@/components/page/page'
 
 function formatEuro(val: number): string {
   return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(val)
@@ -30,7 +30,6 @@ type Zeile = Rechnung & {
 }
 
 export function VerbindlichkeitenPage() {
-  const mxAuto = useMxAuto()
   const navigate = useNavigate()
   const [filter, setFilter] = useState<Filter>('alle')
 
@@ -73,15 +72,10 @@ export function VerbindlichkeitenPage() {
   const summeDieseWoche = dieseWoche.reduce((s, z) => s + z.restbetrag, 0)
 
   return (
-    <div className={`max-w-4xl ${mxAuto} px-6 py-8`}>
-      <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-1">
-        Offene Verbindlichkeiten
-      </h1>
-      <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
-        Alle unbezahlten Eingangsrechnungen mit Fälligkeit und Skonto-Frist – als Zahlungsvorschlag für die nächsten Tage.
-      </p>
+    <PageContainer>
+      <PageHeader title="Offene Verbindlichkeiten" description="Alle unbezahlten Eingangsrechnungen mit Fälligkeit und Skonto-Frist – als Zahlungsvorschlag für die nächsten Tage." />
 
-      <div className="grid grid-cols-2 gap-4 mb-6">
+      <div className="grid grid-cols-2 gap-4">
         <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-4">
           <p className="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wide">Offene Verbindlichkeiten gesamt</p>
           <p className="text-xl font-bold text-slate-800 dark:text-slate-100 mt-1">{formatEuro(summeGesamt)}</p>
@@ -94,7 +88,7 @@ export function VerbindlichkeitenPage() {
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-2 mb-3">
+      <div className="flex flex-wrap gap-2">
         {([
           ['alle', 'Alle'],
           ['ueberfaellig', 'Überfällig'],
@@ -169,6 +163,6 @@ export function VerbindlichkeitenPage() {
           </table>
         )}
       </div>
-    </div>
+    </PageContainer>
   )
 }

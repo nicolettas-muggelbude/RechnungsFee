@@ -2,12 +2,12 @@ import { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { downloadBackup, getUnternehmen, updateUnternehmen, getBackupListe, wiederherstellenLokal, isTauri, getProfile } from '../../api/client'
 import type { BackupEintrag, UnternehmenEingabe } from '../../api/client'
-import { useMxAuto } from '../../hooks/useAnsicht'
 import { BackupZipWiederherstellen } from '../../components/BackupZipWiederherstellen'
 import { GespeichertesPasswort } from '../../components/GespeichertesPasswort'
 import { passwortPlatzhalter } from '../../utils/passwortPlatzhalter'
 import { Input } from '@/components/ui/input'
 import { Field, FieldLabel } from '@/components/ui/field'
+import { PageContainer, PageHeader } from '@/components/page/page'
 
 type TabId = 'backup' | 'wiederherstellung'
 
@@ -609,20 +609,16 @@ function WiederherstellungTab() {
 // ---------------------------------------------------------------------------
 
 export function BackupPage() {
-  const mxAuto = useMxAuto()
   const [activeTab, setActiveTab] = useState<TabId>('backup')
 
   return (
-    <div className={`p-6 max-w-4xl ${mxAuto} space-y-6`}>
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Backup & Wiederherstellung</h1>
-        <p className="text-slate-500 dark:text-slate-400 mt-1 text-sm">Deine Daten sichern und im Notfall wiederherstellen.</p>
-      </div>
-
-      <TabNav active={activeTab} onChange={setActiveTab} />
+    <PageContainer>
+      <PageHeader title="Backup & Wiederherstellung" description="Deine Daten sichern und im Notfall wiederherstellen.">
+        <TabNav active={activeTab} onChange={setActiveTab} />
+      </PageHeader>
 
       {activeTab === 'backup'          && <BackupTab />}
       {activeTab === 'wiederherstellung' && <WiederherstellungTab />}
-    </div>
+    </PageContainer>
   )
 }

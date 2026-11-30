@@ -1,17 +1,16 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { berechneInventurliste, getInventurlisteExportUrl, openUrl, type InventurlisteErgebnis } from '../../api/client'
-import { useMxAuto } from '../../hooks/useAnsicht'
 import { DateInput } from '../../components/DateInput'
 import { ExportButtons } from '../../components/ExportButtons'
 import { Field, FieldLabel } from '@/components/ui/field'
+import { PageContainer, PageHeader } from '@/components/page/page'
 
 function euroFmt(v: string): string {
   return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(parseFloat(v))
 }
 
 export function InventurlistePage() {
-  const mxAuto = useMxAuto()
   const [stichtag, setStichtag] = useState(new Date().toISOString().slice(0, 10))
 
   const { data: ergebnis, isLoading, error } = useQuery<InventurlisteErgebnis>({
@@ -25,16 +24,10 @@ export function InventurlistePage() {
   }
 
   return (
-    <div className={`max-w-3xl ${mxAuto} px-6 py-8`}>
-      <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-1">
-        Inventurliste
-      </h1>
-      <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
-        Bestand und Wert aller Artikel mit aktiver Lagerführung zum gewählten Stichtag – als Nachweis für die Inventur (§240 HGB).
-        Zeigt immer den aktuellen Bestand, keine rückwirkende Bestandshistorie.
-      </p>
+    <PageContainer>
+      <PageHeader title="Inventurliste" description="Bestand und Wert aller Artikel mit aktiver Lagerführung zum gewählten Stichtag – als Nachweis für die Inventur (§240 HGB). Zeigt immer den aktuellen Bestand, keine rückwirkende Bestandshistorie." />
 
-      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 mb-6">
+      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4">
         <Field className="flex-wrap">
           <FieldLabel htmlFor="inventurliste-page-stichtag">Stichtag</FieldLabel>
           <DateInput id="inventurliste-page-stichtag"
@@ -105,6 +98,6 @@ export function InventurlistePage() {
           </table>
         </div>
       )}
-    </div>
+    </PageContainer>
   )
 }

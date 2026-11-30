@@ -8,11 +8,11 @@ import {
 } from '../../api/client'
 import { TagesabschlussDialog } from './TagesabschlussDialog'
 import { InfoTooltip } from '../../components/InfoTooltip'
-import { useMxAuto } from '../../hooks/useAnsicht'
 import { ExportButtons } from '../../components/ExportButtons'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Input } from '@/components/ui/input'
 import { MonthInput } from '../../components/DateInput'
+import { PageContainer, PageHeader } from '@/components/page/page'
 
 // ---------------------------------------------------------------------------
 // Hilfsfunktionen
@@ -283,7 +283,7 @@ function DifferenzStatistik({ abschluesse }: { abschluesse: Tagesabschluss[] }) 
     : null
 
   return (
-    <div className={`mb-5 rounded-xl border overflow-hidden ${
+    <div className={`rounded-xl border overflow-hidden ${
       zeigeWarnung ? 'border-amber-300 dark:border-amber-700' : 'border-slate-200 dark:border-slate-700'
     }`}>
       {/* Header */}
@@ -380,7 +380,6 @@ function DifferenzStatistik({ abschluesse }: { abschluesse: Tagesabschluss[] }) 
 // ---------------------------------------------------------------------------
 
 export function TagesabschlussPage() {
-  const mxAuto = useMxAuto()
   const qc = useQueryClient()
   const [offeneId, setOffeneId] = useState<number | null>(null)
   const [dialogOffen, setDialogOffen] = useState(false)
@@ -409,31 +408,28 @@ export function TagesabschlussPage() {
   }
 
   return (
-    <div className={`p-6 max-w-4xl ${mxAuto}`}>
-      {/* Header */}
-      <div className="flex items-center justify-between mb-4">
-        <div>
-          <h1 className="text-xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-            Tagesabschlüsse
-            <InfoTooltip text="Der Tagesabschluss dokumentiert den Kassenstand am Tagesende. Er ist nach §146 AO und den GoBD für jeden Tag vorgeschrieben, an dem Bargeschäfte stattfanden, und nach dem Erstellen unveränderlich. Bei einer Betriebsprüfung dient er als lückenloser Nachweis." side="bottom" />
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-            {abschluesse.length > 0
-              ? `${abschluesse.length} Abschlüsse gespeichert`
-              : 'Noch keine Abschlüsse vorhanden'}
-          </p>
-        </div>
-        <button
-          onClick={() => setDialogOffen(true)}
-          className="bg-blue-600 text-white text-sm font-medium px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
-        >
-          + Heute abschließen
-        </button>
-      </div>
+    <PageContainer>
+      <PageHeader
+        title={<span className="inline-flex items-center gap-2">
+          Tagesabschlüsse
+          <InfoTooltip text="Der Tagesabschluss dokumentiert den Kassenstand am Tagesende. Er ist nach §146 AO und den GoBD für jeden Tag vorgeschrieben, an dem Bargeschäfte stattfanden, und nach dem Erstellen unveränderlich. Bei einer Betriebsprüfung dient er als lückenloser Nachweis." side="bottom" />
+        </span>}
+        description={abschluesse.length > 0
+          ? `${abschluesse.length} Abschlüsse gespeichert`
+          : 'Noch keine Abschlüsse vorhanden'}
+        actions={
+          <button
+            onClick={() => setDialogOffen(true)}
+            className="bg-blue-600 text-white text-sm font-medium px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
+          >
+            + Heute abschließen
+          </button>
+        }
+      />
 
       {/* Export-Leiste */}
       {abschluesse.length > 0 && (
-        <div className="mb-5 flex flex-wrap items-center gap-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3">
           <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 mr-1">PDF-Export:</span>
 
           <SelectFeld
@@ -554,6 +550,6 @@ export function TagesabschlussPage() {
           }}
         />
       )}
-    </div>
+    </PageContainer>
   )
 }

@@ -11,13 +11,13 @@ import { passwortPlatzhalter } from '../../utils/passwortPlatzhalter'
 import { DateInput } from '../../components/DateInput'
 import { KONTORAHMEN_LS_KEY, type KontorahmenModus } from '../../utils/kontorahmen'
 import { LandCombobox } from '../../components/LandCombobox'
-import { useMxAuto } from '../../hooks/useAnsicht'
 import { validiereIban, ladeOpenIbanDaten, OPEN_IBAN_BANK_FALLBACK, OPEN_IBAN_BIC_FALLBACK, openIbanBankdatenFehlgeschlagen, OPEN_IBAN_LAND_TOOLTIP } from '../../utils/iban'
 import MarkdownTextfeld from '../../components/MarkdownTextfeld'
 import { Input } from '@/components/ui/input'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Textarea } from '@/components/ui/textarea'
 import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
+import { PageContainer, PageHeader } from '@/components/page/page'
 
 // ---------------------------------------------------------------------------
 // Hilfskomponenten
@@ -2456,7 +2456,6 @@ function UnterschriftSektion({ data }: { data: Unternehmen }) {
 // ---------------------------------------------------------------------------
 
 export function UnternehmenPage() {
-  const mxAuto = useMxAuto()
   const [searchParams] = useSearchParams()
   const tabParam = searchParams.get('tab') as TabId | null
   const [activeTab, setActiveTab] = useState<TabId>(
@@ -2470,32 +2469,32 @@ export function UnternehmenPage() {
 
   if (isLoading) {
     return (
-      <div className="p-6">
+      <PageContainer>
         <div className="animate-pulse space-y-4">
           <div className="h-8 bg-slate-200 rounded w-48" />
           <div className="h-10 bg-slate-100 rounded-xl" />
           <div className="h-64 bg-slate-100 rounded-2xl" />
         </div>
-      </div>
+      </PageContainer>
     )
   }
 
   if (isError || !data) {
     return (
-      <div className="p-6">
+      <PageContainer>
         <p className="text-red-600 dark:text-red-400 text-sm">Unternehmensdaten konnten nicht geladen werden.</p>
-      </div>
+      </PageContainer>
     )
   }
 
   const isFormTab = activeTab === 'firma' || activeTab === 'steuer' || activeTab === 'rechnungen' || activeTab === 'artikel'
 
   return (
-    <div className={`p-6 max-w-4xl ${mxAuto} space-y-0`}>
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-1">Unternehmen</h1>
-        <p className="text-slate-500 dark:text-slate-400 text-sm">Stammdaten, Steuer, Rechnungseinstellungen und Kommunikation</p>
-      </div>
+    <PageContainer>
+      <PageHeader
+        title="Unternehmen"
+        description="Stammdaten, Steuer, Rechnungseinstellungen und Kommunikation"
+      />
 
       <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
         <TabNav active={activeTab} onChange={setActiveTab} />
@@ -2510,6 +2509,6 @@ export function UnternehmenPage() {
           {activeTab === 'unterschrift' && <UnterschriftSektion data={data} />}
         </div>
       </div>
-    </div>
+    </PageContainer>
   )
 }

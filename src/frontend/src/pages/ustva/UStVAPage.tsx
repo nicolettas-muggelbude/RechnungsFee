@@ -6,7 +6,6 @@ import {
   getJournalBelegUrl, getUnternehmen, openUrl, downloadUstvaXml,
   type UStVAErgebnis, type UStVAPosten,
 } from '../../api/client'
-import { useMxAuto } from '../../hooks/useAnsicht'
 import { ExportButtons } from '../../components/ExportButtons'
 import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
 import { SelectFeld } from '@/components/SelectFeld'
@@ -14,6 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { SegmentTabs } from '@/components/SegmentTabs'
 import { CalendarRangeIcon, Calendar03Icon } from '@hugeicons/core-free-icons'
+import { PageContainer, PageHeader } from '@/components/page/page'
 
 // ---------------------------------------------------------------------------
 // KZ-Metadaten – Reihenfolge wie im amtlichen Formular USt 1 A 2026
@@ -229,7 +229,6 @@ function Abschnitt({ titel, children }: { titel: string; children: React.ReactNo
 }
 
 export function UStVAPage() {
-  const mxAuto = useMxAuto()
   const qc = useQueryClient()
   const now = new Date()
   const [modus, setModus] = useState<'monat' | 'quartal'>('quartal')
@@ -357,18 +356,12 @@ export function UStVAPage() {
   // wäre der Vergleich irreführend, da zahllast_elster_voraussichtlich die Ergänzung nicht kennt.
   const hatManuelleUeberschreibung = Object.values(manuell).some(v => v !== undefined && v !== '')
   return (
-    <div className={`max-w-2xl ${mxAuto} px-6 py-8`}>
-      <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-1">UStVA – Anzeigehilfe</h1>
-      <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
-        Berechnet Kennziffern aus deinen Journalbuchungen (Ist-Versteuerung).
-        Trage die Beträge in{' '}
-        <button type="button" onClick={() => openUrl('https://www.elster.de')}
-          className="text-blue-600 dark:text-blue-400 hover:underline">ELSTER</button>{' '}
-        ein oder gib sie an deinen Steuerberater.
-      </p>
+    <PageContainer>
+      <PageHeader title="UStVA – Anzeigehilfe" description={<>Berechnet Kennziffern aus deinen Journalbuchungen (Ist-Versteuerung). Trage die Beträge in{' '}<button type="button" onClick={() => openUrl('https://www.elster.de')}
+          className="text-blue-600 dark:text-blue-400 hover:underline">ELSTER</button>{' '}ein oder gib sie an deinen Steuerberater.</>} />
 
       {/* Zeitraum-Auswahl */}
-      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 mb-6">
+      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4">
         <div className="flex flex-wrap items-end gap-3">
           <div>
             <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Typ</label>
@@ -547,6 +540,6 @@ export function UStVAPage() {
           </div>
         </div>
       )}
-    </div>
+    </PageContainer>
   )
 }

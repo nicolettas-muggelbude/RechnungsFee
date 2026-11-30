@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { getFristen, type FristenResponse } from '../../api/client'
-import { useMxAuto } from '../../hooks/useAnsicht'
 import { SelectFeld } from '@/components/SelectFeld'
+import { PageContainer, PageHeader } from '@/components/page/page'
 
 const TYP_STYLE: Record<string, string> = {
   UStVA:     'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300',
@@ -48,7 +48,6 @@ const MONATE_OPTIONS = [
 ]
 
 export function FristenPage() {
-  const mxAuto = useMxAuto()
   const [monate, setMonate] = useState(3)
 
   const { data, isLoading, error } = useQuery<FristenResponse>({
@@ -58,29 +57,25 @@ export function FristenPage() {
   })
 
   return (
-    <div className={`p-6 max-w-3xl ${mxAuto}`}>
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">Steuer-Fristenliste</h1>
-          {data?.bundesland_name && (
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-              Bundesland: {data.bundesland_name}
-              {data.dauerfristverlaengerung && ' · Dauerfristverlängerung aktiv'}
-            </p>
-          )}
-        </div>
-        <SelectFeld
+    <PageContainer>
+      <PageHeader
+        title="Steuer-Fristenliste"
+        description={data?.bundesland_name && <>
+          Bundesland: {data.bundesland_name}
+          {data.dauerfristverlaengerung && ' · Dauerfristverlängerung aktiv'}
+        </>}
+        actions={<SelectFeld
           value={monate}
           onChange={e => setMonate(Number(e.target.value))}
         >
           {MONATE_OPTIONS.map(o => (
             <option key={o.value} value={o.value}>{o.label}</option>
           ))}
-        </SelectFeld>
-      </div>
+        </SelectFeld>}
+      />
 
       {!data?.konfiguriert && !isLoading && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-800 p-4 mb-6">
+        <div className="rounded-xl border border-amber-200 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-800 p-4">
           <p className="text-sm text-amber-800 dark:text-amber-300">
             <strong>Bundesland nicht hinterlegt.</strong> Hinterlege dein Bundesland in{' '}
             <Link to="/unternehmen?tab=steuer" className="underline">Einstellungen → Unternehmen → Steuer &amp; Recht</Link>,
@@ -90,7 +85,7 @@ export function FristenPage() {
       )}
 
       {data?.ist_kleinunternehmer && (
-        <div className="rounded-xl border border-blue-200 bg-blue-50 dark:bg-blue-900/20 dark:border-blue-800 p-4 mb-6">
+        <div className="rounded-xl border border-blue-200 bg-blue-50 dark:bg-blue-900/20 dark:border-blue-800 p-4">
           <p className="text-sm text-blue-800 dark:text-blue-300">
             Als Kleinunternehmer §19 bist du von der UStVA befreit. Nur ESt- und GewSt-Vorauszahlungen werden angezeigt,
             falls du diese in den Stammdaten aktiviert hast.
@@ -175,10 +170,10 @@ export function FristenPage() {
         </div>
       )}
 
-      <p className="text-xs text-slate-400 dark:text-slate-500 mt-8 text-center">
+      <p className="text-xs text-slate-400 dark:text-slate-500 text-center">
         Alle Angaben ohne Gewähr. Fristen können sich durch individuelle Bescheide oder Dauerfristverlängerung verschieben.
         Kein Ersatz für steuerliche Beratung.
       </p>
-    </div>
+    </PageContainer>
   )
 }

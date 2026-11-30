@@ -25,6 +25,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Field, FieldLabel, FieldError } from '@/components/ui/field'
+import { PageContainer, PageHeader } from '@/components/page/page'
 
 const schema = z.object({
   firmenname: z.string().min(1, 'Firmenname erforderlich'),
@@ -651,13 +652,13 @@ export function LieferantenPage() {
         className={`${showForm ? (manuell ? 'shrink-0' : 'w-1/3 min-w-[260px] shrink-0') : 'flex-1'} flex flex-col border-e border-slate-200 dark:border-slate-700 min-w-0 transition-all`}
         style={showForm && manuell ? { width: splitterBreite, minWidth: '220px' } : undefined}
       >
+        <PageContainer className="min-h-0 flex-1">
 
         {/* Header */}
-        <div className="p-6 pb-4 shrink-0">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100">Lieferanten</h2>
-            <div className="flex items-center gap-2">
-              <button
+        <PageHeader
+          title="Lieferanten"
+          actions={<>
+            <button
                 onClick={() => setImportOffen(true)}
                 title="CSV importieren"
                 className="p-2 text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg"
@@ -667,8 +668,8 @@ export function LieferantenPage() {
               <button onClick={openCreate} className="px-4 py-2 text-sm font-medium bg-blue-600 text-white rounded-xl hover:bg-blue-700">
                 + Neu
               </button>
-            </div>
-          </div>
+          </>}
+        >
           <Input
             type="text"
             data-search-input
@@ -676,10 +677,10 @@ export function LieferantenPage() {
             value={suche}
             onChange={(e) => setSuche(e.target.value)}
           />
-        </div>
+        </PageHeader>
 
         {/* Tabelle */}
-        <div className="flex-1 overflow-y-auto min-h-0 px-6 pb-6">
+        <div className="flex-1 overflow-y-auto min-h-0">
           <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
           {isLoading ? (
             <p className="text-slate-400 dark:text-slate-500 text-sm p-5">Lade…</p>
@@ -753,6 +754,7 @@ export function LieferantenPage() {
             )}
           </div>
         )}
+        </PageContainer>
       </div>
 
       {showForm && manuell && (

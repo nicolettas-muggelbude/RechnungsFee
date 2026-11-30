@@ -5,11 +5,11 @@ import {
   createMahnstufe, updateMahnstufe, deleteMahnstufe,
   type Mahnstufe, type MahnwesenEinstellungenUpdate,
 } from '../../api/client'
-import { useMxAuto } from '../../hooks/useAnsicht'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
+import { PageContainer, PageHeader } from '@/components/page/page'
 const labelCls = 'block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1'
 
 function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
@@ -188,7 +188,6 @@ function MahnstufeCard({ stufe, istErsteStufe, istErsteAktiveStufe, onSaved }: {
 }
 
 export function MahnwesenEinstellungenPage() {
-  const mxAuto = useMxAuto()
   const qc = useQueryClient()
 
   const { data: einst, isLoading } = useQuery({
@@ -230,7 +229,7 @@ export function MahnwesenEinstellungenPage() {
   })
 
   if (isLoading || !einst) {
-    return <div className={`max-w-2xl ${mxAuto} p-6`}><p className="text-sm text-slate-400">Lade…</p></div>
+    return <PageContainer><p className="text-sm text-slate-400">Lade…</p></PageContainer>
   }
 
   const stufenSortiert = [...einst.mahnstufen].sort((a, b) => a.stufe - b.stufe)
@@ -241,14 +240,11 @@ export function MahnwesenEinstellungenPage() {
   const aktiveStufenSortiert = stufenSortiert.filter((s) => s.aktiv)
 
   return (
-    <div className={`max-w-2xl ${mxAuto} p-6 space-y-6`}>
-      <div>
-        <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Mahnwesen</h2>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-          Konfigurierbare Mahnstufen mit Vorlagen, Mahngebühren und Verzugszinsen. Bleibt für
-          Nutzer:innen die z. B. nur auf Vorkasse arbeiten komplett ausgeblendet, solange deaktiviert.
-        </p>
-      </div>
+    <PageContainer>
+      <PageHeader
+        title="Mahnwesen"
+        description="Konfigurierbare Mahnstufen mit Vorlagen, Mahngebühren und Verzugszinsen. Bleibt für Nutzer:innen die z. B. nur auf Vorkasse arbeiten komplett ausgeblendet, solange deaktiviert."
+      />
 
       <div className="flex items-center justify-between border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3">
         <div>
@@ -402,6 +398,6 @@ export function MahnwesenEinstellungenPage() {
           </div>
         </>
       )}
-    </div>
+    </PageContainer>
   )
 }

@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { berechneAnlageS, getAnlageSPdfUrl, getUnternehmen, openUrl, type AnlageSErgebnis } from '../../api/client'
-import { useMxAuto } from '../../hooks/useAnsicht'
 import { ExportButtons } from '../../components/ExportButtons'
 import { formatWirtschaftsjahrLabel } from '../../utils/wirtschaftsjahr'
 import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Field, FieldLabel } from '@/components/ui/field'
+import { PageContainer, PageHeader } from '@/components/page/page'
 
 function euroFmt(v: string | number): string {
   const n = typeof v === 'string' ? parseFloat(v) : v
@@ -67,7 +67,6 @@ function SummenZeile({ label, betrag }: { label: string; betrag: number }) {
 }
 
 export function AnlageSPage() {
-  const mxAuto = useMxAuto()
   const now = new Date()
   const [jahr, setJahr] = useState(now.getFullYear() - (now.getMonth() < 3 ? 1 : 0))
   const jahre = useBuchungsjahre()  // Issue #589: nur Jahre mit Buchungen + aktuelles
@@ -91,16 +90,8 @@ export function AnlageSPage() {
   const stammdatenUnvollstaendig = data && (!data.steuernummer || !data.finanzamt || !data.berufsbezeichnung)
 
   return (
-    <div className={`max-w-2xl ${mxAuto} px-6 py-8`}>
-      <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-1">
-        Anlage S – Einkünfte aus selbstständiger Arbeit
-      </h1>
-      <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
-        Anzeigehilfe für die Einkommensteuererklärung (§18 EStG) · Gewinn/Verlust aus der EÜR.
-        Übertrage die Werte in{' '}
-        <span className="text-blue-600 dark:text-blue-400">ELSTER</span>{' '}
-        oder gib sie an deinen Steuerberater.
-      </p>
+    <PageContainer>
+      <PageHeader title="Anlage S – Einkünfte aus selbstständiger Arbeit" description={<>Anzeigehilfe für die Einkommensteuererklärung (§18 EStG) · Gewinn/Verlust aus der EÜR. Übertrage die Werte in{' '}<span className="text-blue-600 dark:text-blue-400">ELSTER</span>{' '}oder gib sie an deinen Steuerberater.</>} />
       {data?.taetigkeitsart === 'gemischt' && (
         <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
           <strong>Hinweis:</strong> Du hast gemischte Tätigkeit (freiberuflich + gewerblich) angegeben. Die Anlage S gilt nur für den freiberuflichen Anteil (§18 EStG). Für gewerbliche Einkünfte ist zusätzlich die <strong>Anlage G</strong> auszufüllen.
@@ -108,7 +99,7 @@ export function AnlageSPage() {
       )}
 
       {/* Jahresauswahl */}
-      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 mb-6 flex items-center gap-4">
+      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 flex items-center gap-4">
         <Field>
           <FieldLabel htmlFor="anlage-spage-wirtschaftsjahr">Wirtschaftsjahr</FieldLabel>
           <SelectFeld id="anlage-spage-wirtschaftsjahr"
@@ -218,6 +209,6 @@ export function AnlageSPage() {
           </p>
         </div>
       )}
-    </div>
+    </PageContainer>
   )
 }

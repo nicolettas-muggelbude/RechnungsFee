@@ -19,6 +19,7 @@ import { Input } from '@/components/ui/input'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Textarea } from '@/components/ui/textarea'
 import { Field, FieldLabel, FieldDescription, FieldError } from '@/components/ui/field'
+import { PageContainer, PageHeader } from '@/components/page/page'
 
 // ---------------------------------------------------------------------------
 // Typen-Config
@@ -1221,12 +1222,12 @@ export function ArtikelPage() {
         className={`${showForm ? (manuell ? 'shrink-0' : 'w-1/3 min-w-[260px] shrink-0') : 'flex-1'} flex flex-col border-e border-slate-200 dark:border-slate-700 min-w-0 transition-all`}
         style={showForm && manuell ? { width: splitterBreite, minWidth: '220px' } : undefined}
       >
+        <PageContainer className="min-h-0 flex-1">
         {/* Header */}
-        <div className="p-6 pb-4 shrink-0">
-          <div className="flex items-center justify-between mb-4">
-            <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">Artikel</h1>
-            <div className="flex gap-2">
-              <button
+        <PageHeader
+          title="Artikel"
+          actions={<>
+            <button
                 onClick={() => setImportOffen(true)}
                 title="CSV importieren"
                 className="p-2 text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg"
@@ -1245,14 +1246,13 @@ export function ArtikelPage() {
               >
                 + Neu
               </button>
-            </div>
-          </div>
+          </>}
+        >
           <Input
             data-search-input
             value={suche}
             onChange={e => setSuche(e.target.value)}
             placeholder="Suche nach Bezeichnung, Artikelnummer, Artikelcode, Gruppe …"
-            className="mb-3"
           />
           <div className="flex gap-2 flex-wrap">
             {(['', 'artikel', 'dienstleistung', 'fremdleistung'] as const).map(t => (
@@ -1283,7 +1283,7 @@ export function ArtikelPage() {
             <SelectFeld
               value={gruppeFilter}
               onChange={e => setGruppeFilter(e.target.value === '' ? '' : Number(e.target.value))}
-              className="mt-2 w-full text-xs"
+              className="w-full text-xs"
             >
               <option value="">Alle Gruppen</option>
               {alleGruppen.map(g => (
@@ -1293,10 +1293,10 @@ export function ArtikelPage() {
               ))}
             </SelectFeld>
           )}
-        </div>
+        </PageHeader>
 
         {/* Liste */}
-        <div className="flex-1 overflow-y-auto min-h-0 px-6 pb-6">
+        <div className="flex-1 overflow-y-auto min-h-0">
           <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden divide-y divide-slate-100 dark:divide-slate-700">
           {isLoading ? (
             <div className="p-8 text-center text-slate-400 dark:text-slate-500 text-sm">Lädt…</div>
@@ -1333,6 +1333,7 @@ export function ArtikelPage() {
           )}
           </div>
         </div>
+        </PageContainer>
       </div>
 
       {showForm && manuell && (

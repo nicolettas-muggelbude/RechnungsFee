@@ -21,9 +21,9 @@ import {
   type ImportMappingVorlage,
   type ImportZeileAktion,
 } from '../../api/client'
-import { useMxAuto } from '../../hooks/useAnsicht'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Input } from '@/components/ui/input'
+import { PageContainer, PageHeader } from '@/components/page/page'
 
 type ImportTyp = 'kunden' | 'lieferanten' | 'artikel' | 'gemischt'
 type Schritt = 1 | 2 | 3 | 4
@@ -579,18 +579,17 @@ const TABS: { id: ImportTyp | 'rechnungen_belege'; label: string }[] = [
 ]
 
 export function DatensmigrationsPage() {
-  const mxAuto = useMxAuto()
   const [aktuellerTab, setAktuellerTab] = useState<ImportTyp | 'rechnungen_belege'>('kunden')
 
   return (
-    <div className={`min-w-0 p-6 max-sm:p-3 space-y-6 ${mxAuto}`}>
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Datenübernahme</h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+    <PageContainer className="min-w-0">
+      <PageHeader
+        title="Datenübernahme"
+        description={<>
           Kunden, Lieferanten und Artikel per CSV aus anderen Programmen importieren.
           Nach der Übernahme unter Einstellungen → Unternehmen → Artikel deaktivieren.
-        </p>
-      </div>
+        </>}
+      />
 
       {/* Tabs */}
       <div className="border-b border-slate-200 dark:border-slate-700">
@@ -621,6 +620,6 @@ export function DatensmigrationsPage() {
           </>
         )}
       </div>
-    </div>
+    </PageContainer>
   )
 }

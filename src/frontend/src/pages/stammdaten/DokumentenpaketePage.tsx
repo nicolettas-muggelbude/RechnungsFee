@@ -7,9 +7,9 @@ import {
   type DokumentenPaket, type PaketDatei,
 } from '../../api/client'
 import { openUrl } from '../../api/client'
-import { useMxAuto } from '../../hooks/useAnsicht'
 import { Input } from '@/components/ui/input'
 import { Field, FieldLabel } from '@/components/ui/field'
+import { PageContainer, PageHeader } from '@/components/page/page'
 
 // ---------------------------------------------------------------------------
 // Datei-Zeile innerhalb einer Gruppe
@@ -324,7 +324,6 @@ function GruppenKarte({ paket }: { paket: DokumentenPaket }) {
 // ---------------------------------------------------------------------------
 
 export function DokumentenpaketePage() {
-  const mxAuto = useMxAuto()
   const qc = useQueryClient()
   const [zeigeNeuForm, setZeigeNeuForm] = useState(false)
   const [neuName, setNeuName] = useState('')
@@ -349,13 +348,11 @@ export function DokumentenpaketePage() {
   })
 
   return (
-    <div className={`p-6 max-w-3xl ${mxAuto} space-y-6`}>
-      <div>
-        <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-1">Dokumentenpakete</h1>
-        <p className="text-slate-500 dark:text-slate-400 text-sm">
-          Gruppen von Anhängen für Angebote, Aufträge, Rechnungen und Proforma-Rechnungen – z.B. Gruppe „B2B" mit AGB, Datenschutzerklärung und Leistungsverzeichnis.
-        </p>
-      </div>
+    <PageContainer>
+      <PageHeader
+        title="Dokumentenpakete"
+        description={'Gruppen von Anhängen für Angebote, Aufträge, Rechnungen und Proforma-Rechnungen – z.B. Gruppe „B2B" mit AGB, Datenschutzerklärung und Leistungsverzeichnis.'}
+      />
 
       {/* Neue Gruppe anlegen */}
       {zeigeNeuForm ? (
@@ -424,6 +421,6 @@ export function DokumentenpaketePage() {
           {pakete?.map(p => <GruppenKarte key={p.id} paket={p} />)}
         </div>
       )}
-    </div>
+    </PageContainer>
   )
 }

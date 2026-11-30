@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { CHANGELOG, type ChangelogVersion, type EintragTyp } from '../../data/changelog'
 import { useUpdateCheck } from '../../hooks/useUpdateCheck'
-import { useMxAuto } from '../../hooks/useAnsicht'
+import { PageContainer, PageHeader } from '@/components/page/page'
 
 const TYP_CFG: Record<EintragTyp, { label: string; cls: string }> = {
   neu:          { label: 'Neu',          cls: 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300' },
@@ -51,23 +51,20 @@ function VersionsBlock({ v, defaultOffen }: { v: ChangelogVersion; defaultOffen:
 }
 
 export function InfoPage() {
-  const mxAuto = useMxAuto()
   const { updateAvailable, version, downloading, progress, installUpdate } = useUpdateCheck()
 
   return (
-    <div className={`p-6 max-w-3xl ${mxAuto} space-y-6`}>
-
-      {/* Header */}
-      <div className="flex items-center gap-4">
-        <img src="/logo.svg" alt="RechnungsFee" className="w-12 h-12 shrink-0" />
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">RechnungsFee</h1>
-          <div className="flex items-center gap-2 mt-0.5">
-            <span className="text-sm text-slate-500 dark:text-slate-400">Version {__APP_VERSION__}</span>
-            <span className="text-xs font-medium bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-300 px-2 py-0.5 rounded-full">Beta</span>
-          </div>
-        </div>
-      </div>
+    <PageContainer>
+      <PageHeader
+        title={<span className="flex items-center gap-4">
+          <img src="/logo.svg" alt="" className="w-12 h-12 shrink-0" />
+          RechnungsFee
+        </span>}
+        description={<span className="flex items-center gap-2">
+          Version {__APP_VERSION__}
+          <span className="text-xs font-medium bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-300 px-2 py-0.5 rounded-full">Beta</span>
+        </span>}
+      />
 
       {/* Update-Banner (nur Tauri-Prod, wenn Update verfügbar) */}
       {updateAvailable && (
@@ -201,6 +198,6 @@ export function InfoPage() {
         ))}
       </div>
 
-    </div>
+    </PageContainer>
   )
 }

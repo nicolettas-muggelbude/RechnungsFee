@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { berechneGUV, getUnternehmen, type GUVErgebnis } from '../../api/client'
-import { useMxAuto } from '../../hooks/useAnsicht'
 import { formatWirtschaftsjahrLabel } from '../../utils/wirtschaftsjahr'
 import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Field, FieldLabel } from '@/components/ui/field'
+import { PageContainer, PageHeader } from '@/components/page/page'
 
 function euroFmt(v: string | number): string {
   const n = typeof v === 'string' ? parseFloat(v) : v
@@ -13,7 +13,6 @@ function euroFmt(v: string | number): string {
 }
 
 export function GUVPage() {
-  const mxAuto = useMxAuto()
   const now = new Date()
   const [jahr, setJahr] = useState(now.getFullYear() - (now.getMonth() < 3 ? 1 : 0))
   const jahre = useBuchungsjahre()  // Issue #589: nur Jahre mit Buchungen + aktuelles
@@ -30,16 +29,11 @@ export function GUVPage() {
   const jahresergebnis = ergebnis ? parseFloat(ergebnis.jahresergebnis) : 0
 
   return (
-    <div className={`max-w-2xl ${mxAuto} px-6 py-8`}>
-      <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-1">
-        GuV – Gewinn- und Verlustrechnung
-      </h1>
-      <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
-        Näherung auf Basis der EÜR-Daten (Ist-Versteuerung). Für eine prüfungsfähige GuV nach §&nbsp;275 HGB ist ein Steuerberater hinzuzuziehen.
-      </p>
+    <PageContainer>
+      <PageHeader title="GuV – Gewinn- und Verlustrechnung" description="Näherung auf Basis der EÜR-Daten (Ist-Versteuerung). Für eine prüfungsfähige GuV nach §&nbsp;275 HGB ist ein Steuerberater hinzuzuziehen." />
 
       {/* Jahresauswahl */}
-      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 mb-6 flex items-center gap-4">
+      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 flex items-center gap-4">
         <Field>
           <FieldLabel htmlFor="guvpage-wirtschaftsjahr">Wirtschaftsjahr</FieldLabel>
           <SelectFeld id="guvpage-wirtschaftsjahr"
@@ -163,6 +157,6 @@ export function GUVPage() {
           </div>
         </>
       )}
-    </div>
+    </PageContainer>
   )
 }

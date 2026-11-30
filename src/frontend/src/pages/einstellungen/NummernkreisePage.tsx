@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { getNummernkreise, updateNummernkreis, getNummernkreisVorschau, getUnternehmen, type Nummernkreis } from '../../api/client'
-import { useMxAuto } from '../../hooks/useAnsicht'
 import { Input } from '@/components/ui/input'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Field, FieldLabel } from '@/components/ui/field'
+import { PageContainer, PageHeader } from '@/components/page/page'
 
 // Seit Issue #399 setzt der Code keinen Präfix mehr automatisch vor die Nummer (das Format
 // entscheidet allein) - die Vorlagen unten bieten deshalb zusätzlich eine Variante mit
@@ -54,7 +54,6 @@ interface EditState {
 }
 
 export function NummernkreisePage() {
-  const mxAuto = useMxAuto()
   const qc = useQueryClient()
   const [editId, setEditId] = useState<number | null>(null)
   const [editState, setEditState] = useState<EditState | null>(null)
@@ -122,16 +121,8 @@ export function NummernkreisePage() {
   const liveVorschau = vorschauQuery.data?.vorschau ?? ''
 
   return (
-    <div className={`p-6 max-w-2xl ${mxAuto}`}>
-      <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-1">Nummernkreise</h2>
-      <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
-        Lege fest, wie Belegnummern aufgebaut werden.
-        <span className="ml-1 font-mono bg-slate-100 dark:bg-slate-700 dark:text-slate-300 px-1 rounded text-xs">YY</span> = Jahreszahl 2-stellig,
-        <span className="ml-1 font-mono bg-slate-100 dark:bg-slate-700 dark:text-slate-300 px-1 rounded text-xs">YYYY</span> = 4-stellig,
-        <span className="ml-1 font-mono bg-slate-100 dark:bg-slate-700 dark:text-slate-300 px-1 rounded text-xs">MM</span> = Monat,
-        <span className="ml-1 font-mono bg-slate-100 dark:bg-slate-700 dark:text-slate-300 px-1 rounded text-xs">TT</span> = Tag,
-        <span className="ml-1 font-mono bg-slate-100 dark:bg-slate-700 dark:text-slate-300 px-1 rounded text-xs">#</span> = Nummernstelle (Anzahl bestimmt Stellen)
-      </p>
+    <PageContainer>
+      <PageHeader title="Nummernkreise" description={<>Lege fest, wie Belegnummern aufgebaut werden.<span className="ml-1 font-mono bg-slate-100 dark:bg-slate-700 dark:text-slate-300 px-1 rounded text-xs">YY</span> = Jahreszahl 2-stellig,<span className="ml-1 font-mono bg-slate-100 dark:bg-slate-700 dark:text-slate-300 px-1 rounded text-xs">YYYY</span> = 4-stellig,<span className="ml-1 font-mono bg-slate-100 dark:bg-slate-700 dark:text-slate-300 px-1 rounded text-xs">MM</span> = Monat,<span className="ml-1 font-mono bg-slate-100 dark:bg-slate-700 dark:text-slate-300 px-1 rounded text-xs">TT</span> = Tag,<span className="ml-1 font-mono bg-slate-100 dark:bg-slate-700 dark:text-slate-300 px-1 rounded text-xs">#</span> = Nummernstelle (Anzahl bestimmt Stellen)</>} />
 
       {isLoading ? (
         <p className="text-slate-400 text-sm">Lade…</p>
@@ -295,6 +286,6 @@ export function NummernkreisePage() {
           )})}
         </div>
       )}
-    </div>
+    </PageContainer>
   )
 }

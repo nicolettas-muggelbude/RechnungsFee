@@ -20,6 +20,7 @@ import { Input } from '@/components/ui/input'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Textarea } from '@/components/ui/textarea'
 import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
+import { PageContainer, PageHeader } from '@/components/page/page'
 
 // ---------------------------------------------------------------------------
 // Konstanten & Hilfsfunktionen
@@ -959,16 +960,18 @@ export function WiederkehrendePage() {
         className={`${formModus !== null ? (manuell ? 'shrink-0' : 'w-1/3 min-w-[280px] shrink-0') : selVorlage ? 'flex-1' : 'flex-1'} flex flex-col border-e border-slate-200 dark:border-slate-700 min-w-0 overflow-hidden`}
         style={formModus !== null && manuell ? { width: splitterBreite, minWidth: '220px' } : undefined}
       >
+        <PageContainer className="min-h-0 flex-1">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-700 shrink-0">
-          <div className="flex items-center justify-between gap-3 mb-3">
-            <h1 className="text-xl font-bold text-slate-800 dark:text-slate-100">Wiederkehrende Rechnungen</h1>
+        <PageHeader
+          title="Wiederkehrende Rechnungen"
+          actions={<>
             <button
               onClick={() => { setFormModus('neu'); setSelId(null) }}
               className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors shrink-0">
               + Neue Vorlage
             </button>
-          </div>
+          </>}
+        >
           <div className="flex flex-wrap gap-2">
             <Input type="search" data-search-input placeholder="Bezeichnung oder Kunde suchen…"
               value={suche} onChange={e => setSuche(e.target.value)}
@@ -987,10 +990,10 @@ export function WiederkehrendePage() {
               <option value="beendet">Beendete</option>
             </SelectFeld>
           </div>
-        </div>
+        </PageHeader>
 
         {/* Liste – scrollbar */}
-        <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
+        <div className="flex-1 overflow-y-auto min-h-0 space-y-4">
           {/* Entwurf-Banner */}
           {letzterEntwurf && (
             <div className="bg-green-50 dark:bg-green-950 border border-green-200 dark:border-green-800 rounded-xl p-4 flex items-start gap-3">
@@ -1042,6 +1045,7 @@ export function WiederkehrendePage() {
             </div>
           )}
         </div>
+        </PageContainer>
       </div>
 
       {formModus !== null && manuell && (

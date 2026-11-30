@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { getKontokorrentUebersicht, type PartnerSaldo } from '../../api/client'
-import { useMxAuto } from '../../hooks/useAnsicht'
+import { PageContainer, PageHeader } from '@/components/page/page'
 
 function formatEuro(val: number): string {
   return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(val)
@@ -12,7 +12,6 @@ type Filter = 'alle' | 'offen' | 'guthaben'
 type TypFilter = 'alle' | 'kunde' | 'lieferant'
 
 export function KontokorrentUebersichtPage() {
-  const mxAuto = useMxAuto()
   const navigate = useNavigate()
   const [filter, setFilter] = useState<Filter>('alle')
   const [typFilter, setTypFilter] = useState<TypFilter>('alle')
@@ -36,15 +35,10 @@ export function KontokorrentUebersichtPage() {
   }
 
   return (
-    <div className={`max-w-3xl ${mxAuto} px-6 py-8`}>
-      <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-1">
-        Kontokorrent-Übersicht
-      </h1>
-      <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
-        Alle Kunden und Lieferanten mit offenem Saldo auf einen Blick, statt jeden Partner einzeln zu öffnen.
-      </p>
+    <PageContainer>
+      <PageHeader title="Kontokorrent-Übersicht" description="Alle Kunden und Lieferanten mit offenem Saldo auf einen Blick, statt jeden Partner einzeln zu öffnen." />
 
-      <div className="grid grid-cols-2 gap-4 mb-6">
+      <div className="grid grid-cols-2 gap-4">
         <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-4">
           <p className="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wide">Offene Salden gesamt</p>
           <p className="text-xl font-bold text-slate-800 dark:text-slate-100 mt-1">{formatEuro(summeOffen)}</p>
@@ -55,7 +49,7 @@ export function KontokorrentUebersichtPage() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 mb-3">
+      <div className="flex flex-wrap items-center gap-2">
         {(['alle', 'offen', 'guthaben'] as Filter[]).map(f => (
           <button
             key={f}
@@ -125,6 +119,6 @@ export function KontokorrentUebersichtPage() {
           </table>
         )}
       </div>
-    </div>
+    </PageContainer>
   )
 }

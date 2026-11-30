@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { berechneKontenuebersicht, getKontenuebersichtExportUrl, openUrl, type KontenuebersichtErgebnis } from '../../api/client'
-import { useMxAuto } from '../../hooks/useAnsicht'
 import { DateRangeInput, MonthInput } from '../../components/DateInput'
 import { ExportButtons } from '../../components/ExportButtons'
 import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
 import { SelectFeld } from '@/components/SelectFeld'
 import { SegmentTabs } from '@/components/SegmentTabs'
 import { Calendar04Icon, Calendar03Icon, CalendarAdd01Icon } from '@hugeicons/core-free-icons'
+import { PageContainer, PageHeader } from '@/components/page/page'
 
 function euroFmt(v: string): string {
   return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(parseFloat(v))
@@ -26,7 +26,6 @@ function letzterTagDesMonats(monat: string): string {
 }
 
 export function KontenuebersichtPage() {
-  const mxAuto = useMxAuto()
   const now = new Date()
   const [filterModus, setFilterModus] = useState<FilterModus>('jahr')
   const [jahr, setJahr] = useState(now.getFullYear())
@@ -54,16 +53,10 @@ export function KontenuebersichtPage() {
   }
 
   return (
-    <div className={`max-w-3xl ${mxAuto} px-6 py-8`}>
-      <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-1">
-        Kontenübersicht
-      </h1>
-      <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
-        Alle im Zeitraum gebuchten Kategorien mit {ergebnis?.kontenrahmen ?? 'SKR'}-Kontonummer, Anzahl Buchungen und Summe.
-        Für das Kontenblatt zu einem einzelnen Konto nutze den Journal-Filter.
-      </p>
+    <PageContainer>
+      <PageHeader title="Kontenübersicht" description={<>Alle im Zeitraum gebuchten Kategorien mit {ergebnis?.kontenrahmen ?? 'SKR'}-Kontonummer, Anzahl Buchungen und Summe. Für das Kontenblatt zu einem einzelnen Konto nutze den Journal-Filter.</>} />
 
-      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 mb-6">
+      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4">
         <div className="flex flex-wrap gap-3 items-center">
           <SegmentTabs<FilterModus>
             value={filterModus}
@@ -148,6 +141,6 @@ export function KontenuebersichtPage() {
           </table>
         </div>
       )}
-    </div>
+    </PageContainer>
   )
 }

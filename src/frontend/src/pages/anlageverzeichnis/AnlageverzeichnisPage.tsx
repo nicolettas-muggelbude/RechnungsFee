@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/input'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Textarea } from '@/components/ui/textarea'
 import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
+import { PageContainer, PageHeader } from '@/components/page/page'
 
 const AKTUELLES_JAHR = new Date().getFullYear()
 
@@ -384,31 +385,28 @@ export function AnlageverzeichnisPage() {
   return (
     <div className="flex h-full overflow-hidden">
       {/* Linke Spalte */}
-      <div
-        className={`${formModus ? (manuell ? 'shrink-0' : 'w-1/2 min-w-[320px] shrink-0') : 'flex-1'} flex flex-col border-e border-slate-200 dark:border-slate-700 overflow-hidden`}
+      <PageContainer
+        className={`${formModus ? (manuell ? 'shrink-0' : 'w-1/2 min-w-[320px] shrink-0') : 'flex-1'} h-full border-e border-slate-200 dark:border-slate-700 overflow-hidden`}
         style={formModus && manuell ? { width: splitterBreite, minWidth: '280px' } : undefined}
       >
 
         {/* Kopf */}
-        <div className="shrink-0 p-4 border-b border-slate-200 dark:border-slate-700">
-          <div className="flex items-center justify-between mb-3">
-            <div>
-              <h1 className="text-lg font-bold text-slate-800 dark:text-slate-100">Anlagenverzeichnis</h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400">Anlage AVEÜR – Abschreibungsplan</p>
-            </div>
-            <div className="flex gap-2 items-center">
-              <SelectFeld value={jahr} onChange={e => setJahr(parseInt(e.target.value))}>
-                {buchungsjahre.map(y => (
-                  <option key={y} value={y}>{y}</option>
-                ))}
-              </SelectFeld>
-              <ExportButtons formats={['pdf']} onExport={handlePdf} />
-              <button onClick={() => { setFormModus('neu'); setSelId(null) }}
-                className="bg-blue-600 text-white rounded-lg px-3 py-1.5 text-sm font-medium hover:bg-blue-700">
-                + Neu
-              </button>
-            </div>
-          </div>
+        <PageHeader
+          title="Anlagenverzeichnis"
+          description="Anlage AVEÜR – Abschreibungsplan"
+          actions={<>
+            <SelectFeld value={jahr} onChange={e => setJahr(parseInt(e.target.value))}>
+              {buchungsjahre.map(y => (
+                <option key={y} value={y}>{y}</option>
+              ))}
+            </SelectFeld>
+            <ExportButtons formats={['pdf']} onExport={handlePdf} />
+            <button onClick={() => { setFormModus('neu'); setSelId(null) }}
+              className="bg-blue-600 text-white rounded-lg px-3 py-1.5 text-sm font-medium hover:bg-blue-700">
+              + Neu
+            </button>
+          </>}
+        >
 
           {gueter.length > 0 && (
             <div className="flex items-center gap-2 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-lg px-3 py-2">
@@ -417,10 +415,10 @@ export function AnlageverzeichnisPage() {
               <span className="text-xs text-blue-500 dark:text-blue-500">→ EÜR Zeile 33</span>
             </div>
           )}
-        </div>
+        </PageHeader>
 
         {/* Liste nach Typ */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-5">
+        <div className="flex-1 overflow-y-auto min-h-0 space-y-5">
           {gueter.length === 0 && (
             <div className="text-center py-16 text-slate-400 dark:text-slate-500">
               <p className="text-4xl mb-3">🏛️</p>
@@ -472,7 +470,7 @@ export function AnlageverzeichnisPage() {
             )
           })}
         </div>
-      </div>
+      </PageContainer>
 
       {formModus && manuell && (
         <div

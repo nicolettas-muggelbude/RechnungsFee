@@ -4,15 +4,14 @@ import {
   getUstSaetze, createUstSatz, updateUstSatz, deleteUstSatz,
   type UstSatz,
 } from '../../api/client'
-import { useMxAuto } from '../../hooks/useAnsicht'
 import { Input } from '@/components/ui/input'
+import { PageContainer, PageHeader } from '@/components/page/page'
 
 function formatSatz(satz: string): string {
   return parseFloat(satz).toLocaleString('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' %'
 }
 
 export function UstSaetzePage() {
-  const mxAuto = useMxAuto()
   const qc = useQueryClient()
   const [neuerSatz, setNeuerSatz] = useState('')
   const [neueBez, setNeueBez] = useState('')
@@ -65,13 +64,11 @@ export function UstSaetzePage() {
   }
 
   return (
-    <div className={`max-w-xl ${mxAuto} p-6 space-y-6`}>
-      <div>
-        <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Steuersätze</h2>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-          Aktive Sätze erscheinen im Rechnungsformular und im Artikelbereich. Der Standard-Satz wird automatisch vorausgefüllt.
-        </p>
-      </div>
+    <PageContainer>
+      <PageHeader
+        title="Steuersätze"
+        description="Aktive Sätze erscheinen im Rechnungsformular und im Artikelbereich. Der Standard-Satz wird automatisch vorausgefüllt."
+      />
 
       {isLoading && <p className="text-sm text-slate-400">Lade…</p>}
 
@@ -176,6 +173,6 @@ export function UstSaetzePage() {
         </div>
         {fehler && <p className="text-xs text-red-600">{fehler}</p>}
       </div>
-    </div>
+    </PageContainer>
   )
 }

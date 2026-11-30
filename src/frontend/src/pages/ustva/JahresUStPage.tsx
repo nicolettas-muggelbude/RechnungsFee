@@ -4,11 +4,11 @@ import {
   berechneJahresUStVA, getJahresUStVAPdfUrl,
   getUnternehmen, openUrl,
 } from '../../api/client'
-import { useMxAuto } from '../../hooks/useAnsicht'
 import { ExportButtons } from '../../components/ExportButtons'
 import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Field, FieldLabel } from '@/components/ui/field'
+import { PageContainer, PageHeader } from '@/components/page/page'
 
 const KZ_META: [string, string, string, boolean][] = [
   ['A. Steuerpflichtige Ausgangsumsätze', '81', 'Umsätze 19 % – Bemessungsgrundlage', false],
@@ -76,7 +76,6 @@ function Abschnitt({ titel, children }: { titel: string; children: React.ReactNo
 }
 
 export function JahresUStPage() {
-  const mxAuto = useMxAuto()
   const now = new Date()
   const [jahr, setJahr] = useState(now.getFullYear() - 1)
   const jahre = useBuchungsjahre(jahr)  // Issue #589: Jahre mit Buchungen + aktuelles + gewähltes
@@ -124,18 +123,12 @@ export function JahresUStPage() {
   })() : []
 
   return (
-    <div className={`p-6 max-w-4xl ${mxAuto} space-y-0`}>
-      <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-1 mt-2">Jahresumsatzsteuererklärung</h1>
-      <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
-        Anzeigehilfe für die USt 2A – berechnet aus allen Journalbuchungen des Wirtschaftsjahres (Ist-Versteuerung).
-        Übertrage die Kennziffern in{' '}
-        <button type="button" onClick={() => openUrl('https://www.elster.de')}
-          className="text-blue-600 dark:text-blue-400 hover:underline">ELSTER</button>{' '}
-        oder gib sie an deinen Steuerberater.
-      </p>
+    <PageContainer>
+      <PageHeader title="Jahresumsatzsteuererklärung" description={<>Anzeigehilfe für die USt 2A – berechnet aus allen Journalbuchungen des Wirtschaftsjahres (Ist-Versteuerung). Übertrage die Kennziffern in{' '}<button type="button" onClick={() => openUrl('https://www.elster.de')}
+          className="text-blue-600 dark:text-blue-400 hover:underline">ELSTER</button>{' '}oder gib sie an deinen Steuerberater.</>} />
 
       {/* Jahresauswahl + PDF */}
-      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 mb-6">
+      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4">
         <div className="flex flex-wrap items-end gap-3">
           <Field>
             <FieldLabel htmlFor="jahres-ust-page-wirtschaftsjahr">Wirtschaftsjahr</FieldLabel>
@@ -247,6 +240,6 @@ export function JahresUStPage() {
           )}
         </>
       )}
-    </div>
+    </PageContainer>
   )
 }

@@ -32,12 +32,12 @@ import {
 import { BuchungForm } from '../journal/BuchungForm'
 import { betragPasst, jahresAuswahl } from '../../utils/betragssuche'
 import { BuchungsHinweisDialog } from '../../components/BuchungsHinweisDialog'
-import { useMxAuto } from '../../hooks/useAnsicht'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Input } from '@/components/ui/input'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { SegmentTabs } from '@/components/SegmentTabs'
 import { Calendar04Icon, Calendar03Icon, Calendar01Icon, CalendarAdd01Icon } from '@hugeicons/core-free-icons'
+import { PageContainer, PageHeader } from '@/components/page/page'
 
 // Bei sehr großen Import-Dateien werden nur die ersten N Zeilen gerendert – ungebremstes
 // Rendern mehrerer Tausend Tabellenzeilen macht die App auf schwacher Hardware unbenutzbar.
@@ -1664,7 +1664,6 @@ function Transaktionsliste({ konto }: { konto: Konto }) {
 // ---------------------------------------------------------------------------
 
 export function BankImportPage() {
-  const mxAuto = useMxAuto()
   const qc = useQueryClient()
   const [dialogOffen, setDialogOffen] = useState(false)
   const [aktivesKontoId, setAktivesKontoId] = useState<number | null>(null)
@@ -1683,20 +1682,18 @@ export function BankImportPage() {
   }, [qc])
 
   return (
-    <div className={`max-w-5xl ${mxAuto} px-6 py-8`}>
-      <div className="flex items-start justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-1">Bank CSV-Import</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">Kontoauszüge importieren und als Journal-Buchungen übernehmen.</p>
-        </div>
-        <button
+    <PageContainer>
+      <PageHeader
+        title="Bank CSV-Import"
+        description="Kontoauszüge importieren und als Journal-Buchungen übernehmen."
+        actions={<button
           onClick={() => setDialogOffen(true)}
           disabled={geschaeftskonten.length === 0}
           className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-40"
         >
           <span>+</span> CSV importieren
-        </button>
-      </div>
+        </button>}
+      />
 
       {geschaeftskonten.length === 0 ? (
         <div className="bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 rounded-xl p-4 text-sm text-amber-700 dark:text-amber-300">
@@ -1734,6 +1731,6 @@ export function BankImportPage() {
           onErfolg={handleErfolg}
         />
       )}
-    </div>
+    </PageContainer>
   )
 }

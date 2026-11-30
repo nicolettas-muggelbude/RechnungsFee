@@ -1,7 +1,6 @@
 import { useState, useId } from 'react'
 import { DateRangeInput } from '../components/DateInput'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useMxAuto } from '../hooks/useAnsicht'
 import {
   downloadGobdExport,
   downloadDatevBuchungsstapel,
@@ -13,6 +12,7 @@ import { useBuchungsjahre } from '../hooks/useBuchungsjahre'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Input } from '@/components/ui/input'
 import { Field, FieldLabel } from '@/components/ui/field'
+import { PageContainer, PageHeader } from '@/components/page/page'
 
 const AKTUELLES_JAHR = new Date().getFullYear()
 
@@ -94,7 +94,6 @@ function Fehler({ text }: { text: string }) {
 }
 
 export function ExportPage() {
-  const mxAuto = useMxAuto()
   const jahre = useBuchungsjahre()  // Issue #589
   const [aktTab, setAktTab] = useState<Tab>('gobd')
 
@@ -219,8 +218,8 @@ export function ExportPage() {
                           'bg-violet-600 hover:bg-violet-700 disabled:bg-violet-300'
 
   return (
-    <div className={`p-6 max-w-4xl ${mxAuto} space-y-4`}>
-      <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Exporte</h1>
+    <PageContainer>
+      <PageHeader title="Exporte" />
 
       {/* Tab-Leiste */}
       <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-sm overflow-hidden">
@@ -472,6 +471,6 @@ export function ExportPage() {
           </div>
         )}
       </div>
-    </div>
+    </PageContainer>
   )
 }

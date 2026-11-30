@@ -8,11 +8,11 @@ import {
 } from '../../api/client'
 import { InfoTooltip } from '../../components/InfoTooltip'
 import { EuerZeileSelect } from '../../components/EuerZeileSelect'
-import { useMxAuto } from '../../hooks/useAnsicht'
 import { Textarea } from '@/components/ui/textarea'
 import { Input } from '@/components/ui/input'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
+import { PageContainer, PageHeader } from '@/components/page/page'
 
 const KONTENART_META: Record<string, { label: string; cls: string; beschreibung: string }> = {
   Erlös:   { label: 'Erlöse',   cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300', beschreibung: 'Betriebseinnahmen' },
@@ -370,7 +370,6 @@ function EuerZeileEdit({
 // ---------------------------------------------------------------------------
 
 export function KategorienPage() {
-  const mxAuto = useMxAuto()
   const [filter, setFilter] = useState('')
   const [nurAktive, setNurAktive] = useState(false)
   const [editModus, setEditModus] = useState(false)
@@ -436,20 +435,17 @@ export function KategorienPage() {
     .filter(g => g.liste.length > 0)
 
   return (
-    <div className={`p-6 max-w-4xl ${mxAuto}`}>
+    <PageContainer>
       {neuDialog && <NeuDialog onClose={() => setNeuDialog(false)} hatEks={hatEks} />}
       {bearbeitenKat && <NeuDialog onClose={() => setBearbeitenKat(null)} bearbeiten={bearbeitenKat} hatEks={hatEks} />}
 
-      {/* Header */}
-      <div className="mb-6">
-        <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100">Kategorien</h2>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-          {kategorien.length} Buchungskategorien mit SKR03/04-Konten und EÜR-Zuordnung
-        </p>
-      </div>
+      <PageHeader
+        title="Kategorien"
+        description={`${kategorien.length} Buchungskategorien mit SKR03/04-Konten und EÜR-Zuordnung`}
+      />
 
       {/* Toolbar */}
-      <div className="mb-5 flex items-center gap-3 flex-wrap">
+      <div className="flex items-center gap-3 flex-wrap">
         <Input
           type="search"
           data-search-input
@@ -500,7 +496,7 @@ export function KategorienPage() {
       </div>
 
       {editModus && (
-        <div className="mb-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-xl px-4 py-3 text-xs text-amber-700 dark:text-amber-300">
+        <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-xl px-4 py-3 text-xs text-amber-700 dark:text-amber-300">
           Bearbeitungsmodus aktiv – SKR03/SKR04-Kontonummern, EÜR-Zeile und Verwendungsbeispiele können bearbeitet werden.
           Geänderte Konten sind <span className="font-semibold">orange</span> markiert. Mit ↩ zurück auf den Standardwert.
         </div>
@@ -748,7 +744,7 @@ export function KategorienPage() {
 
       {/* Legende */}
       {!isLoading && kategorien.length > 0 && (
-        <div className="mt-8 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-5 py-4 text-xs text-slate-500 dark:text-slate-400 space-y-1">
+        <div className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-5 py-4 text-xs text-slate-500 dark:text-slate-400 space-y-1">
           <p className="font-semibold text-slate-600 dark:text-slate-300 mb-2">Legende</p>
           <p><span className="font-mono">ℹ</span> – Mouseover auf das Info-Icon zeigt Verwendungsbeispiele. Im Bearbeitungsmodus: 💬-Button zum Anpassen.</p>
           <p><span className="font-mono">📄 PDF</span> – Alle Kategorien mit Beschreibungen als Nachschlageblatt exportieren (ohne Kontonummern).</p>
@@ -758,6 +754,6 @@ export function KategorienPage() {
           <p><span className="font-mono">VSt %</span> – Anteil der Vorsteuer der abgezogen wird (100 % = voller Abzug)</p>
         </div>
       )}
-    </div>
+    </PageContainer>
   )
 }

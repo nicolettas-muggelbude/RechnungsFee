@@ -57,6 +57,7 @@ import { Field, FieldLabel, FieldDescription, FieldError } from '@/components/ui
 import { SegmentTabs } from '@/components/SegmentTabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { ArrowUpRight01Icon, ArrowDownLeft01Icon, Calendar03Icon, Calendar01Icon, CalendarAdd01Icon, Calendar04Icon } from '@hugeicons/core-free-icons'
+import { PageContainer, PageHeader } from '@/components/page/page'
 
 // ---------------------------------------------------------------------------
 // Hilfsfunktionen
@@ -5954,11 +5955,11 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
         className={`${formModus ? (manuell ? 'shrink-0' : 'w-1/3 min-w-[260px] shrink-0') : 'flex-1'} flex flex-col border-e border-slate-200 dark:border-slate-700 min-w-0 min-h-0 transition-all`}
         style={formModus && manuell ? { width: splitterBreite, minWidth: '220px' } : undefined}
       >
-        <div className="p-6 pb-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-            <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100">{lieferscheinModus ? 'Lieferscheine' : istAbschlagSeite ? 'Abschlagsrechnungen' : 'Rechnungen'}</h2>
-            <div className="flex gap-2">
-              {!lieferscheinModus && (
+        <PageContainer className="min-h-0 flex-1">
+        <PageHeader
+          title={lieferscheinModus ? 'Lieferscheine' : istAbschlagSeite ? 'Abschlagsrechnungen' : 'Rechnungen'}
+          actions={<>
+            {!lieferscheinModus && (
                 <div className="flex rounded-lg overflow-hidden border border-slate-300 dark:border-slate-600">
                   <button
                     onClick={() => handleRechnungenExport('pdf')}
@@ -6002,9 +6003,8 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
               >
                 {lieferscheinModus ? '+ Neuer Lieferschein' : istAbschlagSeite ? '+ Neue Abschlagsrechnung' : '+ Neue Rechnung'}
               </button>
-            </div>
-          </div>
-
+          </>}
+        >
           {/* Tabs + Filter */}
           <div className="flex flex-wrap items-center gap-3">
             {/* Eingang/Ausgang – nur auf Rechnungen-Seite */}
@@ -6087,16 +6087,16 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
 
           {/* Fehlermeldung */}
           {fehler && (
-            <div className="mt-3 bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-xl px-4 py-2.5 text-sm text-red-700 dark:text-red-300 flex items-center justify-between">
+            <div className="bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-xl px-4 py-2.5 text-sm text-red-700 dark:text-red-300 flex items-center justify-between">
               <span>{fehler}</span>
               <button onClick={() => setFehler(null)} className="text-red-400 hover:text-red-600 dark:text-red-500 dark:hover:text-red-300">×</button>
             </div>
           )}
-        </div>
+        </PageHeader>
 
         {/* Kennzahlen */}
         {liste.length > 0 && (
-          <div className="px-6 pb-3 grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-3 gap-3">
             {lieferscheinModus ? (
               <>
                 <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
@@ -6136,7 +6136,7 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
         )}
 
         {ketteFilterId !== null && (
-          <div className="shrink-0 px-6 pb-3">
+          <div className="shrink-0">
             <div className="flex items-center gap-3 bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-800 rounded-lg px-4 py-2.5 text-sm text-blue-800 dark:text-blue-300">
               <span className="shrink-0">🔗</span>
               <span>Zeigt nur die Ersatzrechnungs-Kette dieser Rechnung – andere Filter sind währenddessen deaktiviert.</span>
@@ -6148,7 +6148,7 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
         )}
 
         {/* Tabelle */}
-        <div ref={listContainerRef} tabIndex={0} className="flex-1 overflow-y-auto min-h-0 px-6 pb-6 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 dark:focus-visible:ring-blue-500 focus-visible:ring-offset-2 rounded-sm">
+        <div ref={listContainerRef} tabIndex={0} className="flex-1 overflow-y-auto min-h-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 dark:focus-visible:ring-blue-500 focus-visible:ring-offset-2 rounded-sm">
           {lieferscheinModus && lsFilterRechnungId != null && (
             <div className="mb-3 flex items-center gap-3 bg-teal-50 dark:bg-teal-950 border border-teal-200 dark:border-teal-800 rounded-xl px-4 py-2.5">
               <span className="text-sm text-teal-700 dark:text-teal-300 flex-1">
@@ -6374,6 +6374,7 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
             )}
           </div>
         </div>
+        </PageContainer>
       </div>
 
       {formModus && manuell && (

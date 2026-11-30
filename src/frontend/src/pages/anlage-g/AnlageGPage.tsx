@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { berechneAnlageG, getAnlageGPdfUrl, getUnternehmen, openUrl, type AnlageGErgebnis } from '../../api/client'
-import { useMxAuto } from '../../hooks/useAnsicht'
 import { ExportButtons } from '../../components/ExportButtons'
 import { formatWirtschaftsjahrLabel } from '../../utils/wirtschaftsjahr'
 import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Input } from '@/components/ui/input'
 import { Field, FieldLabel } from '@/components/ui/field'
+import { PageContainer, PageHeader } from '@/components/page/page'
 
 function euroFmt(v: string | number): string {
   const n = typeof v === 'string' ? parseFloat(v) : v
@@ -68,7 +68,6 @@ function SummenZeile({ label, betrag }: { label: string; betrag: number }) {
 }
 
 export function AnlageGPage() {
-  const mxAuto = useMxAuto()
   const now = new Date()
   const [jahr, setJahr] = useState(now.getFullYear() - (now.getMonth() < 3 ? 1 : 0))
   const jahre = useBuchungsjahre()  // Issue #589: nur Jahre mit Buchungen + aktuelles
@@ -110,16 +109,8 @@ export function AnlageGPage() {
   }
 
   return (
-    <div className={`max-w-2xl ${mxAuto} px-6 py-8`}>
-      <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-1">
-        Anlage G – Einkünfte aus Gewerbebetrieb
-      </h1>
-      <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
-        Anzeigehilfe für die Einkommensteuererklärung (§15 EStG) · Gewinn/Verlust aus der EÜR.
-        Übertrage die Werte in{' '}
-        <span className="text-blue-600 dark:text-blue-400">ELSTER</span>{' '}
-        oder gib sie an deinen Steuerberater.
-      </p>
+    <PageContainer>
+      <PageHeader title="Anlage G – Einkünfte aus Gewerbebetrieb" description={<>Anzeigehilfe für die Einkommensteuererklärung (§15 EStG) · Gewinn/Verlust aus der EÜR. Übertrage die Werte in{' '}<span className="text-blue-600 dark:text-blue-400">ELSTER</span>{' '}oder gib sie an deinen Steuerberater.</>} />
       {data?.taetigkeitsart === 'gemischt' && (
         <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950 px-4 py-3 text-sm text-amber-800 dark:text-amber-300">
           <strong>Hinweis:</strong> Du hast gemischte Tätigkeit angegeben. Die Anlage G gilt nur für den gewerblichen Anteil (§15 EStG). Für freiberufliche Einkünfte ist zusätzlich die <strong>Anlage S</strong> auszufüllen.
@@ -127,7 +118,7 @@ export function AnlageGPage() {
       )}
 
       {/* Jahresauswahl */}
-      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 mb-6 flex items-center gap-4 flex-wrap">
+      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 flex items-center gap-4 flex-wrap">
         <Field>
           <FieldLabel htmlFor="anlage-gpage-wirtschaftsjahr">Wirtschaftsjahr</FieldLabel>
           <SelectFeld id="anlage-gpage-wirtschaftsjahr"
@@ -285,6 +276,6 @@ export function AnlageGPage() {
           </p>
         </div>
       )}
-    </div>
+    </PageContainer>
   )
 }

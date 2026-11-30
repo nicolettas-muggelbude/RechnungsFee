@@ -22,6 +22,7 @@ import { Input } from '@/components/ui/input'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Textarea } from '@/components/ui/textarea'
 import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
+import { PageContainer, PageHeader } from '@/components/page/page'
 
 // ---------------------------------------------------------------------------
 // Konstanten
@@ -800,30 +801,29 @@ export default function BuchungsvorlagenPage() {
   return (
     <div className="flex h-full overflow-hidden">
       {/* Linke Spalte – Liste */}
-      <div
-        className={`${formModus ? (manuell ? 'shrink-0' : 'w-1/3 min-w-[260px] shrink-0') : 'flex-1'} flex flex-col border-e border-slate-200 dark:border-slate-700 min-w-0 overflow-hidden`}
+      <PageContainer
+        className={`${formModus ? (manuell ? 'shrink-0' : 'w-1/3 min-w-[260px] shrink-0') : 'flex-1'} h-full border-e border-slate-200 dark:border-slate-700 min-w-0 overflow-hidden`}
         style={formModus && manuell ? { width: splitterBreite, minWidth: '220px' } : undefined}
       >
 
         {/* Kopfzeile */}
-        <div className="p-4 border-b border-slate-200 dark:border-slate-700">
-          <div className="flex items-center justify-between mb-3">
-            <div>
-              <h1 className="text-lg font-bold text-slate-800 dark:text-slate-100">Buchungsvorlagen</h1>
-              {faelligCount > 0 && (
-                <p className="text-xs text-orange-600 dark:text-orange-400 font-medium mt-0.5">
-                  ⚠️ {faelligCount} Vorlage{faelligCount > 1 ? 'n' : ''} fällig
-                </p>
-              )}
-            </div>
+        <PageHeader
+          title="Buchungsvorlagen"
+          description={faelligCount > 0 && (
+            <span className="text-xs text-orange-600 dark:text-orange-400 font-medium">
+              ⚠️ {faelligCount} Vorlage{faelligCount > 1 ? 'n' : ''} fällig
+            </span>
+          )}
+          actions={
             <button onClick={() => { setFormModus('neu'); setSelId(null) }}
               className="px-3 py-1.5 text-sm font-medium bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors shrink-0">
               + Neue Vorlage
             </button>
-          </div>
-
+          }
+          className="gap-2"
+        >
           <Input data-search-input value={suche} onChange={e => setSuche(e.target.value)}
-            placeholder="Suche…" className="mb-2" />
+            placeholder="Suche…" />
 
           <div className="flex gap-2">
             <SelectFeld value={aktivFilter} onChange={e => setAktivFilter(e.target.value as 'alle' | 'aktiv' | 'inaktiv')}
@@ -839,10 +839,10 @@ export default function BuchungsvorlagenPage() {
               <option value="beleg">📄 Beleg</option>
             </SelectFeld>
           </div>
-        </div>
+        </PageHeader>
 
         {/* Liste */}
-        <div className={`flex-1 overflow-y-auto p-4 grid gap-4 content-start ${formModus ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'}`}>
+        <div className={`flex-1 overflow-y-auto min-h-0 grid gap-4 content-start ${formModus ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'}`}>
           {gefiltert.length === 0 && (
             <div className="col-span-full text-center py-12 text-slate-400 dark:text-slate-500">
               <p className="text-3xl mb-2">📒</p>
@@ -861,7 +861,7 @@ export default function BuchungsvorlagenPage() {
             </div>
           ))}
         </div>
-      </div>
+      </PageContainer>
 
       {formModus && manuell && (
         <div

@@ -8,6 +8,7 @@ import { TagesabschlussDialog } from './TagesabschlussDialog'
 import { BuchungDetail } from './BuchungDetail'
 import { SchnellbuchungenLeiste } from './SchnellbuchungenLeiste'
 import { DateInput, DateRangeInput, MonthInput } from '../../components/DateInput'
+import { PageContainer, PageHeader } from '@/components/page/page'
 import { journalFilter } from '../../store/filterStore'
 import { betragPasst, jahresAuswahl } from '../../utils/betragssuche'
 import { Input } from '@/components/ui/input'
@@ -280,12 +281,11 @@ export function JournalPage() {
   const saldo = sumEinnahmen - sumAusgaben
 
   return (
-    <div className="h-full flex flex-col">
+    <PageContainer className="h-full">
       {/* Kopf + Filter – bleibt stehen */}
-      <div className="shrink-0 px-6 pt-6 pb-4">
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100">Journal</h2>
-        <div className="flex flex-wrap items-center gap-2">
+      <PageHeader
+        title="Journal"
+        actions={<>
           {/* Journal-Export immer sichtbar */}
           <div className="flex rounded-lg overflow-hidden border border-slate-300 dark:border-slate-600">
             <button
@@ -340,11 +340,10 @@ export function JournalPage() {
             + Neue Buchung
           </button>
           <SchnellbuchungenLeiste onAuswahl={handleSchnellbuchung} />
-        </div>
-      </div>
-
+        </>}
+      >
       {/* Filter */}
-      <div className="flex flex-wrap gap-3 mb-4 items-center">
+      <div className="flex flex-wrap gap-3 items-center">
         {/* Suche (Issue #565) – Strg+F fokussiert sie */}
         <Input
           type="search"
@@ -477,10 +476,10 @@ export function JournalPage() {
           </div>
         )}
       </div>
-      </div>{/* Ende Kopf+Filter */}
+      </PageHeader>
 
       {csvErfolg && (
-        <div className="shrink-0 px-6 pb-3">
+        <div className="shrink-0">
           <div className="flex items-center gap-3 bg-green-50 dark:bg-green-950 border border-green-200 dark:border-green-800 rounded-lg px-4 py-2.5 text-sm text-green-800 dark:text-green-300">
             <span className="shrink-0">✓</span>
             <span>{csvErfolg}</span>
@@ -490,7 +489,7 @@ export function JournalPage() {
       )}
 
       {anzahlAusgeblendet > 0 && (
-        <div className="shrink-0 px-6 pb-3">
+        <div className="shrink-0">
           <div className="flex items-center gap-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-4 py-2 text-sm text-slate-600 dark:text-slate-300">
             <span>
               {anzahlAusgeblendet === 1 ? '1 Buchung ist' : `${anzahlAusgeblendet} Buchungen sind`} ausgeblendet (stornierte Buchungen und ihre Stornos). Die Summen oben zählen sie weiterhin mit.
@@ -503,7 +502,7 @@ export function JournalPage() {
       )}
 
       {gruppeIdFilter !== null && (
-        <div className="shrink-0 px-6 pb-3">
+        <div className="shrink-0">
           <div className="flex items-center gap-3 bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-800 rounded-lg px-4 py-2.5 text-sm text-blue-800 dark:text-blue-300">
             <span className="shrink-0">🔗</span>
             <span>Zeigt nur die Korrektur-Kette dieser Buchung – andere Filter (Datum/Kategorie/Art) sind währenddessen deaktiviert.</span>
@@ -515,7 +514,7 @@ export function JournalPage() {
       )}
 
       {/* Tabelle – scrollbar */}
-      <div className="flex-1 overflow-y-auto min-h-0 px-6 pb-6">
+      <div className="flex-1 overflow-y-auto min-h-0">
       <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
         {isLoading ? (
           <p className="text-slate-400 dark:text-slate-500 text-sm p-5">Lade…</p>
@@ -690,6 +689,6 @@ export function JournalPage() {
           onSuccess={() => setShowAbschluss(false)}
         />
       )}
-    </div>
+    </PageContainer>
   )
 }

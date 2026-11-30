@@ -18,6 +18,7 @@ import { DetailTrennlinie } from '../../components/DetailTrennlinie'
 import { Input } from '@/components/ui/input'
 import { SelectFeld } from '@/components/SelectFeld'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { PageContainer, PageHeader } from '@/components/page/page'
 
 function formatEuro(v: string | number): string {
   const n = typeof v === 'string' ? parseFloat(v) : v
@@ -747,11 +748,10 @@ export function MahnwesenPage() {
     <div className="flex h-full">
       {/* Linke Spalte */}
       <div className="flex-1 flex flex-col border-e border-slate-200 dark:border-slate-700 min-w-0 min-h-0">
-        <div className="p-6 pb-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-            <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100">Mahnwesen</h2>
-          </div>
-
+        <PageContainer className="min-h-0 flex-1">
+        <PageHeader
+          title="Mahnwesen"
+        >
           <ToggleGroup
             type="multiple"
             variant="outline"
@@ -767,11 +767,11 @@ export function MahnwesenPage() {
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
-        </div>
+        </PageHeader>
 
         {/* Kennzahlen */}
         {kunden.length > 0 && (
-          <div className="px-6 pb-3 grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-3 gap-3">
             <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
               <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">Fällig</p>
               <p className="text-lg font-bold text-red-600 dark:text-red-400">{anzahl.faellig}</p>
@@ -788,7 +788,7 @@ export function MahnwesenPage() {
         )}
 
         {letzteErgebnisse && (
-          <div className="mx-6 mb-3 bg-green-50 dark:bg-green-950 border border-green-200 dark:border-green-800 rounded-xl px-4 py-2.5 text-xs text-green-800 dark:text-green-300">
+          <div className="bg-green-50 dark:bg-green-950 border border-green-200 dark:border-green-800 rounded-xl px-4 py-2.5 text-xs text-green-800 dark:text-green-300">
             <div className="flex items-start justify-between gap-2">
               <span>✓ {letzteErgebnisse.length === 1 ? '1 Mahnung' : `${letzteErgebnisse.length} Mahnungen`} als Entwurf angelegt.</span>
               <button onClick={() => setLetzteErgebnisse(null)} className="text-green-600 dark:text-green-400 hover:text-green-800 dark:hover:text-green-200 leading-none">×</button>
@@ -808,7 +808,7 @@ export function MahnwesenPage() {
         )}
 
         {/* Tabelle */}
-        <div className="flex-1 overflow-y-auto min-h-0 px-6 pb-6">
+        <div className="flex-1 overflow-y-auto min-h-0">
           <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
             {isLoading ? (
               <p className="p-5 text-slate-400 dark:text-slate-500 text-sm">Lade…</p>
@@ -884,6 +884,7 @@ export function MahnwesenPage() {
             )}
           </div>
         </div>
+        </PageContainer>
       </div>
 
       {ausgewaehlt && <DetailTrennlinie detail={detailBreite} />}

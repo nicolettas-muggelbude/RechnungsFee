@@ -6,10 +6,10 @@ import {
   Legend, ResponsiveContainer,
 } from 'recharts'
 import { getCockpit, type CockpitDaten } from '../../api/client'
-import { useMxAuto } from '../../hooks/useAnsicht'
 import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
 import { OffeneAnschaffungenHinweis } from '../../components/OffeneAnschaffungenHinweis'
 import { SelectFeld } from '@/components/SelectFeld'
+import { PageContainer, PageHeader } from '@/components/page/page'
 
 // ── Hilfsfunktionen ────────────────────────────────────────────────────────────
 
@@ -126,7 +126,6 @@ const MONATE_DE = ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt',
 // ── Hauptseite ─────────────────────────────────────────────────────────────────
 
 export function CockpitPage() {
-  const mxAuto = useMxAuto()
   const zr = useZeitraum()
 
   const { data, isLoading, error } = useQuery<CockpitDaten>({
@@ -136,22 +135,14 @@ export function CockpitPage() {
   })
 
   return (
-    <div className={`p-6 max-w-6xl ${mxAuto}`}>
-
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">
-            Unternehmer-Cockpit
-          </h1>
-          <div className="flex items-center gap-1 text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-            Alle Beträge netto (ohne Umsatzsteuer)
-            <InfoTooltip text="Netto bedeutet: ohne Umsatzsteuer. Die USt, die du auf Rechnungen ausweist, gehört dem Finanzamt – sie ist kein Gewinn. Hier siehst du deinen tatsächlichen Umsatz und Gewinn." />
-          </div>
-        </div>
-
-        {/* Zeitraum-Wahl */}
-        <div className="flex items-center gap-2 flex-wrap">
+    <PageContainer>
+      <PageHeader
+        title="Unternehmer-Cockpit"
+        description={<span className="inline-flex items-center gap-1">
+          Alle Beträge netto (ohne Umsatzsteuer)
+          <InfoTooltip text="Netto bedeutet: ohne Umsatzsteuer. Die USt, die du auf Rechnungen ausweist, gehört dem Finanzamt – sie ist kein Gewinn. Hier siehst du deinen tatsächlichen Umsatz und Gewinn." />
+        </span>}
+        actions={<>
           <SelectFeld
             value={zr.art}
             onChange={e => zr.setArt(e.target.value as Zeitraum)}
@@ -190,8 +181,8 @@ export function CockpitPage() {
           >
             {zr.jahre.map(j => <option key={j} value={j}>{j}</option>)}
           </SelectFeld>
-        </div>
-      </div>
+        </>}
+      />
 
       {isLoading && (
         <div className="text-center text-slate-400 py-16">Lade Auswertung…</div>
@@ -405,7 +396,7 @@ export function CockpitPage() {
 
         </div>
       )}
-    </div>
+    </PageContainer>
   )
 }
 

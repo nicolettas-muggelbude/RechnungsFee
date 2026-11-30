@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { eksHalbjahr, eksHalbjahresPdf, type EksHalbjahr, type EksFeld } from '../../api/client'
 import { EksEinstellungenModal } from './EksEinstellungenModal'
-import { useMxAuto } from '../../hooks/useAnsicht'
 import { ExportButtons } from '../../components/ExportButtons'
 import { Input } from '@/components/ui/input'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
 import { MonthInput } from '../../components/DateInput'
+import { PageContainer, PageHeader } from '@/components/page/page'
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -313,7 +313,6 @@ function TabelleC({ felder, res }: { felder: EksFeld[]; res: EksHalbjahr }) {
 // ---------------------------------------------------------------------------
 
 export function EksPage() {
-  const mxAuto = useMxAuto()
   const [startMonat, setStartMonat] = useState(halbjahrStart())
   const [art, setArt] = useState<'abschliessend' | 'vorlaeufig'>('abschliessend')
   const [ergebnis, setErgebnis] = useState<EksHalbjahr | null>(null)
@@ -369,14 +368,11 @@ export function EksPage() {
   const zeitraumLabel = `${MONATE_KURZ[parseInt(startM) - 1]} ${startJahr} – ${MONATE_KURZ[endM - 1]} ${endJahr}`
 
   return (
-    <div className={`p-6 max-w-6xl ${mxAuto} space-y-6`}>
-      {/* Kopfzeile */}
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Anlage EKS</h1>
-        <p className="text-slate-500 dark:text-slate-400 mt-1 text-sm">
-          Einkommenserklärung für Selbstständige · Jobcenter / Grundsicherung (früher Bürgergeld) · Formular 04/2025
-        </p>
-      </div>
+    <PageContainer>
+      <PageHeader
+        title="Anlage EKS"
+        description="Einkommenserklärung für Selbstständige · Jobcenter / Grundsicherung (früher Bürgergeld) · Formular 04/2025"
+      />
 
       {/* Einstellungen */}
       <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-sm p-5">
@@ -555,6 +551,6 @@ export function EksPage() {
         </div>
       )}
       {showEinstellungen && <EksEinstellungenModal onClose={() => setShowEinstellungen(false)} />}
-    </div>
+    </PageContainer>
   )
 }

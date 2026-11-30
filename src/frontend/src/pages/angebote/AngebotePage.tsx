@@ -31,6 +31,7 @@ import { SelectFeld } from '@/components/SelectFeld'
 import { Textarea } from '@/components/ui/textarea'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { PageContainer, PageHeader } from '@/components/page/page'
 
 // ---------------------------------------------------------------------------
 // Hilfsfunktionen
@@ -1335,21 +1336,22 @@ export function AngebotePage() {
   return (
     <div className="flex h-full">
       {/* Liste – schrumpft auf 1/3 wenn Formular aktiv */}
-      <div
-        className={`${formModus ? (manuell ? 'shrink-0' : 'w-1/3 min-w-[260px] shrink-0') : 'flex-1'} flex flex-col border-e border-slate-200 dark:border-slate-700 min-w-0 min-h-0 transition-all`}
+      <PageContainer
+        className={`${formModus ? (manuell ? 'shrink-0' : 'w-1/3 min-w-[260px] shrink-0') : 'flex-1'} h-full border-e border-slate-200 dark:border-slate-700 min-w-0 min-h-0 transition-all`}
         style={formModus && manuell ? { width: splitterBreite, minWidth: '220px' } : undefined}
       >
         {/* Header – bleibt beim Scrollen stehen */}
-        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-700 shrink-0">
-          <div className="flex items-center justify-between gap-3 mb-3">
-            <h1 className="text-xl font-bold text-slate-800 dark:text-slate-100">Angebote</h1>
+        <PageHeader
+          title="Angebote"
+          actions={
             <button
               onClick={() => { setFormModus('neu'); setSelectedId(null) }}
               className="px-4 py-2 text-sm font-medium bg-blue-600 hover:bg-blue-700 text-white rounded-xl"
             >
               + Neues Angebot
             </button>
-          </div>
+          }
+        >
           <div className="flex flex-wrap gap-2">
             <Input
               type="search"
@@ -1371,11 +1373,11 @@ export function AngebotePage() {
               <option value="entwurf">Entwurf</option>
             </SelectFeld>
           </div>
-        </div>
+        </PageHeader>
 
         {/* Kennzahlen – bleibt beim Scrollen stehen */}
         {(angebote?.length ?? 0) > 0 && (
-          <div className="px-6 py-3 grid grid-cols-3 gap-3 border-b border-slate-100 dark:border-slate-800 shrink-0">
+          <div className="grid grid-cols-3 gap-3 shrink-0">
             <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
               <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">Angebote</p>
               <p className="text-lg font-bold text-slate-800 dark:text-slate-100">{angebote!.length}</p>
@@ -1396,7 +1398,7 @@ export function AngebotePage() {
         )}
 
         {/* Tabelle */}
-        <div ref={listContainerRef} tabIndex={0} className="flex-1 overflow-y-auto min-h-0 px-6 pb-6 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 dark:focus-visible:ring-blue-500 focus-visible:ring-offset-2 rounded-sm">
+        <div ref={listContainerRef} tabIndex={0} className="flex-1 overflow-y-auto min-h-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 dark:focus-visible:ring-blue-500 focus-visible:ring-offset-2 rounded-sm">
           <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
           {isLoading ? (
             <div className="p-6 animate-pulse space-y-2">
@@ -1456,7 +1458,7 @@ export function AngebotePage() {
           )}
           </div>
         </div>
-      </div>
+      </PageContainer>
 
       {formModus && manuell && (
         <div

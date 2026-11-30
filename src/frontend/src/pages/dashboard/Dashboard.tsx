@@ -6,12 +6,12 @@ import { DateInput, DateRangeInput, MonthInput } from '../../components/DateInpu
 import { InfoTooltip } from '../../components/InfoTooltip'
 import { UeberleitungDialog } from '../../components/UeberleitungDialog'
 import { dashboardFilter, journalFilter } from '../../store/filterStore'
-import { useMxAuto } from '../../hooks/useAnsicht'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Input } from '@/components/ui/input'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { SegmentTabs } from '@/components/SegmentTabs'
 import { Calendar03Icon, CalendarAdd01Icon, Calendar01Icon, Calendar04Icon } from '@hugeicons/core-free-icons'
+import { PageContainer, PageHeader } from '@/components/page/page'
 
 function formatEuro(val: string | number): string {
   const n = typeof val === 'string' ? parseFloat(val) : val
@@ -1300,7 +1300,6 @@ function CockpitWidget() {
 }
 
 export function Dashboard() {
-  const mxAuto = useMxAuto()
   const navigate = useNavigate()
   const qc = useQueryClient()
   const [konfModus, setKonfModus] = useState(false)
@@ -1609,18 +1608,18 @@ export function Dashboard() {
   }
 
   return (
-    <div className={`p-6 max-w-4xl ${mxAuto}`}>
-      {/* Header */}
-      <div className="mb-6">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100">Dashboard</h2>
-          {/* Konfigurieren */}
+    <PageContainer>
+      <PageHeader
+        title="Dashboard"
+        actions={
+          /* Konfigurieren */
           <button onClick={() => setKonfModus(true)} title="Dashboard konfigurieren"
             className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors">
             <span className="material-symbols-outlined" style={{ fontSize: '1.25rem' }}>settings</span>
           </button>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 mt-3">
+        }
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             {filterModus === 'monat' && (
               <MonthInput value={monat} onChange={setMonat} />
@@ -1645,7 +1644,7 @@ export function Dashboard() {
             ]}
           />
         </div>
-      </div>
+      </PageHeader>
 
       {/* Konfigurierbare Widgets */}
       <div className="space-y-6">
@@ -1663,6 +1662,6 @@ export function Dashboard() {
           hatMahnwesen={zeigeMahnwesen}
         />
       )}
-    </div>
+    </PageContainer>
   )
 }

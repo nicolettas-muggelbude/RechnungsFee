@@ -2,12 +2,12 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { berechneZM, downloadZmCsv, getUnternehmen, type ZMErgebnis } from '../../api/client'
 import { ExportButtons } from '../../components/ExportButtons'
-import { useMxAuto } from '../../hooks/useAnsicht'
 import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { SegmentTabs } from '@/components/SegmentTabs'
 import { CalendarRangeIcon, Calendar03Icon } from '@hugeicons/core-free-icons'
+import { PageContainer, PageHeader } from '@/components/page/page'
 
 const MONATE = ['', 'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni',
   'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember']
@@ -23,7 +23,6 @@ function datumFmt(iso: string): string {
 }
 
 export function ZMPage() {
-  const mxAuto = useMxAuto()
   const now = new Date()
   const [modus, setModus] = useState<'quartal' | 'monat'>('quartal')
   const [jahr, setJahr] = useState(now.getFullYear())
@@ -57,25 +56,21 @@ export function ZMPage() {
 
   if (unt?.ist_kleinunternehmer) {
     return (
-      <div className={`max-w-2xl ${mxAuto} px-6 py-8`}>
-        <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-4">Zusammenfassende Meldung (ZM)</h1>
+      <PageContainer>
+        <PageHeader title="Zusammenfassende Meldung (ZM)" />
         <div className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-6 text-sm text-slate-600 dark:text-slate-300">
           Als Kleinunternehmer nach §19 UStG bist du von der Zusammenfassenden Meldung befreit.
         </div>
-      </div>
+      </PageContainer>
     )
   }
 
   return (
-    <div className={`max-w-2xl ${mxAuto} px-6 py-8`}>
-      <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-1">Zusammenfassende Meldung (ZM)</h1>
-      <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
-        §18a UStG – Meldepflicht für innergemeinschaftliche Lieferungen und Dienstleistungen.
-        Einzureichen beim <a href="https://www.bzst.de" target="_blank" rel="noreferrer" className="text-blue-600 dark:text-blue-400 hover:underline">BZSt</a> (über ELSTER).
-      </p>
+    <PageContainer>
+      <PageHeader title="Zusammenfassende Meldung (ZM)" description={<>§18a UStG – Meldepflicht für innergemeinschaftliche Lieferungen und Dienstleistungen. Einzureichen beim <a href="https://www.bzst.de" target="_blank" rel="noreferrer" className="text-blue-600 dark:text-blue-400 hover:underline">BZSt</a> (über ELSTER).</>} />
 
       {/* Zeitraum */}
-      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 mb-6">
+      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4">
         <div className="flex flex-wrap items-end gap-3">
           <div>
             <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Typ</label>
@@ -195,6 +190,6 @@ export function ZMPage() {
           </div>
         </>
       )}
-    </div>
+    </PageContainer>
   )
 }

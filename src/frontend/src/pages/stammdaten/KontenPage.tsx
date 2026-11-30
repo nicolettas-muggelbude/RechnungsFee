@@ -5,12 +5,12 @@ import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { getKontenAlle, createKonto, updateKonto, deleteKonto, getUnternehmen, getKontoDatevVorschlag, type Konto } from '../../api/client'
-import { useMxAuto } from '../../hooks/useAnsicht'
 import { InfoTooltip } from '../../components/InfoTooltip'
 import { validiereIban, ladeOpenIbanDaten, OPEN_IBAN_BANK_FALLBACK, OPEN_IBAN_BIC_FALLBACK, openIbanBankdatenFehlgeschlagen, OPEN_IBAN_LAND_TOOLTIP } from '../../utils/iban'
 import { Input } from '@/components/ui/input'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
+import { PageContainer, PageHeader } from '@/components/page/page'
 
 const KONTOARTEN: Record<Konto['kontoart'], { label: string; cls: string }> = {
   bank:                  { label: 'Bankkonto',             cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300' },
@@ -393,7 +393,6 @@ function DatevNummerVorschlag({ konto }: { konto: Konto }) {
 // ---------------------------------------------------------------------------
 
 export function KontenPage() {
-  const mxAuto = useMxAuto()
   const qc = useQueryClient()
   const [modal, setModal] = useState<'neu' | Konto | null>(null)
   const [initialIban, setInitialIban] = useState<string | undefined>()
@@ -427,22 +426,19 @@ export function KontenPage() {
   })
 
   return (
-    <div className={`p-6 max-w-2xl ${mxAuto}`}>
-      {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100">Bankkonten</h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-            Bankkonten und Zahlungsdienstleister für den Bank-Import
-          </p>
-        </div>
-        <button
-          onClick={() => setModal('neu')}
-          className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors"
-        >
-          + Neues Konto
-        </button>
-      </div>
+    <PageContainer>
+      <PageHeader
+        title="Bankkonten"
+        description="Bankkonten und Zahlungsdienstleister für den Bank-Import"
+        actions={
+          <button
+            onClick={() => setModal('neu')}
+            className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors"
+          >
+            + Neues Konto
+          </button>
+        }
+      />
 
       {isLoading && <p className="text-slate-400 text-sm">Lade…</p>}
 
@@ -554,6 +550,6 @@ export function KontenPage() {
           </div>
         </div>
       )}
-    </div>
+    </PageContainer>
   )
 }
