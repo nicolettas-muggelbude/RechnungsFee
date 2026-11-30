@@ -185,13 +185,26 @@ copyright notices are reproduced below as required.
    Copyright (c) 2025 Hugeicons
 
 ─────────────────────────────────────────────────────────────────────────────
+20. Notra UI
+   https://ui.usenotra.com
+   License: MIT License (full text below)
+
+   Copyright (c) 2026 Notra, Inc.
+
+   NOTE: Notra UI components are copied into the source tree
+   (src/frontend/src/components/, e.g. sidebar/, app-sidebar/, button/,
+   tooltip/, dropdown-menu/) and may have been modified for RechnungsFee.
+   The original MIT license applies to the original code; the modified
+   files are distributed as part of RechnungsFee under AGPL-3.0.
+
+─────────────────────────────────────────────────────────────────────────────
 
 MIT License (full text)
 -----------------------
 
 Applies to: shadcn/ui, cn, Radix UI, clsx, Tailwind CSS, tw-animate-css,
-Base UI, Hugeicons, pdfplumber. The copyright holders are listed in the
-respective entries above.
+Base UI, Hugeicons, Notra UI, pdfplumber. The copyright holders are listed
+in the respective entries above.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
