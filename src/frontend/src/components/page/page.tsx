@@ -17,7 +17,7 @@ export function PageContainer({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="page-container"
-      className={cn('flex min-h-full w-full max-w-6xl flex-col gap-6 px-4 py-6 lg:px-6', mxAuto, className)}
+      className={cn('flex min-h-full w-full max-w-6xl flex-col gap-6 px-4 pt-10 pb-6 lg:px-6', mxAuto, className)}
       {...props}
     />
   )
@@ -33,9 +33,9 @@ interface PageHeaderProps extends Omit<ComponentProps<'header'>, 'title'> {
 /** Kopf einer Seite: Titel, optionale Beschreibung und Aktionen. */
 export function PageHeader({ title, description, actions, className, children, ...props }: PageHeaderProps) {
   return (
-    <header data-slot="page-header" className={cn('flex shrink-0 flex-col gap-4', className)} {...props}>
+    <header data-slot="page-header" className={cn('mb-2 flex shrink-0 flex-col gap-6', className)} {...props}>
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-        <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex min-w-0 flex-col gap-2">
           <h1 className="text-foreground text-5xl font-normal tracking-tight text-balance">{title}</h1>
           {description && <p className="text-muted-foreground max-w-prose text-sm text-pretty">{description}</p>}
         </div>
