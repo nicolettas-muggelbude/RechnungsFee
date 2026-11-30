@@ -49,6 +49,7 @@ from .schemas_rechnungen import (
     BelegResponse, LieferantVorschlag, RechnungCreate, RechnungUpdate, RechnungResponse,
     BarZahlungCreate, BarZahlungResult, ZahlungKompakt, AnalyseResponse, ZahlungSplitPosition,
     RechnungVorschauRequest, RechnungVorschauResponse, RechnungVorschauPosition, RechnungspositionCreate,
+    ZahlungsGruppe,
 )
 from .schemas import StornoRequest
 from .nummernkreise import naechste_nummer
@@ -3641,7 +3642,32 @@ def _ausgangs_buchungsgruppen(
     ust_satz = Decimal(str(dom_satz))
     gesamt_pos_brutto = sum(gruppen_brutto.values())
     satz_ratios = [(s, gruppen_brutto[s] / gesamt_pos_brutto) for s in sorted(gruppen_brutto)]
+    # Issue #622: wie #567 eine weitere Teilzahlung nach dem noch OFFENEN Betrag je Satz verteilen -
+    # nach einer selbst gewählten Aufteilung bekäme ein bereits bezahlter Satz sonst erneut einen
+    # Anteil. Bei rein automatisch gebuchten Zahlungen ist das (bis auf Rundungscent) dasselbe.
+    if (nach_offenem and rechnung.typ == "ausgang" and len(gruppen_brutto) > 1
+            and not hat_25a and all(v > 0 for v in gruppen_brutto.values())):
+        gebucht = _gebucht_je_satz(db, rechnung)
+        offen = {s: max(v - gebucht.get(s, Decimal("0")), Decimal("0")) for s, v in gruppen_brutto.items()}
+        if sum(offen.values()) > 0:
+            gesamt_offen = sum(offen.values())
+            satz_ratios = [(s, offen[s] / gesamt_offen) for s in sorted(gruppen_brutto)]
     return satz_ratios, ust_satz, False, gruppen_keys, gruppen_kategorie, gruppen_marge, gruppen_brutto_mixed
+
+
+def _gebucht_je_satz(db: Session, rechnung: "Rechnung") -> dict[int, Decimal]:
+    """Issue #622: bereits gebuchte Zahlungen einer Ausgangsrechnung je USt-Satz auf ihrer
+    Erlös-Kategorie (Skonto und Mahngebühren laufen auf eigenen Kategorien und zählen nicht mit,
+    Stornos heben sich über dieselbe rechnung_id auf)."""
+    std_id, _ = _erloes_kategorie(db, rechnung)
+    gebucht: dict[int, Decimal] = {}
+    for e in db.query(Journaleintrag).filter(
+        Journaleintrag.rechnung_id == rechnung.id, Journaleintrag.art == "Einnahme",
+        Journaleintrag.kategorie_id == std_id,
+    ):
+        s = int(e.ust_satz or 0)
+        gebucht[s] = gebucht.get(s, Decimal("0")) + (e.brutto_betrag or Decimal("0"))
+    return gebucht
 
 
 def _bezahlte_betraege_je_satz(db: Session, abschlag: "Rechnung") -> list[tuple[Decimal, Decimal]]:
@@ -3670,6 +3696,115 @@ def _bezahlte_betraege_je_satz(db: Session, abschlag: "Rechnung") -> list[tuple[
         satz_ratios = _satz_ratios_je_satz(satz_ratios)
     verteilung = _verteile_nach_satz(gesamt_gezahlt, satz_ratios, "Einnahme")
     return [(satz, betrag) for satz, betrag, _ust03, _ust04 in verteilung if betrag != 0]
+
+
+def _zahlungsgruppen(
+    db: Session, rechnung: "Rechnung", betrag: Decimal,
+) -> Optional[list[tuple[ZahlungsGruppe, tuple[Decimal, Decimal, str | None, str | None]]]]:
+    """Issue #622: Buchungsgruppen einer Ausgangsrechnung für die eigene Aufteilung einer Zahlung,
+    in derselben Reihenfolge wie die automatische Verteilung in zahlung_bar_erstellen() (dort
+    ust_gruppen). Je Gruppe: offener Betrag und Vorschlag (= automatische Verteilung von betrag).
+
+    None, wenn es nichts aufzuteilen gibt oder die Aufteilung bewusst automatisch bleibt: nur eine
+    Gruppe, Erstattung/Gutschrift, §25a gemischt mit regulären Positionen (Marge je Gruppe) oder
+    Gruppen mit Minusbetrag (z. B. verrechnete Abschläge)."""
+    if rechnung.typ != "ausgang" or rechnung.dokument_typ == "Gutschrift" or rechnung.brutto_gesamt <= 0:
+        return None
+    unternehmen = db.query(Unternehmen).first()
+    ist_ku = bool(unternehmen and unternehmen.ist_kleinunternehmer)
+    satz_ratios, _, ist_gemischt, gruppen_keys, gruppen_kategorie, _, gruppen_brutto = (
+        _ausgangs_buchungsgruppen(db, rechnung, ist_ku, nach_offenem=True)
+    )
+    if len(satz_ratios) < 2:
+        return None
+    pos_kat = ausgangs_positionskategorien_aktiv(rechnung)
+    if (ist_gemischt and not pos_kat) or any(p.differenzbesteuerung for p in rechnung.positionen):
+        return None  # §25a: Marge je Gruppe, bleibt automatisch
+    verteilung = _verteile_nach_satz(betrag, satz_ratios, "Einnahme")
+
+    if pos_kat:
+        if any(v <= 0 for v in gruppen_brutto.values()):
+            return None
+        gebucht = _gebucht_je_kategorie_gruppe(db, rechnung, ist_ku)
+        ergebnis = []
+        for key, g in zip(gruppen_keys, verteilung):
+            kat = gruppen_kategorie.get(key, (None, None))[1]
+            name = kat.name if kat else "Ohne Kategorie"
+            brutto = gruppen_brutto[key]
+            ergebnis.append((ZahlungsGruppe(
+                schluessel=f"{key[0]}|{key[2] or ''}", bezeichnung=f"{name} ({key[0]} %)", ust_satz=key[0],
+                brutto=brutto, offen=max(brutto - gebucht.get(key, Decimal("0")), Decimal("0")),
+                vorschlag=g[1],
+            ), g))
+        return ergebnis
+
+    # Nur USt-Sätze (eine Erlös-Kategorie)
+    brutto_je_satz: dict[int, Decimal] = {}
+    for pos in rechnung.positionen:
+        s = int(pos.ust_satz)
+        brutto_je_satz[s] = brutto_je_satz.get(s, Decimal("0")) + (pos.brutto or Decimal("0"))
+    if any(v <= 0 for v in brutto_je_satz.values()):
+        return None
+    gebucht_je_satz = _gebucht_je_satz(db, rechnung)
+    ergebnis = []
+    for g in verteilung:
+        s = int(g[0])
+        brutto = brutto_je_satz.get(s, Decimal("0"))
+        ergebnis.append((ZahlungsGruppe(
+            schluessel=f"{s}|", bezeichnung=f"{s} % USt", ust_satz=s, brutto=brutto,
+            offen=max(brutto - gebucht_je_satz.get(s, Decimal("0")), Decimal("0")), vorschlag=g[1],
+        ), g))
+    return ergebnis
+
+
+def _eigene_aufteilung(
+    db: Session, rechnung: "Rechnung", betrag: Decimal, aufteilung: list,
+) -> list[tuple[Decimal, Decimal, str | None, str | None]]:
+    """Issue #622: ust_gruppen aus der im Dialog gewählten Aufteilung - gleiche Reihenfolge und
+    Konten wie die automatische Verteilung, nur die Beträge kommen vom Nutzer. Je Gruppe höchstens
+    ihr offener Betrag, Summe = Zahlungsbetrag (bei Überzahlung der auf den Restbetrag gekappte)."""
+    gruppen = _zahlungsgruppen(db, rechnung, betrag)
+    if not gruppen:
+        raise HTTPException(status_code=422, detail="Für diese Rechnung lässt sich die Zahlung nicht selbst aufteilen.")
+    wunsch: dict[str, Decimal] = {}
+    for a in aufteilung:
+        wunsch[a.schluessel] = wunsch.get(a.schluessel, Decimal("0")) + a.betrag.quantize(Decimal("0.01"), ROUND_HALF_UP)
+    bekannt = {g.schluessel for g, _ in gruppen}
+    unbekannt = set(wunsch) - bekannt
+    if unbekannt:
+        raise HTTPException(status_code=422, detail="Die Aufteilung passt nicht mehr zur Rechnung. Bitte öffne den Dialog neu.")
+    summe = sum(wunsch.values(), Decimal("0"))
+    if summe != betrag.quantize(Decimal("0.01"), ROUND_HALF_UP):
+        raise HTTPException(
+            status_code=422,
+            detail=f"Die Aufteilung ({summe:.2f} €) ergibt nicht den Zahlungsbetrag ({betrag:.2f} €).",
+        )
+    ergebnis = []
+    for g, (satz, _vorschlag, ust03, ust04) in gruppen:
+        b = wunsch.get(g.schluessel, Decimal("0"))
+        if b > g.offen + Decimal("0.005"):
+            raise HTTPException(
+                status_code=422,
+                detail=f"{g.bezeichnung}: {b:.2f} € ist mehr als dort noch offen ist ({g.offen:.2f} €).",
+            )
+        ergebnis.append((satz, b, ust03, ust04))
+    return ergebnis
+
+
+@router.get("/{rechnung_id}/zahlung-aufteilung", response_model=list[ZahlungsGruppe])
+def zahlung_aufteilung(rechnung_id: int, betrag: Optional[Decimal] = None, db: Session = Depends(get_db)):
+    """Issue #622: Gruppen und Vorschlag für die Aufteilung einer Zahlung im Dialog „Zahlung
+    kassieren“. Leere Liste = keine eigene Aufteilung möglich (der Dialog blendet sie dann aus)."""
+    rechnung = db.query(Rechnung).filter(Rechnung.id == rechnung_id).first()
+    if not rechnung:
+        raise HTTPException(status_code=404, detail="Rechnung nicht gefunden.")
+    restbetrag = rechnung.brutto_gesamt - rechnung.bezahlt_betrag
+    if betrag is None or betrag > restbetrag:
+        betrag = restbetrag
+    if betrag <= 0:
+        return []
+    gruppen = _zahlungsgruppen(db, rechnung, betrag.quantize(Decimal("0.01"), ROUND_HALF_UP))
+    return [g for g, _ in gruppen] if gruppen else []
 
 
 @router.post("/{rechnung_id}/zahlung-bar", response_model=BarZahlungResult, status_code=201)
@@ -3809,6 +3944,8 @@ def zahlung_bar_erstellen(rechnung_id: int, data: BarZahlungCreate, db: Session 
         ) = _ausgangs_buchungsgruppen(db, rechnung, ist_ku, nach_offenem=True)
 
         ust_gruppen = _verteile_nach_satz(betrag, satz_ratios, art)
+        if data.aufteilung:
+            ust_gruppen = _eigene_aufteilung(db, rechnung, betrag, data.aufteilung)
         if data.skonto_betrag and data.skonto_betrag > 0:
             skonto_ratios = (
                 _satz_ratios_je_satz(satz_ratios) if ausgangs_positionskategorien_aktiv(rechnung) else satz_ratios

@@ -7,7 +7,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom'
 import { listen } from '@tauri-apps/api/event'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
-  getRechnungen, getRechnung, createRechnung, updateRechnung, deleteRechnung, barZahlungErstellen,
+  getRechnungen, getRechnung, createRechnung, updateRechnung, deleteRechnung, barZahlungErstellen, getZahlungAufteilung,
   stornoRechnung, finalisiereRechnung, createGutschrift, ersatzrechnungErstellen, rechnungDuplizieren, forderungsausbuchenRechnung,
   getKundenguthaben, getLieferantenguthaben, forderungVerrechnen, gutschriftVerrechnen, type Forderung,
   getLieferscheine, rechnungAusLieferschein, sammelrechnungErstellen, lieferscheinAusRechnung,
@@ -651,6 +651,29 @@ function ZahlungsDialog({
   const splitSumme = splitZeilen.reduce((s, z) => s + (parseFloat(z.betrag.replace(',', '.')) || 0), 0)
   const splitSummeOK = !isNaN(betragDecimal) && Math.abs(splitSumme - betragDecimal) < 0.005
 
+  // Issue #622: Teilzahlung einer Ausgangsrechnung mit mehreren Gruppen (USt-Sätze bzw. Kategorie
+  // je Position) selbst aufteilen - Vorschlag und Grenzen kommen vom Backend (dieselbe Rechnung
+  // wie beim Buchen). Bei Überzahlung zählt nur der Restbetrag, der Rest wird Guthaben.
+  const aufteilbar = rechnung.typ === 'ausgang' && !istGutschrift && !nurMahngebuehr && restbetrag > 0
+  const aufteilungBetrag = !isNaN(betragDecimal) && betragDecimal > 0 ? Math.min(betragDecimal, restbetrag) : 0
+  const { data: zahlungsGruppen } = useQuery({
+    queryKey: ['zahlung-aufteilung', rechnung.id, aufteilungBetrag.toFixed(2)],
+    queryFn: () => getZahlungAufteilung(rechnung.id, aufteilungBetrag.toFixed(2)),
+    enabled: aufteilbar && aufteilungBetrag > 0,
+    placeholderData: (vorher) => vorher,
+  })
+  const [aufteilungAktiv, setAufteilungAktiv] = useState(false)
+  const [aufteilungWerte, setAufteilungWerte] = useState<Record<string, string>>({})
+  const zeigeAufteilung = aufteilbar && (zahlungsGruppen?.length ?? 0) > 1
+  const aufteilungSumme = Object.values(aufteilungWerte).reduce((s, v) => s + (parseFloat(v.replace(',', '.')) || 0), 0)
+  const aufteilungSummeOK = Math.abs(aufteilungSumme - aufteilungBetrag) < 0.005
+
+  function vorschlagUebernehmen() {
+    setAufteilungWerte(Object.fromEntries(
+      (zahlungsGruppen ?? []).map((g) => [g.schluessel, parseFloat(g.vorschlag).toFixed(2).replace('.', ',')]),
+    ))
+  }
+
   function updateSplitZeile(i: number, field: keyof SplitZeile, val: string) {
     setSplitZeilen((prev) => prev.map((z, idx) => idx === i ? { ...z, [field]: val } : z))
   }
@@ -674,6 +697,24 @@ function ZahlungsDialog({
       zahlungsart,
       beschreibung: beschreibung || undefined,
       ...(skontoAktiv && berechneterSkontoBetrag > 0 ? { skonto_betrag: berechneterSkontoBetrag.toFixed(2) } : {}),
+    }
+
+    if (zeigeAufteilung && aufteilungAktiv) {
+      if (!aufteilungSummeOK) {
+        setFehler(`Die Aufteilung (${formatEuro(aufteilungSumme)}) ergibt nicht den Zahlungsbetrag (${formatEuro(aufteilungBetrag)}).`)
+        return
+      }
+      const zuViel = (zahlungsGruppen ?? []).find(
+        (g) => (parseFloat((aufteilungWerte[g.schluessel] ?? '0').replace(',', '.')) || 0) > parseFloat(g.offen) + 0.005,
+      )
+      if (zuViel) {
+        setFehler(`${zuViel.bezeichnung}: Es sind nur noch ${formatEuro(zuViel.offen)} offen.`)
+        return
+      }
+      payload.aufteilung = (zahlungsGruppen ?? []).map((g) => ({
+        schluessel: g.schluessel,
+        betrag: (parseFloat((aufteilungWerte[g.schluessel] ?? '0').replace(',', '.')) || 0).toFixed(2),
+      }))
     }
 
     if (rechnung.typ === 'eingang') {
@@ -782,6 +823,48 @@ function ZahlungsDialog({
                   <>Der Rest ({formatEuro(ueberzahlungGuthaben)}) wird als <strong>Kundenguthaben</strong> für {rechnung.kunde_name ?? 'den Kunden'} erfasst – sichtbar im Dashboard und auf der Kundenseite, journalwirksam erst bei Verrechnung oder Rücküberweisung.</>
                 )}
               </p>
+            </div>
+          )}
+
+          {/* Issue #622: eigene Aufteilung auf USt-Sätze bzw. Kategorien */}
+          {zeigeAufteilung && (
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (!aufteilungAktiv) vorschlagUebernehmen()
+                  setAufteilungAktiv((v) => !v)
+                }}
+                className="text-xs text-blue-600 dark:text-blue-400 hover:underline"
+              >
+                {aufteilungAktiv ? '← Automatisch aufteilen' : 'Aufteilung anpassen →'}
+              </button>
+              {aufteilungAktiv && (
+                <div className="bg-slate-50 dark:bg-slate-900 rounded-xl p-3 text-sm space-y-2">
+                  {(zahlungsGruppen ?? []).map((g) => (
+                    <div key={g.schluessel} className="flex items-center gap-2">
+                      <label htmlFor={`aufteilung-${g.schluessel}`} className="flex-1 min-w-0">
+                        <span className="block truncate dark:text-slate-200">{g.bezeichnung}</span>
+                        <span className="block text-xs text-slate-500 dark:text-slate-400">offen {formatEuro(g.offen)}</span>
+                      </label>
+                      <input
+                        id={`aufteilung-${g.schluessel}`}
+                        type="text"
+                        inputMode="decimal"
+                        value={aufteilungWerte[g.schluessel] ?? ''}
+                        onChange={(e) => setAufteilungWerte((w) => ({ ...w, [g.schluessel]: e.target.value }))}
+                        className="w-28 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1 text-sm text-right focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
+                      />
+                    </div>
+                  ))}
+                  <div className={`flex justify-between text-xs pt-1 border-t border-slate-200 dark:border-slate-700 ${aufteilungSummeOK ? 'text-slate-500 dark:text-slate-400' : 'text-red-600 dark:text-red-400'}`}>
+                    <span>Summe {formatEuro(aufteilungSumme)} von {formatEuro(aufteilungBetrag)}</span>
+                    <button type="button" onClick={vorschlagUebernehmen} className="text-blue-600 dark:text-blue-400 hover:underline">
+                      Vorschlag übernehmen
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

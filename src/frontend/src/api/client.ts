@@ -1821,6 +1821,18 @@ export type BarZahlungCreate = {
   kategorie_id?: number
   split?: ZahlungSplitPosition[]
   skonto_betrag?: string
+  aufteilung?: { schluessel: string; betrag: string }[]  // Issue #622: nur Ausgangsrechnungen
+}
+
+/** Issue #622: Buchungsgruppe einer Ausgangsrechnung (USt-Satz bzw. Satz + Kategorie) mit
+ *  offenem Betrag und Vorschlag der automatischen Verteilung für den Zahlungsbetrag. */
+export type ZahlungsGruppe = {
+  schluessel: string
+  bezeichnung: string
+  ust_satz: number
+  brutto: string
+  offen: string
+  vorschlag: string
 }
 
 export type BarZahlungResult = {
@@ -2062,6 +2074,8 @@ export const updateRechnung = (id: number, data: RechnungUpdate) =>
 export const deleteRechnung = (id: number) =>
   request<void>(`/rechnungen/${id}`, { method: 'DELETE' })
 
+export const getZahlungAufteilung = (id: number, betrag: string) =>
+  request<ZahlungsGruppe[]>(`/rechnungen/${id}/zahlung-aufteilung?betrag=${encodeURIComponent(betrag)}`)
 export const barZahlungErstellen = (id: number, data: BarZahlungCreate) =>
   request<BarZahlungResult>(`/rechnungen/${id}/zahlung-bar`, {
     method: 'POST',

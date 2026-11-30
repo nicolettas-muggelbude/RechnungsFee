@@ -916,6 +916,29 @@ class ZahlungSplitPosition(BaseModel):
         return v
 
 
+class ZahlungAufteilung(BaseModel):
+    """Issue #622: eigener Betrag je Buchungsgruppe einer Ausgangsrechnung (USt-Satz bzw. Satz +
+    Kategorie) statt der automatischen anteiligen Verteilung einer Teilzahlung."""
+    schluessel: str
+    betrag: Decimal
+
+    @field_validator("betrag")
+    @classmethod
+    def check_betrag(cls, v: Decimal) -> Decimal:
+        if v < 0:
+            raise ValueError("betrag darf nicht negativ sein")
+        return v
+
+
+class ZahlungsGruppe(BaseModel):
+    schluessel: str
+    bezeichnung: str
+    ust_satz: int
+    brutto: Decimal
+    offen: Decimal
+    vorschlag: Decimal
+
+
 class BarZahlungCreate(BaseModel):
     betrag: Optional[Decimal] = None  # None = Restbetrag
     datum: date
@@ -923,6 +946,7 @@ class BarZahlungCreate(BaseModel):
     beschreibung: Optional[str] = None
     kategorie_id: Optional[int] = None  # Pflicht für Eingangsrechnungen (ohne Split), wird beim Endpoint geprüft
     split: Optional[List["ZahlungSplitPosition"]] = None  # Split: ersetzt kategorie_id, Summe muss betrag ergeben
+    aufteilung: Optional[List[ZahlungAufteilung]] = None  # Issue #622: nur Ausgangsrechnungen
     skonto_betrag: Optional[Decimal] = None  # Skontobetrag wenn Skonto gewährt wird
 
     @field_validator("zahlungsart")
