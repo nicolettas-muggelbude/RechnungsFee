@@ -1045,6 +1045,17 @@ def _naechste_mahnnummer(db: Session, datum: date) -> str:
     return candidate
 
 
+def mahnnummer_vergeben(db: Session, mahnung: Mahnung) -> None:
+    """Issue #621: Nummer erst, wenn die Mahnung das Haus verlässt (Drucken, PDF, Mail) - wie
+    Rechnungen (#465/#551). Ein gelöschter Entwurf hinterlässt so keine Lücke. Jahr der Nummer =
+    Datum der Mahnung (erstellt_am), das auch im PDF steht. Entwürfe von vor dem Umbau haben schon
+    eine Nummer und behalten sie."""
+    if mahnung.mahnnummer or mahnung.status != "entwurf":
+        return
+    datum = mahnung.erstellt_am.date() if mahnung.erstellt_am else date.today()
+    mahnung.mahnnummer = _naechste_mahnnummer(db, datum)
+
+
 def _erstellen_gebuehr_only(
     db: Session, kunde_id: int, stufe_nr: Optional[int], einstellungen: MahnwesenEinstellungen,
 ) -> MahnungResponse:
@@ -1054,10 +1065,9 @@ def _erstellen_gebuehr_only(
     kunde, stufe, vorperioden_gebuehr, vorperioden_zinsen, vorperioden_mahnungen = _berechne_mahnung_gebuehr_only(
         db, kunde_id, stufe_nr, einstellungen
     )
-    heute = date.today()
     gesamt = (vorperioden_gebuehr + vorperioden_zinsen).quantize(Q, ROUND_HALF_UP)
     mahnung = Mahnung(
-        mahnnummer=_naechste_mahnnummer(db, heute),
+        mahnnummer=None,  # Issue #621: Nummer erst beim Versand (mahnnummer_vergeben)
         kunde_id=kunde.id,
         mahnstufe_id=stufe.id,
         stufe=stufe.stufe,
@@ -1139,9 +1149,8 @@ def erstellen(data: MahnungErstellenRequest, db: Session = Depends(get_db)):
     # übereinstimmen, egal ob deren ursprüngliche Rechnung inzwischen bezahlt ist.
     vorperioden_gebuehr, vorperioden_zinsen, vorperioden_mahnungen = _offene_gebuehr_vorperioden_kunde(db, kunde.id)
 
-    heute = date.today()
     mahnung = Mahnung(
-        mahnnummer=_naechste_mahnnummer(db, heute),
+        mahnnummer=None,  # Issue #621: Nummer erst beim Versand (mahnnummer_vergeben)
         kunde_id=kunde.id,
         mahnstufe_id=stufe.id,
         stufe=stufe.stufe,
@@ -1362,6 +1371,8 @@ def mahnung_pdf_bytes(db: Session, mahnung: Mahnung, nur_ansehen: bool = False) 
         raise HTTPException(status_code=404, detail="Kunde nicht gefunden.")
     unt = db.query(Unternehmen).first()
     unt_dict = {c.name: getattr(unt, c.name) for c in unt.__table__.columns} if unt else {}
+    if not nur_ansehen:
+        mahnnummer_vergeben(db, mahnung)  # Issue #621: vor dem PDF, die Nummer steht darauf
 
     links = db.query(MahnungRechnung).filter(MahnungRechnung.mahnung_id == mahnung.id).all()
     rechnungen_by_id = {
@@ -1399,6 +1410,8 @@ def mahnung_pdf_bytes(db: Session, mahnung: Mahnung, nur_ansehen: bool = False) 
         mahngebuehr=mahnung.mahngebuehr,
         verzugszinsen=mahnung.verzugszinsen,
         gebuehr_vorperioden=mahnung.uebernommene_gebuehr_vorperioden,
+        # Issue #621: offene Beträge sind beim Anlegen festgehalten - Stand = Datum der Mahnung
+        zahlungen_bis=str(mahnung.erstellt_am.date()),
     )
 
     if not nur_ansehen and mahnung.status == "entwurf":
@@ -1408,6 +1421,18 @@ def mahnung_pdf_bytes(db: Session, mahnung: Mahnung, nur_ansehen: bool = False) 
 
     dateiname = f"{mahnung.mahnnummer or 'Mahnung'}.pdf"
     return pdf_bytes, dateiname
+
+
+@router.post("/{mahnung_id}/nummer")
+def nummer_vergeben(mahnung_id: int, db: Session = Depends(get_db)):
+    """Issue #621: Nummer vor dem Versand über Thunderbird oder das Mailprogramm vergeben, damit
+    Betreff und Text sie schon enthalten (beide Wege laden das PDF erst danach)."""
+    mahnung = db.query(Mahnung).filter(Mahnung.id == mahnung_id).first()
+    if not mahnung:
+        raise HTTPException(status_code=404, detail="Mahnung nicht gefunden.")
+    mahnnummer_vergeben(db, mahnung)
+    db.commit()
+    return {"mahnnummer": mahnung.mahnnummer}
 
 
 def original_der_importierten_rechnung(db: Session, rechnung: Rechnung) -> Optional[tuple[bytes, str]]:

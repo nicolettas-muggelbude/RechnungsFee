@@ -3856,6 +3856,10 @@ export const getRechnungMahnungen = (rechnungId: number) =>
   request<Mahnung[]>(`/rechnungen/${rechnungId}/mahnungen`)
 export const getKundeMahnungen = (kundeId: number) =>
   request<MahnungHistorieItem[]>(`/kunden/${kundeId}/mahnungen`)
+/** Issue #621: Mahnnummer vergeben (Entwürfe haben noch keine) - vor Drucken, Thunderbird und
+ *  Mailprogramm, damit Dateiname, Betreff und Text die Nummer schon kennen. */
+export const vergebeMahnnummer = (mahnungId: number) =>
+  request<{ mahnnummer: string | null }>(`/mahnwesen/${mahnungId}/nummer`, { method: 'POST' })
 export const getMahnungPdfUrl = async (mahnungId: number, nurAnsehen = false, mahnnummer?: string | null): Promise<string> => {
   const base = await getBaseUrl()
   // Speichername wie mahnung_pdf_bytes() (api/mahnwesen.py)

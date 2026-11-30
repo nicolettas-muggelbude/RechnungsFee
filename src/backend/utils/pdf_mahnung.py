@@ -269,6 +269,7 @@ def erstelle_mahnung_pdf(
     mahngebuehr,
     verzugszinsen,
     gebuehr_vorperioden=None,
+    zahlungen_bis: str | None = None,
 ) -> bytes:
     empfaenger_zeilen = _adresszeilen(kunde)
     rechnungsnummern = ", ".join(p["rechnungsnummer"] for p in positionen if p.get("rechnungsnummer"))
@@ -338,6 +339,14 @@ def erstelle_mahnung_pdf(
     pdf.set_draw_color(0, 0, 0)
     pdf.line(pdf.l_margin + COL_RENR + COL_RDAT, pdf.get_y(), pdf.l_margin + TAB_W, pdf.get_y())
     _summenzeile("Gesamtforderung", gesamt, bold=True)
+
+    # Issue #621: Stand der berücksichtigten Zahlungen - überschneidet sich eine Zahlung mit der
+    # Mahnung, sieht der Kunde, dass sie danach eingegangen ist
+    if zahlungen_bis:
+        pdf.ln(2)
+        pdf.set_font("DejaVu", "", 8)
+        pdf.cell(0, 5, f"Zahlungseingänge bis zum {_fmt_datum(zahlungen_bis)} sind berücksichtigt.",
+                 new_x="LMARGIN", new_y="NEXT")
 
     # Bankdaten + Giro-Code (Betrag = Gesamtforderung). Verwendungszweck bewusst die
     # Rechnungsnummer(n) statt der internen Mahnnummer - das ist die Referenz, die der
