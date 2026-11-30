@@ -76,6 +76,25 @@ export function AnsichtPage() {
         </div>
       </section>
 
+      {/* Theme */}
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wide">Theme</h2>
+        <div className="space-y-2">
+          <OptionCard
+            aktiv={einstellungen.design === 'neu'}
+            onClick={() => set({ design: 'neu' })}
+            titel="Neu (Standard)"
+            beschreibung="Das neue Design mit neutralen Grautönen."
+          />
+          <OptionCard
+            aktiv={einstellungen.design === 'klassisch'}
+            onClick={() => set({ design: 'klassisch' })}
+            titel="Klassisch"
+            beschreibung="Die gewohnten Farben von RechnungsFee, mit besser lesbaren Kontrasten."
+          />
+        </div>
+      </section>
+
       {/* Inhaltsausrichtung */}
       <section className="space-y-3">
         <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wide">Inhaltsausrichtung</h2>

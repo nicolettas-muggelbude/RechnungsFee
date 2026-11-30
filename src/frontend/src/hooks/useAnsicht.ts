@@ -4,16 +4,25 @@ export interface AnsichtEinstellungen {
   ausrichtung: 'links' | 'zentriert'
   splitter: 'auto' | 'manuell'
   farbschema: 'system' | 'hell' | 'dunkel'
+  /** Theme (Farb- und Formsatz), unabhängig von hell/dunkel. */
+  design: Design
   menueFarben: boolean
 }
 
+export type Design = 'neu' | 'klassisch'
+export const DESIGNS: Design[] = ['neu', 'klassisch']
+
 const STORAGE_KEY = 'ansicht_einstellungen'
-const DEFAULTS: AnsichtEinstellungen = { ausrichtung: 'links', splitter: 'auto', farbschema: 'system', menueFarben: false }
+const DEFAULTS: AnsichtEinstellungen = { ausrichtung: 'links', splitter: 'auto', farbschema: 'system', design: 'neu', menueFarben: false }
 
 export function applyTheme(farbschema: 'system' | 'hell' | 'dunkel') {
   const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
   const dark = farbschema === 'dunkel' || (farbschema === 'system' && prefersDark)
   document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light')
+}
+
+export function applyDesign(design: Design) {
+  document.documentElement.setAttribute('data-design', DESIGNS.includes(design) ? design : 'neu')
 }
 
 function laden(): AnsichtEinstellungen {
@@ -45,6 +54,7 @@ export function useAnsichtState() {
   const [einstellungen, setEinstellungenState] = useState<AnsichtEinstellungen>(() => {
     const e = laden()
     applyTheme(e.farbschema)
+    applyDesign(e.design)
     return e
   })
 
@@ -60,6 +70,7 @@ export function useAnsichtState() {
   const setEinstellungen = useCallback((e: AnsichtEinstellungen) => {
     setEinstellungenState(e)
     applyTheme(e.farbschema)
+    applyDesign(e.design)
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(e)) } catch {}
   }, [])
 

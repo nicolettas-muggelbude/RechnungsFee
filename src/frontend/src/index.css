@@ -99,6 +99,7 @@ html[data-theme="dark"] select option {
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --color-link: var(--link);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -191,6 +192,8 @@ html[data-theme="dark"] select option {
   --popover-foreground: oklch(0.145 0 0);
   --primary: #4f45e5;
   --primary-foreground: oklch(0.985 0 0);
+  /* Primärfarbe als Schrift (Links, Text-Buttons) – eigenes Token, weil sie im Dunkeln heller sein muss als die Knopffläche */
+  --link: var(--primary);
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
@@ -248,6 +251,7 @@ html[data-theme="dark"] select option {
   --popover-foreground: oklch(0.985 0 0);
   --primary: #4f45e5;
   --primary-foreground: oklch(0.985 0 0);
+  --link: var(--primary);
   --secondary: oklch(0.269 0 0);
   --secondary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.269 0 0);
@@ -293,3 +297,108 @@ html[data-theme="dark"] select option {
   --warning: oklch(0.7 0.125 55);
 }
 
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   Theme „Klassisch“ (Issue #614): das bisherige Slate/Blau-Design als Token-Satz.
+   Zuordnung nach der Kontrastprüfung im Issue – wo das alte Design WCAG AA verfehlte,
+   ist der nächste ausreichende Ton gewählt (z. B. muted-foreground slate-500 statt slate-400,
+   Feldrahmen slate-500 statt slate-300).
+   Ein Theme ist nur ein Satz Variablen; hell/dunkel bleibt das data-theme-Attribut.
+   Spezifität: hell (0,1,0) steht nach dem neutralen Dunkel-Block, Dunkel (0,2,0) gewinnt
+   immer – auch für einzelne Bereiche mit eigenem data-theme="dark".
+   ───────────────────────────────────────────────────────────────────────────── */
+[data-design="klassisch"] {
+  --background: #f8fafc;            /* slate-50 */
+  --foreground: #1d293d;            /* slate-800 */
+  --card: #ffffff;
+  --card-foreground: #1d293d;
+  --popover: #ffffff;
+  --popover-foreground: #1d293d;
+  --primary: #155dfc;               /* blue-600 */
+  --primary-foreground: #ffffff;
+  --link: #155dfc;
+  --secondary: #f1f5f9;             /* slate-100 */
+  --secondary-foreground: #1d293d;
+  --muted: #f1f5f9;
+  --muted-foreground: #5e6f89;      /* knapp unter slate-500: 4,7:1 auch auf muted (slate-100), slate-500 selbst nur 4,35:1 */
+  --accent: #f1f5f9;
+  --accent-foreground: #1d293d;
+  --destructive: #e7000b;           /* red-600 */
+  --border: #e2e8f0;                /* slate-200 – reine Trennlinien */
+  --input: #62748e;                 /* slate-500 – Bedienelemente brauchen 3:1 */
+  --ring: #2b7fff;                  /* blue-500 */
+  --sidebar: #ffffff;
+  --sidebar-foreground: #1d293d;
+  --sidebar-accent: #f1f5f9;
+  --sidebar-accent-foreground: #1d293d;
+  --sidebar-border: #e2e8f0;
+  --sidebar-ring: var(--ring);
+  --table-shell: #f1f5f9;
+  --table-shell-border: #e2e8f0;
+  --table-card: #ffffff;
+  --table-card-border: #e2e8f0;
+  --table-row-border: #f1f5f9;
+  --success: #008236;               /* green-700 */
+  --warning: #bb4d00;               /* amber-700 (auf amber-50) */
+  --info: #155dfc;
+  --badge-success: #008236;
+  --badge-warning: #bb4d00;
+  --badge-info: #155dfc;
+  --badge-destructive: #e7000b;
+}
+
+[data-design="klassisch"][data-theme="dark"],
+[data-design="klassisch"] [data-theme="dark"] {
+  --background: #0f172b;            /* slate-900 */
+  --foreground: #f1f5f9;            /* slate-100 */
+  --card: #1d293d;                  /* slate-800 */
+  --card-foreground: #f1f5f9;
+  --popover: #1d293d;
+  --popover-foreground: #f1f5f9;
+  --primary: #155dfc;               /* Knöpfe blue-600 mit weißer Schrift */
+  --primary-foreground: #ffffff;
+  --link: #51a2ff;                  /* Text/Links blue-400 (blue-600 als Text nur 2,8:1) */
+  --secondary: #314158;             /* slate-700 */
+  --secondary-foreground: #f1f5f9;
+  --muted: #29374d;                 /* zwischen slate-800 und -700: slate-400 darauf 4,6:1 (auf slate-700 nur 3,9:1) */
+  --muted-foreground: #90a1b9;      /* slate-400 */
+  --accent: #314158;
+  --accent-foreground: #f1f5f9;
+  --destructive: #ff6467;           /* red-400 */
+  --border: #314158;                /* slate-700 */
+  --input: #62748e;                 /* slate-500 */
+  --ring: #51a2ff;                  /* blue-400 */
+  --sidebar: #1d293d;
+  --sidebar-foreground: #f1f5f9;
+  --sidebar-accent: #314158;
+  --sidebar-accent-foreground: #f1f5f9;
+  --sidebar-border: #314158;
+  --sidebar-ring: var(--ring);
+  --table-shell: #0f172b;
+  --table-shell-border: #314158;
+  --table-card: #1d293d;
+  --table-card-border: #314158;
+  --table-row-border: #314158;
+  --success: #05df72;               /* green-400 */
+  --warning: #ffd230;               /* amber-300 (auf amber-950) */
+  --info: #51a2ff;                  /* blue-400 */
+  --badge-success: #05df72;
+  --badge-warning: #ffd230;
+  --badge-info: #51a2ff;
+  --badge-destructive: #ff6467;
+}
+
+/* In „Klassisch“ behalten Karten echtes Slate (die .karte-Utility biegt es sonst auf Neutralgrau). */
+[data-design="klassisch"] .karte {
+  --color-slate-50: #f8fafc;
+  --color-slate-100: #f1f5f9;
+  --color-slate-200: #e2e8f0;
+  --color-slate-300: #cad5e2;
+  --color-slate-400: #90a1b9;
+  --color-slate-500: #62748e;
+  --color-slate-600: #45556c;
+  --color-slate-700: #314158;
+  --color-slate-800: #1d293d;
+  --color-slate-900: #0f172b;
+  --color-slate-950: #020618;
+}
