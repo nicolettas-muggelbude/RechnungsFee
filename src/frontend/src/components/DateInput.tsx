@@ -281,7 +281,7 @@ export function DateInput({ value, onChange, required, className, min, max }: Da
         tabIndex={-1}
         title="Kalender öffnen"
         aria-label="Kalender öffnen"
-        className="absolute right-1 top-1/2 -translate-y-1/2"
+        className="absolute inset-y-0 right-1 my-auto"
       >
         <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
@@ -538,7 +538,7 @@ export function DateRangeInput({ von, bis, onChange, className }: DateRangeInput
         title="Zeitraum im Kalender wählen"
         aria-label="Zeitraum im Kalender wählen"
         aria-expanded={offen}
-        className="absolute right-1 top-1/2 -translate-y-1/2"
+        className="absolute inset-y-0 right-1 my-auto"
       >
         <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>

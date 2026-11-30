@@ -125,7 +125,7 @@ export function LandCombobox({
           tabIndex={-1}
           onClick={() => { setOffen((o) => !o); inputRef.current?.focus() }}
           aria-label={offen ? 'Liste schließen' : 'Liste öffnen'}
-          className="absolute top-1/2 right-1 -translate-y-1/2"
+          className="absolute inset-y-0 right-1 my-auto"
         >
           <ChevronsUpDownIcon className="size-4" />
         </Button>
