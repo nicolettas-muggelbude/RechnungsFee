@@ -56,7 +56,10 @@ import { Textarea } from '@/components/ui/textarea'
 import { Field, FieldLabel, FieldDescription, FieldError } from '@/components/ui/field'
 import { SegmentTabs } from '@/components/SegmentTabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { ArrowUpRight01Icon, ArrowDownLeft01Icon, Calendar03Icon, Calendar01Icon, CalendarAdd01Icon, Calendar04Icon } from '@hugeicons/core-free-icons'
+import { ArrowUpRight01Icon, ArrowDownLeft01Icon, Calendar03Icon, Calendar01Icon, CalendarAdd01Icon, Calendar04Icon, ArrowUp01Icon, ArrowDown01Icon, Attachment01Icon, Link01Icon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { TabelleLeer } from '@/components/tabelle-leer'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { ExportButtons } from '@/components/ExportButtons'
 import { Button } from '@/components/button/components/button'
@@ -5826,6 +5829,9 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
         return sortFaellig === 'asc' ? fa.localeCompare(fb) : fb.localeCompare(fa)
       })
     : listeGefiltert
+  // Spalten der Rechnungstabelle, damit Lade-/Leerzeile über die volle Breite geht
+  const spaltenAnzahl = (lieferscheinModus ? 1 : 0) + 3 + (lieferscheinModus ? 1 : 2) + 1
+    + (typ !== 'eingang' ? 1 : 0) + (typ !== 'ausgang' ? 1 : 0)
 
   // Keyboard-Navigation: globaler Listener damit der Focus-Zustand
   // des Detail-Panels oder anderer Elemente nicht stört.
@@ -6095,17 +6101,11 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
               </Button>
             </div>
           )}
-          <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
-            {isLoading ? (
-              <p className="p-5 text-slate-400 dark:text-slate-500 text-sm">Lade Rechnungen…</p>
-            ) : listeSortiert.length === 0 ? (
-              <p className="p-5 text-slate-400 dark:text-slate-500 text-sm">Keine Rechnungen im gewählten Zeitraum.</p>
-            ) : (
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="bg-slate-50 dark:bg-slate-900 border-b border-slate-100 dark:border-slate-700">
+          <Table>
+                <TableHeader>
+                  <TableRow>
                     {lieferscheinModus && (
-                      <th className="pl-4 py-3 w-8">
+                      <TableHead className="w-8">
                         <input type="checkbox" className="h-3.5 w-3.5 rounded border-slate-300 text-blue-600"
                           checked={listeSortiert.filter(r => !r.lieferschein_zu_rechnung_id).length > 0
                             && listeSortiert.filter(r => !r.lieferschein_zu_rechnung_id).every(r => selectedLsIds.has(r.id))}
@@ -6114,50 +6114,54 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
                             setSelectedLsIds(e.target.checked ? new Set(ids) : new Set())
                           }}
                         />
-                      </th>
+                      </TableHead>
                     )}
-                    <th className="px-5 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Datum</th>
-                    <th className="px-5 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Nummer</th>
-                    <th className="px-5 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Partner</th>
+                    <TableHead className="text-left">Datum</TableHead>
+                    <TableHead className="text-left">Nummer</TableHead>
+                    <TableHead className="text-left">Partner</TableHead>
                     {lieferscheinModus ? (
-                      <th className="px-5 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Rechnung</th>
+                      <TableHead className="text-left">Rechnung</TableHead>
                     ) : (
                       <>
-                        <th
-                          className="px-5 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide cursor-pointer select-none hover:text-slate-700 dark:hover:text-slate-200"
+                        <TableHead
+                          className="text-left cursor-pointer select-none hover:text-foreground"
                           onClick={() => setSortFaellig(s => s === 'asc' ? 'desc' : s === 'desc' ? null : 'asc')}
                         >
-                          Fällig bis {sortFaellig === 'asc' ? '↑' : sortFaellig === 'desc' ? '↓' : ''}
-                        </th>
-                        <th className="px-5 py-3 text-right text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide" title="mit MwSt">Brutto</th>
+                          Fällig bis {sortFaellig && <HugeiconsIcon icon={sortFaellig === 'asc' ? ArrowUp01Icon : ArrowDown01Icon} size={14} className="ml-0.5 inline align-[-2px]" aria-label={sortFaellig === 'asc' ? 'aufsteigend' : 'absteigend'} />}
+                        </TableHead>
+                        <TableHead className="text-right" title="mit MwSt">Brutto</TableHead>
                       </>
                     )}
-                    <th className="px-5 py-3 text-center text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Status</th>
+                    <TableHead className="text-center">Status</TableHead>
                     {typ !== 'eingang' && (
-                      <th className="px-3 py-3 text-center text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide w-16" title="Zuletzt gedruckt oder versendet">Versand</th>
+                      <TableHead className="text-center w-16" title="Zuletzt gedruckt oder versendet">Versand</TableHead>
                     )}
                     {typ !== 'ausgang' && (
-                      <th className="px-3 py-3 text-center text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide w-8" title="Beleg angehängt">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-3.5 h-3.5 mx-auto">
-                          <path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"/>
-                        </svg>
-                      </th>
+                      <TableHead className="text-center w-8" title="Beleg angehängt">
+                        <HugeiconsIcon icon={Attachment01Icon} size={14} className="mx-auto" aria-label="Beleg angehängt" />
+                      </TableHead>
                     )}
-                  </tr>
-                </thead>
-                <tbody>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {/* Laden und Leerzustand als Zeile, die Spaltenköpfe bleiben sichtbar */}
+                  {isLoading ? (
+                    <TabelleLeer spalten={spaltenAnzahl} laedt text="Lade Rechnungen…" />
+                  ) : listeSortiert.length === 0 && (
+                    <TabelleLeer spalten={spaltenAnzahl} text="Keine Rechnungen im gewählten Zeitraum." />
+                  )}
                   {listeSortiert.map((r) => (
-                    <tr
+                    <TableRow
                       key={r.id}
                       data-rechnung-id={r.id}
                       tabIndex={0}
                       onClick={() => { setSelectedId(r.id); setFormModus(null) }}
-                      className={`border-b border-slate-50 dark:border-slate-700 last:border-0 hover:bg-slate-50 dark:hover:bg-slate-700 focus:outline-none cursor-pointer transition-colors ${
-                        selectedId === r.id ? 'bg-blue-100 dark:bg-slate-600 border-l-2 border-l-blue-500' : ''
-                      } ${selectedLsIds.has(r.id) ? 'bg-blue-50 dark:bg-blue-950' : ''} ${r.storniert ? 'opacity-50' : ''}`}
+                      className={`cursor-pointer focus:outline-none focus-visible:[&>td]:bg-muted ${
+                        selectedId === r.id ? '[&>td]:bg-primary/15! [&>td:first-child]:shadow-[inset_2px_0_0_var(--primary)]' : selectedLsIds.has(r.id) ? '[&>td]:bg-primary/5!' : ''
+                      } ${r.storniert ? 'opacity-50' : ''}`}
                     >
                       {lieferscheinModus && (
-                        <td className="pl-4 py-3 w-8" onClick={e => e.stopPropagation()}>
+                        <TableCell className="w-8" onClick={e => e.stopPropagation()}>
                           {!r.lieferschein_zu_rechnung_id && (
                             <input type="checkbox" className="h-3.5 w-3.5 rounded border-slate-300 text-blue-600"
                               checked={selectedLsIds.has(r.id)}
@@ -6169,10 +6173,10 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
                               })}
                             />
                           )}
-                        </td>
+                        </TableCell>
                       )}
-                      <td className="px-5 py-3 text-slate-500 dark:text-slate-400">{formatDatum(r.datum)}</td>
-                      <td className="px-5 py-3 font-mono text-xs text-slate-400 dark:text-slate-500">
+                      <TableCell className="text-muted-foreground">{formatDatum(r.datum)}</TableCell>
+                      <TableCell className="text-muted-foreground font-mono text-xs">
                         {r.rechnungsnummer ?? (r.ist_entwurf ? 'Entwurf' : '—')}
                         {r.dokument_typ === 'Gutschrift' && <span className="ml-1.5 text-[10px] text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950 border border-purple-200 dark:border-purple-800 rounded px-1">Gutschrift</span>}
                         {r.dokument_typ === 'Lieferschein' && (
@@ -6205,7 +6209,7 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
                             onClick={(ev) => { ev.stopPropagation(); setKetteFilterId(r.id) }}
                             className="ml-1.5 text-[10px] bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 rounded px-1.5 py-0.5 hover:bg-blue-100 dark:hover:bg-blue-900 transition-colors"
                           >
-                            🔗 Kette anzeigen
+                            <HugeiconsIcon icon={Link01Icon} size={11} className="mr-0.5 inline align-[-1px]" aria-hidden="true" />Kette anzeigen
                           </button>
                         )}
                         {r.typ === 'eingang' && r.externe_belegnr && (
@@ -6214,21 +6218,21 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
                             Lief.-Nr. {r.externe_belegnr}
                           </div>
                         )}
-                      </td>
-                      <td className="px-5 py-3 text-slate-700 dark:text-slate-200">
+                      </TableCell>
+                      <TableCell>
                         {r.typ === 'ausgang'
                           ? (r.kunde_name ?? r.partner_freitext ?? '—')
                           : (r.lieferant_name ?? r.partner_freitext ?? '—')}
-                      </td>
+                      </TableCell>
                       {lieferscheinModus ? (
-                        <td className="px-5 py-3 font-mono text-xs text-slate-500 dark:text-slate-400">
+                        <TableCell className="text-muted-foreground font-mono text-xs">
                           {r.lieferschein_zu_rechnung_nr
                             ? <span className={r.lieferschein_rechnung_ist_entwurf ? 'text-amber-600 dark:text-amber-400' : 'text-teal-700 dark:text-teal-400'}>{r.lieferschein_zu_rechnung_nr}</span>
                             : <span className="text-slate-300 dark:text-slate-600">—</span>}
-                        </td>
+                        </TableCell>
                       ) : (
                         <>
-                          <td className="px-5 py-3 whitespace-nowrap">
+                          <TableCell className="whitespace-nowrap">
                             {r.faellig_am ? (
                               <span className={`text-sm font-medium ${
                                 r.zahlungsstatus !== 'bezahlt' && !r.storniert && !r.verrechnet_in_rechnung_id && r.faellig_am < heuteIso()
@@ -6247,13 +6251,13 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
                                 )}
                               </span>
                             ) : <span className="text-slate-300 dark:text-slate-600">—</span>}
-                          </td>
-                          <td className="px-5 py-3 text-right font-medium text-slate-800 dark:text-slate-100">
+                          </TableCell>
+                          <TableCell className="text-right font-medium">
                             {formatEuro(r.brutto_gesamt)}
-                          </td>
+                          </TableCell>
                         </>
                       )}
-                      <td className="px-5 py-3 text-center">
+                      <TableCell className="text-center">
                         {r.storniert
                           ? <span className="text-xs px-2 py-0.5 rounded border bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-700 dark:text-slate-400 dark:border-slate-600">Storniert</span>
                           : r.ist_entwurf
@@ -6263,28 +6267,23 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
                               : r.dokument_typ === 'Abschlagsrechnung' && r.verrechnet_in_rechnung_id
                                 ? <span className="text-xs px-2 py-0.5 rounded border bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950 dark:text-indigo-300 dark:border-indigo-800" title={`Verrechnet in ${r.verrechnet_in_rechnung_nr ?? ''}`}>Verrechnet</span>
                                 : <StatusBadge status={r.zahlungsstatus as 'offen' | 'teilweise' | 'bezahlt' | 'uneinbringlich'} />}
-                      </td>
+                      </TableCell>
                       {typ !== 'eingang' && (
-                        <td className="px-3 py-3 text-center">
+                        <TableCell className="text-center">
                           {r.typ === 'ausgang' && !r.ist_entwurf && <VersandSymbol eintrag={r.letzter_versand} />}
-                        </td>
+                        </TableCell>
                       )}
                       {typ !== 'ausgang' && (
-                        <td className="px-3 py-3 text-center">
+                        <TableCell className="text-center">
                           {r.typ === 'eingang' && r.beleg && (
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-3.5 h-3.5 mx-auto text-slate-400 dark:text-slate-500">
-                              <title>{r.beleg.original_name}</title>
-                              <path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"/>
-                            </svg>
+                            <span title={r.beleg.original_name} className="inline-flex"><HugeiconsIcon icon={Attachment01Icon} size={14} className="text-muted-foreground mx-auto" aria-label={`Beleg: ${r.beleg.original_name}`} /></span>
                           )}
-                        </td>
+                        </TableCell>
                       )}
-                    </tr>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
-            )}
-          </div>
+                </TableBody>
+              </Table>
         </div>
         </PageContainer>
       </div>
