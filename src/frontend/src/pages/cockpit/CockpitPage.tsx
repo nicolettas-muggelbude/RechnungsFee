@@ -16,7 +16,7 @@ import { Alert } from '@/components/alert/components/alert'
 import { cn } from 'cn'
 import {
   MetricPanel, MetricPanelChart, MetricPanelChartHeader, MetricPanelChartTitle, MetricPanelContent,
-  MetricPanelItem, MetricPanelToggle, MetricPanelToggleGroup, MetricPanelValue,
+  MetricPanelDelta, MetricPanelItem, MetricPanelToggle, MetricPanelToggleGroup, MetricPanelValue,
 } from '@/components/metric-panel/components/metric-panel'
 
 // ── Hilfsfunktionen ────────────────────────────────────────────────────────────
@@ -79,11 +79,12 @@ function Kennzahlen({ data, jahr }: { data: CockpitDaten; jahr: number }) {
       <MetricPanelToggleGroup aria-label="Kennzahl im Diagramm" value={gewaehlt} onValueChange={setGewaehlt}>
         {KENNZAHLEN.map((k) => (
           <MetricPanelItem key={k.key}>
-            <div className="flex items-center gap-1">
-              <MetricPanelToggle value={k.key}>{k.label}</MetricPanelToggle>
-              {/* über der Kachel, damit der Tooltip klickbar bleibt */}
-              <span className="relative z-10 inline-flex"><InfoTooltip text={k.hinweis} /></span>
-            </div>
+            {/* Toggle muss direktes Kind sein, sonst greift die Hervorhebung (has-[>[data-pressed]]) nicht */}
+            <MetricPanelToggle value={k.key}>{k.label}</MetricPanelToggle>
+            {/* Delta liegt über dem Toggle, so bleibt der Tooltip klickbar */}
+            <MetricPanelDelta className="absolute top-4 right-4">
+              <InfoTooltip text={k.hinweis} align="right" />
+            </MetricPanelDelta>
             <MetricPanelContent>
               <MetricPanelValue className={cn(werte[k.key].negativ && 'text-destructive')}>
                 {werte[k.key].text}
