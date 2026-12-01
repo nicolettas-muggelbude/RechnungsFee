@@ -5,6 +5,8 @@ import { DateInput } from '../../components/DateInput'
 import { ExportButtons } from '../../components/ExportButtons'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { PageContainer, PageHeader } from '@/components/page/page'
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { TabelleLeer } from '@/components/tabelle-leer'
 import { TitleCard } from '@/components/card/components/title-card'
 
 function euroFmt(v: string): string {
@@ -53,51 +55,41 @@ export function InventurlistePage() {
       )}
 
       {ergebnis && (
-        <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-slate-50 dark:bg-slate-700/50 border-b border-slate-200 dark:border-slate-700 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                <th className="text-left px-4 py-2">Artikelnr.</th>
-                <th className="text-left px-4 py-2">Bezeichnung</th>
-                <th className="text-right px-4 py-2">Bestand</th>
-                <th className="text-right px-4 py-2" title="ohne MwSt">EK (netto)</th>
-                <th className="text-right px-4 py-2" title="ohne MwSt">Wert (netto)</th>
-              </tr>
-            </thead>
-            <tbody>
-              {ergebnis.zeilen.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="px-4 py-6 text-center text-slate-500 dark:text-slate-400">
-                    Keine Artikel mit aktiver Lagerführung.
-                  </td>
-                </tr>
-              )}
-              {ergebnis.zeilen.map(z => (
-                <tr key={z.artikel_id} className="border-b border-slate-100 dark:border-slate-700 text-slate-700 dark:text-slate-300">
-                  <td className="px-4 py-2">{z.artikelnummer}</td>
-                  <td className="px-4 py-2">{z.bezeichnung}</td>
-                  <td className="px-4 py-2 text-right tabular-nums">{z.bestand} {z.einheit}</td>
-                  <td className="px-4 py-2 text-right tabular-nums text-slate-500 dark:text-slate-400">
-                    {z.ek_netto !== null ? euroFmt(z.ek_netto) : '–'}
-                  </td>
-                  <td className="px-4 py-2 text-right tabular-nums">
-                    {z.wert !== null ? euroFmt(z.wert) : '–'}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-            {ergebnis.zeilen.length > 0 && (
-              <tfoot>
-                <tr className="bg-slate-50 dark:bg-slate-700/50 font-semibold text-slate-800 dark:text-slate-100">
-                  <td className="px-4 py-2.5" colSpan={4}>Gesamtwert</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums">
-                    {euroFmt(ergebnis.gesamtwert)}
-                  </td>
-                </tr>
-              </tfoot>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Artikelnr.</TableHead>
+              <TableHead>Bezeichnung</TableHead>
+              <TableHead className="text-right">Bestand</TableHead>
+              <TableHead className="text-right" title="ohne MwSt">EK (netto)</TableHead>
+              <TableHead className="text-right" title="ohne MwSt">Wert (netto)</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {ergebnis.zeilen.length === 0 && (
+              <TabelleLeer spalten={5} text="Keine Artikel mit aktiver Lagerführung." />
             )}
-          </table>
-        </div>
+            {ergebnis.zeilen.map(z => (
+              <TableRow key={z.artikel_id}>
+                <TableCell>{z.artikelnummer}</TableCell>
+                <TableCell>{z.bezeichnung}</TableCell>
+                <TableCell className="text-right">{z.bestand} {z.einheit}</TableCell>
+                <TableCell className="text-muted-foreground text-right">
+                  {z.ek_netto !== null ? euroFmt(z.ek_netto) : '–'}
+                </TableCell>
+                <TableCell className="text-right">{z.wert !== null ? euroFmt(z.wert) : '–'}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+          {ergebnis.zeilen.length > 0 && (
+            <TableFooter>
+              <TableRow>
+                <TableCell colSpan={4} className="text-foreground font-semibold">Gesamtwert</TableCell>
+                <TableCell className="text-foreground text-right font-semibold">{euroFmt(ergebnis.gesamtwert)}</TableCell>
+              </TableRow>
+            </TableFooter>
+          )}
+        </Table>
       )}
     </PageContainer>
   )

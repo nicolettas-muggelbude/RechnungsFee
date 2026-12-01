@@ -7,6 +7,8 @@ import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
 import { SelectFeld } from '@/components/SelectFeld'
 import { SegmentTabs } from '@/components/SegmentTabs'
 import { Calendar04Icon, Calendar03Icon, CalendarAdd01Icon } from '@hugeicons/core-free-icons'
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { TabelleLeer } from '@/components/tabelle-leer'
 import { TitleCard } from '@/components/card/components/title-card'
 import { PageContainer, PageHeader } from '@/components/page/page'
 
@@ -102,45 +104,37 @@ export function KontenuebersichtPage() {
       )}
 
       {ergebnis && (
-        <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-slate-50 dark:bg-slate-700/50 border-b border-slate-200 dark:border-slate-700 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                <th className="text-left px-4 py-2">Kategorie</th>
-                <th className="text-left px-4 py-2">Konto</th>
-                <th className="text-right px-4 py-2">Buchungen</th>
-                <th className="text-right px-4 py-2">Summe</th>
-              </tr>
-            </thead>
-            <tbody>
-              {ergebnis.zeilen.length === 0 && (
-                <tr>
-                  <td colSpan={4} className="px-4 py-6 text-center text-slate-500 dark:text-slate-400">
-                    Keine Buchungen im gewählten Zeitraum.
-                  </td>
-                </tr>
-              )}
-              {ergebnis.zeilen.map(z => (
-                <tr key={z.kategorie_id} className="border-b border-slate-100 dark:border-slate-700 text-slate-700 dark:text-slate-300">
-                  <td className="px-4 py-2">{z.kategorie_name}</td>
-                  <td className="px-4 py-2 tabular-nums text-slate-500 dark:text-slate-400">{z.kontonummer ?? '–'}</td>
-                  <td className="px-4 py-2 text-right tabular-nums">{z.anzahl}</td>
-                  <td className="px-4 py-2 text-right tabular-nums">{euroFmt(z.summe)}</td>
-                </tr>
-              ))}
-            </tbody>
-            {ergebnis.zeilen.length > 0 && (
-              <tfoot>
-                <tr className="bg-slate-50 dark:bg-slate-700/50 font-semibold text-slate-800 dark:text-slate-100">
-                  <td className="px-4 py-2.5" colSpan={3}>Gesamtsumme</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums">
-                    {euroFmt(gesamtsumme.toFixed(2))}
-                  </td>
-                </tr>
-              </tfoot>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Kategorie</TableHead>
+              <TableHead>Konto</TableHead>
+              <TableHead className="text-right">Buchungen</TableHead>
+              <TableHead className="text-right">Summe</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {ergebnis.zeilen.length === 0 && (
+              <TabelleLeer spalten={4} text="Keine Buchungen im gewählten Zeitraum." />
             )}
-          </table>
-        </div>
+            {ergebnis.zeilen.map(z => (
+              <TableRow key={z.kategorie_id}>
+                <TableCell>{z.kategorie_name}</TableCell>
+                <TableCell className="text-muted-foreground">{z.kontonummer ?? '–'}</TableCell>
+                <TableCell className="text-right">{z.anzahl}</TableCell>
+                <TableCell className="text-right">{euroFmt(z.summe)}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+          {ergebnis.zeilen.length > 0 && (
+            <TableFooter>
+              <TableRow>
+                <TableCell colSpan={3} className="text-foreground font-semibold">Gesamtsumme</TableCell>
+                <TableCell className="text-foreground text-right font-semibold">{euroFmt(gesamtsumme.toFixed(2))}</TableCell>
+              </TableRow>
+            </TableFooter>
+          )}
+        </Table>
       )}
     </PageContainer>
   )

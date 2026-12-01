@@ -9,6 +9,8 @@ import { SegmentTabs } from '@/components/SegmentTabs'
 import { CalendarRangeIcon, Calendar03Icon } from '@hugeicons/core-free-icons'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { Leer } from '@/components/tabelle-leer'
 import { TitleCard } from '@/components/card/components/title-card'
 import { Alert, AlertDescription } from '@/components/alert/components/alert'
 
@@ -138,45 +140,41 @@ export function ZMPage() {
           </div>
 
           {ergebnis.positionen.length === 0 ? (
-            <Alert>Keine innergemeinschaftlichen Lieferungen oder Dienstleistungen im Zeitraum.</Alert>
+            <Leer text="Keine innergemeinschaftlichen Lieferungen oder Dienstleistungen im Zeitraum." />
           ) : (
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden mb-4">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-700/50">
-                    <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">USt-IdNr.</th>
-                    <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Land</th>
-                    <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Kennz.</th>
-                    <th className="text-right px-4 py-2.5 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide" title="ohne MwSt">Betrag (Netto)</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-50 dark:divide-slate-700">
-                  {ergebnis.positionen.map((p, i) => (
-                    <tr key={i}>
-                      <td className="px-4 py-3 font-mono text-slate-800 dark:text-slate-100">{p.ust_idnr || '—'}</td>
-                      <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{p.land || '—'}</td>
-                      <td className="px-4 py-3">
-                        <span
-                          title={p.kennzeichen === 'L' ? 'L = Lieferung (Ware)' : 'S = sonstige Leistung (Dienstleistung)'}
-                          className={`inline-flex items-center justify-center w-6 h-6 rounded text-xs font-bold text-white cursor-help ${p.kennzeichen === 'L' ? 'bg-blue-600' : 'bg-purple-600'}`}
-                        >
-                          {p.kennzeichen}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-right font-medium tabular-nums text-slate-800 dark:text-slate-100">
-                        {euroFmt(p.betrag)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot>
-                  <tr className="border-t border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700/50">
-                    <td colSpan={3} className="px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200">Gesamt</td>
-                    <td className="px-4 py-2.5 text-right font-bold tabular-nums text-slate-800 dark:text-slate-100">{euroFmt(ergebnis.gesamt)}</td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>USt-IdNr.</TableHead>
+                  <TableHead>Land</TableHead>
+                  <TableHead>Kennz.</TableHead>
+                  <TableHead className="text-right" title="ohne MwSt">Betrag (Netto)</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {ergebnis.positionen.map((p, i) => (
+                  <TableRow key={i}>
+                    <TableCell className="font-mono">{p.ust_idnr || '—'}</TableCell>
+                    <TableCell className="text-muted-foreground">{p.land || '—'}</TableCell>
+                    <TableCell>
+                      <span
+                        title={p.kennzeichen === 'L' ? 'L = Lieferung (Ware)' : 'S = sonstige Leistung (Dienstleistung)'}
+                        className={`inline-flex items-center justify-center w-6 h-6 rounded text-xs font-bold text-white cursor-help ${p.kennzeichen === 'L' ? 'bg-blue-600' : 'bg-purple-600'}`}
+                      >
+                        {p.kennzeichen}
+                      </span>
+                    </TableCell>
+                    <TableCell className="text-right font-medium">{euroFmt(p.betrag)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+              <TableFooter>
+                <TableRow>
+                  <TableCell colSpan={3} className="text-foreground font-semibold">Gesamt</TableCell>
+                  <TableCell className="text-foreground text-right font-bold">{euroFmt(ergebnis.gesamt)}</TableCell>
+                </TableRow>
+              </TableFooter>
+            </Table>
           )}
 
           <Alert variant="info">
