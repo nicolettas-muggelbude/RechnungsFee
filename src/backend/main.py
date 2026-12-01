@@ -37,10 +37,12 @@ logging.root.addHandler(_log_handler)
 from database.seed import (
     run_all_seeds, DURCHLAUFENDE_POSTEN_BESCHREIBUNG, GELDTRANSIT_NAME, GELDTRANSIT_BESCHREIBUNG,
     VERRECHNUNGSKONTO_NAME, VERRECHNUNGSKONTO_BESCHREIBUNG,
+    FAHRTKOSTEN_PKW_NAME, FAHRTKOSTEN_PKW_ALTNAMEN, FAHRTKOSTEN_PKW_ALTBESCHREIBUNG,
+    FAHRTKOSTEN_PKW_BESCHREIBUNG,
 )
 from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf
 
-SCHEMA_VERSION = 209
+SCHEMA_VERSION = 210
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -4744,6 +4746,34 @@ def _run_migrations() -> None:
             conn.commit()
             print("[Migration] Schema auf Version 209 (Issue #626: Datums-Platzhalter in Artikelnummern)")
 
+    if version < 210:
+        with engine.connect() as conn:
+            _benenne_fahrtkosten_pkw_627(conn)
+            conn.execute(text("PRAGMA user_version = 210"))
+            conn.commit()
+            print("[Migration] Schema auf Version 210 (Issue #627: Fahrtkosten Privat-PKW ohne 0,10 €/km im Namen)")
+
+
+def _benenne_fahrtkosten_pkw_627(conn) -> None:
+    """Issue #627: Die Kategorie hieß „Fahrtkosten Privat-PKW (0,10 €/km)“, gerechnet wird in der EÜR
+    aber mit 0,30 €/km (0,10 €/km gelten nur für die EKS). Benennt um, solange noch ein Standardname
+    steht und der neue Name frei ist, und setzt die Beschreibung, wo sie leer ist oder noch der alte
+    Standardtext steht. Selbst gewählte Namen/Texte bleiben. Buchungen hängen an der Kategorie-ID."""
+    if not {"name", "beschreibung"} <= {
+        r[1] for r in conn.execute(text("PRAGMA table_info(kategorien)")).fetchall()
+    }:
+        return
+    if not conn.execute(text("SELECT 1 FROM kategorien WHERE name = :n"), {"n": FAHRTKOSTEN_PKW_NAME}).first():
+        for alt in FAHRTKOSTEN_PKW_ALTNAMEN:
+            if conn.execute(text("UPDATE kategorien SET name = :neu WHERE name = :alt"),
+                            {"neu": FAHRTKOSTEN_PKW_NAME, "alt": alt}).rowcount:
+                break
+    conn.execute(text("""
+        UPDATE kategorien SET beschreibung = :neu
+        WHERE name = :name AND (beschreibung IS NULL OR TRIM(beschreibung) = '' OR beschreibung = :alt)
+    """), {"neu": FAHRTKOSTEN_PKW_BESCHREIBUNG, "name": FAHRTKOSTEN_PKW_NAME,
+           "alt": FAHRTKOSTEN_PKW_ALTBESCHREIBUNG})
+
 
 _DATUMS_PLATZHALTER_626 = re.compile(r"YYYY|JJJJ|YY|JJ|MM|TT|NN", re.IGNORECASE)
 
@@ -5004,7 +5034,7 @@ def _migrate_kategorien() -> None:
         umbenennungen = [
             ("Miete Büro", "Miete Büro (19%)"),
             ("Reisekosten", "Reisekosten – Übernachtung"),
-            ("Fahrtkosten (km-Pauschale)", "Fahrtkosten Privat-PKW (0,10 €/km)"),
+            ("Fahrtkosten (km-Pauschale)", FAHRTKOSTEN_PKW_NAME),  # Issue #627: Ziel ohne Betrag
             # Issue #132: ältere Installs hatten Kategorie noch mit (19%)-Suffix
             ("Betriebseinnahmen (19%)", "Betriebseinnahmen"),
         ]
@@ -5101,7 +5131,7 @@ def _migrate_kategorien() -> None:
             {"name": "Abschreibungen (AfA)",             "kontenart": "Aufwand", "konto_skr03": "4830", "konto_skr04": "6220", "eks_kategorie": None,    "euer_zeile": 33,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0},
             # Issue #470: Privat-PKW gehört nicht zum Betriebsvermögen → Zeile 71 (Kz 147 Nutzungseinlage),
             # Konten 4590/6590 bzw. 4674/6674 laut DATEV-Kontenrahmen 2026
-            {"name": "Fahrtkosten Privat-PKW (0,10 €/km)", "kontenart": "Aufwand", "konto_skr03": "4590", "konto_skr04": "6590", "eks_kategorie": "B6_5",  "euer_zeile": 71,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0},
+            {"name": FAHRTKOSTEN_PKW_NAME, "kontenart": "Aufwand", "konto_skr03": "4590", "konto_skr04": "6590", "eks_kategorie": "B6_5",  "euer_zeile": 71,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0, "beschreibung": FAHRTKOSTEN_PKW_BESCHREIBUNG},
             {"name": "Fahrtkosten nicht betriebliche Fahrzeuge (Nutzungseinlage)", "kontenart": "Aufwand", "konto_skr03": "4590", "konto_skr04": "6590", "eks_kategorie": None, "euer_zeile": 71, "vorsteuer_prozent": 0, "ust_satz_standard": 0, "beschreibung": "Betrieblicher Anteil an den tatsächlichen Kosten eines privaten Fahrzeugs, z. B. Reparatur des privaten Fahrrads oder Autos. Für gefahrene Kilometer mit dem privaten PKW gibt es die Kategorie „Fahrtkosten Privat-PKW“."},
             {"name": "Verpflegungsmehraufwand",          "kontenart": "Aufwand", "konto_skr03": "4674", "konto_skr04": "6674", "eks_kategorie": "B7_2",  "euer_zeile": 64,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0},
             {"name": "Mitgliedsbeiträge",               "kontenart": "Aufwand", "konto_skr03": "4380", "konto_skr04": "6420", "eks_kategorie": "B14_5", "euer_zeile": 49,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0},
