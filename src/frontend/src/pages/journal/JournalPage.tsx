@@ -8,6 +8,8 @@ import { TagesabschlussDialog } from './TagesabschlussDialog'
 import { BuchungDetail } from './BuchungDetail'
 import { SchnellbuchungenLeiste } from './SchnellbuchungenLeiste'
 import { DateInput, DateRangeInput, MonthInput } from '../../components/DateInput'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { TabelleLeer } from '@/components/tabelle-leer'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { ExportButtons } from '@/components/ExportButtons'
 import { journalFilter } from '../../store/filterStore'
@@ -15,7 +17,8 @@ import { betragPasst, jahresAuswahl } from '../../utils/betragssuche'
 import { Input } from '@/components/ui/input'
 import { SelectFeld } from '@/components/SelectFeld'
 import { SegmentTabs } from '@/components/SegmentTabs'
-import { Calendar03Icon, Calendar01Icon, CalendarAdd01Icon, Calendar04Icon } from '@hugeicons/core-free-icons'
+import { Calendar03Icon, Calendar01Icon, CalendarAdd01Icon, Calendar04Icon, ArrowRight01Icon, ArrowUp01Icon, ArrowDown01Icon, Invoice03Icon, Link01Icon, LinkSquare02Icon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
 import { Button } from '@/components/button/components/button'
 
 function formatEuro(val: string | number): string {
@@ -455,7 +458,7 @@ export function JournalPage() {
       {gruppeIdFilter !== null && (
         <div className="shrink-0">
           <div className="flex items-center gap-3 bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-800 rounded-lg px-4 py-2.5 text-sm text-blue-800 dark:text-blue-300">
-            <span className="shrink-0">🔗</span>
+            <HugeiconsIcon icon={Link01Icon} size={16} className="shrink-0" aria-hidden="true" />
             <span>Zeigt nur die Korrektur-Kette dieser Buchung – andere Filter (Datum/Kategorie/Art) sind währenddessen deaktiviert.</span>
             <Button variant="link" onClick={() => setGruppeIdFilter(null)} className="h-auto p-0 ml-auto">
               Zurücksetzen ✕
@@ -466,44 +469,43 @@ export function JournalPage() {
 
       {/* Tabelle – scrollbar */}
       <div className="flex-1 overflow-y-auto min-h-0">
-      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
-        {isLoading ? (
-          <p className="text-slate-400 dark:text-slate-500 text-sm p-5">Lade…</p>
-        ) : !eintraegeSichtbar?.length ? (
-          <p className="text-slate-400 dark:text-slate-500 text-sm p-5">
-            {anzahlAusgeblendet > 0
-              ? 'Im gewählten Zeitraum gibt es nur stornierte Buchungen, sie sind ausgeblendet.'
-              : sucheText && eintraege?.length
-              ? `Keine Buchung zu „${suche.trim()}“ im gewählten Zeitraum gefunden.`
-              : 'Keine Buchungen gefunden.'}
-          </p>
-        ) : (
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-left">
-                <th
-                  className="px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 w-28 cursor-pointer select-none hover:text-slate-700 dark:hover:text-slate-200"
-                  onClick={() => toggleSort('datum')}
-                  title="Nach Buchungsdatum sortieren"
-                >
-                  Datum {sortSpalte === 'datum' && (sortRichtung === 'asc' ? '↑' : '↓')}
-                </th>
-                <th
-                  className="px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 w-28 cursor-pointer select-none hover:text-slate-700 dark:hover:text-slate-200"
-                  onClick={() => toggleSort('belegdatum')}
-                  title="Nach Belegdatum sortieren (Rechnungsdatum, sofern vorhanden)"
-                >
-                  Belegdatum {sortSpalte === 'belegdatum' && (sortRichtung === 'asc' ? '↑' : '↓')}
-                </th>
-                <th className="px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 w-36">Belegnr.</th>
-                <th className="px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400">Beschreibung</th>
-                <th className="px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 w-24">Zahlung</th>
-                <th className="px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 text-right w-28">Einnahme</th>
-                <th className="px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 text-right w-28">Ausgabe</th>
-              </tr>
-            </thead>
-            <tbody>
-              {eintraegeSichtbar!.map((e) => {
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead
+              className="w-28 cursor-pointer select-none hover:text-foreground"
+              onClick={() => toggleSort('datum')}
+              title="Nach Buchungsdatum sortieren"
+            >
+              Datum {sortSpalte === 'datum' && <HugeiconsIcon icon={sortRichtung === 'asc' ? ArrowUp01Icon : ArrowDown01Icon} size={14} className="ml-0.5 inline align-[-2px]" aria-label={sortRichtung === 'asc' ? 'aufsteigend' : 'absteigend'} />}
+            </TableHead>
+            <TableHead
+              className="w-28 cursor-pointer select-none hover:text-foreground"
+              onClick={() => toggleSort('belegdatum')}
+              title="Nach Belegdatum sortieren (Rechnungsdatum, sofern vorhanden)"
+            >
+              Belegdatum {sortSpalte === 'belegdatum' && <HugeiconsIcon icon={sortRichtung === 'asc' ? ArrowUp01Icon : ArrowDown01Icon} size={14} className="ml-0.5 inline align-[-2px]" aria-label={sortRichtung === 'asc' ? 'aufsteigend' : 'absteigend'} />}
+            </TableHead>
+            <TableHead className="w-36">Belegnr.</TableHead>
+            <TableHead>Beschreibung</TableHead>
+            <TableHead className="w-24">Zahlung</TableHead>
+            <TableHead className="w-28 text-right">Einnahme</TableHead>
+            <TableHead className="w-28 text-right">Ausgabe</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {/* Laden und Leerzustand als Zeile, die Spaltenköpfe bleiben sichtbar */}
+          {isLoading ? (
+            <TabelleLeer spalten={7} laedt text="Lade Buchungen…" />
+          ) : !eintraegeSichtbar?.length ? (
+            <TabelleLeer spalten={7} text={
+              anzahlAusgeblendet > 0
+                ? 'Im gewählten Zeitraum gibt es nur stornierte Buchungen, sie sind ausgeblendet.'
+                : sucheText && eintraege?.length
+                ? `Keine Buchung zu „${suche.trim()}“ im gewählten Zeitraum gefunden.`
+                : 'Keine Buchungen gefunden.'
+            } />
+          ) : eintraegeSichtbar.map((e) => {
                 const istAktiv = aktiverEintragId === e.id
                 const bereitsStorniert = !!e.storniert
                 const istStorno = !!e.ist_storno
@@ -519,29 +521,32 @@ export function JournalPage() {
                 const hatUst = (e.art === 'Einnahme' || istAusgabeAufEinnahmeKonto)
                   ? parseFloat(e.ust_betrag) > 0
                   : e.vorsteuerabzug && parseFloat(e.ust_betrag) > 0
-                const rowClass = `border-b border-slate-100 dark:border-slate-700 cursor-pointer select-none transition-colors ${
-                  istAktiv ? 'bg-blue-50 dark:bg-blue-950' : istStorno ? 'hover:bg-slate-50 dark:hover:bg-slate-700 opacity-60' : 'hover:bg-slate-50 dark:hover:bg-slate-700'
+                // Zellen haben die Kartenfarbe der Tabelle, darum die Hervorhebung auf den Zellen (!)
+                const rowClass = `cursor-pointer select-none ${
+                  istAktiv ? '[&>td]:bg-primary/10!' : istStorno ? 'opacity-60' : ''
                 }`
                 return (
                   <>
                     {/* Netto-Zeile */}
-                    <tr key={e.id} onClick={() => toggleEintrag(e.id)} className={rowClass}>
-                      <td className="px-4 py-3 text-slate-500 dark:text-slate-400">{formatDatum(e.datum)}</td>
-                      <td className="px-4 py-3 text-slate-500 dark:text-slate-400">{e.rechnung_datum ? formatDatum(e.rechnung_datum) : '–'}</td>
-                      <td className="px-4 py-3 font-mono text-xs text-slate-400 dark:text-slate-500 flex items-center gap-1">
-                        <span className={`inline-block w-3 text-slate-300 dark:text-slate-600 transition-transform ${istAktiv ? 'rotate-90' : ''}`}>▶</span>
+                    <TableRow key={e.id} onClick={() => toggleEintrag(e.id)} className={rowClass}>
+                      <TableCell className="text-muted-foreground">{formatDatum(e.datum)}</TableCell>
+                      <TableCell className="text-muted-foreground">{e.rechnung_datum ? formatDatum(e.rechnung_datum) : '–'}</TableCell>
+                      <TableCell className="text-muted-foreground font-mono text-xs">
+                        <HugeiconsIcon icon={ArrowRight01Icon} size={14} aria-hidden="true" className={`mr-1 inline align-[-2px] opacity-60 transition-transform ${istAktiv ? 'rotate-90' : ''}`} />
                         {e.belegnr}
-                      </td>
-                      <td className="px-4 py-3 text-slate-700 dark:text-slate-200">
+                      </TableCell>
+                      <TableCell>
                         {e.beschreibung}
                         {e.rechnung_nr && e.rechnung_id && (
                           <button
                             type="button"
                             title="Zur Rechnung springen"
                             onClick={(ev) => { ev.stopPropagation(); navigate(`/rechnungen?open=${e.rechnung_id}`) }}
-                            className="ml-2 text-xs bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 rounded px-1.5 py-0.5 hover:bg-blue-100 dark:hover:bg-blue-900 transition-colors"
+                            className="ml-2 inline-flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 text-xs text-primary transition-colors hover:bg-primary/20"
                           >
-                            🧾 {e.rechnung_nr} ↗
+                            <HugeiconsIcon icon={Invoice03Icon} size={12} aria-hidden="true" />
+                            {e.rechnung_nr}
+                            <HugeiconsIcon icon={LinkSquare02Icon} size={12} aria-hidden="true" />
                           </button>
                         )}
                         {e.kategorie_name && (
@@ -558,42 +563,43 @@ export function JournalPage() {
                             type="button"
                             title="Nur die Korrektur-Kette dieser Buchung anzeigen"
                             onClick={(ev) => { ev.stopPropagation(); setGruppeIdFilter(e.gruppe_id ?? e.id) }}
-                            className="ml-2 text-xs bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 rounded px-1.5 py-0.5 hover:bg-blue-100 dark:hover:bg-blue-900 transition-colors"
+                            className="ml-2 inline-flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 text-xs text-primary transition-colors hover:bg-primary/20"
                           >
-                            🔗 Kette anzeigen
+                            <HugeiconsIcon icon={Link01Icon} size={12} aria-hidden="true" />
+                            Kette anzeigen
                           </button>
                         )}
-                      </td>
-                      <td className="px-4 py-3 text-slate-500 dark:text-slate-400">{e.zahlungsart}</td>
-                      <td className="px-4 py-3 text-right font-medium text-green-600">
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">{e.zahlungsart}</TableCell>
+                      <TableCell className="text-right font-medium text-green-600">
                         {e.art === 'Einnahme' ? formatEuro(hatUst ? e.netto_betrag : e.brutto_betrag) : ''}
-                      </td>
-                      <td className="px-4 py-3 text-right font-medium text-red-600">
+                      </TableCell>
+                      <TableCell className="text-right font-medium text-red-600">
                         {e.art === 'Ausgabe' ? formatEuro(hatUst ? e.netto_betrag : e.brutto_betrag) : ''}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                     {/* USt-Zeile */}
                     {hatUst && (
-                      <tr key={`${e.id}-ust`} onClick={() => toggleEintrag(e.id)} className={rowClass}>
-                        <td className="px-4 py-2 text-slate-400 dark:text-slate-500 text-xs"></td>
-                        <td className="px-4 py-2 text-slate-400 dark:text-slate-500 text-xs"></td>
-                        <td className="px-4 py-2 font-mono text-xs text-slate-300 dark:text-slate-600">
+                      <TableRow key={`${e.id}-ust`} onClick={() => toggleEintrag(e.id)} className={`${rowClass} [&>td]:h-9`}>
+                        <TableCell />
+                        <TableCell />
+                        <TableCell className="text-muted-foreground font-mono text-xs opacity-70">
                           {e.konto_ust_skr03 ?? ''}
-                        </td>
-                        <td className="px-4 py-2 text-xs text-slate-400 dark:text-slate-500 italic">
+                        </TableCell>
+                        <TableCell className="text-muted-foreground text-xs italic">
                           {/* 1776/1771 = Umsatzsteuer-Konto (auch bei Forderungsausfall art='Ausgabe', Issue #113) */}
                           {(e.art === 'Einnahme' || e.konto_ust_skr03 === '1776' || e.konto_ust_skr03 === '1771')
                             ? `Umsatzsteuer ${e.ust_satz} %`
                             : `Vorsteuer ${e.ust_satz} %`}
-                        </td>
-                        <td className="px-4 py-2"></td>
-                        <td className="px-4 py-2 text-right text-xs font-medium text-green-500 dark:text-green-700">
+                        </TableCell>
+                        <TableCell />
+                        <TableCell className="text-right text-xs font-medium text-green-600/80">
                           {e.art === 'Einnahme' ? formatEuro(e.ust_betrag) : ''}
-                        </td>
-                        <td className="px-4 py-2 text-right text-xs font-medium text-red-500 dark:text-red-700">
+                        </TableCell>
+                        <TableCell className="text-right text-xs font-medium text-red-600/80">
                           {e.art === 'Ausgabe' ? formatEuro(e.ust_betrag) : ''}
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     )}
                     {istAktiv && (
                       <BuchungDetail
@@ -611,10 +617,8 @@ export function JournalPage() {
                   </>
                 )
               })}
-            </tbody>
-          </table>
-        )}
-      </div>
+        </TableBody>
+      </Table>
       </div>{/* Ende Tabellen-Wrapper */}
 
       {showBuchung && (

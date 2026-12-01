@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   getTagesabschluesse,
@@ -13,6 +13,10 @@ import { SelectFeld } from '@/components/SelectFeld'
 import { Input } from '@/components/ui/input'
 import { MonthInput } from '../../components/DateInput'
 import { PageContainer, PageHeader } from '@/components/page/page'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { TabelleLeer } from '@/components/tabelle-leer'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { Alert02Icon, ArrowDown01Icon, CheckmarkCircle02Icon, SquareLock02Icon } from '@hugeicons/core-free-icons'
 import { Button } from '@/components/button/components/button'
 
 // ---------------------------------------------------------------------------
@@ -198,7 +202,7 @@ function AbschlussDetail({ a }: { a: Tagesabschluss }) {
   }
 
   return (
-    <div className="px-4 pb-4 pt-3 border-t border-slate-100 dark:border-slate-700 space-y-4 bg-slate-50/50 dark:bg-slate-900/50">
+    <div className="space-y-4 py-1">
       {/* Kennzahlen */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
         <div>
@@ -465,79 +469,80 @@ export function TagesabschlussPage() {
       {/* Differenz-Statistik */}
       {!isLoading && <DifferenzStatistik abschluesse={abschluesse} />}
 
-      {/* Liste */}
-      {isLoading ? (
-        <p className="text-slate-400 text-sm">Lade…</p>
-      ) : abschluesse.length === 0 ? (
-        <div className="text-center py-16 text-slate-400">
-          <p className="text-4xl mb-3">📋</p>
-          <p className="text-sm">Noch kein Tagesabschluss durchgeführt.</p>
-        </div>
-      ) : (
-        <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden divide-y divide-slate-100 dark:divide-slate-700">
-          {abschluesse.map((a) => {
+      {/* Liste: Laden und Leerzustand als Tabellenzeile, die Spaltenköpfe bleiben sichtbar */}
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-32">Datum</TableHead>
+            <TableHead className="text-right">Soll</TableHead>
+            <TableHead className="text-right">Ist</TableHead>
+            <TableHead className="text-right">Differenz</TableHead>
+            <TableHead className="text-right">Buchungen</TableHead>
+            <TableHead className="w-10"><span className="sr-only">Signatur</span></TableHead>
+            <TableHead className="w-12"><span className="sr-only">Details</span></TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {isLoading ? (
+            <TabelleLeer spalten={7} laedt text="Lade Tagesabschlüsse…" />
+          ) : abschluesse.length === 0 ? (
+            <TabelleLeer spalten={7} text="Noch kein Tagesabschluss durchgeführt." />
+          ) : abschluesse.map((a) => {
             const differenz = parseFloat(a.differenz)
             const hatDifferenz = Math.abs(differenz) > 0.005
             const istOffen = offeneId === a.id
 
             return (
-              <div key={a.id}>
-                {/* Zeilen-Header */}
-                <button
+              <Fragment key={a.id}>
+                <TableRow
                   onClick={() => toggleDetail(a.id)}
-                  className="w-full text-left px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+                  className={`cursor-pointer ${istOffen ? '[&>td]:bg-primary/10!' : ''}`}
                 >
-                  <div className="flex items-center gap-4">
-                    {/* Datum + Uhrzeit */}
-                    <div className="w-28 shrink-0">
-                      <span className="font-semibold text-slate-800 dark:text-slate-100 text-sm">
-                        {formatDatum(a.datum)}
+                  <TableCell>
+                    <span className="font-medium">{formatDatum(a.datum)}</span>
+                    <span className="text-muted-foreground ml-2 text-xs">{formatUhrzeit(a.uhrzeit)}</span>
+                  </TableCell>
+                  <TableCell className="text-right">{formatEuro(a.soll_endbestand)}</TableCell>
+                  <TableCell className="text-right font-medium">{formatEuro(a.ist_endbestand)}</TableCell>
+                  <TableCell className={`text-right ${hatDifferenz ? 'text-warning font-medium' : 'text-success'}`}>
+                    {hatDifferenz ? formatEuro(differenz) : (
+                      <span className="inline-flex items-center gap-1">
+                        <HugeiconsIcon icon={CheckmarkCircle02Icon} size={14} aria-hidden="true" /> 0,00 €
                       </span>
-                      <span className="block text-xs text-slate-400 dark:text-slate-500">
-                        {formatUhrzeit(a.uhrzeit)}
-                      </span>
-                    </div>
-
-                    {/* Beträge */}
-                    <div className="flex-1 grid grid-cols-3 gap-2 text-sm">
-                      <div>
-                        <span className="block text-xs text-slate-400 dark:text-slate-500">Soll</span>
-                        <span className="dark:text-slate-200">{formatEuro(a.soll_endbestand)}</span>
-                      </div>
-                      <div>
-                        <span className="block text-xs text-slate-400 dark:text-slate-500">Ist</span>
-                        <span className="font-medium dark:text-slate-200">{formatEuro(a.ist_endbestand)}</span>
-                      </div>
-                      <div>
-                        <span className="block text-xs text-slate-400 dark:text-slate-500">Differenz</span>
-                        <span className={hatDifferenz ? 'text-amber-600 font-medium' : 'text-green-600'}>
-                          {hatDifferenz ? formatEuro(differenz) : '✓ 0,00 €'}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Buchungen + Pfeil */}
-                    <div className="shrink-0 flex items-center gap-3">
-                      <span className="text-xs text-slate-400 dark:text-slate-500">
-                        {a.kassenbewegungen_anzahl} Buchungen
-                      </span>
-                      {a.signatur ? (
-                        <span className="text-xs text-slate-300 dark:text-slate-600" title="Signiert">🔒</span>
-                      ) : (
-                        <span className="text-xs text-amber-400 dark:text-amber-500" title="Keine Signatur">⚠</span>
-                      )}
-                      <span className="text-slate-400 dark:text-slate-500 text-xs">{istOffen ? '▲' : '▼'}</span>
-                    </div>
-                  </div>
-                </button>
-
-                {/* Detail */}
-                {istOffen && <AbschlussDetail a={a} />}
-              </div>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-muted-foreground text-right">{a.kassenbewegungen_anzahl}</TableCell>
+                  <TableCell>
+                    {a.signatur ? (
+                      <HugeiconsIcon icon={SquareLock02Icon} size={16} className="text-muted-foreground" aria-label="Signiert" />
+                    ) : (
+                      <HugeiconsIcon icon={Alert02Icon} size={16} className="text-warning" aria-label="Keine Signatur" />
+                    )}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-expanded={istOffen}
+                      aria-label={istOffen ? 'Details schließen' : 'Details anzeigen'}
+                      onClick={(ev) => { ev.stopPropagation(); toggleDetail(a.id) }}
+                    >
+                      <HugeiconsIcon icon={ArrowDown01Icon} size={16} className={`transition-transform ${istOffen ? 'rotate-180' : ''}`} />
+                    </Button>
+                  </TableCell>
+                </TableRow>
+                {istOffen && (
+                  <TableRow>
+                    <TableCell colSpan={7} className="bg-muted/40! h-auto py-3">
+                      <AbschlussDetail a={a} />
+                    </TableCell>
+                  </TableRow>
+                )}
+              </Fragment>
             )
           })}
-        </div>
-      )}
+        </TableBody>
+      </Table>
 
       {/* Dialog */}
       {dialogOffen && (

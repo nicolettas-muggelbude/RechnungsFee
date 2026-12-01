@@ -137,7 +137,7 @@ export function BuchungDetail({ eintrag: e, bereitsStorniert, onClose, onBearbei
 
   return (
     <tr>
-      <td colSpan={7} className="bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 px-4 py-4">
+      <td colSpan={7} className="bg-muted/40! px-4 py-4">
 
         {/* Aktionsleiste – waagerecht als erste Zeile */}
         {istRechnungsBuchung ? (

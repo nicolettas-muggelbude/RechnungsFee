@@ -10,7 +10,7 @@ import { CalendarRangeIcon, Calendar03Icon } from '@hugeicons/core-free-icons'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
-import { Leer } from '@/components/tabelle-leer'
+import { TabelleLeer } from '@/components/tabelle-leer'
 import { TitleCard } from '@/components/card/components/title-card'
 import { Alert, AlertDescription } from '@/components/alert/components/alert'
 
@@ -139,10 +139,7 @@ export function ZMPage() {
             )}
           </div>
 
-          {ergebnis.positionen.length === 0 ? (
-            <Leer text="Keine innergemeinschaftlichen Lieferungen oder Dienstleistungen im Zeitraum." />
-          ) : (
-            <Table>
+          <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>USt-IdNr.</TableHead>
@@ -152,6 +149,9 @@ export function ZMPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
+                {ergebnis.positionen.length === 0 && (
+                  <TabelleLeer spalten={4} text="Keine innergemeinschaftlichen Lieferungen oder Dienstleistungen im Zeitraum." />
+                )}
                 {ergebnis.positionen.map((p, i) => (
                   <TableRow key={i}>
                     <TableCell className="font-mono">{p.ust_idnr || '—'}</TableCell>
@@ -168,14 +168,15 @@ export function ZMPage() {
                   </TableRow>
                 ))}
               </TableBody>
-              <TableFooter>
-                <TableRow>
-                  <TableCell colSpan={3} className="text-foreground font-semibold">Gesamt</TableCell>
-                  <TableCell className="text-foreground text-right font-bold">{euroFmt(ergebnis.gesamt)}</TableCell>
-                </TableRow>
-              </TableFooter>
+              {ergebnis.positionen.length > 0 && (
+                <TableFooter>
+                  <TableRow>
+                    <TableCell colSpan={3} className="text-foreground font-semibold">Gesamt</TableCell>
+                    <TableCell className="text-foreground text-right font-bold">{euroFmt(ergebnis.gesamt)}</TableCell>
+                  </TableRow>
+                </TableFooter>
+              )}
             </Table>
-          )}
 
           <Alert variant="info">
             <AlertDescription>

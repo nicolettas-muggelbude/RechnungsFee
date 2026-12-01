@@ -1,0 +1,45 @@
+import type { ReactNode } from 'react'
+import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react'
+import { InboxIcon } from '@hugeicons/core-free-icons'
+import { cn } from 'cn'
+import { Spinner } from '@/components/ui/spinner'
+
+interface LeerZustandProps {
+  /** z. B. „Noch keine Bestellungen.“ */
+  text: ReactNode
+  /** Hugeicon auf der vorderen Karte, Standard ist der Posteingang */
+  icon?: IconSvgElement
+  /** Lädt noch: Spinner statt Icon */
+  laedt?: boolean
+  /** Optionaler Button unter dem Text */
+  aktion?: ReactNode
+  className?: string
+}
+
+const KARTE = 'border-border bg-card absolute inset-0 rounded-xl border [corner-shape:squircle]'
+
+/**
+ * Einheitlicher Leerzustand: drei gestapelte Karten mit Icon, darunter der Text.
+ * Für leere Tabellen über TabelleLeer, sonst direkt.
+ */
+export function LeerZustand({ text, icon = InboxIcon, laedt = false, aktion, className }: LeerZustandProps) {
+  return (
+    <div
+      aria-busy={laedt || undefined}
+      aria-live={laedt ? 'polite' : undefined}
+      className={cn('flex flex-col items-center justify-center gap-5 px-4 py-10 text-center', className)}
+    >
+      <div aria-hidden="true" className="relative size-14">
+        {/* hintere Karten, leicht gedreht */}
+        <div className={cn(KARTE, 'bg-muted/60 -translate-x-2 -rotate-12 opacity-70')} />
+        <div className={cn(KARTE, 'bg-muted/60 translate-x-2 rotate-12 opacity-70')} />
+        {/* vordere Karte mit Icon */}
+        <div className={cn(KARTE, 'text-foreground flex items-center justify-center shadow-sm')}>
+          {laedt ? <Spinner className="text-muted-foreground" /> : <HugeiconsIcon icon={icon} size={22} strokeWidth={1.75} />}
+        </div>
+      </div>
+      <p className="text-muted-foreground max-w-sm text-sm text-pretty">{text}</p>
+      {aktion && !laedt ? <div>{aktion}</div> : null}
+    </div>
+  )
+}
