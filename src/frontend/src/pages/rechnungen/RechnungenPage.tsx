@@ -56,9 +56,9 @@ import { Textarea } from '@/components/ui/textarea'
 import { Field, FieldLabel, FieldDescription, FieldError } from '@/components/ui/field'
 import { SegmentTabs } from '@/components/SegmentTabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { ArrowUpRight01Icon, ArrowDownLeft01Icon, Calendar03Icon, Calendar01Icon, CalendarAdd01Icon, Calendar04Icon, ArrowUp01Icon, ArrowDown01Icon, Attachment01Icon, Link01Icon } from '@hugeicons/core-free-icons'
+import { ArrowUpRight01Icon, ArrowDownLeft01Icon, Calendar03Icon, Calendar01Icon, CalendarAdd01Icon, Calendar04Icon, ArrowUp01Icon, ArrowDown01Icon, Attachment01Icon, Link01Icon, Tick02Icon, NotEqualSignIcon, MinusSignIcon, PlusSignIcon, Cancel01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
 import { TabelleLeer } from '@/components/tabelle-leer'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { ExportButtons } from '@/components/ExportButtons'
@@ -927,60 +927,62 @@ function ZahlungsDialog({
               )}
 
               {splitModus ? (
-                <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
-                  <table className="w-full text-xs">
-                    <thead className="bg-slate-50 dark:bg-slate-900">
-                      <tr>
-                        <th className="px-3 py-2 text-left font-medium text-slate-500 dark:text-slate-400">Position</th>
-                        <th className="px-3 py-2 text-right font-medium text-slate-500 dark:text-slate-400 w-24">Betrag (€)</th>
-                        <th className="px-3 py-2 text-left font-medium text-slate-500 dark:text-slate-400 w-36">Kategorie</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {splitZeilen.map((z, i) => (
-                        <tr key={i} className={`border-t border-slate-100 dark:border-slate-700 ${!z.kategorie_id ? 'bg-amber-50 dark:bg-amber-950/50' : ''}`}>
-                          <td className="px-3 py-1.5 text-slate-700 dark:text-slate-200">{z.beschreibung}</td>
-                          <td className="px-2 py-1.5">
-                            <Input
-                              type="text"
-                              value={z.betrag}
-                              onChange={(e) => updateSplitZeile(i, 'betrag', e.target.value)}
-                              className="border-0 bg-transparent text-right"
-                            />
-                          </td>
-                          <td className="px-2 py-1.5">
-                            <SelectFeld
-                              value={z.kategorie_id}
-                              onChange={(e) => updateSplitZeile(i, 'kategorie_id', e.target.value)}
-                              className="w-full border-0 bg-transparent text-xs"
-                            >
-                              <option value="">— wählen —</option>
-                              <optgroup label="Betriebsausgaben">
-                                {aufwandKat.map((k) => <option key={k.id} value={String(k.id)}>{katLabel(k, katModus)}</option>)}
+                <Table className="text-xs">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="text-left">Position</TableHead>
+                      <TableHead className="text-right w-24">Betrag (€)</TableHead>
+                      <TableHead className="text-left w-36">Kategorie</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {splitZeilen.map((z, i) => (
+                      <TableRow key={i} className={!z.kategorie_id ? '[&>td]:bg-warning/10!' : undefined}>
+                        <TableCell>{z.beschreibung}</TableCell>
+                        <TableCell className="h-auto px-2 py-1.5">
+                          <Input
+                            type="text"
+                            value={z.betrag}
+                            onChange={(e) => updateSplitZeile(i, 'betrag', e.target.value)}
+                            className="border-0 bg-transparent text-right"
+                          />
+                        </TableCell>
+                        <TableCell className="h-auto px-2 py-1.5">
+                          <SelectFeld
+                            value={z.kategorie_id}
+                            onChange={(e) => updateSplitZeile(i, 'kategorie_id', e.target.value)}
+                            className="w-full border-0 bg-transparent text-xs"
+                          >
+                            <option value="">— wählen —</option>
+                            <optgroup label="Betriebsausgaben">
+                              {aufwandKat.map((k) => <option key={k.id} value={String(k.id)}>{katLabel(k, katModus)}</option>)}
+                            </optgroup>
+                            {anlageKat.length > 0 && (
+                              <optgroup label="Investitionen">
+                                {anlageKat.map((k) => <option key={k.id} value={String(k.id)}>{katLabel(k, katModus)}</option>)}
                               </optgroup>
-                              {anlageKat.length > 0 && (
-                                <optgroup label="Investitionen">
-                                  {anlageKat.map((k) => <option key={k.id} value={String(k.id)}>{katLabel(k, katModus)}</option>)}
-                                </optgroup>
-                              )}
-                            </SelectFeld>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                    <tfoot className="border-t border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
-                      <tr>
-                        <td className="px-3 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">Summe</td>
-                        <td className={`px-3 py-1.5 text-right text-xs font-semibold ${splitSummeOK ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
-                          {formatEuro(splitSumme)}
-                        </td>
-                        <td className="px-3 py-1.5 text-xs text-slate-400 dark:text-slate-500">
-                          {splitSummeOK ? '✓ passt' : `≠ ${formatEuro(betragDecimal)}`}
-                        </td>
-                      </tr>
-                    </tfoot>
-                  </table>
-                </div>
+                            )}
+                          </SelectFeld>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                  <TableFooter>
+                    <TableRow>
+                      <TableCell className="h-9 font-medium text-muted-foreground">Summe</TableCell>
+                      <TableCell className={`h-9 text-right font-semibold ${splitSummeOK ? 'text-success' : 'text-destructive'}`}>
+                        {formatEuro(splitSumme)}
+                      </TableCell>
+                      <TableCell className="h-9 text-muted-foreground">
+                        {splitSummeOK ? (
+                          <span className="inline-flex items-center gap-1"><HugeiconsIcon icon={Tick02Icon} size={14} aria-hidden="true" />passt</span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1"><HugeiconsIcon icon={NotEqualSignIcon} size={14} aria-label="ungleich" />{formatEuro(betragDecimal)}</span>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  </TableFooter>
+                </Table>
               ) : rechnung.positionen.length === 1 && alleKategorienGesetzt ? (
                 <div className="flex items-center gap-2 bg-emerald-50 dark:bg-emerald-950 border border-emerald-200 dark:border-emerald-800 rounded-lg px-3 py-2 text-sm text-emerald-800 dark:text-emerald-300">
                   <span className="shrink-0">✓</span>
@@ -2237,25 +2239,24 @@ function RechnungDetail({
         {rechnung.positionen.length > 0 && (
           <div>
             <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">Positionen</p>
-            <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
-              <table className="w-full text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-900">
-                  <tr>
-                    <th className="px-3 py-2 text-left text-slate-500 dark:text-slate-400 font-medium">Beschreibung</th>
+            <Table className="text-xs">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="text-left">Beschreibung</TableHead>
                     {rechnung.dokument_typ === 'Lieferschein' ? <>
-                      <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium">Menge</th>
-                      <th className="px-3 py-2 text-left text-slate-500 dark:text-slate-400 font-medium">Einheit</th>
+                      <TableHead className="text-right">Menge</TableHead>
+                      <TableHead className="text-left">Einheit</TableHead>
                     </> : <>
-                      <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium">Menge</th>
-                      <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium">Einzelpreis</th>
-                      <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium">USt</th>
-                      <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium" title={rechnung.eingabemodus === 'netto' ? 'ohne MwSt' : 'mit MwSt'}>
+                      <TableHead className="text-right">Menge</TableHead>
+                      <TableHead className="text-right">Einzelpreis</TableHead>
+                      <TableHead className="text-right">USt</TableHead>
+                      <TableHead className="text-right" title={rechnung.eingabemodus === 'netto' ? 'ohne MwSt' : 'mit MwSt'}>
                         {rechnung.eingabemodus === 'netto' ? 'Netto' : 'Brutto'}
-                      </th>
+                      </TableHead>
                     </>}
-                  </tr>
-                </thead>
-                <tbody>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {rechnung.positionen.map((pos) => {
                     // eingabemodus (Issue #332) entscheidet, wie der gespeicherte Einzelpreis
                     // (pos.netto) zu interpretieren ist - NICHT kunde_zugferd_aktiv (das ist ein
@@ -2287,52 +2288,52 @@ function RechnungDetail({
                       : undefined
                     return (
                     <Fragment key={pos.id}>
-                    <tr className="border-t border-slate-100 dark:border-slate-700">
-                      <td
-                        className="px-3 py-2 text-slate-700 dark:text-slate-200 whitespace-pre-wrap"
+                    <TableRow>
+                      <TableCell
+                        className="whitespace-pre-wrap"
                         title={posKatName ? `Kategorie: ${posKatName}` : undefined}
                       >
                         {pos.beschreibung}
                         {pos.artikelcode && (
-                          <div className="text-xs text-slate-400 dark:text-slate-500 italic mt-0.5">Art.-Nr.: {pos.artikelcode}</div>
+                          <div className="text-xs text-muted-foreground italic mt-0.5">Art.-Nr.: {pos.artikelcode}</div>
                         )}
-                      </td>
+                      </TableCell>
                       {rechnung.dokument_typ === 'Lieferschein' ? <>
-                        <td className="px-3 py-2 text-right dark:text-slate-200">{formatMenge(pos.menge)}</td>
-                        <td className="px-3 py-2 text-slate-400 dark:text-slate-500">{pos.einheit}</td>
+                        <TableCell className="text-right">{formatMenge(pos.menge)}</TableCell>
+                        <TableCell className="text-muted-foreground">{pos.einheit}</TableCell>
                       </> : <>
-                        <td className="px-3 py-2 text-right text-slate-500 dark:text-slate-400">
+                        <TableCell className="text-right text-muted-foreground">
                           {formatMenge(pos.menge)}{pos.einheit ? ` ${pos.einheit}` : ''}
-                        </td>
-                        <td className="px-3 py-2 text-right dark:text-slate-200">
+                        </TableCell>
+                        <TableCell className="text-right">
                           {formatEuro(ep.toFixed(2))}
-                        </td>
-                        <td className="px-3 py-2 text-right text-slate-400 dark:text-slate-500">
+                        </TableCell>
+                        <TableCell className="text-right text-muted-foreground">
                           {pos.differenzbesteuerung
                             ? <span className="text-xs font-medium text-amber-600 dark:text-amber-400">§25a</span>
                             : `${pos.ust_satz}%`
                           }
-                        </td>
-                        <td className="px-3 py-2 text-right font-medium dark:text-slate-200">
+                        </TableCell>
+                        <TableCell className="text-right font-medium">
                           {formatEuro(gesamtVorRabatt.toFixed(2))}
-                        </td>
+                        </TableCell>
                       </>}
-                    </tr>
+                    </TableRow>
                     {posRabatt > 0 && rechnung.dokument_typ !== 'Lieferschein' && (
-                      <tr key={`${pos.id}-rabatt`} className="bg-slate-50 dark:bg-slate-900/50">
-                        <td colSpan={2} className="px-3 pb-1.5 pt-0 text-xs text-slate-400 dark:text-slate-500 italic pl-5">
+                      <TableRow key={`${pos.id}-rabatt`}>
+                        <TableCell colSpan={2} className="h-9 text-xs text-muted-foreground italic pl-6">
                           {posRabatt} % Rabatt
-                        </td>
-                        <td className="px-3 pb-1.5 pt-0 text-right text-xs text-slate-400 dark:text-slate-500 italic" colSpan={2}></td>
-                        <td className="px-3 pb-1.5 pt-0 text-right text-xs text-slate-400 dark:text-slate-500 italic">
+                        </TableCell>
+                        <TableCell className="h-9" colSpan={2}></TableCell>
+                        <TableCell className="h-9 text-right text-xs text-muted-foreground italic">
                           − {formatEuro(rabattAbs.toFixed(2))}
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     )}
                     </Fragment>
                     )
                   })}
-                </tbody>
+                </TableBody>
                 {rechnung.dokument_typ !== 'Lieferschein' && (() => {
                   const istNetto = rechnung.eingabemodus === 'netto'
                   const reRabattProz = parseFloat(String(rechnung.rabatt_prozent ?? '0')) || 0
@@ -2364,78 +2365,77 @@ function RechnungDetail({
                     }, {} as Record<number, { satz: number; netto: number; ust: number }>)
                   ).filter(e => e.satz > 0).sort((a, b) => a.satz - b.satz)
                   return (
-                  <tfoot className="bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-700">
+                  <TableFooter>
                     {istNetto ? <>
                       {hatRabatt && (
-                        <tr>
-                          <td colSpan={4} className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 text-xs">Zwischensumme</td>
-                          <td className="px-3 py-2 text-right text-slate-600 dark:text-slate-300">{formatEuro(posSumNetto.toFixed(2))}</td>
-                        </tr>
+                        <TableRow>
+                          <TableCell colSpan={4} className="h-9 text-right text-muted-foreground text-xs">Zwischensumme</TableCell>
+                          <TableCell className="h-9 text-right">{formatEuro(posSumNetto.toFixed(2))}</TableCell>
+                        </TableRow>
                       )}
                       {hatRabatt && (
-                        <tr>
-                          <td colSpan={4} className="px-3 py-2 text-right text-slate-400 dark:text-slate-500 text-xs">{rabattLbl}</td>
-                          <td className="px-3 py-2 text-right text-slate-400 dark:text-slate-500 text-xs">− {formatEuro(rabattNetto.toFixed(2))}</td>
-                        </tr>
+                        <TableRow>
+                          <TableCell colSpan={4} className="h-9 text-right text-muted-foreground text-xs">{rabattLbl}</TableCell>
+                          <TableCell className="h-9 text-right text-muted-foreground text-xs">− {formatEuro(rabattNetto.toFixed(2))}</TableCell>
+                        </TableRow>
                       )}
-                      <tr>
-                        <td colSpan={4} className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 text-xs">Nettobetrag</td>
-                        <td className="px-3 py-2 text-right text-slate-600 dark:text-slate-300">{formatEuro(rechnung.netto_gesamt)}</td>
-                      </tr>
+                      <TableRow>
+                        <TableCell colSpan={4} className="h-9 text-right text-muted-foreground text-xs">Nettobetrag</TableCell>
+                        <TableCell className="h-9 text-right">{formatEuro(rechnung.netto_gesamt)}</TableCell>
+                      </TableRow>
                       {ustGesamt !== 0 && (
-                        <tr>
-                          <td colSpan={4} className="px-3 py-2 text-right text-slate-400 dark:text-slate-500 text-xs">Umsatzsteuer</td>
-                          <td className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 text-xs">{formatEuro(rechnung.ust_gesamt)}</td>
-                        </tr>
+                        <TableRow>
+                          <TableCell colSpan={4} className="h-9 text-right text-muted-foreground text-xs">Umsatzsteuer</TableCell>
+                          <TableCell className="h-9 text-right text-muted-foreground text-xs">{formatEuro(rechnung.ust_gesamt)}</TableCell>
+                        </TableRow>
                       )}
-                      <tr>
-                        <td colSpan={4} className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium">Gesamtbetrag</td>
-                        <td className="px-3 py-2 text-right font-bold text-slate-800 dark:text-slate-100">{formatEuro(rechnung.brutto_gesamt)}</td>
-                      </tr>
+                      <TableRow>
+                        <TableCell colSpan={4} className="h-9 text-right text-muted-foreground font-medium">Gesamtbetrag</TableCell>
+                        <TableCell className="h-9 text-right font-bold">{formatEuro(rechnung.brutto_gesamt)}</TableCell>
+                      </TableRow>
                     </> : <>
                       {hatRabatt && (
-                        <tr>
-                          <td colSpan={4} className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 text-xs">Zwischensumme</td>
-                          <td className="px-3 py-2 text-right text-slate-600 dark:text-slate-300">{formatEuro(posSumBrutto.toFixed(2))}</td>
-                        </tr>
+                        <TableRow>
+                          <TableCell colSpan={4} className="h-9 text-right text-muted-foreground text-xs">Zwischensumme</TableCell>
+                          <TableCell className="h-9 text-right">{formatEuro(posSumBrutto.toFixed(2))}</TableCell>
+                        </TableRow>
                       )}
                       {hatRabatt && (
-                        <tr>
-                          <td colSpan={4} className="px-3 py-2 text-right text-slate-400 dark:text-slate-500 text-xs">{rabattLbl}</td>
-                          <td className="px-3 py-2 text-right text-slate-400 dark:text-slate-500 text-xs">− {formatEuro(rabattBrutto.toFixed(2))}</td>
-                        </tr>
+                        <TableRow>
+                          <TableCell colSpan={4} className="h-9 text-right text-muted-foreground text-xs">{rabattLbl}</TableCell>
+                          <TableCell className="h-9 text-right text-muted-foreground text-xs">− {formatEuro(rabattBrutto.toFixed(2))}</TableCell>
+                        </TableRow>
                       )}
                       {!unternehmen?.ist_kleinunternehmer && (
                         <>
                           {/* Netto nach Steuersatz + Nettobetrag + enthaltene USt - auch auf einer
                               Bruttorechnung Pflichtangabe (§14 Abs. 4 Nr. 7/8 UStG), vor dem
                               Gesamtbetrag (Nutzer-Feedback 2026-08-05). */}
-                          <tr>
-                            <td colSpan={4} className="px-3 py-2 text-right text-slate-400 dark:text-slate-500 text-xs">
+                          <TableRow>
+                            <TableCell colSpan={4} className="h-9 text-right text-muted-foreground text-xs">
                               {saetzeMitWerten.length > 1
                                 ? `Netto ${saetzeMitWerten.map(e => `${e.satz} %: ${formatEuro(e.netto.toFixed(2))}`).join('  |  ')}`
                                 : 'Nettobetrag'}
-                            </td>
-                            <td className="px-3 py-2 text-right text-slate-400 dark:text-slate-500 text-xs">{formatEuro(rechnung.netto_gesamt)}</td>
-                          </tr>
+                            </TableCell>
+                            <TableCell className="h-9 text-right text-muted-foreground text-xs">{formatEuro(rechnung.netto_gesamt)}</TableCell>
+                          </TableRow>
                           {ustGesamt !== 0 && (
-                            <tr>
-                              <td colSpan={4} className="px-3 py-2 text-right text-slate-400 dark:text-slate-500 text-xs">enthaltene USt</td>
-                              <td className="px-3 py-2 text-right text-slate-400 dark:text-slate-500 text-xs">{formatEuro(rechnung.ust_gesamt)}</td>
-                            </tr>
+                            <TableRow>
+                              <TableCell colSpan={4} className="h-9 text-right text-muted-foreground text-xs">enthaltene USt</TableCell>
+                              <TableCell className="h-9 text-right text-muted-foreground text-xs">{formatEuro(rechnung.ust_gesamt)}</TableCell>
+                            </TableRow>
                           )}
                         </>
                       )}
-                      <tr>
-                        <td colSpan={4} className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium">Gesamtbetrag</td>
-                        <td className="px-3 py-2 text-right font-bold text-slate-800 dark:text-slate-100">{formatEuro(rechnung.brutto_gesamt)}</td>
-                      </tr>
+                      <TableRow>
+                        <TableCell colSpan={4} className="h-9 text-right text-muted-foreground font-medium">Gesamtbetrag</TableCell>
+                        <TableCell className="h-9 text-right font-bold">{formatEuro(rechnung.brutto_gesamt)}</TableCell>
+                      </TableRow>
                     </>}
-                  </tfoot>
+                  </TableFooter>
                   )
                 })()}
-              </table>
-            </div>
+            </Table>
           </div>
         )}
 
@@ -4595,30 +4595,29 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
           </div>
         ) : (
         /* Positionstabelle */
-        <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
-          <table className="w-full text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-900">
-              <tr>
-                {zeigeDatum && <th className="px-3 py-2 text-left text-slate-500 dark:text-slate-400 font-medium w-32">Datum</th>}
-                <th className="px-3 py-2 text-left text-slate-500 dark:text-slate-400 font-medium">Beschreibung</th>
-                <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium w-16">Menge</th>
-                <th className="px-3 py-2 text-left text-slate-500 dark:text-slate-400 font-medium w-20">Einheit</th>
+        <Table className="text-xs">
+            <TableHeader>
+              <TableRow>
+                {zeigeDatum && <TableHead className="text-left w-32">Datum</TableHead>}
+                <TableHead className="text-left">Beschreibung</TableHead>
+                <TableHead className="text-right w-16">Menge</TableHead>
+                <TableHead className="text-left w-20">Einheit</TableHead>
                 {dokumentTyp !== 'Lieferschein' && <>
-                  <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium w-24" title={eingabeModus === 'netto' ? 'ohne MwSt' : 'mit MwSt'}>
+                  <TableHead className="text-right w-24" title={eingabeModus === 'netto' ? 'ohne MwSt' : 'mit MwSt'}>
                     {eingabeModus === 'netto' ? 'Netto (€)' : 'Brutto (€)'}
-                  </th>
-                  <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium w-16">Rabatt %</th>
-                  <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium w-16">USt %</th>
+                  </TableHead>
+                  <TableHead className="text-right w-16">Rabatt %</TableHead>
+                  <TableHead className="text-right w-16">USt %</TableHead>
                   {zeigeKatSpalte && (
-                    <th className="px-3 py-2 text-left text-slate-500 dark:text-slate-400 font-medium w-28">
+                    <TableHead className="text-left w-28">
                       {typ === 'eingang' ? 'Konto' : 'Kategorie'}
-                    </th>
+                    </TableHead>
                   )}
                 </>}
-                <th className="px-3 py-2 w-8"></th>
-              </tr>
-            </thead>
-            <tbody>
+                <TableHead className="w-8" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {positionen.map((pos, i) => (
                 pos.abschlag_rechnung_id ? (
                   // Issue #419: eine verrechnete Abschlagsrechnung ist kein "Menge × Einzelpreis"
@@ -4626,39 +4625,40 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
                   // Feedback: "Nenne es nicht Position, sondern Betrag"). Menge/Einheit bleiben
                   // als "–" ausgeblendet, der tatsächliche Abzugsbetrag (bereits das fertige
                   // Vorzeichen-Ergebnis aus Netto × Menge) steht stattdessen klar in einer Zahl.
-                  <tr key={i} className="border-t border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400">
-                    {zeigeDatum && <td className="px-3 py-1.5"></td>}
-                    <td className="px-3 py-1.5 italic whitespace-pre-wrap">{pos.beschreibung}</td>
-                    <td className="px-3 py-1.5 text-right">–</td>
-                    <td className="px-3 py-1.5">–</td>
+                  <TableRow key={i} className="[&>td]:bg-muted/40! [&>td]:text-muted-foreground">
+                    {zeigeDatum && <TableCell></TableCell>}
+                    <TableCell className="italic whitespace-pre-wrap">{pos.beschreibung}</TableCell>
+                    <TableCell className="text-right">–</TableCell>
+                    <TableCell>–</TableCell>
                     {dokumentTyp !== 'Lieferschein' && <>
-                      <td className="px-3 py-1.5 text-right font-medium">
+                      <TableCell className="text-right font-medium">
                         {formatEuro(parseFloat(pos.netto || '0') * parseFloat(pos.menge || '0'))}
-                      </td>
-                      <td className="px-3 py-1.5"></td>
-                      <td className="px-3 py-1.5 text-right">{pos.ust_satz} %</td>
-                      {zeigeKatSpalte && <td className="px-3 py-1.5"></td>}
+                      </TableCell>
+                      <TableCell></TableCell>
+                      <TableCell className="text-right">{pos.ust_satz} %</TableCell>
+                      {zeigeKatSpalte && <TableCell></TableCell>}
                     </>}
-                    <td className="px-2 py-1.5 text-center">
+                    <TableCell className="h-auto px-2 py-1.5 text-center">
                       <Button variant="ghost" size="icon-sm"
                         type="button"
                         onClick={() => abschlagEntfernen(pos.abschlag_rechnung_id!)}
                         title="Verrechnung entfernen"
+                        aria-label="Verrechnung entfernen"
                       >
-                        ×
+                        <HugeiconsIcon icon={Cancel01Icon} size={14} aria-hidden="true" />
                       </Button>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ) : (
-                <tr key={i} className="border-t border-slate-100 dark:border-slate-700">
+                <TableRow key={i}>
                   {zeigeDatum && (
-                    <td className="px-2 py-1.5">
+                    <TableCell className="h-auto px-2 py-1.5">
                       <Input type="date" value={pos.leistungsdatum ?? ''} aria-label="Leistungsdatum"
                         onChange={(e) => updatePosition(i, 'leistungsdatum', e.target.value)}
                         className="border-0 bg-transparent text-xs" />
-                    </td>
+                    </TableCell>
                   )}
-                  <td className={`px-2 py-1.5 ${fehlerRing(positionenFehlen && !pos.beschreibung.trim())}`}>
+                  <TableCell className={`h-auto px-2 py-1.5 ${fehlerRing(positionenFehlen && !pos.beschreibung.trim())}`}>
                     <ArtikelAutocomplete
                       value={pos.beschreibung}
                       onChange={(v) => updatePosition(i, 'beschreibung', v)}
@@ -4666,12 +4666,12 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
                       placeholder="Beschreibung"
                       inputClassName="w-full border-0 outline-none bg-transparent text-slate-700 dark:text-slate-200 placeholder-slate-300 dark:placeholder-slate-500 text-xs"
                     />
-                  </td>
-                  <td className="px-2 py-1.5">
+                  </TableCell>
+                  <TableCell className="h-auto px-2 py-1.5">
                     <div className="flex items-center gap-0.5 justify-end">
                       <Button aria-label="Menge verringern" variant="ghost" size="icon-sm" type="button" tabIndex={-1}
                         onClick={() => updatePosition(i, 'menge', adjustMenge(pos.menge, -stepFuerEinheit(pos.einheit)))}
-                        className="shrink-0">−</Button>
+                        className="shrink-0"><HugeiconsIcon icon={MinusSignIcon} size={14} aria-hidden="true" /></Button>
                       <Input
                         type="text"
                         value={pos.menge}
@@ -4680,17 +4680,17 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
                       />
                       <Button aria-label="Menge erhöhen" variant="ghost" size="icon-sm" type="button" tabIndex={-1}
                         onClick={() => updatePosition(i, 'menge', adjustMenge(pos.menge, +stepFuerEinheit(pos.einheit)))}
-                        className="shrink-0">+</Button>
+                        className="shrink-0"><HugeiconsIcon icon={PlusSignIcon} size={14} aria-hidden="true" /></Button>
                     </div>
-                  </td>
-                  <td className="px-2 py-1.5">
+                  </TableCell>
+                  <TableCell className="h-auto px-2 py-1.5">
                     <EinheitZelle
                       value={pos.einheit}
                       onChange={(v) => updatePosition(i, 'einheit', v)}
                     />
-                  </td>
+                  </TableCell>
                   {dokumentTyp !== 'Lieferschein' && <>
-                    <td className="px-2 py-1.5">
+                    <TableCell className="h-auto px-2 py-1.5">
                       <Input
                         required
                         type="text"
@@ -4701,8 +4701,8 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
                         className="border-0 bg-transparent text-right"
                         placeholder="0,00"
                       />
-                    </td>
-                    <td className="px-2 py-1.5">
+                    </TableCell>
+                    <TableCell className="h-auto px-2 py-1.5">
                       <Input
                         type="text"
                         value={pos.rabatt_prozent ?? ''}
@@ -4710,12 +4710,12 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
                         className="border-0 bg-transparent text-right"
                         placeholder="0"
                       />
-                    </td>
-                    <td className="px-2 py-1.5">
+                    </TableCell>
+                    <TableCell className="h-auto px-2 py-1.5">
                       {pos.differenzbesteuerung ? (
                         <div className="text-right text-xs font-medium text-amber-600 dark:text-amber-400 px-1">§25a</div>
                       ) : sperreUstAufNull ? (
-                        <div className="text-right text-xs text-slate-400 dark:text-slate-500 px-1">§19</div>
+                        <div className="text-right text-xs text-muted-foreground px-1">§19</div>
                       ) : (
                         <SelectFeld
                           value={pos.ust_satz}
@@ -4730,9 +4730,9 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
                           })}
                         </SelectFeld>
                       )}
-                    </td>
+                    </TableCell>
                     {typ === 'eingang' && (
-                      <td className="px-2 py-1.5">
+                      <TableCell className="h-auto px-2 py-1.5">
                         <SelectFeld
                           value={pos.kategorie_id ?? ''}
                           onChange={(e) => updatePosition(i, 'kategorie_id', e.target.value)}
@@ -4743,10 +4743,10 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
                             <option key={k.id} value={String(k.id)}>{katLabel(k, katModus)}</option>
                           ))}
                         </SelectFeld>
-                      </td>
+                      </TableCell>
                     )}
                     {typ === 'ausgang' && zeigeKatSpalte && (
-                      <td className="px-2 py-1.5">
+                      <TableCell className="h-auto px-2 py-1.5">
                         <SelectFeld
                           value={pos.kategorie_id ?? ''}
                           onChange={(e) => updatePosition(i, 'kategorie_id', e.target.value)}
@@ -4759,69 +4759,68 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
                             <option key={k.id} value={String(k.id)}>{katLabel(k, katModus)}</option>
                           ))}
                         </SelectFeld>
-                      </td>
+                      </TableCell>
                     )}
                   </>}
-                  <td className="px-2 py-1.5 text-center">
+                  <TableCell className="h-auto px-2 py-1.5 text-center">
                     {positionen.length > 1 && (
                       <Button aria-label="Position entfernen" variant="ghost" size="icon-sm"
                         type="button"
                         onClick={() => removePosition(i)}
                       >
-                        ×
+                        <HugeiconsIcon icon={Cancel01Icon} size={14} aria-hidden="true" />
                       </Button>
                     )}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
                 )
               ))}
-            </tbody>
+            </TableBody>
             {dokumentTyp !== 'Lieferschein' && (
-            <tfoot className="bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-700">
+            <TableFooter>
               {!sperreUstAufNull && (
                 <>
-                  <tr>
-                    <td colSpan={(zeigeKatSpalte ? 6 : 5) + (zeigeDatum ? 1 : 0)} className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 text-xs" title="ohne MwSt">
-                      Netto{eingabeModus === 'brutto' && <span className="text-slate-400 dark:text-slate-500"> (berechnet)</span>}
-                    </td>
-                    <td colSpan={2} className="px-3 py-2 text-right font-medium text-slate-700 dark:text-slate-200">{formatEuro(anzeigeSummen.netto)}</td>
-                  </tr>
-                  <tr>
-                    <td colSpan={(zeigeKatSpalte ? 6 : 5) + (zeigeDatum ? 1 : 0)} className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 text-xs">USt</td>
-                    <td colSpan={2} className="px-3 py-2 text-right text-slate-600 dark:text-slate-300">{formatEuro(anzeigeSummen.ust)}</td>
-                  </tr>
+                  <TableRow>
+                    <TableCell colSpan={(zeigeKatSpalte ? 6 : 5) + (zeigeDatum ? 1 : 0)} className="h-9 text-right text-muted-foreground text-xs" title="ohne MwSt">
+                      Netto{eingabeModus === 'brutto' && <span> (berechnet)</span>}
+                    </TableCell>
+                    <TableCell colSpan={2} className="h-9 text-right font-medium">{formatEuro(anzeigeSummen.netto)}</TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell colSpan={(zeigeKatSpalte ? 6 : 5) + (zeigeDatum ? 1 : 0)} className="h-9 text-right text-muted-foreground text-xs">USt</TableCell>
+                    <TableCell colSpan={2} className="h-9 text-right">{formatEuro(anzeigeSummen.ust)}</TableCell>
+                  </TableRow>
                 </>
               )}
               {rechnungRabattNum > 0 && (
-                <tr>
-                  <td colSpan={(zeigeKatSpalte ? 6 : 5) + (zeigeDatum ? 1 : 0)} className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 text-xs">
+                <TableRow>
+                  <TableCell colSpan={(zeigeKatSpalte ? 6 : 5) + (zeigeDatum ? 1 : 0)} className="h-9 text-right text-muted-foreground text-xs">
                     Zwischensumme Brutto
-                  </td>
-                  <td colSpan={2} className="px-3 py-2 text-right text-slate-600 dark:text-slate-300">{formatEuro(summen.brutto)}</td>
-                </tr>
+                  </TableCell>
+                  <TableCell colSpan={2} className="h-9 text-right">{formatEuro(summen.brutto)}</TableCell>
+                </TableRow>
               )}
               {rechnungRabattNum > 0 && (
-                <tr>
-                  <td colSpan={(zeigeKatSpalte ? 6 : 5) + (zeigeDatum ? 1 : 0)} className="px-3 py-2 text-right text-slate-400 dark:text-slate-500 text-xs">
+                <TableRow>
+                  <TableCell colSpan={(zeigeKatSpalte ? 6 : 5) + (zeigeDatum ? 1 : 0)} className="h-9 text-right text-muted-foreground text-xs">
                     {rechnungRabattModus === 'betrag' ? 'Abzug' : `Rabatt ${rechnungRabattNum} %`}
-                  </td>
-                  <td colSpan={2} className="px-3 py-2 text-right text-slate-400 dark:text-slate-500 text-xs">
+                  </TableCell>
+                  <TableCell colSpan={2} className="h-9 text-right text-muted-foreground text-xs">
                     − {formatEuro(rechnungRabattModus === 'betrag'
                       ? rechnungRabattNum.toFixed(2)
                       : (summen.brutto * rechnungRabattNum / 100).toFixed(2))}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               )}
-              <tr>
-                <td colSpan={(zeigeKatSpalte ? 6 : 5) + (zeigeDatum ? 1 : 0)} className="px-3 py-2 text-right font-semibold text-slate-700 dark:text-slate-200" title="mit MwSt">
-                  Brutto{eingabeModus === 'netto' && <span className="text-slate-400 dark:text-slate-500 font-normal"> (berechnet)</span>}
-                </td>
-                <td colSpan={2} className="px-3 py-2 text-right font-bold text-slate-800 dark:text-slate-100">{formatEuro(anzeigeSummen.brutto)}</td>
-              </tr>
-            </tfoot>
+              <TableRow>
+                <TableCell colSpan={(zeigeKatSpalte ? 6 : 5) + (zeigeDatum ? 1 : 0)} className="h-9 text-right font-semibold" title="mit MwSt">
+                  Brutto{eingabeModus === 'netto' && <span className="text-muted-foreground font-normal"> (berechnet)</span>}
+                </TableCell>
+                <TableCell colSpan={2} className="h-9 text-right font-bold">{formatEuro(anzeigeSummen.brutto)}</TableCell>
+              </TableRow>
+            </TableFooter>
             )}
-          </table>
-        </div>
+        </Table>
         )}
         {ausgangKatGesperrt && dokumentTyp !== 'Lieferschein' && (
           <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
