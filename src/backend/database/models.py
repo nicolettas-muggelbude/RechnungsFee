@@ -570,6 +570,7 @@ class Kunde(Base):
     steuernummer_ausland: Mapped[str | None] = mapped_column(String(50))
     email: Mapped[str | None] = mapped_column(String(200))
     telefon: Mapped[str | None] = mapped_column(String(50))
+    webseite: Mapped[str | None] = mapped_column(String(200))  # Issue #630
     # Vereins-spezifisch (Issue #14)
     ist_verein: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     ist_gemeinnuetzig: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
@@ -676,6 +677,7 @@ class Lieferant(Base):
     ust_idnr_validierung_datum: Mapped[date | None] = mapped_column(Date)
     email: Mapped[str | None] = mapped_column(String(200))
     telefon: Mapped[str | None] = mapped_column(String(50))
+    webseite: Mapped[str | None] = mapped_column(String(200))  # Issue #630
     lieferantennummer: Mapped[str | None] = mapped_column(String(50))
     kreditor_nr: Mapped[str | None] = mapped_column(String(20), unique=True)
     z_hd: Mapped[str | None] = mapped_column(String(200))

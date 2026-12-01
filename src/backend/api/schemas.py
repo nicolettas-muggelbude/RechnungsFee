@@ -692,6 +692,11 @@ class TagesabschlussVorschau(BaseModel):
 # Kunden
 # ---------------------------------------------------------------------------
 
+def _webseite_normalisieren(v: Optional[str]) -> Optional[str]:
+    """Issue #630: Leerzeichen weg, leer = keine Webseite. Ein "" vom Formular leert das Feld."""
+    return (v or "").strip() or None
+
+
 class KundeBase(BaseModel):
     firmenname: Optional[str] = None
     anrede: Optional[Literal["herr", "frau", "divers", ""]] = None
@@ -709,6 +714,7 @@ class KundeBase(BaseModel):
     steuernummer_ausland: Optional[str] = None
     email: Optional[str] = None
     telefon: Optional[str] = None
+    webseite: Optional[str] = None  # Issue #630
     ist_verein: bool = False
     ist_gemeinnuetzig: bool = False
     kundennummer: Optional[str] = None
@@ -720,6 +726,11 @@ class KundeBase(BaseModel):
     leitweg_id: Optional[str] = None
     skonto_prozent: Optional[Decimal] = None
     skonto_tage: Optional[int] = None
+
+    @field_validator("webseite")
+    @classmethod
+    def _webseite(cls, v):
+        return _webseite_normalisieren(v)
 
 
 class KundeCreate(KundeBase):
@@ -766,10 +777,16 @@ class LieferantBase(BaseModel):
     ust_idnr_validierung_datum: Optional[date] = None
     email: Optional[str] = None
     telefon: Optional[str] = None
+    webseite: Optional[str] = None  # Issue #630
     lieferantennummer: Optional[str] = None
     kreditor_nr: Optional[str] = None
     z_hd: Optional[str] = None
     notizen: Optional[str] = None
+
+    @field_validator("webseite")
+    @classmethod
+    def _webseite(cls, v):
+        return _webseite_normalisieren(v)
 
 
 class LieferantCreate(LieferantBase):

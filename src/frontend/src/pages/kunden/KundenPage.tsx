@@ -4,6 +4,7 @@ import { useAnsicht } from '../../hooks/useAnsicht'
 import { useSplitterBreite } from '../../hooks/useSplitterBreite'
 import { useDetailBreite } from '../../hooks/useDetailBreite'
 import { DetailTrennlinie } from '../../components/DetailTrennlinie'
+import { WebseiteLink } from '../../components/WebseiteLink'
 import { DsgvoMailButton } from '../../components/DsgvoMailButton'
 import { PartnerVerlauf } from '../../components/DokumentVerlauf'
 import { leitwegIdFehler } from '../../utils/leitwegId'
@@ -870,6 +871,7 @@ const schema = z.object({
   steuernummer_ausland: z.string().optional(),
   email: z.string().email('Ungültige E-Mail').optional().or(z.literal('')),
   telefon: z.string().optional(),
+  webseite: z.string().optional(),
   kundennummer: z.string().optional(),
   z_hd: z.string().optional(),
   notizen: z.string().optional(),
@@ -904,7 +906,7 @@ type FormValues = z.infer<typeof schema>
 const EMPTY: FormValues = {
   firmenname: '', anrede: '', anrede_individuell: '', vorname: '', nachname: '', strasse: '', hausnummer: '',
   plz: '', ort: '', land: 'DE', ust_idnr: '', ust_idnr_validiert: false, ust_idnr_validierung_datum: null,
-  steuernummer_ausland: '', email: '', telefon: '',
+  steuernummer_ausland: '', email: '', telefon: '', webseite: '',
   kundennummer: '', z_hd: '', notizen: '', ist_verein: false, ist_gemeinnuetzig: false, zugferd_aktiv: false,
   oeffentlicher_auftraggeber: false, leitweg_id: '',
   skonto_prozent: null, skonto_tage: null,
@@ -1034,7 +1036,7 @@ export function KundenPage() {
       ort: k.ort ?? '', land: k.land, ust_idnr: k.ust_idnr ?? '',
       ust_idnr_validiert: k.ust_idnr_validiert ?? false, ust_idnr_validierung_datum: k.ust_idnr_validierung_datum ?? null,
       steuernummer_ausland: k.steuernummer_ausland ?? '',
-      email: k.email ?? '', telefon: k.telefon ?? '', kundennummer: k.kundennummer ?? '',
+      email: k.email ?? '', telefon: k.telefon ?? '', webseite: k.webseite ?? '', kundennummer: k.kundennummer ?? '',
       z_hd: k.z_hd ?? '', notizen: k.notizen ?? '', ist_verein: k.ist_verein, ist_gemeinnuetzig: k.ist_gemeinnuetzig,
       zugferd_aktiv: k.zugferd_aktiv ?? false,
       oeffentlicher_auftraggeber: k.oeffentlicher_auftraggeber ?? false, leitweg_id: k.leitweg_id ?? '',
@@ -1053,7 +1055,7 @@ export function KundenPage() {
     // Issue #440: Anrede-Felder bewusst als "" mitschicken, sonst ließe sich eine einmal
     // gesetzte Anrede nicht mehr leeren (Backend verwirft fehlende Felder beim Update)
     const clean = Object.fromEntries(
-      Object.entries(values).map(([k, v]) => [k, v === '' && k !== 'anrede' && k !== 'anrede_individuell' ? undefined : v])
+      Object.entries(values).map(([k, v]) => [k, v === '' && k !== 'anrede' && k !== 'anrede_individuell' && k !== 'webseite' ? undefined : v])
     ) as Partial<Kunde>
     if (editKunde?.id) {
       updateMutation.mutate({ id: editKunde.id, data: clean })
@@ -1259,6 +1261,12 @@ export function KundenPage() {
                                   <a href={`tel:${k.telefon}`} className="text-blue-600 dark:text-blue-400 hover:underline">{k.telefon}</a>
                                 </div>
                               )}
+                              {k.webseite && (
+                                <div>
+                                  <span className="font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wide block mb-1">Webseite</span>
+                                  <WebseiteLink url={k.webseite} />
+                                </div>
+                              )}
                               {k.ust_idnr && (
                                 <div>
                                   <span className="font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wide block mb-1">USt-IdNr.</span>
@@ -1437,6 +1445,10 @@ export function KundenPage() {
                 <div>
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Telefon</label>
                   <input type="text" {...register('telefon')} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                </div>
+                <div className="col-span-2">
+                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Webseite</label>
+                  <input type="text" {...register('webseite')} placeholder="www.beispiel.de" className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Kundennummer</label>

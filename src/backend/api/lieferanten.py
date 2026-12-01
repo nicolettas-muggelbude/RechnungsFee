@@ -102,6 +102,7 @@ def dsgvo_export(lieferant_id: int, db: Session = Depends(get_db)):
             "land": lieferant.land,
             "email": lieferant.email,
             "telefon": lieferant.telefon,
+            "webseite": lieferant.webseite,
             "ust_idnr": lieferant.ust_idnr,
             "notizen": lieferant.notizen,
         },
@@ -182,7 +183,7 @@ def dsgvo_pdf_lieferant(lieferant_id: int, db: Session) -> tuple[bytes, str]:
         "nachname": lieferant.nachname, "strasse": lieferant.strasse,
         "hausnummer": lieferant.hausnummer, "plz": lieferant.plz,
         "ort": lieferant.ort, "land": lieferant.land, "email": lieferant.email,
-        "telefon": lieferant.telefon, "ust_idnr": lieferant.ust_idnr,
+        "telefon": lieferant.telefon, "webseite": lieferant.webseite, "ust_idnr": lieferant.ust_idnr,
         "notizen": lieferant.notizen,
     }
     rechnungen_dicts = [
@@ -521,6 +522,8 @@ def update_lieferant(lieferant_id: int, data: LieferantUpdate, db: Session = Dep
     if not lieferant:
         raise HTTPException(status_code=404, detail="Lieferant nicht gefunden.")
     dump = data.model_dump(exclude_none=True)
+    if "webseite" in data.model_fields_set:  # Issue #630: geleertes Feld ("" → None) auch speichern
+        dump["webseite"] = data.webseite
     neue_nr = dump.get("lieferantennummer")
     if neue_nr and neue_nr != lieferant.lieferantennummer:
         if db.query(Lieferant).filter(Lieferant.lieferantennummer == neue_nr, Lieferant.id != lieferant_id).first():
