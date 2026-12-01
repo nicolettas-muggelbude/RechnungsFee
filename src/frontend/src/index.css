@@ -322,8 +322,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
   /* Notra-Card (Shell + Body) in shadcn-Neutral */
   --shell: var(--table-shell);
   --shell-border: var(--table-shell-border);
-  /* Werte wie in der Notra-Demo: Shell leicht dunkler als die Seite, Karte heller */
-  --page: #18181b;
+  /* Neutrale Grautöne ohne Farbstich: Seite < Shell < Karte */
+  --page: #0c0c0c;
   --table-shell: #161616;
   --table-shell-border: #232323;
   --table-card: #1f1f1f;

@@ -1,9 +1,9 @@
 import { useState, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
-  BarChart, Bar, LineChart, Line, PieChart, Pie, Cell,
+  BarChart, Bar, PieChart, Pie, Cell,
   XAxis, YAxis, CartesianGrid, Tooltip as RechartsTip,
-  Legend, ResponsiveContainer,
+  ResponsiveContainer,
 } from 'recharts'
 import { getCockpit, type CockpitDaten } from '../../api/client'
 import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
@@ -13,7 +13,11 @@ import { InfoTooltip } from '@/components/InfoTooltip'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { TitleCard } from '@/components/card/components/title-card'
 import { Alert } from '@/components/alert/components/alert'
-import { Kennzahl, MetricPanel, MetricPanelChart, MetricPanelChartHeader, MetricPanelChartTitle, MetricPanelGrid } from '@/components/kennzahl'
+import { cn } from 'cn'
+import {
+  MetricPanel, MetricPanelChart, MetricPanelChartHeader, MetricPanelChartTitle, MetricPanelContent,
+  MetricPanelItem, MetricPanelToggle, MetricPanelToggleGroup, MetricPanelValue,
+} from '@/components/metric-panel/components/metric-panel'
 
 // ── Hilfsfunktionen ────────────────────────────────────────────────────────────
 
@@ -35,19 +39,87 @@ const DONUT_FARBEN = [
   '#14b8a6','#f97316','#84cc16','#06b6d4','#a855f7','#ef4444',
 ]
 
-// ── Recharts Custom-Tooltip ────────────────────────────────────────────────────
+// ── Kennzahlen mit Jahresverlauf ───────────────────────────────────────────────
 
-function EurTooltip({ active, payload, label }: any) {
-  if (!active || !payload?.length) return null
+type KennzahlKey = 'einnahmen' | 'ausgaben' | 'gewinn' | 'marge'
+
+const KENNZAHLEN: { key: KennzahlKey; label: string; farbe: string; hell: string; hinweis: string }[] = [
+  { key: 'einnahmen', label: 'Einnahmen', farbe: '#10b981', hell: '#d1fae5',
+    hinweis: 'Summe aller Zahlungseingänge ohne Umsatzsteuer im gewählten Zeitraum.' },
+  { key: 'ausgaben', label: 'Ausgaben', farbe: '#f87171', hell: '#fee2e2',
+    hinweis: 'Summe aller Betriebsausgaben ohne abzugsfähige Vorsteuer im gewählten Zeitraum. Anschaffungen wie Software, Computer oder Fahrzeuge zählen über die Abschreibung (AfA) aus dem Anlagenverzeichnis, nicht mit dem Kaufpreis.' },
+  { key: 'gewinn', label: 'Gewinn', farbe: '#3b82f6', hell: '#dbeafe',
+    hinweis: 'Einnahmen minus Ausgaben (netto). Entspricht dem Überschuss in deiner EÜR für den gewählten Zeitraum.' },
+  { key: 'marge', label: 'Gewinnmarge', farbe: '#8b5cf6', hell: '#ede9fe',
+    hinweis: 'Anteil des Gewinns an den Einnahmen in Prozent. Je höher, desto effizienter wirtschaftest du.' },
+]
+
+function Kennzahlen({ data, jahr }: { data: CockpitDaten; jahr: number }) {
+  const [gewaehlt, setGewaehlt] = useState<KennzahlKey>('einnahmen')
+  const kennzahl = KENNZAHLEN.find((k) => k.key === gewaehlt) ?? KENNZAHLEN[0]
+  const istProzent = gewaehlt === 'marge'
+
+  const werte: Record<KennzahlKey, { text: string; negativ: boolean }> = {
+    einnahmen: { text: eur(data.kpis.einnahmen), negativ: false },
+    ausgaben: { text: eur(data.kpis.ausgaben), negativ: false },
+    gewinn: { text: eur(data.kpis.gewinn), negativ: data.kpis.gewinn < 0 },
+    marge: { text: pct(data.kpis.gewinn_marge_prozent), negativ: data.kpis.gewinn_marge_prozent < 0 },
+  }
+
+  const verlauf = data.monatsbalken.map((m) => ({
+    monat: m.monat,
+    in_periode: m.in_periode,
+    wert: gewaehlt === 'marge'
+      ? (m.einnahmen ? Math.round((m.gewinn / m.einnahmen) * 1000) / 10 : 0)
+      : m[gewaehlt],
+  }))
+
   return (
-    <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-lg shadow-xl p-3 text-sm">
-      <p className="font-semibold text-slate-700 dark:text-slate-200 mb-1">{label}</p>
-      {payload.map((p: any) => (
-        <p key={p.name} style={{ color: p.color }} className="tabular-nums">
-          {p.name}: {eur(p.value)} (netto)
-        </p>
-      ))}
-    </div>
+    <MetricPanel>
+      <MetricPanelToggleGroup aria-label="Kennzahl im Diagramm" value={gewaehlt} onValueChange={setGewaehlt}>
+        {KENNZAHLEN.map((k) => (
+          <MetricPanelItem key={k.key}>
+            <div className="flex items-center gap-1">
+              <MetricPanelToggle value={k.key}>{k.label}</MetricPanelToggle>
+              {/* über der Kachel, damit der Tooltip klickbar bleibt */}
+              <span className="relative z-10 inline-flex"><InfoTooltip text={k.hinweis} /></span>
+            </div>
+            <MetricPanelContent>
+              <MetricPanelValue className={cn(werte[k.key].negativ && 'text-destructive')}>
+                {werte[k.key].text}
+              </MetricPanelValue>
+            </MetricPanelContent>
+          </MetricPanelItem>
+        ))}
+      </MetricPanelToggleGroup>
+      <MetricPanelChart aria-label={`${kennzahl.label} – Jahresverlauf ${jahr}`}>
+        <MetricPanelChartHeader>
+          <MetricPanelChartTitle>{kennzahl.label} – Jahresverlauf {jahr}</MetricPanelChartTitle>
+        </MetricPanelChartHeader>
+        <ResponsiveContainer width="100%" height={240}>
+          <BarChart data={verlauf} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+            <XAxis dataKey="monat" tick={{ fontSize: 12, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+            <YAxis
+              tickFormatter={istProzent ? (v: number) => `${v} %` : achse}
+              tick={{ fontSize: 11, fill: '#94a3b8' }}
+              axisLine={false}
+              tickLine={false}
+              width={48}
+            />
+            <RechartsTip
+              cursor={{ fill: 'var(--muted)', opacity: 0.4 }}
+              formatter={(v) => [istProzent ? pct(Number(v)) : `${eur(Number(v))} (netto)`, kennzahl.label]}
+            />
+            <Bar dataKey="wert" name={kennzahl.label} radius={[3, 3, 0, 0]}>
+              {verlauf.map((m, i) => (
+                <Cell key={i} fill={m.wert < 0 ? '#ef4444' : m.in_periode ? kennzahl.farbe : kennzahl.hell} />
+              ))}
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </MetricPanelChart>
+    </MetricPanel>
   )
 }
 
@@ -154,97 +226,10 @@ export function CockpitPage() {
             })}
           />
 
-          {/* Kennzahlen und Jahresverlauf in einem Panel */}
-          <MetricPanel>
-            <MetricPanelGrid>
-              <Kennzahl label="Einnahmen" wert={eur(data.kpis.einnahmen)}
-                hinweis={<InfoTooltip text="Summe aller Zahlungseingänge ohne Umsatzsteuer im gewählten Zeitraum." />} />
-              <Kennzahl label="Ausgaben" wert={eur(data.kpis.ausgaben)}
-                hinweis={<InfoTooltip text="Summe aller Betriebsausgaben ohne abzugsfähige Vorsteuer im gewählten Zeitraum. Anschaffungen wie Software, Computer oder Fahrzeuge zählen über die Abschreibung (AfA) aus dem Anlagenverzeichnis, nicht mit dem Kaufpreis." />} />
-              <Kennzahl label="Gewinn" wert={eur(data.kpis.gewinn)} negativ={data.kpis.gewinn < 0}
-                hinweis={<InfoTooltip text="Einnahmen minus Ausgaben (netto). Entspricht dem Überschuss in deiner EÜR für den gewählten Zeitraum." />} />
-              <Kennzahl label="Gewinnmarge" wert={pct(data.kpis.gewinn_marge_prozent)} negativ={data.kpis.gewinn_marge_prozent < 0}
-                hinweis={<InfoTooltip text="Anteil des Gewinns an den Einnahmen in Prozent. Je höher, desto effizienter wirtschaftest du." />} />
-            </MetricPanelGrid>
-            <MetricPanelChart>
-              <MetricPanelChartHeader>
-                <MetricPanelChartTitle>Einnahmen & Ausgaben – Jahresverlauf {zr.jahr}</MetricPanelChartTitle>
-              </MetricPanelChartHeader>
-            <ResponsiveContainer width="100%" height={240}>
-              <BarChart data={data.monatsbalken} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis
-                  dataKey="monat"
-                  tick={{ fontSize: 12, fill: '#94a3b8' }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  tickFormatter={achse}
-                  tick={{ fontSize: 11, fill: '#94a3b8' }}
-                  axisLine={false}
-                  tickLine={false}
-                  width={48}
-                />
-                <RechartsTip content={<EurTooltip />} />
-                <Legend
-                  formatter={(v) => <span className="text-xs text-slate-600 dark:text-slate-300">{v}</span>}
-                />
-                <Bar dataKey="einnahmen" name="Einnahmen" fill="#10b981" radius={[3,3,0,0]}>
-                  {data.monatsbalken.map((entry, i) => (
-                    <Cell
-                      key={i}
-                      fill={entry.in_periode ? '#10b981' : '#d1fae5'}
-                    />
-                  ))}
-                </Bar>
-                <Bar dataKey="ausgaben" name="Ausgaben" fill="#f87171" radius={[3,3,0,0]}>
-                  {data.monatsbalken.map((entry, i) => (
-                    <Cell
-                      key={i}
-                      fill={entry.in_periode ? '#f87171' : '#fee2e2'}
-                    />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-            </MetricPanelChart>
-          </MetricPanel>
+          {/* Kennzahlen: die gewählte Kachel bestimmt das Diagramm darunter */}
+          <Kennzahlen data={data} jahr={zr.jahr} />
 
-          {/* Gewinnverlauf + Donut */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-
-            {/* Gewinnverlauf */}
-            <TitleCard heading={`Gewinnverlauf ${zr.jahr}`} headingAs="h2">
-              <ResponsiveContainer width="100%" height={200}>
-                <LineChart data={data.monatsbalken} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis
-                    dataKey="monat"
-                    tick={{ fontSize: 11, fill: '#94a3b8' }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    tickFormatter={achse}
-                    tick={{ fontSize: 11, fill: '#94a3b8' }}
-                    axisLine={false}
-                    tickLine={false}
-                    width={48}
-                  />
-                  <RechartsTip content={<EurTooltip />} />
-                  <Line
-                    type="monotone"
-                    dataKey="gewinn"
-                    name="Gewinn"
-                    stroke="#3b82f6"
-                    strokeWidth={2}
-                    dot={{ r: 3, fill: '#3b82f6' }}
-                    activeDot={{ r: 5 }}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            </TitleCard>
+          <div className="grid grid-cols-1 gap-6">
 
             {/* Ausgaben nach Kategorie */}
             <TitleCard heading="Ausgaben nach Kategorie" headingAs="h2">
