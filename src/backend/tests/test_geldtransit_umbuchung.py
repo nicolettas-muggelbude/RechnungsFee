@@ -12,7 +12,10 @@ from fastapi import HTTPException
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from api.bank_import import UmbuchungRequest, umbuchung_buchen, umbuchung_vorschlag
+from api.bank_import import (
+    BuchungsRequest, UmbuchungRequest, buche_transaktion, umbuchung_buchen, umbuchung_rueckgaengig,
+    umbuchung_vorschlag,
+)
 from api.datev import datev_buchungsstapel
 from api.journal import _get_bar_kassenstand
 from api.konten import create_konto, datev_vorschlag
@@ -245,3 +248,98 @@ def test_nur_diese_seite(db):
     with pytest.raises(HTTPException) as e:
         umbuchung_buchen(ab.id, UmbuchungRequest(gegenseite="keine"), db)
     assert e.value.status_code == 409
+
+
+# --- Umbuchung rückgängig ------------------------------------------------------------------
+
+def _stornos(db):
+    return db.query(Journaleintrag).filter(Journaleintrag.beschreibung.like("STORNO %")).all()
+
+
+def _geldtransit_saldo(db):
+    return sum((j.brutto_betrag if j.art == "Einnahme" else -j.brutto_betrag)
+               for j in db.query(Journaleintrag).all())
+
+
+def test_umbuchung_rueckgaengig_storniert_beide_seiten(db):
+    a = _bank(db, "Geschäftskonto", "DE02120300000000202051")
+    b = _bank(db, "Rücklagen", "DE02500105170137075030")
+    ab = _tx(db, a, "-500.00", date(2026, 5, 4))
+    zu = _tx(db, b, "500.00", date(2026, 5, 6))
+    umbuchung_buchen(ab.id, UmbuchungRequest(gegenseite="transaktion", gegen_tx_id=zu.id), db)
+
+    seiten = umbuchung_rueckgaengig(ab.id, db)
+    assert [t.id for t in seiten] == [ab.id, zu.id]
+    db.expire_all()
+    assert db.get(BankTransaktion, ab.id).journal_id is None
+    assert db.get(BankTransaktion, zu.id).journal_id is None
+    assert db.get(BankTransaktion, ab.id).kategorie_id is None
+    assert len(_stornos(db)) == 2
+    assert _geldtransit_saldo(db) == Decimal("0")
+
+
+def test_umbuchung_rueckgaengig_gibt_transaktion_wieder_frei(db):
+    a = _bank(db, "Geschäftskonto", "DE02120300000000202051")
+    b = _bank(db, "Rücklagen", "DE02500105170137075030")
+    ab = _tx(db, a, "-500.00", date(2026, 5, 4))
+    zu = _tx(db, b, "500.00", date(2026, 5, 6))
+    umbuchung_buchen(ab.id, UmbuchungRequest(gegenseite="transaktion", gegen_tx_id=zu.id), db)
+    umbuchung_rueckgaengig(ab.id, db)
+    db.expire_all()
+
+    # Beide Seiten sind wieder buchbar - auch erneut als Umbuchung
+    assert [g.tx_id for g in umbuchung_vorschlag(ab.id, db).gegenstuecke] == [zu.id]
+    umbuchung_buchen(ab.id, UmbuchungRequest(gegenseite="transaktion", gegen_tx_id=zu.id), db)
+    db.expire_all()
+    assert db.get(BankTransaktion, ab.id).journal_id and db.get(BankTransaktion, zu.id).journal_id
+
+
+def test_umbuchung_rueckgaengig_nur_eine_seite(db):
+    a = _bank(db, "Geschäftskonto", "DE02120300000000202051")
+    b = _bank(db, "Rücklagen", "DE02500105170137075030")
+    ab = _tx(db, a, "-80.00")
+    zu = _tx(db, b, "80.00")
+    umbuchung_buchen(ab.id, UmbuchungRequest(gegenseite="keine"), db)
+    umbuchung_buchen(zu.id, UmbuchungRequest(gegenseite="keine"), db)
+
+    seiten = umbuchung_rueckgaengig(ab.id, db)
+    assert [t.id for t in seiten] == [ab.id]
+    db.expire_all()
+    assert db.get(BankTransaktion, ab.id).journal_id is None
+    assert db.get(BankTransaktion, zu.id).journal_id is not None
+    assert len(_stornos(db)) == 1
+
+
+def test_umbuchung_rueckgaengig_kasse(db):
+    a = _bank(db, "Geschäftskonto", "DE02120300000000202051")
+    ab = _tx(db, a, "-200.00")
+    umbuchung_buchen(ab.id, UmbuchungRequest(gegenseite="kasse"), db)
+    assert _get_bar_kassenstand(db) == Decimal("200.00")
+
+    umbuchung_rueckgaengig(ab.id, db)
+    db.expire_all()
+    assert _get_bar_kassenstand(db) == Decimal("0")
+    assert db.get(BankTransaktion, ab.id).journal_id is None
+    assert _geldtransit_saldo(db) == Decimal("0")
+
+
+def test_umbuchung_rueckgaengig_ohne_buchung_abgelehnt(db):
+    a = _bank(db, "Geschäftskonto", "DE02120300000000202051")
+    tx = _tx(db, a, "-20.00")
+    with pytest.raises(HTTPException) as e:
+        umbuchung_rueckgaengig(tx.id, db)
+    assert e.value.status_code == 409
+
+
+def test_umbuchung_rueckgaengig_lehnt_andere_buchung_ab(db):
+    a = _bank(db, "Geschäftskonto", "DE02120300000000202051")
+    tx = _tx(db, a, "-20.00")
+    kat = db.query(Kategorie).filter(Kategorie.name == "Bürobedarf").one()
+    tx.kategorie_id = kat.id
+    db.commit()
+    buche_transaktion(tx.id, BuchungsRequest(), db)
+
+    with pytest.raises(HTTPException) as e:
+        umbuchung_rueckgaengig(tx.id, db)
+    assert e.value.status_code == 409
+    assert _stornos(db) == []

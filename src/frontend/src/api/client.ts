@@ -3232,6 +3232,7 @@ export type BankTransaktion = {
   kategorie_id?: number | null
   rechnung_id?: number | null
   journal_id?: number | null
+  ist_umbuchung: boolean
   forderung_id?: number | null
   dedupe_hash?: string | null
   rechnung_info?: RechnungKurzinfo | null
@@ -3356,6 +3357,8 @@ export const bucheUmbuchung = (txId: number, gegenseite: 'transaktion' | 'kasse'
   request<BankTransaktion[]>(`/bank-import/transaktion/${txId}/umbuchung`, {
     method: 'POST', body: JSON.stringify({ gegenseite, gegen_tx_id: gegenTxId ?? null }),
   })
+export const macheUmbuchungRueckgaengig = (txId: number) =>
+  request<BankTransaktion[]>(`/bank-import/transaktion/${txId}/umbuchung-rueckgaengig`, { method: 'POST' })
 
 export const bucheTransaktion = (
   txId: number,

@@ -39,13 +39,13 @@ from utils.bank_csv_parser import (
 from utils.signatur import signatur_journaleintrag
 from utils.mahngebuehr_verrechnung import verrechne_mahngebuehren
 from utils.zm_meldezeitraum import hinweis_freie_ig_buchung
-from .journal import _felder_aus_data, _naechste_belegnr
+from .journal import _felder_aus_data, _naechste_belegnr, storno_eintrag
 from .rechnungen import (
     _aktualisiere_zahlungsstatus, _ausgangs_buchungsgruppen, _berechne_vorsteuer, _erloes_kategorie,
     _erstelle_skonto_eintrag, _kette_gruppe_id, _klassifiziere_sonderfall, _partner_name, _ust_konto,
     _satz_ratios_je_satz, _verteile_nach_satz, ausgangs_positionskategorien_aktiv,
 )
-from .schemas import JournalEintragCreate
+from .schemas import JournalEintragCreate, StornoRequest
 
 router = APIRouter(prefix="/api/bank-import", tags=["Bank-Import"])
 
@@ -138,6 +138,7 @@ class BankTransaktionResponse(BaseModel):
     kategorie_id: Optional[int] = None
     rechnung_id: Optional[int] = None
     journal_id: Optional[int] = None
+    ist_umbuchung: bool = False
     forderung_id: Optional[int] = None
     dedupe_hash: Optional[str] = None
     rechnung_info: Optional[RechnungKurzinfo] = None
@@ -789,6 +790,8 @@ def _buche_pfad_b(db: Session, tx: BankTransaktion) -> Journaleintrag:
 def _enriche_tx(tx: BankTransaktion, rechnungen_map: dict, journale_map: dict) -> BankTransaktionResponse:
     """Reichert eine BankTransaktion mit Rechnung-Kurzinfo an."""
     resp = BankTransaktionResponse.model_validate(tx)
+    from database.seed import GELDTRANSIT_NAME
+    resp.ist_umbuchung = bool(tx.kategorie and tx.kategorie.name == GELDTRANSIT_NAME)
     if tx.rechnung_id and tx.rechnung_id in rechnungen_map:
         r = rechnungen_map[tx.rechnung_id]
         j = journale_map.get(tx.journal_id) if tx.journal_id else None
@@ -1505,6 +1508,77 @@ def umbuchung_buchen(tx_id: int, data: UmbuchungRequest = Body(...), db: Session
     for t in ergebnis:
         db.refresh(t)
     return [_enriche_tx(t, {}, {}) for t in ergebnis]
+
+
+def _umbuchung_gegenseite(db: Session, tx: BankTransaktion, kat: Kategorie) -> Optional[BankTransaktion]:
+    """Die andere Seite einer gebuchten Umbuchung: gleicher Betrag mit umgekehrtem Vorzeichen auf
+    einem anderen eigenen Konto, als Geldtransit gebucht und noch nicht storniert."""
+    from utils.storno_kette import storno_zu
+    kandidaten = (
+        db.query(BankTransaktion)
+        .filter(BankTransaktion.konto_id != tx.konto_id,
+                BankTransaktion.betrag == -tx.betrag,
+                BankTransaktion.journal_id.isnot(None),
+                BankTransaktion.datum >= tx.datum - timedelta(days=UMBUCHUNG_TAGE),
+                BankTransaktion.datum <= tx.datum + timedelta(days=UMBUCHUNG_TAGE))
+        .all()
+    )
+    for k in sorted(kandidaten, key=lambda k: (abs((k.datum - tx.datum).days), k.id)):
+        eintrag = db.query(Journaleintrag).filter(Journaleintrag.id == k.journal_id).first()
+        if eintrag and eintrag.kategorie_id == kat.id and storno_zu(db, eintrag) is None:
+            return k
+    return None
+
+
+def _umbuchung_bar_gegenseite(db: Session, tx: BankTransaktion, kat: Kategorie) -> Optional[Journaleintrag]:
+    """Bar-Gegenbuchung einer Umbuchung in die/aus der Kasse - gleiches Datum, Betrag und Text."""
+    from utils.storno_kette import storno_zu
+    konto = db.query(Konto).filter(Konto.id == tx.konto_id).first()
+    kontoname = konto.name if konto else "Bankkonto"
+    beschreibung = (f"Abhebung von {kontoname}" if tx.betrag < 0 else f"Einzahlung auf {kontoname}")[:255]
+    kandidaten = (
+        db.query(Journaleintrag)
+        .filter(Journaleintrag.zahlungsart == "Bar",
+                Journaleintrag.kategorie_id == kat.id,
+                Journaleintrag.datum == tx.datum,
+                Journaleintrag.brutto_betrag == abs(tx.betrag),
+                Journaleintrag.beschreibung == beschreibung)
+        .order_by(Journaleintrag.id.desc())
+        .all()
+    )
+    return next((k for k in kandidaten if storno_zu(db, k) is None), None)
+
+
+@router.post("/transaktion/{tx_id}/umbuchung-rueckgaengig", response_model=list[BankTransaktionResponse], status_code=201)
+def umbuchung_rueckgaengig(tx_id: int, db: Session = Depends(get_db)):
+    """Macht eine Umbuchung rückgängig: GoBD-konforme Stornobuchung der eigenen Seite und - falls
+    vorhanden - der Gegenseite (Gegenstück aus einem anderen Konto oder Bar-Buchung in der Kasse).
+    Die Transaktionen werden wieder frei und können neu klassifiziert oder gebucht werden."""
+    tx = db.query(BankTransaktion).filter(BankTransaktion.id == tx_id).first()
+    if not tx:
+        raise HTTPException(status_code=404, detail="Transaktion nicht gefunden.")
+    if not tx.journal_id:
+        raise HTTPException(status_code=409, detail="Transaktion ist nicht gebucht.")
+
+    kat = _geldtransit_kategorie(db)
+    eintrag = db.query(Journaleintrag).filter(Journaleintrag.id == tx.journal_id).first()
+    if not eintrag or eintrag.kategorie_id != kat.id:
+        raise HTTPException(status_code=409, detail="Die Buchung ist keine Umbuchung.")
+
+    gegen = _umbuchung_gegenseite(db, tx, kat)
+    bar = _umbuchung_bar_gegenseite(db, tx, kat) if gegen is None else None
+    seiten = [tx] + ([gegen] if gegen is not None else [])
+
+    grund = "Umbuchung im Bank-Import rückgängig gemacht"
+    for journal_id in [s.journal_id for s in seiten] + ([bar.id] if bar is not None else []):
+        storno_eintrag(journal_id, StornoRequest(grund=grund), db)
+    for seite in seiten:
+        seite.journal_id = None
+        seite.kategorie_id = None
+    db.commit()
+    for seite in seiten:
+        db.refresh(seite)
+    return [_enriche_tx(t, {}, {}) for t in seiten]
 
 
 class JournalVerknuepfenRequest(BaseModel):
