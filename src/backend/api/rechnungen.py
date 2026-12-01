@@ -57,6 +57,7 @@ from .nummernkreise import naechste_nummer
 BELEG_DIR = APP_DATA_DIR / "uploads" / "belege"
 TEMP_DIR = APP_DATA_DIR / "uploads" / "tmp"
 ERLAUBTE_MIME_TYPES = {"application/pdf", "image/jpeg", "image/png", "image/tiff"}
+XML_MIME_TYPES = {"application/xml", "text/xml"}  # nur als Beleg einer E-Rechnung (Issue #610)
 # Dokumenttypen, die als E-Rechnung (ZUGFeRD/XRechnung) ausgegeben werden
 XRECHNUNG_DOKUMENTTYPEN = ("Rechnung", "Abschlagsrechnung")
 
@@ -5442,10 +5443,19 @@ async def upload_beleg(rechnung_id: int, datei: UploadFile = File(...), db: Sess
     _pruefe_beleg_aenderbar(rechnung, "ersetzt")
 
     mime = datei.content_type or ""
-    if mime not in ERLAUBTE_MIME_TYPES:
-        raise HTTPException(status_code=422, detail=f"Dateityp '{mime}' nicht erlaubt. Erlaubt: PDF, JPEG, PNG, TIFF.")
-
     inhalt = await datei.read()
+    # Issue #610: importierte XRechnung/ZUGFeRD-XML ist selbst das Original des Lieferanten -
+    # nur annehmen, wenn sie als E-Rechnung erkannt wird (Typ je nach Quelle unterschiedlich)
+    ist_xml = mime in XML_MIME_TYPES or (
+        mime in ("", "application/octet-stream") and (datei.filename or "").lower().endswith(".xml")
+    )
+    if ist_xml:
+        if analysiere_datei("beleg.xml", inhalt).format not in ("xrechnung", "zugferd"):
+            raise HTTPException(status_code=422, detail="Die XML-Datei ist keine E-Rechnung (XRechnung oder ZUGFeRD).")
+        mime = "application/xml"
+    elif mime not in ERLAUBTE_MIME_TYPES:
+        raise HTTPException(status_code=422, detail=f"Dateityp '{mime}' nicht erlaubt. Erlaubt: PDF, JPEG, PNG, TIFF, E-Rechnung (XML).")
+
     sha256 = hashlib.sha256(inhalt).hexdigest()
 
     jetzt = datetime.now()
@@ -5454,7 +5464,7 @@ async def upload_beleg(rechnung_id: int, datei: UploadFile = File(...), db: Sess
 
     original = Path(datei.filename or "beleg")
     stem = original.stem[:50]
-    suffix = original.suffix.lower() or ".bin"
+    suffix = ".xml" if ist_xml else (original.suffix.lower() or ".bin")
     dateiname_lokal = f"{stem}_{uuid.uuid4().hex[:8]}{suffix}"
     rel_pfad = f"belege/{jetzt.year}/{jetzt.strftime('%m')}/{dateiname_lokal}"
 
@@ -5495,8 +5505,9 @@ async def upload_beleg(rechnung_id: int, datei: UploadFile = File(...), db: Sess
     _dateien_entfernen(alte_dateien)
     db.refresh(beleg)
 
-    # Konvertierung zu PDF/A (asynchron im Hintergrundthread, blockiert Antwort nicht)
-    if pdfa_pfad_rel is None:
+    # Konvertierung zu PDF/A (asynchron im Hintergrundthread, blockiert Antwort nicht);
+    # eine XML-E-Rechnung bleibt unverändert das Original (Issue #610)
+    if pdfa_pfad_rel is None and not ist_xml:
         import threading
         beleg_id = beleg.id
         src_pfad = ziel_dir / dateiname_lokal

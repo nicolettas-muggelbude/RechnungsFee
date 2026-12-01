@@ -2921,7 +2921,7 @@ function RechnungDetail({
               <span>{belegUploadMutation.isPending ? 'Wird hochgeladen…' : 'PDF oder Bild anhängen'}</span>
               <input
                 type="file"
-                accept="application/pdf,image/jpeg,image/png,image/tiff"
+                accept={`application/pdf,image/jpeg,image/png,image/tiff${rechnung.typ === 'eingang' ? ',.xml' : ''}`}
                 className="hidden"
                 onChange={(e) => {
                   const f = e.target.files?.[0]
@@ -5920,7 +5920,10 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
     mutationFn: createRechnung,
     onSuccess: async (r) => {
       if (importDatei) {
-        try { await uploadBeleg(r.id, importDatei) } catch { /* Rechnung ist gespeichert, Beleg lässt sich nachträglich anhängen */ }
+        // Issue #610: Fehler nicht verschlucken - sonst fehlt das Original unbemerkt
+        try { await uploadBeleg(r.id, importDatei) } catch (e) {
+          window.alert(`Die Rechnung ist gespeichert, die importierte Datei konnte aber nicht als Beleg angehängt werden: ${(e as Error).message}\n\nDu kannst sie in der Detailansicht unter „Beleg“ nachträglich anhängen, solange die Rechnung ein Entwurf ist.`)
+        }
         setImportDatei(null)
       }
       if (importPostfachId) {
