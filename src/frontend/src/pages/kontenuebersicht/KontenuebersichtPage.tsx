@@ -7,6 +7,7 @@ import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
 import { SelectFeld } from '@/components/SelectFeld'
 import { SegmentTabs } from '@/components/SegmentTabs'
 import { Calendar04Icon, Calendar03Icon, CalendarAdd01Icon } from '@hugeicons/core-free-icons'
+import { TitleCard } from '@/components/card/components/title-card'
 import { PageContainer, PageHeader } from '@/components/page/page'
 
 function euroFmt(v: string): string {
@@ -56,7 +57,7 @@ export function KontenuebersichtPage() {
     <PageContainer>
       <PageHeader title="Kontenübersicht" description={<>Alle im Zeitraum gebuchten Kategorien mit {ergebnis?.kontenrahmen ?? 'SKR'}-Kontonummer, Anzahl Buchungen und Summe. Für das Kontenblatt zu einem einzelnen Konto nutze den Journal-Filter.</>} />
 
-      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4">
+      <TitleCard heading="Zeitraum" headingAs="h2">
         <div className="flex flex-wrap gap-3 items-center">
           <SegmentTabs<FilterModus>
             value={filterModus}
@@ -92,7 +93,7 @@ export function KontenuebersichtPage() {
             </div>
           )}
         </div>
-      </div>
+      </TitleCard>
 
       {error && (
         <div className="bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-xl p-4 mb-6 text-sm text-red-700 dark:text-red-300">

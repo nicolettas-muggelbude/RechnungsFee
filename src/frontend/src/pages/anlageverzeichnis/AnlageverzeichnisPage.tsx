@@ -439,7 +439,7 @@ export function AnlageverzeichnisPage() {
                     return (
                       <div key={g.id}
                         onClick={() => { setSelId(g.id); setFormModus(null) }}
-                        className={`cursor-pointer rounded-xl border p-3 transition-all ${selId === g.id ? 'ring-2 ring-blue-500 border-blue-300 dark:border-blue-700' : 'border-slate-200 dark:border-slate-700'} bg-white dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600`}>
+                        className={`cursor-pointer rounded-[14px] border border-table-card-border bg-table-card shadow-table-card p-3 transition-all hover:border-border ${selId === g.id ? 'ring-2 ring-primary' : ''}`}>
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <p className="font-medium text-sm text-slate-800 dark:text-slate-100 truncate">

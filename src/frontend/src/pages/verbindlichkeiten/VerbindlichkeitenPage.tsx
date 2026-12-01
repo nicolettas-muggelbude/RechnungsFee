@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { getRechnungen, type Rechnung } from '../../api/client'
 import { PageContainer, PageHeader } from '@/components/page/page'
+import { Kennzahl, KennzahlenZweispaltig, MetricPanel } from '@/components/kennzahl'
 
 function formatEuro(val: number): string {
   return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(val)
@@ -75,18 +76,15 @@ export function VerbindlichkeitenPage() {
     <PageContainer>
       <PageHeader title="Offene Verbindlichkeiten" description="Alle unbezahlten Eingangsrechnungen mit Fälligkeit und Skonto-Frist – als Zahlungsvorschlag für die nächsten Tage." />
 
-      <div className="grid grid-cols-2 gap-4">
-        <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-4">
-          <p className="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wide">Offene Verbindlichkeiten gesamt</p>
-          <p className="text-xl font-bold text-slate-800 dark:text-slate-100 mt-1">{formatEuro(summeGesamt)}</p>
-        </div>
-        <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-4">
-          <p className="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wide">Diese Woche fällig</p>
-          <p className="text-xl font-bold text-amber-600 dark:text-amber-400 mt-1">
-            {formatEuro(summeDieseWoche)} <span className="text-sm font-normal text-slate-400">({dieseWoche.length})</span>
-          </p>
-        </div>
-      </div>
+      <MetricPanel>
+        <KennzahlenZweispaltig>
+          <Kennzahl label="Offene Verbindlichkeiten gesamt" wert={formatEuro(summeGesamt)} />
+          <Kennzahl
+            label="Diese Woche fällig"
+            wert={<>{formatEuro(summeDieseWoche)} <span className="text-sm font-normal text-muted-foreground">({dieseWoche.length})</span></>}
+          />
+        </KennzahlenZweispaltig>
+      </MetricPanel>
 
       <div className="flex flex-wrap gap-2">
         {([

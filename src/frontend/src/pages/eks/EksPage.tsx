@@ -8,6 +8,7 @@ import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
 import { MonthInput } from '../../components/DateInput'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
+import { TitleCard } from '@/components/card/components/title-card'
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -376,9 +377,7 @@ export function EksPage() {
       />
 
       {/* Einstellungen */}
-      <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-sm p-5">
-        <h2 className="font-semibold text-slate-800 dark:text-slate-100 mb-4">Bewilligungszeitraum</h2>
-
+      <TitleCard heading="Bewilligungszeitraum" headingAs="h2">
         <div className="flex flex-wrap gap-4 items-end">
           <Field>
             <FieldLabel htmlFor="eks-page-startmonat-6-monate-ab">
@@ -413,7 +412,7 @@ export function EksPage() {
             <span className="shrink-0">✗</span>{fehler}
           </div>
         )}
-      </div>
+      </TitleCard>
 
       {/* Quellen-Banner bei vorläufig */}
       {ergebnis && art === 'vorlaeufig' && (
@@ -482,11 +481,7 @@ export function EksPage() {
           <TabelleC felder={felderC} res={ergebnis} />
 
           {/* Ergebnis */}
-          <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-sm overflow-hidden">
-            <div className="bg-blue-600 px-5 py-3">
-              <h2 className="text-white font-bold text-base">Zu berücksichtigendes Einkommen</h2>
-            </div>
-            <div className="p-5 space-y-2">
+          <TitleCard heading="Zu berücksichtigendes Einkommen" headingAs="h2" contentClassName="space-y-2">
               <div className="flex justify-between text-sm text-slate-600 dark:text-slate-300">
                 <span>Betriebseinnahmen (A)</span><span className="tabular-nums">{fmtEuro(sumA)}</span>
               </div>
@@ -510,8 +505,7 @@ export function EksPage() {
                   {fmtEuro(einkommen)}
                 </span>
               </div>
-            </div>
-          </div>
+          </TitleCard>
 
           {/* Aktionen */}
           <div className="flex flex-wrap gap-3 items-center">

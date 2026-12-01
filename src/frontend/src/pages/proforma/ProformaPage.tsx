@@ -35,6 +35,7 @@ import { Field, FieldLabel } from '@/components/ui/field'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
+import { Kennzahl, MetricPanel, MetricPanelGrid } from '@/components/kennzahl'
 
 // ---------------------------------------------------------------------------
 // Hilfsfunktionen
@@ -1332,24 +1333,13 @@ export function ProformaPage() {
 
         {/* Kennzahlen – bleibt beim Scrollen stehen */}
         {(proformas?.length ?? 0) > 0 && (
-          <div className="grid grid-cols-3 gap-3 shrink-0">
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">Proformas</p>
-              <p className="text-lg font-bold text-slate-800 dark:text-slate-100">{proformas!.length}</p>
-            </div>
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">Offen</p>
-              <p className="text-lg font-bold text-blue-600 dark:text-blue-400">
-                {proformas!.filter(p => !p.ist_entwurf && !p.rechnung_zu_proforma_id).length}
-              </p>
-            </div>
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">Abgerechnet</p>
-              <p className="text-lg font-bold text-green-600 dark:text-green-400">
-                {proformas!.filter(p => !!p.rechnung_zu_proforma_id).length}
-              </p>
-            </div>
-          </div>
+          <MetricPanel className="shrink-0">
+            <MetricPanelGrid columns={3}>
+              <Kennzahl label="Proformas" wert={proformas!.length} />
+              <Kennzahl label="Offen" wert={proformas!.filter(p => !p.ist_entwurf && !p.rechnung_zu_proforma_id).length} />
+              <Kennzahl label="Abgerechnet" wert={proformas!.filter(p => !!p.rechnung_zu_proforma_id).length} />
+            </MetricPanelGrid>
+          </MetricPanel>
         )}
 
         <div ref={listContainerRef} tabIndex={0} className="flex-1 overflow-y-auto min-h-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 dark:focus-visible:ring-blue-500 focus-visible:ring-offset-2 rounded-sm">

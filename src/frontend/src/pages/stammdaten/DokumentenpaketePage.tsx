@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
+import { TitleCard } from '@/components/card/components/title-card'
 
 // ---------------------------------------------------------------------------
 // Datei-Zeile innerhalb einer Gruppe
@@ -225,11 +226,36 @@ function GruppenKarte({ paket }: { paket: DokumentenPaket }) {
   })
 
   return (
-    <div className={`bg-white dark:bg-slate-800 rounded-2xl border shadow-sm transition-opacity ${
-      paket.aktiv ? 'border-slate-200 dark:border-slate-700' : 'border-slate-100 dark:border-slate-800 opacity-60'
-    }`}>
-      {/* Gruppen-Header */}
-      <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-700">
+    // Eine Karte pro Gruppe; inaktive Gruppen abgeblendet, Aktionen im Kopf
+    <TitleCard
+      heading={paket.name}
+      headingAs="h2"
+      className={`transition-opacity ${paket.aktiv ? '' : 'opacity-60'}`}
+      contentClassName="p-0"
+      action={!editModus && (
+        <div className="flex gap-1 flex-shrink-0">
+          {paket.dateien.length > 0 && (
+            <Button variant="outline" size="sm" onClick={async () => openUrl(await getPaketVorschauUrl(paket.id, paket.name))}
+              title="Alle Dokumente als ein PDF ansehen und drucken">
+              Paket ansehen
+            </Button>
+          )}
+          <Button variant="outline" size="sm" onClick={() => setEditModus(true)}>
+            Umbenennen
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => toggleMut.mutate()} disabled={toggleMut.isPending}>
+            {paket.aktiv ? 'Deaktivieren' : 'Aktivieren'}
+          </Button>
+          <Button variant="outline" size="sm"
+            onClick={() => { if (confirm(`Gruppe „${paket.name}" und alle Dokumente darin löschen?`)) deleteMut.mutate() }}
+            disabled={deleteMut.isPending}>
+            Löschen
+          </Button>
+        </div>
+      )}
+    >
+      {/* Umbenennen-Formular bzw. Status und Beschreibung */}
+      <div className="px-5 py-3 border-b border-slate-100 dark:border-slate-700">
         {editModus ? (
           <div className="space-y-3">
             <Field>
@@ -251,10 +277,8 @@ function GruppenKarte({ paket }: { paket: DokumentenPaket }) {
             </div>
           </div>
         ) : (
-          <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="font-semibold text-slate-800 dark:text-slate-100 text-base">{paket.name}</h3>
                 {!paket.aktiv && (
                   <span className="text-[11px] bg-slate-100 dark:bg-slate-700 text-slate-500 rounded px-1.5 py-0.5">Inaktiv</span>
                 )}
@@ -263,29 +287,9 @@ function GruppenKarte({ paket }: { paket: DokumentenPaket }) {
                 </span>
               </div>
               {paket.beschreibung && (
-                <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">{paket.beschreibung}</p>
+                <p className="text-muted-foreground text-sm mt-0.5">{paket.beschreibung}</p>
               )}
             </div>
-            <div className="flex gap-1 flex-shrink-0">
-              {paket.dateien.length > 0 && (
-                <Button variant="outline" size="sm" onClick={async () => openUrl(await getPaketVorschauUrl(paket.id, paket.name))}
-                  title="Alle Dokumente als ein PDF ansehen und drucken">
-                  Paket ansehen
-                </Button>
-              )}
-              <Button variant="outline" size="sm" onClick={() => setEditModus(true)}>
-                Umbenennen
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => toggleMut.mutate()} disabled={toggleMut.isPending}>
-                {paket.aktiv ? 'Deaktivieren' : 'Aktivieren'}
-              </Button>
-              <Button variant="outline" size="sm"
-                onClick={() => { if (confirm(`Gruppe „${paket.name}" und alle Dokumente darin löschen?`)) deleteMut.mutate() }}
-                disabled={deleteMut.isPending}>
-                Löschen
-              </Button>
-            </div>
-          </div>
         )}
       </div>
 
@@ -306,7 +310,7 @@ function GruppenKarte({ paket }: { paket: DokumentenPaket }) {
         )}
         <DokumentHinzufuegen paket={paket} />
       </div>
-    </div>
+    </TitleCard>
   )
 }
 
@@ -347,8 +351,24 @@ export function DokumentenpaketePage() {
 
       {/* Neue Gruppe anlegen */}
       {zeigeNeuForm ? (
-        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-blue-200 dark:border-blue-800 shadow-sm p-5 space-y-4">
-          <h2 className="font-semibold text-slate-800 dark:text-slate-100">Neue Gruppe anlegen</h2>
+        <TitleCard
+          heading="Neue Gruppe anlegen"
+          headingAs="h2"
+          contentClassName="p-5 space-y-4"
+          footer={
+            <div className="flex gap-2">
+              <Button size="lg"
+                onClick={() => createMut.mutate()}
+                disabled={!neuName.trim() || createMut.isPending}
+              >
+                {createMut.isPending ? 'Anlegen…' : 'Gruppe anlegen'}
+              </Button>
+              <Button variant="outline" size="lg" onClick={() => { setZeigeNeuForm(false); setFehler(null) }}>
+                Abbrechen
+              </Button>
+            </div>
+          }
+        >
           <Field>
             <FieldLabel htmlFor="dokumentenpakete-page-gruppenname">Gruppenname *</FieldLabel>
             <Input id="dokumentenpakete-page-gruppenname"
@@ -370,18 +390,7 @@ export function DokumentenpaketePage() {
             />
           </Field>
           {fehler && <p className="text-sm text-red-600">{fehler}</p>}
-          <div className="flex gap-2">
-            <Button size="lg"
-              onClick={() => createMut.mutate()}
-              disabled={!neuName.trim() || createMut.isPending}
-            >
-              {createMut.isPending ? 'Anlegen…' : 'Gruppe anlegen'}
-            </Button>
-            <Button variant="outline" size="lg" onClick={() => { setZeigeNeuForm(false); setFehler(null) }}>
-              Abbrechen
-            </Button>
-          </div>
-        </div>
+        </TitleCard>
       ) : (
         <Button size="lg"
           onClick={() => setZeigeNeuForm(true)}

@@ -13,6 +13,8 @@ import { SegmentTabs } from '@/components/SegmentTabs'
 import { Calendar03Icon, CalendarAdd01Icon, Calendar01Icon, Calendar04Icon } from '@hugeicons/core-free-icons'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
+import { TitleCard } from '@/components/card/components/title-card'
+import { Kennzahl, KennzahlenRaster } from '@/components/kennzahl'
 
 function formatEuro(val: string | number): string {
   const n = typeof val === 'string' ? parseFloat(val) : val
@@ -780,12 +782,14 @@ function FaelligeKachel({ rechnungen }: { rechnungen: Rechnung[] }) {
 
   const gesamt = rechnungen.length
   return (
-    <div className="bg-white dark:bg-slate-800 rounded-xl border border-amber-200 dark:border-amber-800 mb-6">
-      <div className="px-5 py-3 border-b border-amber-100 dark:border-amber-800 flex items-center gap-2">
-        <span className="text-amber-500">⚠️</span>
-        <h3 className="font-semibold text-slate-700 dark:text-slate-200">Fällige Rechnungen</h3>
-        <span className="ml-auto text-xs text-slate-400 dark:text-slate-500">nächste 7 Tage + überfällig · {gesamt} Einträge</span>
-      </div>
+    <TitleCard
+      heading="Fällige Rechnungen"
+      headingAs="h2"
+      icon={<span className="text-amber-500">⚠️</span>}
+      action={<span className="text-xs text-slate-400 dark:text-slate-500">nächste 7 Tage + überfällig · {gesamt} Einträge</span>}
+      className="mb-6"
+      contentClassName="p-0"
+    >
       <div className="overflow-y-auto resize-y px-5 py-4" style={{ height: '240px', minHeight: '96px' }}>
         <table className="w-full text-sm">
           <thead>
@@ -822,7 +826,7 @@ function FaelligeKachel({ rechnungen }: { rechnungen: Rechnung[] }) {
           </tbody>
         </table>
       </div>
-    </div>
+    </TitleCard>
   )
 }
 
@@ -1172,12 +1176,12 @@ function DashboardKonfigModal({
 // ── Cockpit-Widget ─────────────────────────────────────────────────────────────
 
 function trendPfeil(jetzt: number, vorjahr: number): { pfeil: string; farbe: string; diff: string } {
-  if (vorjahr === 0) return { pfeil: '—', farbe: 'text-slate-400', diff: '' }
+  if (vorjahr === 0) return { pfeil: '—', farbe: '', diff: '' }
   const delta = ((jetzt - vorjahr) / Math.abs(vorjahr)) * 100
   const abs = Math.abs(delta).toFixed(1)
-  if (delta > 0.5)  return { pfeil: '↑', farbe: 'text-emerald-500', diff: `+${abs} %` }
-  if (delta < -0.5) return { pfeil: '↓', farbe: 'text-red-500',     diff: `−${abs} %` }
-  return { pfeil: '→', farbe: 'text-slate-400', diff: `±0 %` }
+  if (delta > 0.5)  return { pfeil: '↑', farbe: 'text-success', diff: `+${abs} %` }
+  if (delta < -0.5) return { pfeil: '↓', farbe: 'text-destructive', diff: `−${abs} %` }
+  return { pfeil: '→', farbe: '', diff: `±0 %` }
 }
 
 // Issue #603: Rechenwege von Cockpit-Widget und Kacheln offenlegen
@@ -1229,61 +1233,49 @@ function CockpitWidget() {
       label: 'Einnahmen',
       jetzt: akt?.kpis.einnahmen ?? null,
       vj:    vj?.kpis.einnahmen  ?? 0,
-      farbe: 'text-emerald-600 dark:text-emerald-400',
     },
     {
       label: 'Ausgaben',
       jetzt: akt?.kpis.ausgaben ?? null,
       vj:    vj?.kpis.ausgaben  ?? 0,
-      farbe: 'text-red-500 dark:text-red-400',
     },
     {
       label: 'Gewinn',
       jetzt: akt?.kpis.gewinn ?? null,
       vj:    vj?.kpis.gewinn  ?? 0,
-      farbe: (akt?.kpis.gewinn ?? 0) >= 0 ? 'text-blue-600 dark:text-blue-400' : 'text-red-600 dark:text-red-400',
     },
   ]
 
   return (
-    <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
-      <div className="px-5 py-3 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between">
-        <div>
-          <h3 className="font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
-            Cockpit
-            <InfoTooltip side="bottom" text={COCKPIT_HINWEIS} />
-          </h3>
-          <p className="text-xs text-slate-400 dark:text-slate-500">{monatLabel} (immer der laufende Monat) · netto</p>
-        </div>
+    <TitleCard
+      heading={<span className="inline-flex items-center gap-1">Cockpit <InfoTooltip side="bottom" text={COCKPIT_HINWEIS} /></span>}
+      headingAs="h2"
+      action={
         <Button variant="link"
           onClick={() => navigate('/cockpit')}
           className="h-auto p-0"
         >
           Zum Cockpit →
         </Button>
-      </div>
-      <div className="grid grid-cols-3 divide-x divide-slate-100 dark:divide-slate-700">
+      }
+      contentClassName="p-0"
+    >
+      <p className="text-muted-foreground border-b px-4 py-2.5 text-xs">{monatLabel} (immer der laufende Monat) · netto</p>
+      <KennzahlenRaster columns={3}>
         {kpis.map(k => {
           const trend = k.jetzt !== null ? trendPfeil(k.jetzt, k.vj) : null
           return (
-            <div key={k.label} className="px-4 py-4">
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-1">{k.label}</p>
-              <p className={`text-lg font-bold tabular-nums ${k.farbe}`}>
-                {k.jetzt !== null
-                  ? new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(k.jetzt)
-                  : '—'}
-              </p>
-              {trend && (
-                <p className={`text-xs tabular-nums mt-0.5 ${trend.farbe}`}>
-                  {trend.pfeil} {trend.diff}
-                  <span className="text-slate-400 dark:text-slate-500 ml-1">vs. Vorjahr</span>
-                </p>
-              )}
-            </div>
+            <Kennzahl
+              key={k.label}
+              label={k.label}
+              wert={k.jetzt !== null ? formatEuro(k.jetzt) : '—'}
+              negativ={k.jetzt !== null && k.jetzt < 0}
+              zusatz={trend && <><span className={trend.farbe}>{trend.pfeil} {trend.diff}</span> vs. Vorjahr</>}
+            />
           )
         })}
-      </div>
-    </div>
+      </KennzahlenRaster>
+    </TitleCard>
   )
 }
 
@@ -1419,7 +1411,6 @@ export function Dashboard() {
     return { von: `${aktivesJahr}-01-01`, bis: `${aktivesJahr}-12-31` }
   }
   const [zeigUeberleitung, setZeigUeberleitung] = useState(false)
-  const kachelKlasse ='text-left w-full bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-5 hover:border-blue-300 dark:hover:border-blue-600 hover:shadow-sm transition-colors cursor-pointer'
   const kachelTitel = 'Buchungen im Journal anzeigen (dort stehen zusätzlich Privatbuchungen und durchlaufende Posten, die hier nicht mitzählen)'
   const letzteEintraege = alle
 
@@ -1493,17 +1484,6 @@ export function Dashboard() {
       case 'kacheln':
         return (
           <div key="kacheln">
-            <p className="text-xs text-slate-400 dark:text-slate-500 mb-2 pl-1 flex items-center gap-1.5">
-              Zahlungen {kachelZeitraum} · brutto
-              <InfoTooltip side="bottom" text={KACHELN_HINWEIS} />
-              <Button variant="link"
-                type="button"
-                onClick={() => setZeigUeberleitung(true)}
-                className="h-auto p-0 ml-2"
-              >
-                Woher kommt der Unterschied zum Cockpit?
-              </Button>
-            </p>
             {zeigUeberleitung && (
               <UeberleitungDialog
                 {...kachelDatumsbereich()}
@@ -1515,20 +1495,27 @@ export function Dashboard() {
                 }}
               />
             )}
-            <div className="grid grid-cols-3 gap-4 mb-2">
-              <button type="button" onClick={() => zeigeImJournal('Einnahme')} title={kachelTitel} className={kachelKlasse}>
-                <p className="text-sm text-slate-500 dark:text-slate-400 mb-1">Zahlungseingänge</p>
-                <p className="text-2xl font-bold text-green-600">{loaded ? formatEuro(einnahmen) : '—'}</p>
-              </button>
-              <button type="button" onClick={() => zeigeImJournal('Ausgabe')} title={kachelTitel} className={kachelKlasse}>
-                <p className="text-sm text-slate-500 dark:text-slate-400 mb-1">Zahlungsausgänge</p>
-                <p className="text-2xl font-bold text-red-600">{loaded ? formatEuro(ausgaben) : '—'}</p>
-              </button>
-              <button type="button" onClick={() => zeigeImJournal('')} title={kachelTitel} className={kachelKlasse}>
-                <p className="text-sm text-slate-500 dark:text-slate-400 mb-1">Saldo</p>
-                <p className={`text-2xl font-bold ${saldo >= 0 ? 'text-blue-600' : 'text-red-700'}`}>{loaded ? formatEuro(saldo) : '—'}</p>
-              </button>
-            </div>
+            {/* Kacheln öffnen das Journal mit demselben Zeitraum */}
+            <TitleCard
+              className="mb-2"
+              heading={<span className="inline-flex items-center gap-1">Zahlungen {kachelZeitraum} · brutto <InfoTooltip side="bottom" text={KACHELN_HINWEIS} /></span>}
+              headingAs="h2"
+              action={
+                <Button variant="link" type="button" onClick={() => setZeigUeberleitung(true)} className="h-auto p-0">
+                  Woher kommt der Unterschied zum Cockpit?
+                </Button>
+              }
+              contentClassName="p-0"
+            >
+              <KennzahlenRaster columns={3}>
+                <Kennzahl label="Zahlungseingänge" wert={loaded ? formatEuro(einnahmen) : '—'}
+                  title={kachelTitel} onClick={() => zeigeImJournal('Einnahme')} />
+                <Kennzahl label="Zahlungsausgänge" wert={loaded ? formatEuro(ausgaben) : '—'}
+                  title={kachelTitel} onClick={() => zeigeImJournal('Ausgabe')} />
+                <Kennzahl label="Saldo" wert={loaded ? formatEuro(saldo) : '—'} negativ={saldo < 0}
+                  title={kachelTitel} onClick={() => zeigeImJournal('')} />
+              </KennzahlenRaster>
+            </TitleCard>
             {hatPrivatbuchungen ? (
               <p className="text-xs text-slate-400 dark:text-slate-500 mb-6 pl-1">
                 🏠 {privat.length} Privatbuchung{privat.length !== 1 ? 'en' : ''} (
@@ -1557,13 +1544,15 @@ export function Dashboard() {
       case 'letzte_buchungen':
         if (!(vis.letzte_buchungen ?? true)) return null
         return (
-          <div key="letzte_buchungen" className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
-            <div className="px-5 py-3 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between">
-              <h3 className="font-semibold text-slate-700 dark:text-slate-200">Letzte Buchungen</h3>
-              {letzteEintraege.length > 0 && (
-                <span className="text-xs text-slate-400 dark:text-slate-500">{letzteEintraege.length} Einträge</span>
-              )}
-            </div>
+          <TitleCard
+            key="letzte_buchungen"
+            heading="Letzte Buchungen"
+            headingAs="h2"
+            action={letzteEintraege.length > 0 && (
+              <span className="text-xs text-slate-400 dark:text-slate-500">{letzteEintraege.length} Einträge</span>
+            )}
+            contentClassName="p-0"
+          >
             {letzteEintraege.length === 0 ? (
               <p className="text-slate-400 dark:text-slate-500 text-sm p-5">Keine Buchungen im gewählten Zeitraum.</p>
             ) : (
@@ -1589,7 +1578,7 @@ export function Dashboard() {
                 </table>
               </div>
             )}
-          </div>
+          </TitleCard>
         )
       default: return null
     }

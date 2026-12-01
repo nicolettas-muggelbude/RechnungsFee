@@ -14,6 +14,7 @@ import { SelectFeld } from '@/components/SelectFeld'
 import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
+import { TitleCard } from '@/components/card/components/title-card'
 
 const KONTENART_META: Record<string, { label: string; cls: string; beschreibung: string }> = {
   Erlös:   { label: 'Erlöse',   cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300', beschreibung: 'Betriebseinnahmen' },
@@ -504,16 +505,19 @@ export function KategorienPage() {
         {gruppen.map(({ art, liste }) => {
           const meta = KONTENART_META[art] ?? { label: art, cls: 'bg-slate-100 text-slate-600', beschreibung: '' }
           return (
-            <div key={art}>
-              <div className="flex items-center gap-2 mb-3">
-                <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${meta.cls}`}>
-                  {meta.label}
-                </span>
-                <span className="text-xs text-slate-400 dark:text-slate-500">{meta.beschreibung}</span>
-                <span className="text-xs text-slate-300 dark:text-slate-600 ml-auto">{liste.length} Kategorien</span>
-              </div>
-
-              <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl overflow-x-auto">
+            // Pro Kontenart eine Karte; Farbpunkt im Kopf ersetzt das frühere Label-Pill
+            <TitleCard
+              key={art}
+              heading={meta.label}
+              headingAs="h2"
+              icon={<span className={`size-2.5 rounded-full ${meta.cls}`} />}
+              action={<span className="text-muted-foreground text-xs">{liste.length} Kategorien</span>}
+              contentClassName="p-0"
+            >
+              {meta.beschreibung && (
+                <p className="text-muted-foreground text-sm px-4 py-2.5 border-b border-slate-200 dark:border-slate-700">{meta.beschreibung}</p>
+              )}
+              <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="bg-slate-50 dark:bg-slate-900 text-xs text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
@@ -536,7 +540,7 @@ export function KategorienPage() {
                             !k.aktiv ? 'opacity-40' : ''
                           } ${i % 2 === 0 ? '' : 'bg-slate-50/50 dark:bg-slate-900/30'}`}
                         >
-                          <td className="px-4 py-2 sticky left-0 bg-white dark:bg-slate-800 z-10">
+                          <td className="px-4 py-2 sticky left-0 bg-table-card z-10">
                             <div className="flex items-center gap-2">
                               {editModus && (
                                 <button
@@ -726,7 +730,7 @@ export function KategorienPage() {
                   </tbody>
                 </table>
               </div>
-            </div>
+            </TitleCard>
           )
         })}
       </div>

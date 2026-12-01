@@ -5,6 +5,7 @@ import { SelectFeld } from '@/components/SelectFeld'
 import { Input } from '@/components/ui/input'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Button } from '@/components/button/components/button'
+import { TitleCard } from '@/components/card/components/title-card'
 
 /** Issue #593: Startbildschirm vor der App. Erscheint, wenn das aktive Profil ein Passwort hat
  *  (Backend sperrt bis zur Anmeldung) oder die Profilauswahl beim Start eingeschaltet ist.
@@ -39,17 +40,21 @@ export function ProfilStart({ start, onFertig }: { start: ProfilStartDaten; onFe
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-900 px-4">
+      {/* Startkarte: Titel als h1 im Kartenkopf, Formular im Inhalt */}
+      <TitleCard
+        className="w-full max-w-sm"
+        headingAs="div"
+        heading={<h1 className="truncate text-lg font-medium">RechnungsFee</h1>}
+        icon={<span aria-hidden="true">🧾</span>}
+        contentClassName="p-6"
+      >
       <form
         onSubmit={(e) => { e.preventDefault(); void oeffnen() }}
-        className="w-full max-w-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-sm p-6 space-y-4"
+        className="space-y-4"
       >
-        <div className="text-center space-y-1">
-          <div className="text-4xl" aria-hidden="true">🧾</div>
-          <h1 className="text-lg font-semibold text-slate-900 dark:text-slate-100">RechnungsFee</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            {mitAuswahl ? 'Wähle dein Profil.' : `Profil „${gewaehlt}“ ist mit einem Passwort geschützt.`}
-          </p>
-        </div>
+        <p className="text-sm text-slate-500 dark:text-slate-400">
+          {mitAuswahl ? 'Wähle dein Profil.' : `Profil „${gewaehlt}“ ist mit einem Passwort geschützt.`}
+        </p>
 
         {mitAuswahl && (
           <Field>
@@ -105,6 +110,7 @@ export function ProfilStart({ start, onFertig }: { start: ProfilStartDaten; onFe
           {neustartNoetig ? 'Wird neu gestartet…' : laeuft ? 'Wird geöffnet…' : gewaehlt !== aktiv ? 'Öffnen (Neustart)' : 'Öffnen'}
         </Button>
       </form>
+      </TitleCard>
     </div>
   )
 }

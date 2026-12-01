@@ -15,6 +15,7 @@ import { SegmentTabs } from '@/components/SegmentTabs'
 import { CalendarRangeIcon, Calendar03Icon } from '@hugeicons/core-free-icons'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
+import { TitleCard } from '@/components/card/components/title-card'
 
 // ---------------------------------------------------------------------------
 // KZ-Metadaten – Reihenfolge wie im amtlichen Formular USt 1 A 2026
@@ -362,7 +363,7 @@ export function UStVAPage() {
           className="h-auto p-0">ELSTER</Button>{' '}ein oder gib sie an deinen Steuerberater.</>} />
 
       {/* Zeitraum-Auswahl */}
-      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4">
+      <TitleCard heading="Zeitraum" headingAs="h2">
         <div className="flex flex-wrap items-end gap-3">
           <div>
             <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Typ</label>
@@ -427,7 +428,7 @@ export function UStVAPage() {
             Hinweis: Einstellung ist <strong>{rhythmus === 'quartal' ? 'Vierteljährlich' : 'Monatlich'}</strong>.
           </p>
         )}
-      </div>
+      </TitleCard>
 
       {error && (
         <div className="bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-xl p-4 mb-6 text-sm text-red-700 dark:text-red-300">

@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
+import { TitleCard } from '@/components/card/components/title-card'
 
 type TabId = 'backup' | 'wiederherstellung'
 
@@ -137,14 +138,24 @@ function ExterneBackupEinstellungen() {
   }
 
   return (
-    <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-sm overflow-hidden">
-      <div className="bg-blue-600 px-6 py-4">
-        <h2 className="text-white font-bold text-lg">Automatisches Backup beim Beenden</h2>
-        <p className="text-blue-100 text-sm mt-0.5">
+    <TitleCard
+      heading="Automatisches Backup beim Beenden"
+      headingAs="h2"
+      contentClassName="p-6 space-y-5"
+      // Speichern-Leiste als Fußzeile
+      footer={
+        <div className="flex items-center gap-3">
+          <Button size="lg" type="button" onClick={speichern} disabled={!kannSpeichern}>
+            {status === 'saving' ? 'Wird gespeichert…' : 'Einstellungen speichern'}
+          </Button>
+          {status === 'ok' && <span className="text-sm text-green-600 dark:text-green-400">Gespeichert</span>}
+          {status === 'err' && <span className="text-sm text-red-600 dark:text-red-400">Fehler beim Speichern</span>}
+        </div>
+      }
+    >
+        <p className="text-muted-foreground text-sm">
           Beim Schließen der App auf NAS, USB oder Netzlaufwerk sichern – immer AES-256-verschlüsselt (DSGVO Art. 32)
         </p>
-      </div>
-      <div className="p-6 space-y-5">
         <div className="space-y-4">
           <div className="space-y-1">
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Ziel 1</label>
@@ -290,16 +301,7 @@ function ExterneBackupEinstellungen() {
             </p>
           )}
         </div>
-
-        <div className="flex items-center gap-3">
-          <Button size="lg" type="button" onClick={speichern} disabled={!kannSpeichern}>
-            {status === 'saving' ? 'Wird gespeichert…' : 'Einstellungen speichern'}
-          </Button>
-          {status === 'ok' && <span className="text-sm text-green-600 dark:text-green-400">Gespeichert</span>}
-          {status === 'err' && <span className="text-sm text-red-600 dark:text-red-400">Fehler beim Speichern</span>}
-        </div>
-      </div>
-    </div>
+    </TitleCard>
   )
 }
 
@@ -324,12 +326,8 @@ function BackupTab() {
   return (
     <div className="space-y-6">
       {/* Manuelles Backup */}
-      <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-sm overflow-hidden">
-        <div className="bg-green-600 px-6 py-4">
-          <h2 className="text-white font-bold text-lg">Manuelles Backup</h2>
-          <p className="text-green-100 text-sm mt-0.5">ZIP-Archiv (Datenbank + Belege) herunterladen</p>
-        </div>
-        <div className="p-6 space-y-5">
+      <TitleCard heading="Manuelles Backup" headingAs="h2" contentClassName="p-6 space-y-5">
+          <p className="text-muted-foreground text-sm">ZIP-Archiv (Datenbank + Belege) herunterladen</p>
           {fehler && <div className="bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-lg px-4 py-3 text-sm text-red-700 dark:text-red-300">Fehler: {fehler}</div>}
           {erfolg && <div className="bg-green-50 dark:bg-green-950 border border-green-200 dark:border-green-800 rounded-lg px-4 py-3 text-sm text-green-700 dark:text-green-300">✓ {erfolg}</div>}
 
@@ -364,16 +362,14 @@ function BackupTab() {
               ))}
             </ul>
           </div>
-        </div>
-      </div>
+      </TitleCard>
 
       {/* Externe Backup-Ziele */}
       <ExterneBackupEinstellungen />
 
       {/* Automatische Backups – Info */}
-      <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-sm p-6 space-y-3">
-        <h2 className="font-semibold text-slate-800 dark:text-slate-100">Lokale automatische Backups</h2>
-        <p className="text-sm text-slate-600 dark:text-slate-300">
+      <TitleCard heading="Lokale automatische Backups" headingAs="h2" contentClassName="p-6 space-y-3">
+        <p className="text-muted-foreground text-sm">
           Beim Beenden der App und vor Datenbankmigrationen wird automatisch ein lokales DB-Backup erstellt (max. 5 Kopien).
         </p>
         <div className="space-y-1.5">
@@ -388,7 +384,7 @@ function BackupTab() {
             </div>
           ))}
         </div>
-      </div>
+      </TitleCard>
     </div>
   )
 }
@@ -525,22 +521,24 @@ function WiederherstellungTab() {
     <div className="space-y-6">
 
       {/* Lokale Backups */}
-      <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-sm overflow-hidden">
-        <div className="bg-orange-600 px-6 py-4">
-          <h2 className="text-white font-bold text-lg">Lokales Backup wiederherstellen</h2>
-          <p className="text-orange-100 text-sm mt-0.5">
-            Aus einem automatisch erstellten Snapshot – für die schnelle Wiederherstellung nach einem Fehler.
-            Kein Passwort, kein Datei-Upload nötig.
-          </p>
+      <TitleCard
+        heading="Lokales Backup wiederherstellen"
+        headingAs="h2"
+        contentClassName="p-6 space-y-4"
+        action={
           <Button variant="link"
             type="button"
             onClick={() => import('../../api/client').then(m => m.openUrl('https://github.com/nicolettas-muggelbude/RechnungsFee/wiki/Backup#aus-lokalem-snapshot'))}
-            className="h-auto p-0 mt-1.5"
+            className="h-auto p-0"
           >
             Mehr dazu im Handbuch →
           </Button>
-        </div>
-        <div className="p-6 space-y-4">
+        }
+      >
+          <p className="text-muted-foreground text-sm">
+            Aus einem automatisch erstellten Snapshot – für die schnelle Wiederherstellung nach einem Fehler.
+            Kein Passwort, kein Datei-Upload nötig.
+          </p>
           {neustartBereit ? (
             <div className="space-y-4">
               <div className="bg-green-50 dark:bg-green-950 border border-green-200 dark:border-green-800 rounded-lg px-4 py-3 text-sm text-green-700 dark:text-green-300">
@@ -560,16 +558,14 @@ function WiederherstellungTab() {
           <p className="text-xs text-slate-400 dark:text-slate-500">
             Hinweis: Lokale Backups enthalten nur die Datenbank – hochgeladene Belege bleiben beim Wiederherstellen unverändert.
           </p>
-        </div>
-      </div>
+      </TitleCard>
 
       {/* Manuelles ZIP-Backup hochladen */}
       <BackupZipWiederherstellen />
 
       {/* Manuelle Anleitung als Fallback */}
-      <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-sm p-6 space-y-3">
-        <h2 className="font-semibold text-slate-800 dark:text-slate-100">Manuelle Wiederherstellung</h2>
-        <p className="text-sm text-slate-600 dark:text-slate-300">Alternativ kannst du ein Backup manuell einspielen:</p>
+      <TitleCard heading="Manuelle Wiederherstellung" headingAs="h2" contentClassName="p-6 space-y-3">
+        <p className="text-muted-foreground text-sm">Alternativ kannst du ein Backup manuell einspielen:</p>
         <ol className="text-sm text-slate-600 dark:text-slate-300 space-y-2 list-none">
           {[
             'RechnungsFee beenden',
@@ -596,7 +592,7 @@ function WiederherstellungTab() {
             </div>
           ))}
         </div>
-      </div>
+      </TitleCard>
     </div>
   )
 }

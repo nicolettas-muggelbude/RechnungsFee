@@ -3,6 +3,7 @@ import { CHANGELOG, type ChangelogVersion, type EintragTyp } from '../../data/ch
 import { useUpdateCheck } from '../../hooks/useUpdateCheck'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
+import { TitleCard } from '@/components/card/components/title-card'
 
 const TYP_CFG: Record<EintragTyp, { label: string; cls: string }> = {
   neu:          { label: 'Neu',          cls: 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300' },
@@ -104,8 +105,7 @@ export function InfoPage() {
       )}
 
       {/* Über RechnungsFee */}
-      <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-5 space-y-2">
-        <h2 className="font-bold text-slate-800 dark:text-slate-100">Über RechnungsFee</h2>
+      <TitleCard heading="Über RechnungsFee" headingAs="h2" contentClassName="p-5 space-y-2">
         <p className="text-sm text-slate-600 dark:text-slate-300">
           RechnungsFee ist eine <strong>Open-Source-Buchhaltungssoftware</strong> für
           Freiberufler, Selbstständige und Kleinunternehmer (§19 UStG). Sie unterstützt
@@ -115,11 +115,10 @@ export function InfoPage() {
         <p className="text-sm text-slate-500 dark:text-slate-400">
           Lizenz: <strong>AGPL-3.0</strong> · Alle Daten bleiben lokal auf deinem Gerät.
         </p>
-      </div>
+      </TitleCard>
 
       {/* Links */}
-      <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-5 space-y-3">
-        <h2 className="font-bold text-slate-800 dark:text-slate-100">Links</h2>
+      <TitleCard heading="Links" headingAs="h2" contentClassName="p-5 space-y-3">
         <div className="space-y-2">
           <a
             href="https://muggelbude.it/projects/rechnungsfee.html#handbuch"
@@ -176,7 +175,7 @@ export function InfoPage() {
             <span>Quellcode auf GitHub</span>
           </a>
         </div>
-      </div>
+      </TitleCard>
 
       {/* Beta-Disclaimer */}
       <div className="bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 rounded-xl px-5 py-4 flex gap-3">

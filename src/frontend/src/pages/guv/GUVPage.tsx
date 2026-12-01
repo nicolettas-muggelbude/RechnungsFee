@@ -5,6 +5,7 @@ import { formatWirtschaftsjahrLabel } from '../../utils/wirtschaftsjahr'
 import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Field, FieldLabel } from '@/components/ui/field'
+import { TitleCard } from '@/components/card/components/title-card'
 import { PageContainer, PageHeader } from '@/components/page/page'
 
 function euroFmt(v: string | number): string {
@@ -33,7 +34,7 @@ export function GUVPage() {
       <PageHeader title="GuV – Gewinn- und Verlustrechnung" description="Näherung auf Basis der EÜR-Daten (Ist-Versteuerung). Für eine prüfungsfähige GuV nach §&nbsp;275 HGB ist ein Steuerberater hinzuzuziehen." />
 
       {/* Jahresauswahl */}
-      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 flex items-center gap-4">
+      <TitleCard heading="Wirtschaftsjahr" headingAs="h2" contentClassName="flex items-center gap-4">
         <Field>
           <FieldLabel htmlFor="guvpage-wirtschaftsjahr">Wirtschaftsjahr</FieldLabel>
           <SelectFeld id="guvpage-wirtschaftsjahr"
@@ -57,7 +58,7 @@ export function GUVPage() {
             </button>
           </div>
         )}
-      </div>
+      </TitleCard>
 
       {error && (
         <div className="bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-xl p-4 mb-6 text-sm text-red-700 dark:text-red-300">

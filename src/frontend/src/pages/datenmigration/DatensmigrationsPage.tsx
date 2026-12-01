@@ -25,6 +25,7 @@ import { SelectFeld } from '@/components/SelectFeld'
 import { Input } from '@/components/ui/input'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
+import { TitleCard } from '@/components/card/components/title-card'
 
 type ImportTyp = 'kunden' | 'lieferanten' | 'artikel' | 'gemischt'
 type Schritt = 1 | 2 | 3 | 4
@@ -608,7 +609,13 @@ export function DatensmigrationsPage() {
         </nav>
       </div>
 
-      <div className="min-w-0 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-6 max-sm:p-3">
+      {/* Inhalt des aktiven Tabs; Überschrift = Tab-Name */}
+      <TitleCard
+        heading={`${TABS.find(t => t.id === aktuellerTab)?.label ?? ''} importieren`}
+        headingAs="h2"
+        className="min-w-0"
+        contentClassName="p-6 max-sm:p-3"
+      >
         {aktuellerTab === 'rechnungen_belege' ? (
           <RechnungenBelegeImportFlow key={aktuellerTab} />
         ) : (
@@ -617,7 +624,7 @@ export function DatensmigrationsPage() {
             <MappingVorlagenListe />
           </>
         )}
-      </div>
+      </TitleCard>
     </PageContainer>
   )
 }

@@ -33,6 +33,7 @@ import { Field, FieldLabel } from '@/components/ui/field'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
+import { Kennzahl, MetricPanel, MetricPanelGrid } from '@/components/kennzahl'
 
 // ---------------------------------------------------------------------------
 // Hilfsfunktionen
@@ -1384,30 +1385,14 @@ export function AuftraegePage() {
 
         {/* Kennzahlen – bleibt beim Scrollen stehen */}
         {(auftraege?.length ?? 0) > 0 && (
-          <div className="grid grid-cols-4 gap-3 shrink-0">
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">Aufträge</p>
-              <p className="text-lg font-bold text-slate-800 dark:text-slate-100">{auftraege!.length}</p>
-            </div>
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">Offen</p>
-              <p className="text-lg font-bold text-blue-600 dark:text-blue-400">
-                {auftraege!.filter(a => !a.ist_entwurf && a.auftrag_status === 'offen').length}
-              </p>
-            </div>
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">In Bearb. / Laufend</p>
-              <p className="text-lg font-bold text-amber-600 dark:text-amber-400">
-                {auftraege!.filter(a => !a.ist_entwurf && (a.auftrag_status === 'in_bearbeitung' || a.auftrag_status === 'laufend')).length}
-              </p>
-            </div>
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">Rechnung</p>
-              <p className="text-lg font-bold text-violet-600 dark:text-violet-400">
-                {auftraege!.filter(a => !a.ist_entwurf && a.auftrag_status === 'rechnung_gestellt').length}
-              </p>
-            </div>
-          </div>
+          <MetricPanel className="shrink-0">
+            <MetricPanelGrid columns={4}>
+              <Kennzahl label="Aufträge" wert={auftraege!.length} />
+              <Kennzahl label="Offen" wert={auftraege!.filter(a => !a.ist_entwurf && a.auftrag_status === 'offen').length} />
+              <Kennzahl label="In Bearb. / Laufend" wert={auftraege!.filter(a => !a.ist_entwurf && (a.auftrag_status === 'in_bearbeitung' || a.auftrag_status === 'laufend')).length} />
+              <Kennzahl label="Rechnung" wert={auftraege!.filter(a => !a.ist_entwurf && a.auftrag_status === 'rechnung_gestellt').length} />
+            </MetricPanelGrid>
+          </MetricPanel>
         )}
 
         {/* Einträge */}

@@ -22,6 +22,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
+import { TitleCard } from '@/components/card/components/title-card'
 
 // ---------------------------------------------------------------------------
 // Konstanten & Hilfsfunktionen
@@ -574,24 +575,23 @@ function VorlageKarte({
   }, 0)
 
   return (
-    <div className={`bg-white dark:bg-slate-800 rounded-xl border ${vorlage.aktiv ? 'border-slate-200 dark:border-slate-700' : 'border-slate-100 dark:border-slate-800 opacity-60'} p-5 space-y-3`}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="text-lg">{INTERVALL_ICON[vorlage.intervall] ?? '📄'}</span>
-          <div className="min-w-0">
-            <h3 className="font-semibold text-slate-800 dark:text-slate-100 truncate">{vorlage.bezeichnung}</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {INTERVALL_LABEL[vorlage.intervall]} · {vorlage.kunde_name ?? 'Kein Kunde'}
-            </p>
-          </div>
-        </div>
-        {vorlage.beendet && (
+    <TitleCard
+      heading={vorlage.bezeichnung}
+      headingAs="h2"
+      icon={<span className="text-lg">{INTERVALL_ICON[vorlage.intervall] ?? '📄'}</span>}
+      className={vorlage.aktiv ? undefined : 'opacity-60'}
+      contentClassName="space-y-3"
+      action={
+        vorlage.beendet ? (
           <span className="shrink-0 text-xs bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 px-2 py-0.5 rounded-full">Beendet</span>
-        )}
-        {!vorlage.aktiv && !vorlage.beendet && (
+        ) : !vorlage.aktiv ? (
           <span className="shrink-0 text-xs bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 px-2 py-0.5 rounded-full">Pausiert</span>
-        )}
-      </div>
+        ) : undefined
+      }
+    >
+      <p className="text-xs text-slate-500 dark:text-slate-400">
+        {INTERVALL_LABEL[vorlage.intervall]} · {vorlage.kunde_name ?? 'Kein Kunde'}
+      </p>
 
       <div className="grid grid-cols-3 gap-3 text-sm">
         <div>
@@ -653,7 +653,7 @@ function VorlageKarte({
           Preise sync
         </Button>
       </div>
-    </div>
+    </TitleCard>
   )
 }
 
@@ -1029,7 +1029,7 @@ export function WiederkehrendePage() {
             <div className={`grid gap-4 ${formModus !== null ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'}`}>
               {vorlagenGefiltert.map(v => (
                 <div key={v.id} onClick={() => { setSelId(v.id); setFormModus(null) }}
-                  className={`cursor-pointer rounded-xl transition-all ${selId === v.id ? 'ring-2 ring-blue-500' : ''}`}>
+                  className={`cursor-pointer rounded-2xl transition-all ${selId === v.id ? 'ring-2 ring-primary' : ''}`}>
                   <VorlageKarte
                     vorlage={v}
                     onEntwurfJetzt={() => entwurfMut.mutate(v.id)}

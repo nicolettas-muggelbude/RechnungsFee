@@ -60,6 +60,7 @@ import { ArrowUpRight01Icon, ArrowDownLeft01Icon, Calendar03Icon, Calendar01Icon
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { ExportButtons } from '@/components/ExportButtons'
 import { Button } from '@/components/button/components/button'
+import { Kennzahl, MetricPanel, MetricPanelGrid } from '@/components/kennzahl'
 
 // ---------------------------------------------------------------------------
 // Hilfsfunktionen
@@ -6028,43 +6029,23 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
 
         {/* Kennzahlen */}
         {liste.length > 0 && (
-          <div className="grid grid-cols-3 gap-3">
-            {lieferscheinModus ? (
-              <>
-                <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">Lieferscheine</p>
-                  <p className="text-lg font-bold text-slate-800 dark:text-slate-100">{liste.length}</p>
-                </div>
-                <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">Nicht abgerechnet</p>
-                  <p className="text-lg font-bold text-amber-600 dark:text-amber-400">
-                    {liste.filter(r => !r.lieferschein_zu_rechnung_id).length}
-                  </p>
-                </div>
-                <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">Abgerechnet</p>
-                  <p className="text-lg font-bold text-green-600 dark:text-green-400">
-                    {liste.filter(r => r.lieferschein_zu_rechnung_id != null && !r.lieferschein_rechnung_ist_entwurf).length}
-                  </p>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">Rechnungen</p>
-                  <p className="text-lg font-bold text-slate-800 dark:text-slate-100">{liste.length}</p>
-                </div>
-                <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">Gesamt</p>
-                  <p className="text-lg font-bold text-slate-800 dark:text-slate-100">{formatEuro(gesamt.brutto)}</p>
-                </div>
-                <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">Offen</p>
-                  <p className="text-lg font-bold text-amber-600 dark:text-amber-400">{formatEuro(gesamt.offen)}</p>
-                </div>
-              </>
-            )}
-          </div>
+          <MetricPanel>
+            <MetricPanelGrid columns={3}>
+              {lieferscheinModus ? (
+                <>
+                  <Kennzahl label="Lieferscheine" wert={liste.length} />
+                  <Kennzahl label="Nicht abgerechnet" wert={liste.filter(r => !r.lieferschein_zu_rechnung_id).length} />
+                  <Kennzahl label="Abgerechnet" wert={liste.filter(r => r.lieferschein_zu_rechnung_id != null && !r.lieferschein_rechnung_ist_entwurf).length} />
+                </>
+              ) : (
+                <>
+                  <Kennzahl label="Rechnungen" wert={liste.length} />
+                  <Kennzahl label="Gesamt" wert={formatEuro(gesamt.brutto)} />
+                  <Kennzahl label="Offen" wert={formatEuro(gesamt.offen)} />
+                </>
+              )}
+            </MetricPanelGrid>
+          </MetricPanel>
         )}
 
         {ketteFilterId !== null && (

@@ -10,6 +10,7 @@ import { SelectFeld } from '@/components/SelectFeld'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
+import { TitleCard } from '@/components/card/components/title-card'
 
 const KZ_META: [string, string, string, boolean][] = [
   ['A. Steuerpflichtige Ausgangsumsätze', '81', 'Umsätze 19 % – Bemessungsgrundlage', false],
@@ -129,7 +130,7 @@ export function JahresUStPage() {
           className="h-auto p-0">ELSTER</Button>{' '}oder gib sie an deinen Steuerberater.</>} />
 
       {/* Jahresauswahl + PDF */}
-      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4">
+      <TitleCard heading="Wirtschaftsjahr" headingAs="h2">
         <div className="flex flex-wrap items-end gap-3">
           <Field>
             <FieldLabel htmlFor="jahres-ust-page-wirtschaftsjahr">Wirtschaftsjahr</FieldLabel>
@@ -146,7 +147,7 @@ export function JahresUStPage() {
             </div>
           )}
         </div>
-      </div>
+      </TitleCard>
 
       {error && (
         <div className="bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-xl p-4 mb-6 text-sm text-red-700 dark:text-red-300">

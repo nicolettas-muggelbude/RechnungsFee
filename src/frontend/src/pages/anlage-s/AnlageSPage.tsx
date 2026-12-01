@@ -7,6 +7,7 @@ import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { PageContainer, PageHeader } from '@/components/page/page'
+import { TitleCard } from '@/components/card/components/title-card'
 
 function euroFmt(v: string | number): string {
   const n = typeof v === 'string' ? parseFloat(v) : v
@@ -99,7 +100,7 @@ export function AnlageSPage() {
       )}
 
       {/* Jahresauswahl */}
-      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 flex items-center gap-4">
+      <TitleCard heading="Wirtschaftsjahr" headingAs="h2" contentClassName="flex items-center gap-4">
         <Field>
           <FieldLabel htmlFor="anlage-spage-wirtschaftsjahr">Wirtschaftsjahr</FieldLabel>
           <SelectFeld id="anlage-spage-wirtschaftsjahr"
@@ -116,7 +117,7 @@ export function AnlageSPage() {
             {pdfFehler && <span className="text-xs text-red-600 dark:text-red-400">{pdfFehler}</span>}
           </div>
         )}
-      </div>
+      </TitleCard>
 
       {error && (
         <div className="bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-xl p-4 mb-6 text-sm text-red-700 dark:text-red-300">

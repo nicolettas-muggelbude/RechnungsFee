@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { isTauri, uploadBackupWiederherstellen } from '../api/client'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/button/components/button'
+import { TitleCard } from '@/components/card/components/title-card'
 
 /**
  * ZIP-Backup hochladen und wiederherstellen (.zip oder verschlüsseltes .zip.enc) – volle
@@ -47,22 +48,24 @@ export function BackupZipWiederherstellen() {
   }
 
   return (
-    <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-sm overflow-hidden">
-      <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-700">
-        <h2 className="font-semibold text-slate-800 dark:text-slate-100">ZIP-Backup hochladen</h2>
-        <p className="text-slate-500 dark:text-slate-400 text-sm mt-0.5">
-          Aus einer Backup-Datei (.zip oder verschlüsselt .zip.enc) – für die vollständige Wiederherstellung
-          inkl. Belege, z. B. nach einem Hardware-Wechsel oder Totalverlust.
-        </p>
+    <TitleCard
+      heading="ZIP-Backup hochladen"
+      headingAs="h2"
+      contentClassName="p-6 space-y-5"
+      action={
         <Button variant="link"
           type="button"
           onClick={() => import('../api/client').then(m => m.openUrl('https://github.com/nicolettas-muggelbude/RechnungsFee/wiki/Backup#aus-manuellem-zip-backup'))}
-          className="h-auto p-0 mt-1.5"
+          className="h-auto p-0"
         >
           Mehr dazu im Handbuch →
         </Button>
-      </div>
-      <div className="p-6 space-y-5">
+      }
+    >
+        <p className="text-muted-foreground text-sm">
+          Aus einer Backup-Datei (.zip oder verschlüsselt .zip.enc) – für die vollständige Wiederherstellung
+          inkl. Belege, z. B. nach einem Hardware-Wechsel oder Totalverlust.
+        </p>
         <div className="bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-lg px-4 py-3 flex gap-3">
           <span className="text-red-500 shrink-0 mt-0.5">⚠</span>
           <p className="text-xs text-red-800 dark:text-red-300">
@@ -129,7 +132,6 @@ export function BackupZipWiederherstellen() {
             </Button>
           </div>
         )}
-      </div>
-    </div>
+    </TitleCard>
   )
 }

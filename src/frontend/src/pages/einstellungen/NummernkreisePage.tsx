@@ -6,6 +6,7 @@ import { SelectFeld } from '@/components/SelectFeld'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
+import { TitleCard } from '@/components/card/components/title-card'
 
 // Seit Issue #399 setzt der Code keinen Präfix mehr automatisch vor die Nummer (das Format
 // entscheidet allein) - die Vorlagen unten bieten deshalb zusätzlich eine Variante mit
@@ -134,9 +135,16 @@ export function NummernkreisePage() {
             const gesperrtInaktiv = istWiederkehrend && !nk.aktiv
             const kannDeaktivieren = nk.naechste_nr <= 1
             return (
-            <div key={nk.id} className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-5">
-              {istWiederkehrend && (
-                <div className="flex items-center justify-between mb-4 pb-4 border-b border-slate-100 dark:border-slate-700">
+            // Pro Nummernkreis eine Karte; Aktiv-Schalter und Bearbeiten-Link im Kopf
+            <TitleCard
+              key={nk.id}
+              heading={nk.bezeichnung}
+              headingAs="h2"
+              contentClassName="p-5"
+              action={
+                <>
+                  {istWiederkehrend && (
+                  <>
                   <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 cursor-pointer">
                     <input
                       type="checkbox"
@@ -155,15 +163,25 @@ export function NummernkreisePage() {
                       🔒 dauerhaft aktiv
                     </span>
                   )}
-                </div>
-              )}
+                  </>
+                  )}
+                  {!gesperrtInaktiv && !(editId === nk.id && editState) && (
+                    <Button variant="link"
+                      onClick={() => openEdit(nk)}
+                      className="h-auto p-0"
+                    >
+                      Bearbeiten
+                    </Button>
+                  )}
+                </>
+              }
+            >
               {aktivFehler && istWiederkehrend && (
                 <p className="text-red-600 text-sm mb-3">{aktivFehler}</p>
               )}
               {gesperrtInaktiv ? (
                 <div className="opacity-50">
-                  <p className="font-medium text-slate-800 dark:text-slate-100">{nk.bezeichnung}</p>
-                  <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
+                  <p className="text-xs text-slate-400 dark:text-slate-500">
                     Wiederkehrende Rechnungen laufen aktuell im Nummernkreis der Ausgangsrechnungen mit.
                     Aktivieren, um eine eigene Nummernserie zu nutzen.
                   </p>
@@ -260,10 +278,8 @@ export function NummernkreisePage() {
                 </div>
               ) : (
                 /* Anzeige-Modus */
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="font-medium text-slate-800 dark:text-slate-100">{nk.bezeichnung}</p>
-                    <div className="flex items-center gap-3 mt-1">
+                <div>
+                    <div className="flex items-center gap-3">
                       <span className="font-mono text-sm text-slate-500 dark:text-slate-400">{nk.format}</span>
                       {nk.vorschau && (
                         <span className="text-xs text-slate-400 dark:text-slate-500">
@@ -274,16 +290,9 @@ export function NummernkreisePage() {
                         <span className="text-xs text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-slate-700 px-1.5 py-0.5 rounded">jährlicher Reset</span>
                       )}
                     </div>
-                  </div>
-                  <Button variant="link"
-                    onClick={() => openEdit(nk)}
-                    className="h-auto p-0"
-                  >
-                    Bearbeiten
-                  </Button>
                 </div>
               )}
-            </div>
+            </TitleCard>
           )})}
         </div>
       )}

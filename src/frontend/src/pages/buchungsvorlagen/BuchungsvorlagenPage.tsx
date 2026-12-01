@@ -24,6 +24,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
+import { TitleCard } from '@/components/card/components/title-card'
 
 // ---------------------------------------------------------------------------
 // Konstanten
@@ -390,21 +391,14 @@ function VorlageKarte({ vorlage, onBuchen, onEingangsrechnung }: {
   const betragNum = parseFloat(vorlage.betrag)
 
   return (
-    <div className={`bg-white dark:bg-slate-800 rounded-xl border ${
-      vorlage.aktiv ? 'border-slate-200 dark:border-slate-700' : 'border-slate-100 dark:border-slate-800 opacity-60'
-    } p-5 space-y-3`}>
-
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="text-lg">{INTERVALL_ICON[vorlage.intervall] ?? '📒'}</span>
-          <div className="min-w-0">
-            <h3 className="font-semibold text-slate-800 dark:text-slate-100 truncate">{vorlage.bezeichnung}</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {INTERVALL_LABEL[vorlage.intervall]} · {vorlage.lieferant_name ?? vorlage.kategorie_name ?? 'Keine Kategorie'}
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-1 shrink-0">
+    <TitleCard
+      heading={vorlage.bezeichnung}
+      headingAs="h2"
+      icon={<span className="text-lg">{INTERVALL_ICON[vorlage.intervall] ?? '📒'}</span>}
+      className={vorlage.aktiv ? undefined : 'opacity-60'}
+      contentClassName="space-y-3"
+      action={(!vorlage.aktiv || faellig) ? (
+        <div className="flex items-center gap-1">
           {!vorlage.aktiv && (
             <span className="text-xs bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 px-2 py-0.5 rounded-full">Pausiert</span>
           )}
@@ -412,7 +406,11 @@ function VorlageKarte({ vorlage, onBuchen, onEingangsrechnung }: {
             <span className="text-xs bg-orange-100 dark:bg-orange-950 text-orange-700 dark:text-orange-300 px-2 py-0.5 rounded-full font-medium">Fällig</span>
           )}
         </div>
-      </div>
+      ) : undefined}
+    >
+      <p className="text-xs text-slate-500 dark:text-slate-400">
+        {INTERVALL_LABEL[vorlage.intervall]} · {vorlage.lieferant_name ?? vorlage.kategorie_name ?? 'Keine Kategorie'}
+      </p>
 
       <div className="grid grid-cols-3 gap-3 text-sm">
         <div>
@@ -475,7 +473,7 @@ function VorlageKarte({ vorlage, onBuchen, onEingangsrechnung }: {
           </Button>
         )}
       </div>
-    </div>
+    </TitleCard>
   )
 }
 
@@ -850,7 +848,7 @@ export default function BuchungsvorlagenPage() {
           {gefiltert.map(v => (
             <div key={v.id}
               onClick={() => { setSelId(v.id); setFormModus(null) }}
-              className={`cursor-pointer rounded-xl transition-all ${selId === v.id ? 'ring-2 ring-blue-500' : ''}`}>
+              className={`cursor-pointer rounded-2xl transition-all ${selId === v.id ? 'ring-2 ring-primary' : ''}`}>
               <VorlageKarte
                 vorlage={v}
                 onBuchen={() => handleBuchen(v.id)}

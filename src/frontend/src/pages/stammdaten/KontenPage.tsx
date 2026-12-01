@@ -12,6 +12,7 @@ import { SelectFeld } from '@/components/SelectFeld'
 import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
+import { TitleCard } from '@/components/card/components/title-card'
 
 const KONTOARTEN: Record<Konto['kontoart'], { label: string; cls: string }> = {
   bank:                  { label: 'Bankkonto',             cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300' },
@@ -454,17 +455,29 @@ export function KontenPage() {
 
       <div className="space-y-3">
         {konten.map(k => (
-          <div
+          <TitleCard
             key={k.id}
-            className={`bg-white dark:bg-slate-800 border rounded-xl px-5 py-4 flex items-start justify-between gap-4 transition-opacity ${
-              k.aktiv
-                ? 'border-slate-200 dark:border-slate-700'
-                : 'border-slate-100 dark:border-slate-800 opacity-50'
-            }`}
+            heading={k.name}
+            className={`transition-opacity ${k.aktiv ? '' : 'opacity-50'}`}
+            action={
+              <div className="flex items-center gap-1">
+                <Button variant="ghost"
+                  onClick={() => setModal(k)}
+                  title="Bearbeiten"
+                >✏️</Button>
+                <Button variant="ghost"
+                  onClick={() => toggleAktiv.mutate(k)}
+                  title={k.aktiv ? 'Deaktivieren' : 'Aktivieren'}
+                >{k.aktiv ? '🔒' : '🔓'}</Button>
+                <Button variant="ghost"
+                  onClick={() => { setZuLoeschen(k); setLoeschFehler(null) }}
+                  title="Löschen"
+                >🗑️</Button>
+              </div>
+            }
           >
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-semibold text-slate-800 dark:text-slate-100">{k.name}</span>
                 {k.ist_standard && (
                   <span className="text-xs bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300 px-2 py-0.5 rounded-full font-medium">
                     Standard
@@ -495,21 +508,7 @@ export function KontenPage() {
               )}
               {!k.datev_kontonummer && k.aktiv && k.kontoart === 'zahlungsdienstleister' && <DatevNummerVorschlag konto={k} />}
             </div>
-            <div className="flex items-center gap-1 shrink-0 pt-0.5">
-              <Button variant="ghost"
-                onClick={() => setModal(k)}
-                title="Bearbeiten"
-              >✏️</Button>
-              <Button variant="ghost"
-                onClick={() => toggleAktiv.mutate(k)}
-                title={k.aktiv ? 'Deaktivieren' : 'Aktivieren'}
-              >{k.aktiv ? '🔒' : '🔓'}</Button>
-              <Button variant="ghost"
-                onClick={() => { setZuLoeschen(k); setLoeschFehler(null) }}
-                title="Löschen"
-              >🗑️</Button>
-            </div>
-          </div>
+          </TitleCard>
         ))}
       </div>
 

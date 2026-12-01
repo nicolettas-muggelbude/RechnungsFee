@@ -5,6 +5,7 @@ import { DateInput } from '../../components/DateInput'
 import { ExportButtons } from '../../components/ExportButtons'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { PageContainer, PageHeader } from '@/components/page/page'
+import { TitleCard } from '@/components/card/components/title-card'
 
 function euroFmt(v: string): string {
   return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(parseFloat(v))
@@ -27,7 +28,7 @@ export function InventurlistePage() {
     <PageContainer>
       <PageHeader title="Inventurliste" description="Bestand und Wert aller Artikel mit aktiver Lagerführung zum gewählten Stichtag – als Nachweis für die Inventur (§240 HGB). Zeigt immer den aktuellen Bestand, keine rückwirkende Bestandshistorie." />
 
-      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4">
+      <TitleCard heading="Stichtag" headingAs="h2">
         <Field className="flex-wrap">
           <FieldLabel htmlFor="inventurliste-page-stichtag">Stichtag</FieldLabel>
           <DateInput id="inventurliste-page-stichtag"
@@ -43,7 +44,7 @@ export function InventurlistePage() {
             </div>
           )}
         </Field>
-      </div>
+      </TitleCard>
 
       {error && (
         <div className="bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-xl p-4 mb-6 text-sm text-red-700 dark:text-red-300">

@@ -20,6 +20,7 @@ import { SelectFeld } from '@/components/SelectFeld'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
+import { Kennzahl, MetricPanel, MetricPanelGrid } from '@/components/kennzahl'
 
 function formatEuro(v: string | number): string {
   const n = typeof v === 'string' ? parseFloat(v) : v
@@ -762,20 +763,14 @@ export function MahnwesenPage() {
 
         {/* Kennzahlen */}
         {kunden.length > 0 && (
-          <div className="grid grid-cols-3 gap-3">
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">Fällig</p>
-              <p className="text-lg font-bold text-red-600 dark:text-red-400">{anzahl.faellig}</p>
-            </div>
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">Entwürfe</p>
-              <p className="text-lg font-bold text-amber-600 dark:text-amber-400">{anzahl.entwurf}</p>
-            </div>
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">Versendet</p>
-              <p className="text-lg font-bold text-green-600 dark:text-green-400">{anzahl.versendet}</p>
-            </div>
-          </div>
+          <MetricPanel>
+            <MetricPanelGrid columns={3}>
+              {/* Fällige Mahnungen sind ein offenes Problem → rot, solange welche da sind */}
+              <Kennzahl label="Fällig" wert={anzahl.faellig} negativ={anzahl.faellig > 0} />
+              <Kennzahl label="Entwürfe" wert={anzahl.entwurf} />
+              <Kennzahl label="Versendet" wert={anzahl.versendet} />
+            </MetricPanelGrid>
+          </MetricPanel>
         )}
 
         {letzteErgebnisse && (

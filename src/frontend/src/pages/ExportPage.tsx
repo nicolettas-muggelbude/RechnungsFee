@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
+import { TitleCard } from '@/components/card/components/title-card'
 
 const AKTUELLES_JAHR = new Date().getFullYear()
 
@@ -222,8 +223,13 @@ export function ExportPage() {
     <PageContainer>
       <PageHeader title="Exporte" />
 
-      {/* Tab-Leiste */}
-      <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-sm overflow-hidden">
+      {/* Überschrift = aktiver Tab; Tab-Leiste oben in der Inhaltskarte */}
+      <TitleCard
+        heading={TABS.find((t) => t.id === aktTab)?.label}
+        headingAs="h2"
+        icon={<span className="text-base">{TABS.find((t) => t.id === aktTab)?.icon}</span>}
+        contentClassName="p-0"
+      >
         <div className="flex border-b border-slate-200 dark:border-slate-700">
           {TABS.map((t) => (
             <button
@@ -470,7 +476,7 @@ export function ExportPage() {
             </div>
           </div>
         )}
-      </div>
+      </TitleCard>
     </PageContainer>
   )
 }

@@ -19,6 +19,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
+import { TitleCard } from '@/components/card/components/title-card'
 
 // ---------------------------------------------------------------------------
 // Hilfskomponenten
@@ -2479,7 +2480,12 @@ export function UnternehmenPage() {
         description="Stammdaten, Steuer, Rechnungseinstellungen und Kommunikation"
       />
 
-      <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+      {/* Überschrift = aktiver Tab; Tab-Leiste oben in der Inhaltskarte */}
+      <TitleCard
+        heading={TABS.find(t => t.id === activeTab)?.label}
+        headingAs="h2"
+        contentClassName="p-0"
+      >
         <TabNav active={activeTab} onChange={setActiveTab} />
 
         <div className="p-6">
@@ -2491,7 +2497,7 @@ export function UnternehmenPage() {
           {activeTab === 'email' && <EmailSektion data={data} />}
           {activeTab === 'unterschrift' && <UnterschriftSektion data={data} />}
         </div>
-      </div>
+      </TitleCard>
     </PageContainer>
   )
 }

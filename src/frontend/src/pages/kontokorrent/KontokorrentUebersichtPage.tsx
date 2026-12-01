@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { getKontokorrentUebersicht, type PartnerSaldo } from '../../api/client'
 import { PageContainer, PageHeader } from '@/components/page/page'
+import { Kennzahl, KennzahlenZweispaltig, MetricPanel } from '@/components/kennzahl'
 
 function formatEuro(val: number): string {
   return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(val)
@@ -38,16 +39,12 @@ export function KontokorrentUebersichtPage() {
     <PageContainer>
       <PageHeader title="Kontokorrent-Übersicht" description="Alle Kunden und Lieferanten mit offenem Saldo auf einen Blick, statt jeden Partner einzeln zu öffnen." />
 
-      <div className="grid grid-cols-2 gap-4">
-        <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-4">
-          <p className="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wide">Offene Salden gesamt</p>
-          <p className="text-xl font-bold text-slate-800 dark:text-slate-100 mt-1">{formatEuro(summeOffen)}</p>
-        </div>
-        <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-4">
-          <p className="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wide">Guthaben gesamt</p>
-          <p className="text-xl font-bold text-green-600 dark:text-green-400 mt-1">{formatEuro(summeGuthaben)}</p>
-        </div>
-      </div>
+      <MetricPanel>
+        <KennzahlenZweispaltig>
+          <Kennzahl label="Offene Salden gesamt" wert={formatEuro(summeOffen)} />
+          <Kennzahl label="Guthaben gesamt" wert={formatEuro(summeGuthaben)} />
+        </KennzahlenZweispaltig>
+      </MetricPanel>
 
       <div className="flex flex-wrap items-center gap-2">
         {(['alle', 'offen', 'guthaben'] as Filter[]).map(f => (
