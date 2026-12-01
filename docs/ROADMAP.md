@@ -443,7 +443,19 @@ Planung und Aufgabenverteilung: [Meilenstein „v0.8.0“](https://github.com/ni
 - [ ] PRs gegen `release/0.8.0`, Reihenfolge laut cvreyher (#455): 1. Grundsetup (shadcn, Tokens),
   Layout und Sidebar inkl. Rahmen-Variante „Klassisch“, 2. Formulare und Kalender, 3. Tabellen,
   4. Dialoge – Modal-Basis (`components/Modal.tsx`) behält ihre API und läuft intern auf dem
-  Radix-Dialog, Tests aus `Modal.test.tsx` bleiben grün (Abstimmung mit Simperdy offen)
+  Radix-Dialog; mit Simperdy abgestimmt (#455), vor PR 4 festgehalten:
+  - [ ] `aria-modal="true"` ausdrücklich an `DialogContent` (Radix setzt es nicht mehr selbst)
+  - [ ] Esc bei offener Auswahlliste: `onEscapeKeyDown`-Sperre in der Modal-Basis (`preventDefault()`,
+    solange innen ein `[aria-expanded="true"]`-Popup offen ist), sonst schließt Radix den Dialog mit
+  - [ ] Tests aus `Modal.test.tsx`: Nutzerverträge bleiben Pflicht (Fokus bleibt im Dialog, kommt
+    zurück, Esc-Reihenfolge); 6 von 13 Fällen auf `focusin`/`focusout` bzw. `waitFor` umstellen, Tab-
+    Durchlauf zusätzlich im echten Browser prüfen (jsdom beweist ihn nicht)
+  - [ ] `klickZumSchliessen={false}` (ImportDialog) über `onPointerDownOutside`/`onInteractOutside`
+    mit `preventDefault()`
+  - [ ] Titel bleibt `<h3 id>`: `DialogTitle asChild` (sonst `h2`, Padding im ImportDialog bricht);
+    `autoFocus` ignoriert Radix, bei Dialogen mit anderem Startfeld `onOpenAutoFocus`
+- [ ] Danach eigener Schritt: Auswahllisten (Land, Stammdaten) auf Radix Select/Popover, dann regelt
+  das Ebenen-Stapeln die Esc-Reihenfolge von selbst und die Sperre kann entfallen
 - [ ] Prüfen in der Tauri-Hülle (WebKitGTK, WebView2, WKWebView), nicht nur im Browser
 - Kontraste nachrechnen: `scripts/kontrast_pruefen.py` (Tailwind-Namen oder Hex, Paare aus Datei,
   Rückgabewert 1 bei Verfehlung, `--zaehlen` für die Farbklassen im Code)
