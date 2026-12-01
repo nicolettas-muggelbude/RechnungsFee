@@ -4,6 +4,9 @@ import { Link } from 'react-router-dom'
 import { getFristen, type FristenResponse } from '../../api/client'
 import { SelectFeld } from '@/components/SelectFeld'
 import { PageContainer, PageHeader } from '@/components/page/page'
+import { Alert, AlertDescription, AlertTitle } from '@/components/alert/components/alert'
+import { LeerZustand } from '@/components/leer-zustand'
+import { Calendar03Icon } from '@hugeicons/core-free-icons'
 
 const TYP_STYLE: Record<string, string> = {
   UStVA:     'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300',
@@ -75,48 +78,41 @@ export function FristenPage() {
       />
 
       {!data?.konfiguriert && !isLoading && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-800 p-4">
-          <p className="text-sm text-amber-800 dark:text-amber-300">
-            <strong>Bundesland nicht hinterlegt.</strong> Hinterlege dein Bundesland in{' '}
-            <Link to="/unternehmen?tab=steuer" className="underline">Einstellungen → Unternehmen → Steuer &amp; Recht</Link>,
+        <Alert variant="warning">
+          <AlertTitle>Bundesland nicht hinterlegt</AlertTitle>
+          <AlertDescription>
+            Hinterlege dein Bundesland in{' '}
+            <Link to="/unternehmen?tab=steuer">Einstellungen → Unternehmen → Steuer &amp; Recht</Link>,
             damit Fristverschiebungen durch Feiertage korrekt berechnet werden.
-          </p>
-        </div>
+          </AlertDescription>
+        </Alert>
       )}
 
       {data?.ist_kleinunternehmer && (
-        <div className="rounded-xl border border-blue-200 bg-blue-50 dark:bg-blue-900/20 dark:border-blue-800 p-4">
-          <p className="text-sm text-blue-800 dark:text-blue-300">
-            Als Kleinunternehmer §19 bist du von der UStVA befreit. Nur ESt- und GewSt-Vorauszahlungen werden angezeigt,
-            falls du diese in den Stammdaten aktiviert hast.
-          </p>
-        </div>
+        <Alert variant="info">
+          Als Kleinunternehmer §19 bist du von der UStVA befreit. Nur ESt- und GewSt-Vorauszahlungen werden angezeigt,
+          falls du diese in den Stammdaten aktiviert hast.
+        </Alert>
       )}
 
       {isLoading && (
-        <div className="space-y-3">
-          {[1, 2, 3].map(i => (
-            <div key={i} className="h-20 rounded-xl bg-slate-100 dark:bg-slate-800 animate-pulse" />
-          ))}
-        </div>
+        <LeerZustand laedt text="Lade Fristen…" />
       )}
 
       {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 dark:bg-red-900/20 p-4">
-          <p className="text-sm text-red-700 dark:text-red-300">Fehler beim Laden der Fristen.</p>
-        </div>
+        <Alert variant="destructive">Fehler beim Laden der Fristen.</Alert>
       )}
 
       {data && !isLoading && data.fristen.length === 0 && (
-        <div className="text-center py-16 text-slate-400">
-          <div className="text-4xl mb-3">📅</div>
-          <p className="text-sm">Keine Fristen im gewählten Zeitraum.</p>
-          {!data.est_aktiv && !data.gewst_aktiv && !data.ist_kleinunternehmer && (
-            <p className="text-xs mt-1 text-slate-400">
-              Aktiviere ESt- oder GewSt-Vorauszahlungen in den Stammdaten für mehr Termine.
-            </p>
-          )}
-        </div>
+        <LeerZustand
+          icon={Calendar03Icon}
+          text={<>
+            Keine Fristen im gewählten Zeitraum.
+            {!data.est_aktiv && !data.gewst_aktiv && !data.ist_kleinunternehmer && (
+              <span className="mt-1 block text-xs">Aktiviere ESt- oder GewSt-Vorauszahlungen in den Stammdaten für mehr Termine.</span>
+            )}
+          </>}
+        />
       )}
 
       {data && !isLoading && data.fristen.length > 0 && (
