@@ -8,6 +8,6 @@
     "tauri:build": "npm run build:sidecar && tauri build"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2"
+    "@tauri-apps/cli": "2.13.0"
   }
 }

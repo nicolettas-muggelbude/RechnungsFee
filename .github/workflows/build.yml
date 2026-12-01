@@ -119,8 +119,11 @@ jobs:
           python -c "import json; f='src-tauri/tauri.conf.json'; d=json.load(open(f)); v='${{ github.ref_name }}'.lstrip('v'); parts=v.split('.'); parts+=['0']*(3-len(parts)); d['version']='.'.join(parts[:3]); open(f,'w').write(json.dumps(d,indent=2))"
 
       # ── Tauri-Build & Release ───────────────────────────────────────────────
+      # Feste Version: der Windows-Installer (NSIS-Vorlage, Texte, Prüfungen) kommt aus der CLI.
+      # Mit @^2 brachte Tauri 2.13.0 unbemerkt neues Installer-Verhalten in v0.7.15 (Issue #629).
+      # Anheben nur bewusst, zusammen mit package.json.
       - name: Tauri CLI installieren
-        run: npm install -g @tauri-apps/cli@^2
+        run: npm install -g @tauri-apps/cli@2.13.0
 
       - name: Tauri-App bauen und Release erstellen
         uses: tauri-apps/tauri-action@v0
