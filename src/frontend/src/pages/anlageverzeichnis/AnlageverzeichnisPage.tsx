@@ -401,7 +401,7 @@ export function AnlageverzeichnisPage() {
                 <option key={y} value={y}>{y}</option>
               ))}
             </SelectFeld>
-            <ExportButtons formats={['pdf']} onExport={handlePdf} />
+            <ExportButtons formats={['pdf']} onExport={handlePdf} size="icon-sm" />
             <Button size="sm" onClick={() => { setFormModus('neu'); setSelId(null) }}>
               + Neu
             </Button>

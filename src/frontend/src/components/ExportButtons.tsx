@@ -30,11 +30,13 @@ interface ExportGruppe<F extends ExportFormat> {
 interface ExportButtonsProps<F extends ExportFormat = ExportFormat> extends ExportGruppe<F> {
   /** Weitere Exporte im selben Menü, durch eine Linie getrennt */
   zusatz?: ExportGruppe<F>
+  /** Höhe passend zu den Nachbar-Knöpfen: icon-lg neben lg, icon-sm neben sm */
+  size?: 'icon-sm' | 'icon' | 'icon-lg'
   className?: string
 }
 
 /** Export-Menü hinter einem Drei-Punkte-Knopf: „Als PDF exportieren“, „Als CSV exportieren“. Issue #259. */
-export function ExportButtons<F extends ExportFormat = ExportFormat>({ onExport, formats, was, zusatz, className }: ExportButtonsProps<F>) {
+export function ExportButtons<F extends ExportFormat = ExportFormat>({ onExport, formats, was, zusatz, size = 'icon-lg', className }: ExportButtonsProps<F>) {
   const [laedt, setLaedt] = useState(false)
   const gruppen = [{ onExport, formats, was }, ...(zusatz ? [zusatz] : [])]
 
@@ -50,7 +52,7 @@ export function ExportButtons<F extends ExportFormat = ExportFormat>({ onExport,
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="outline" size="icon" loading={laedt} aria-label="Exportieren" title="Exportieren" className={className}>
+        <Button type="button" variant="outline" size={size} loading={laedt} aria-label="Exportieren" title="Exportieren" className={className}>
           <HugeiconsIcon icon={MoreHorizontalIcon} size={18} aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>

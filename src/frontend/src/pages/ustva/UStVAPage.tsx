@@ -411,7 +411,7 @@ export function UStVAPage() {
                 />
                 Stornierte ausblenden
               </label>
-              <ExportButtons formats={hatManuelleUeberschreibung ? ['pdf'] : ['pdf', 'xml']} onExport={handleExport} />
+              <ExportButtons formats={hatManuelleUeberschreibung ? ['pdf'] : ['pdf', 'xml']} onExport={handleExport} size="icon-sm" />
               {hatManuelleUeberschreibung && <span className="text-xs text-amber-600 dark:text-amber-400">ELSTER-XML nur ohne manuelle Felder – trag sie direkt in Mein ELSTER ein.</span>}
               {pdfGeoeffnet && <span className="text-xs text-emerald-600 dark:text-emerald-400">✓ geöffnet</span>}
               {exportFehler && <span className="text-xs text-red-600 dark:text-red-400">{exportFehler}</span>}
