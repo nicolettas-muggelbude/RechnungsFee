@@ -221,7 +221,7 @@ function AppLayoutNeu() {
         }}
       >
         <AppSidebar variant="inset" />
-        <SidebarInset ref={mainRef} className="min-w-0 overflow-hidden bg-neutral-50 dark:bg-black">
+        <SidebarInset ref={mainRef} className="min-w-0 overflow-hidden bg-neutral-50 dark:bg-background">
           <SiteHeader />
           {/* Update-Banner */}
           {updateAvailable && !updateDismissed && (

@@ -320,10 +320,11 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
   /* Notra-Card (Shell + Body) in shadcn-Neutral */
   --shell: var(--table-shell);
   --shell-border: var(--table-shell-border);
-  --table-shell: oklch(0.145 0 0);
-  --table-shell-border: oklch(0.269 0 0);
-  --table-card: oklch(0.205 0 0);
-  --table-card-border: oklch(1 0 0 / 10%);
+  /* Drei Stufen: Seite (--background) < Shell < Karte */
+  --table-shell: oklch(0.195 0 0);
+  --table-shell-border: oklch(0.275 0 0);
+  --table-card: oklch(0.237 0 0);
+  --table-card-border: oklch(0.32 0 0);
   --table-row-border: oklch(0.269 0 0);
   --table-card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), inset 0 0 0 1px rgb(255 255 255 / 0.015), inset 0 12px 18px -16px rgb(255 255 255 / 0.035);
   /* Notra-Status-Badges */
