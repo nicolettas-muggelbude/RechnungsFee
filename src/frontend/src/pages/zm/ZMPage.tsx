@@ -9,6 +9,8 @@ import { SegmentTabs } from '@/components/SegmentTabs'
 import { CalendarRangeIcon, Calendar03Icon } from '@hugeicons/core-free-icons'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
+import { TitleCard } from '@/components/card/components/title-card'
+import { Alert, AlertDescription } from '@/components/alert/components/alert'
 
 const MONATE = ['', 'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni',
   'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember']
@@ -59,9 +61,9 @@ export function ZMPage() {
     return (
       <PageContainer>
         <PageHeader title="Zusammenfassende Meldung (ZM)" />
-        <div className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-6 text-sm text-slate-600 dark:text-slate-300">
+        <Alert variant="info">
           Als Kleinunternehmer nach §19 UStG bist du von der Zusammenfassenden Meldung befreit.
-        </div>
+        </Alert>
       </PageContainer>
     )
   }
@@ -70,8 +72,7 @@ export function ZMPage() {
     <PageContainer>
       <PageHeader title="Zusammenfassende Meldung (ZM)" description={<>§18a UStG – Meldepflicht für innergemeinschaftliche Lieferungen und Dienstleistungen. Einzureichen beim <a href="https://www.bzst.de" target="_blank" rel="noreferrer" className="text-blue-600 dark:text-blue-400 hover:underline">BZSt</a> (über ELSTER).</>} />
 
-      {/* Zeitraum */}
-      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4">
+      <TitleCard heading="Zeitraum" headingAs="h2">
         <div className="flex flex-wrap items-end gap-3">
           <div>
             <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Typ</label>
@@ -110,13 +111,9 @@ export function ZMPage() {
             {isLoading ? 'Berechne…' : 'Berechnen'}
           </Button>
         </div>
-      </div>
+      </TitleCard>
 
-      {error && (
-        <div className="bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-xl p-4 mb-6 text-sm text-red-700 dark:text-red-300">
-          {(error as Error).message}
-        </div>
-      )}
+      {error && <Alert variant="destructive">{(error as Error).message}</Alert>}
 
       {ergebnis && (
         <>
@@ -141,9 +138,7 @@ export function ZMPage() {
           </div>
 
           {ergebnis.positionen.length === 0 ? (
-            <div className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-6 text-sm text-slate-500 dark:text-slate-400 text-center">
-              Keine innergemeinschaftlichen Lieferungen oder Dienstleistungen im Zeitraum.
-            </div>
+            <Alert>Keine innergemeinschaftlichen Lieferungen oder Dienstleistungen im Zeitraum.</Alert>
           ) : (
             <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden mb-4">
               <table className="w-full text-sm">
@@ -184,10 +179,12 @@ export function ZMPage() {
             </div>
           )}
 
-          <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl p-4 text-sm text-amber-800 dark:text-amber-200">
+          <Alert variant="info">
+            <AlertDescription>
             <strong>L</strong> = Innergemeinschaftliche Lieferung · <strong>S</strong> = sonstige Leistung an EU-Unternehmer (§3a Abs. 2 UStG, Steuerschuld beim Kunden)<br/>
-            Melde die Beträge unter <a href="https://www.elster.de" target="_blank" rel="noreferrer" className="underline">ELSTER → Zusammenfassende Meldung</a> oder über das BZSt-Online-Portal.
-          </div>
+            Melde die Beträge unter <a href="https://www.elster.de" target="_blank" rel="noreferrer">ELSTER → Zusammenfassende Meldung</a> oder über das BZSt-Online-Portal.
+            </AlertDescription>
+          </Alert>
         </>
       )}
     </PageContainer>

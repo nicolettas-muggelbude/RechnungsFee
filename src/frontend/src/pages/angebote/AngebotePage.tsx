@@ -33,6 +33,7 @@ import { Field, FieldLabel } from '@/components/ui/field'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
+import { Kennzahl, MetricPanel, MetricPanelGrid } from '@/components/kennzahl'
 
 // ---------------------------------------------------------------------------
 // Hilfsfunktionen
@@ -1373,24 +1374,13 @@ export function AngebotePage() {
 
         {/* Kennzahlen – bleibt beim Scrollen stehen */}
         {(angebote?.length ?? 0) > 0 && (
-          <div className="grid grid-cols-3 gap-3 shrink-0">
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">Angebote</p>
-              <p className="text-lg font-bold text-slate-800 dark:text-slate-100">{angebote!.length}</p>
-            </div>
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">Offen</p>
-              <p className="text-lg font-bold text-blue-600 dark:text-blue-400">
-                {angebote!.filter(a => !a.ist_entwurf && a.angebot_status === 'offen').length}
-              </p>
-            </div>
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">Akzeptiert</p>
-              <p className="text-lg font-bold text-green-600 dark:text-green-400">
-                {angebote!.filter(a => !a.ist_entwurf && a.angebot_status === 'akzeptiert').length}
-              </p>
-            </div>
-          </div>
+          <MetricPanel className="shrink-0">
+            <MetricPanelGrid columns={3}>
+              <Kennzahl label="Angebote" wert={angebote!.length} />
+              <Kennzahl label="Offen" wert={angebote!.filter(a => !a.ist_entwurf && a.angebot_status === 'offen').length} />
+              <Kennzahl label="Akzeptiert" wert={angebote!.filter(a => !a.ist_entwurf && a.angebot_status === 'akzeptiert').length} />
+            </MetricPanelGrid>
+          </MetricPanel>
         )}
 
         {/* Tabelle */}

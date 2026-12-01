@@ -9,7 +9,11 @@ import { getCockpit, type CockpitDaten } from '../../api/client'
 import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
 import { OffeneAnschaffungenHinweis } from '../../components/OffeneAnschaffungenHinweis'
 import { SelectFeld } from '@/components/SelectFeld'
+import { InfoTooltip } from '@/components/InfoTooltip'
 import { PageContainer, PageHeader } from '@/components/page/page'
+import { TitleCard } from '@/components/card/components/title-card'
+import { Alert } from '@/components/alert/components/alert'
+import { Kennzahl, MetricPanel, MetricPanelChart, MetricPanelChartHeader, MetricPanelChartTitle, MetricPanelGrid } from '@/components/kennzahl'
 
 // ── Hilfsfunktionen ────────────────────────────────────────────────────────────
 
@@ -30,56 +34,6 @@ const DONUT_FARBEN = [
   '#6366f1','#8b5cf6','#ec4899','#f59e0b','#10b981','#3b82f6',
   '#14b8a6','#f97316','#84cc16','#06b6d4','#a855f7','#ef4444',
 ]
-
-// ── Info-Tooltip ───────────────────────────────────────────────────────────────
-
-function InfoTooltip({ text, direction = 'down' }: { text: string; direction?: 'up' | 'down' }) {
-  const box = direction === 'down'
-    ? 'top-full left-1/2 -translate-x-1/2 mt-2'
-    : 'bottom-full left-1/2 -translate-x-1/2 mb-2'
-  const arrow = direction === 'down'
-    ? 'absolute bottom-full left-1/2 -translate-x-1/2 border-4 border-transparent border-b-slate-800 dark:border-b-slate-700'
-    : 'absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-slate-800 dark:border-t-slate-700'
-  return (
-    <span className="group relative inline-flex items-center ml-1 cursor-help">
-      <span className="material-symbols-outlined text-base text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 select-none">
-        info
-      </span>
-      <span className={`
-        pointer-events-none absolute ${box} z-50
-        w-64 rounded-lg bg-slate-800 dark:bg-slate-700 text-white text-xs px-3 py-2 shadow-xl
-        opacity-0 group-hover:opacity-100 transition-opacity duration-150
-      `}>
-        {text}
-        <span className={arrow} />
-      </span>
-    </span>
-  )
-}
-
-// ── KPI-Kachel ─────────────────────────────────────────────────────────────────
-
-function KpiCard({
-  label, wert, farbe, tooltip, prefix = '',
-}: {
-  label: string
-  wert: string
-  farbe: string
-  tooltip: string
-  prefix?: string
-}) {
-  return (
-    <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4">
-      <div className="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400 mb-2">
-        {label}
-        <InfoTooltip text={tooltip} />
-      </div>
-      <div className={`text-2xl font-bold tabular-nums ${farbe}`}>
-        {prefix}{wert}
-      </div>
-    </div>
-  )
-}
 
 // ── Recharts Custom-Tooltip ────────────────────────────────────────────────────
 
@@ -187,40 +141,10 @@ export function CockpitPage() {
       {isLoading && (
         <div className="text-center text-slate-400 py-16">Lade Auswertung…</div>
       )}
-      {error && (
-        <div className="text-center text-red-500 py-16">Fehler beim Laden der Daten</div>
-      )}
+      {error && <Alert variant="destructive">Fehler beim Laden der Daten</Alert>}
 
       {data && (
         <div className="space-y-6">
-
-          {/* KPI-Kacheln */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <KpiCard
-              label="Einnahmen"
-              wert={eur(data.kpis.einnahmen)}
-              farbe="text-emerald-600 dark:text-emerald-400"
-              tooltip="Summe aller Zahlungseingänge ohne Umsatzsteuer im gewählten Zeitraum."
-            />
-            <KpiCard
-              label="Ausgaben"
-              wert={eur(data.kpis.ausgaben)}
-              farbe="text-red-500 dark:text-red-400"
-              tooltip="Summe aller Betriebsausgaben ohne abzugsfähige Vorsteuer im gewählten Zeitraum. Anschaffungen wie Software, Computer oder Fahrzeuge zählen über die Abschreibung (AfA) aus dem Anlagenverzeichnis, nicht mit dem Kaufpreis."
-            />
-            <KpiCard
-              label="Gewinn"
-              wert={eur(data.kpis.gewinn)}
-              farbe={data.kpis.gewinn >= 0 ? 'text-blue-600 dark:text-blue-400' : 'text-red-600 dark:text-red-400'}
-              tooltip="Einnahmen minus Ausgaben (netto). Entspricht dem Überschuss in deiner EÜR für den gewählten Zeitraum."
-            />
-            <KpiCard
-              label="Gewinnmarge"
-              wert={pct(data.kpis.gewinn_marge_prozent)}
-              farbe={data.kpis.gewinn_marge_prozent >= 0 ? 'text-violet-600 dark:text-violet-400' : 'text-red-600 dark:text-red-400'}
-              tooltip="Anteil des Gewinns an den Einnahmen in Prozent. Je höher, desto effizienter wirtschaftest du."
-            />
-          </div>
 
           {/* Issue #607: Anlage-Käufe im Zeitraum ohne Eintrag im Anlagenverzeichnis */}
           <OffeneAnschaffungenHinweis
@@ -230,11 +154,22 @@ export function CockpitPage() {
             })}
           />
 
-          {/* Monatsbalken – Jahresverlauf */}
-          <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-5">
-            <h2 className="text-sm font-semibold text-slate-600 dark:text-slate-300 mb-4">
-              Einnahmen & Ausgaben – Jahresverlauf {zr.jahr}
-            </h2>
+          {/* Kennzahlen und Jahresverlauf in einem Panel */}
+          <MetricPanel>
+            <MetricPanelGrid>
+              <Kennzahl label="Einnahmen" wert={eur(data.kpis.einnahmen)}
+                hinweis={<InfoTooltip text="Summe aller Zahlungseingänge ohne Umsatzsteuer im gewählten Zeitraum." />} />
+              <Kennzahl label="Ausgaben" wert={eur(data.kpis.ausgaben)}
+                hinweis={<InfoTooltip text="Summe aller Betriebsausgaben ohne abzugsfähige Vorsteuer im gewählten Zeitraum. Anschaffungen wie Software, Computer oder Fahrzeuge zählen über die Abschreibung (AfA) aus dem Anlagenverzeichnis, nicht mit dem Kaufpreis." />} />
+              <Kennzahl label="Gewinn" wert={eur(data.kpis.gewinn)} negativ={data.kpis.gewinn < 0}
+                hinweis={<InfoTooltip text="Einnahmen minus Ausgaben (netto). Entspricht dem Überschuss in deiner EÜR für den gewählten Zeitraum." />} />
+              <Kennzahl label="Gewinnmarge" wert={pct(data.kpis.gewinn_marge_prozent)} negativ={data.kpis.gewinn_marge_prozent < 0}
+                hinweis={<InfoTooltip text="Anteil des Gewinns an den Einnahmen in Prozent. Je höher, desto effizienter wirtschaftest du." />} />
+            </MetricPanelGrid>
+            <MetricPanelChart>
+              <MetricPanelChartHeader>
+                <MetricPanelChartTitle>Einnahmen & Ausgaben – Jahresverlauf {zr.jahr}</MetricPanelChartTitle>
+              </MetricPanelChartHeader>
             <ResponsiveContainer width="100%" height={240}>
               <BarChart data={data.monatsbalken} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
@@ -273,16 +208,14 @@ export function CockpitPage() {
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
-          </div>
+            </MetricPanelChart>
+          </MetricPanel>
 
           {/* Gewinnverlauf + Donut */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
             {/* Gewinnverlauf */}
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-5">
-              <h2 className="text-sm font-semibold text-slate-600 dark:text-slate-300 mb-4">
-                Gewinnverlauf {zr.jahr}
-              </h2>
+            <TitleCard heading={`Gewinnverlauf ${zr.jahr}`} headingAs="h2">
               <ResponsiveContainer width="100%" height={200}>
                 <LineChart data={data.monatsbalken} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
@@ -311,13 +244,10 @@ export function CockpitPage() {
                   />
                 </LineChart>
               </ResponsiveContainer>
-            </div>
+            </TitleCard>
 
             {/* Ausgaben nach Kategorie */}
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-5">
-              <h2 className="text-sm font-semibold text-slate-600 dark:text-slate-300 mb-4">
-                Ausgaben nach Kategorie
-              </h2>
+            <TitleCard heading="Ausgaben nach Kategorie" headingAs="h2">
               {data.ausgaben_kategorien.length === 0 ? (
                 <div className="flex items-center justify-center h-48 text-sm text-slate-400">
                   Keine Ausgaben im gewählten Zeitraum
@@ -364,16 +294,12 @@ export function CockpitPage() {
                   </div>
                 </div>
               )}
-            </div>
+            </TitleCard>
           </div>
 
           {/* Einnahmen nach USt-Satz */}
           {data.einnahmen_nach_ust.length > 0 && (
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-5">
-              <h2 className="text-sm font-semibold text-slate-600 dark:text-slate-300 mb-4">
-                Einnahmen nach Umsatzsteuersatz
-                <InfoTooltip text="Zeigt welcher Anteil deiner Einnahmen mit welchem USt-Satz versteuert wird. Relevant für die UStVA." />
-              </h2>
+            <TitleCard heading={<span className="inline-flex items-center gap-1">Einnahmen nach Umsatzsteuersatz <InfoTooltip text="Zeigt welcher Anteil deiner Einnahmen mit welchem USt-Satz versteuert wird. Relevant für die UStVA." /></span>} headingAs="h2">
               <div className="flex flex-wrap gap-6">
                 {data.einnahmen_nach_ust.map(u => (
                   <div key={u.satz} className="flex flex-col">
@@ -384,7 +310,7 @@ export function CockpitPage() {
                   </div>
                 ))}
               </div>
-            </div>
+            </TitleCard>
           )}
 
           {/* Detailtabelle */}
