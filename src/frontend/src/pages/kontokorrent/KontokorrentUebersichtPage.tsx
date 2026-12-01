@@ -4,6 +4,9 @@ import { useNavigate } from 'react-router-dom'
 import { getKontokorrentUebersicht, type PartnerSaldo } from '../../api/client'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Kennzahl, KennzahlenZweispaltig, MetricPanel } from '@/components/kennzahl'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { TabelleLeer } from '@/components/tabelle-leer'
+import { UserMultipleIcon } from '@hugeicons/core-free-icons'
 
 function formatEuro(val: number): string {
   return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(val)
@@ -78,44 +81,40 @@ export function KontokorrentUebersichtPage() {
         ))}
       </div>
 
-      <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
-        {isLoading && <p className="p-4 text-sm text-slate-400">Lade…</p>}
-        {!isLoading && gefiltert.length === 0 && (
-          <p className="p-4 text-sm text-slate-400 italic">Keine Partner mit offenem Saldo.</p>
-        )}
-        {gefiltert.length > 0 && (
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-slate-50 dark:bg-slate-900 text-slate-500 dark:text-slate-400 text-[10px] uppercase tracking-wide">
-                <th className="text-left px-4 py-2">Partner</th>
-                <th className="text-left px-4 py-2">Typ</th>
-                <th className="text-right px-4 py-2">Saldo</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
-              {gefiltert.map(p => (
-                <tr
-                  key={`${p.partner_typ}-${p.partner_id}`}
-                  onClick={() => oeffnen(p)}
-                  className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700/50"
-                >
-                  <td className="px-4 py-2.5 text-slate-800 dark:text-slate-100">{p.name}</td>
-                  <td className="px-4 py-2.5">
-                    <span className="text-[10px] px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-600 text-slate-500 dark:text-slate-400">
-                      {p.partner_typ === 'kunde' ? 'Kunde' : 'Lieferant'}
-                    </span>
-                  </td>
-                  <td className={`px-4 py-2.5 text-right font-mono font-semibold ${
-                    p.status === 'guthaben' ? 'text-green-600 dark:text-green-400' : 'text-slate-700 dark:text-slate-200'
-                  }`}>
-                    {formatEuro(p.saldo)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="text-left">Partner</TableHead>
+            <TableHead className="text-left">Typ</TableHead>
+            <TableHead className="text-right">Saldo</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {/* Laden und Leerzustand als Zeile, die Spaltenköpfe bleiben sichtbar */}
+          {isLoading ? (
+            <TabelleLeer spalten={3} laedt text="Lade…" />
+          ) : gefiltert.length === 0 && (
+            <TabelleLeer spalten={3} icon={UserMultipleIcon} text="Keine Partner mit offenem Saldo." />
+          )}
+          {gefiltert.map(p => (
+            <TableRow
+              key={`${p.partner_typ}-${p.partner_id}`}
+              onClick={() => oeffnen(p)}
+              className="cursor-pointer"
+            >
+              <TableCell>{p.name}</TableCell>
+              <TableCell>
+                <span className="text-[10px] px-1.5 py-0.5 rounded border border-border text-muted-foreground">
+                  {p.partner_typ === 'kunde' ? 'Kunde' : 'Lieferant'}
+                </span>
+              </TableCell>
+              <TableCell className={`text-right font-mono font-semibold ${p.status === 'guthaben' ? 'text-success' : ''}`}>
+                {formatEuro(p.saldo)}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
     </PageContainer>
   )
 }

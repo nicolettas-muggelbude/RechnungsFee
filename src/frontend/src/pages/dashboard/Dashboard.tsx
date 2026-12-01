@@ -10,11 +10,13 @@ import { SelectFeld } from '@/components/SelectFeld'
 import { Input } from '@/components/ui/input'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { SegmentTabs } from '@/components/SegmentTabs'
-import { Calendar03Icon, CalendarAdd01Icon, Calendar01Icon, Calendar04Icon } from '@hugeicons/core-free-icons'
+import { BookOpen01Icon, Calendar03Icon, CalendarAdd01Icon, Calendar01Icon, Calendar04Icon } from '@hugeicons/core-free-icons'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
 import { TitleCard } from '@/components/card/components/title-card'
 import { Kennzahl, KennzahlenRaster } from '@/components/kennzahl'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { TabelleLeer } from '@/components/tabelle-leer'
 
 function formatEuro(val: string | number): string {
   const n = typeof val === 'string' ? parseFloat(val) : val
@@ -790,41 +792,41 @@ function FaelligeKachel({ rechnungen }: { rechnungen: Rechnung[] }) {
       className="mb-6"
       contentClassName="p-0"
     >
-      <div className="overflow-y-auto resize-y px-5 py-4" style={{ height: '240px', minHeight: '96px' }}>
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-slate-100 dark:border-slate-700 text-xs text-slate-400 dark:text-slate-500">
-              <th className="pb-1.5 text-left font-medium">Fällig bis</th>
-              <th className="pb-1.5 text-left font-medium">Typ</th>
-              <th className="pb-1.5 text-left font-medium">Partner</th>
-              <th className="pb-1.5 text-left font-medium">Rg.-Nr.</th>
-              <th className="pb-1.5 text-right font-medium">Betrag</th>
-            </tr>
-          </thead>
-          <tbody>
+      <div className="overflow-y-auto resize-y p-3" style={{ height: '240px', minHeight: '96px' }}>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="text-left">Fällig bis</TableHead>
+              <TableHead className="text-left">Typ</TableHead>
+              <TableHead className="text-left">Partner</TableHead>
+              <TableHead className="text-left">Rg.-Nr.</TableHead>
+              <TableHead className="text-right">Betrag</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {sortiert.map(r => {
               const ueberfaellig = r.faellig_am && r.faellig_am < heute
               return (
-                <tr key={r.id} className="border-b border-slate-50 dark:border-slate-700 last:border-0">
-                  <td className={`py-2 pr-4 whitespace-nowrap font-medium ${ueberfaellig ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-400'}`}>
+                <TableRow key={r.id}>
+                  <TableCell className={`whitespace-nowrap font-medium ${ueberfaellig ? 'text-destructive' : 'text-warning'}`}>
                     {r.faellig_am ? formatDatum(r.faellig_am) : '—'}
                     {ueberfaellig && <span className="ml-1.5 text-[10px] bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded px-1">Überfällig</span>}
-                  </td>
-                  <td className="py-2 pr-4">
+                  </TableCell>
+                  <TableCell>
                     <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${r.typ === 'eingang' ? 'bg-orange-50 dark:bg-orange-950 text-orange-600 dark:text-orange-400' : 'bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400'}`}>
                       {r.typ === 'eingang' ? 'Eingang' : 'Ausgang'}
                     </span>
-                  </td>
-                  <td className="py-2 pr-4 text-slate-700 dark:text-slate-200 truncate max-w-[140px]">
+                  </TableCell>
+                  <TableCell className="truncate max-w-[140px]">
                     {r.typ === 'ausgang' ? (r.kunde_name ?? r.partner_freitext ?? '—') : (r.lieferant_name ?? r.partner_freitext ?? '—')}
-                  </td>
-                  <td className="py-2 pr-4 font-mono text-xs text-slate-400 dark:text-slate-500">{r.rechnungsnummer ?? '—'}</td>
-                  <td className="py-2 text-right font-medium text-slate-800 dark:text-slate-100 whitespace-nowrap">{formatEuro(r.brutto_gesamt)}</td>
-                </tr>
+                  </TableCell>
+                  <TableCell className="font-mono text-xs text-muted-foreground">{r.rechnungsnummer ?? '—'}</TableCell>
+                  <TableCell className="text-right font-medium whitespace-nowrap">{formatEuro(r.brutto_gesamt)}</TableCell>
+                </TableRow>
               )
             })}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </TitleCard>
   )
@@ -1553,31 +1555,39 @@ export function Dashboard() {
             )}
             contentClassName="p-0"
           >
-            {letzteEintraege.length === 0 ? (
-              <p className="text-slate-400 dark:text-slate-500 text-sm p-5">Keine Buchungen im gewählten Zeitraum.</p>
-            ) : (
-              <div className="overflow-y-auto resize-y" style={{ height: '240px', minHeight: '96px' }}>
-                <table className="w-full text-sm">
-                  <tbody>
-                    {letzteEintraege.map((e) => (
-                      <tr key={e.id} className="border-b border-slate-50 dark:border-slate-700 last:border-0 hover:bg-slate-50 dark:hover:bg-slate-700">
-                        <td className="px-5 py-3 text-slate-500 dark:text-slate-400 w-28">{formatDatum(e.datum)}</td>
-                        <td className="px-5 py-3 text-slate-400 dark:text-slate-500 w-32 font-mono text-xs">{e.belegnr}</td>
-                        <td className="px-5 py-3 text-slate-700 dark:text-slate-200">
-                          {e.beschreibung}
-                          {e.kategorie_kontenart === 'Privat' && (
-                            <span className="ml-1.5 text-[10px] text-purple-500 bg-purple-50 border border-purple-200 rounded px-1 dark:bg-purple-950 dark:border-purple-800">Privat</span>
-                          )}
-                        </td>
-                        <td className={`px-5 py-3 text-right font-medium ${e.kategorie_kontenart === 'Privat' ? 'text-slate-400' : e.art === 'Einnahme' ? 'text-green-600' : 'text-red-600'}`}>
-                          {e.art === 'Ausgabe' ? '−' : '+'}{formatEuro(e.brutto_betrag)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+            <div className="overflow-y-auto resize-y p-3" style={{ height: '240px', minHeight: '96px' }}>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="text-left w-28">Datum</TableHead>
+                    <TableHead className="text-left w-32">Beleg</TableHead>
+                    <TableHead className="text-left">Beschreibung</TableHead>
+                    <TableHead className="text-right">Betrag</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {/* Leerzustand als Zeile, die Spaltenköpfe bleiben sichtbar */}
+                  {letzteEintraege.length === 0 && (
+                    <TabelleLeer spalten={4} icon={BookOpen01Icon} text="Keine Buchungen im gewählten Zeitraum." />
+                  )}
+                  {letzteEintraege.map((e) => (
+                    <TableRow key={e.id}>
+                      <TableCell className="text-muted-foreground">{formatDatum(e.datum)}</TableCell>
+                      <TableCell className="text-muted-foreground font-mono text-xs">{e.belegnr}</TableCell>
+                      <TableCell>
+                        {e.beschreibung}
+                        {e.kategorie_kontenart === 'Privat' && (
+                          <span className="ml-1.5 text-[10px] text-purple-500 bg-purple-50 border border-purple-200 rounded px-1 dark:bg-purple-950 dark:border-purple-800">Privat</span>
+                        )}
+                      </TableCell>
+                      <TableCell className={`text-right font-medium ${e.kategorie_kontenart === 'Privat' ? 'text-muted-foreground' : e.art === 'Einnahme' ? 'text-success' : 'text-destructive'}`}>
+                        {e.art === 'Ausgabe' ? '−' : '+'}{formatEuro(e.brutto_betrag)}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
           </TitleCard>
         )
       default: return null

@@ -14,6 +14,9 @@ import { PageContainer, PageHeader } from '@/components/page/page'
 import { TitleCard } from '@/components/card/components/title-card'
 import { Alert } from '@/components/alert/components/alert'
 import { cn } from 'cn'
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { ArrowDown01Icon } from '@hugeicons/core-free-icons'
 import {
   MetricPanel, MetricPanelChart, MetricPanelChartHeader, MetricPanelChartTitle, MetricPanelContent,
   MetricPanelDelta, MetricPanelItem, MetricPanelToggle, MetricPanelToggleGroup, MetricPanelValue,
@@ -329,97 +332,90 @@ function KategorienTabelle({
   const ausgaben_gesamt = ausgaben_kategorien.reduce((s, k) => s + k.betrag, 0)
   const gewinn = einnahmen - ausgaben_gesamt
 
+  const anteil = (v: number) => einnahmen > 0 ? ((v / einnahmen) * 100).toFixed(1) + ' %' : '—'
+
   return (
-    <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
-      <button
-        onClick={() => setOffen(v => !v)}
-        className="w-full flex items-center justify-between px-5 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors rounded-xl"
-      >
-        <h2 className="text-sm font-semibold text-slate-600 dark:text-slate-300">
+    <section>
+      <h2>
+        <button
+          type="button"
+          aria-expanded={offen}
+          aria-controls="cockpit-detailansicht"
+          onClick={() => setOffen(v => !v)}
+          className="text-foreground hover:bg-muted flex w-full items-center justify-between rounded-lg px-1 py-2 text-left text-sm font-medium transition-colors"
+        >
           Detailansicht – {zeitraum_label}
-        </h2>
-        <span className={`material-symbols-outlined text-slate-400 transition-transform duration-200 ${offen ? 'rotate-180' : ''}`}>
-          expand_more
-        </span>
-      </button>
+          <HugeiconsIcon icon={ArrowDown01Icon} size={18}
+            className={cn('text-muted-foreground transition-transform duration-200', offen && 'rotate-180')} />
+        </button>
+      </h2>
 
       <div
+        id="cockpit-detailansicht"
         ref={contentRef}
         className="overflow-hidden transition-all duration-200"
         style={{ maxHeight: offen ? (contentRef.current?.scrollHeight ?? 2000) + 'px' : '0px' }}
       >
-        <div className="px-5 pb-5">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-slate-100 dark:border-slate-700">
-                <th className="text-left py-2 text-xs font-medium text-slate-500 dark:text-slate-400">Kategorie</th>
-                <th className="text-right py-2 text-xs font-medium text-slate-500 dark:text-slate-400" title="ohne MwSt">Betrag (netto)</th>
-                <th className="text-right py-2 text-xs font-medium text-slate-500 dark:text-slate-400">Anteil</th>
-              </tr>
-            </thead>
-            <tbody>
-              {/* Einnahmen-Zeile */}
-              <tr className="border-b border-slate-100 dark:border-slate-700">
-                <td colSpan={3} className="py-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wide">
-                  Einnahmen
-                </td>
-              </tr>
-              <tr className="border-b border-slate-100 dark:border-slate-700">
-                <td className="py-2 text-slate-700 dark:text-slate-200 pl-3">Betriebseinnahmen gesamt</td>
-                <td className="py-2 text-right tabular-nums text-emerald-600 dark:text-emerald-400 font-medium">
-                  {eur(einnahmen)}
-                </td>
-                <td className="py-2 text-right tabular-nums text-slate-400">100 %</td>
-              </tr>
+        <div className="pt-2">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Kategorie</TableHead>
+                <TableHead className="text-right" title="ohne MwSt">Betrag (netto)</TableHead>
+                <TableHead className="text-right">Anteil</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {/* Einnahmen */}
+              <TableRow>
+                <TableCell colSpan={3} className="text-muted-foreground h-9 text-xs font-medium">Einnahmen</TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell className="pl-7">Betriebseinnahmen gesamt</TableCell>
+                <TableCell className="text-right font-medium">{eur(einnahmen)}</TableCell>
+                <TableCell className="text-muted-foreground text-right">100 %</TableCell>
+              </TableRow>
 
               {/* Ausgaben */}
-              <tr className="border-b border-slate-100 dark:border-slate-700">
-                <td colSpan={3} className="py-2 text-xs font-semibold text-red-500 dark:text-red-400 uppercase tracking-wide">
-                  Ausgaben
-                </td>
-              </tr>
+              <TableRow>
+                <TableCell colSpan={3} className="text-muted-foreground h-9 text-xs font-medium">Ausgaben</TableCell>
+              </TableRow>
               {ausgaben_kategorien.map(k => (
-                <tr key={k.name} className="border-b border-slate-50 dark:border-slate-700/50 hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors">
-                  <td className="py-1.5 text-slate-600 dark:text-slate-300 pl-3">{k.name}</td>
-                  <td className="py-1.5 text-right tabular-nums text-slate-700 dark:text-slate-200">
-                    {eur(k.betrag)}
-                  </td>
-                  <td className="py-1.5 text-right tabular-nums text-slate-400">
-                    {einnahmen > 0 ? ((k.betrag / einnahmen) * 100).toFixed(1) + ' %' : '—'}
-                  </td>
-                </tr>
+                <TableRow key={k.name}>
+                  <TableCell className="pl-7">{k.name}</TableCell>
+                  <TableCell className="text-right">{eur(k.betrag)}</TableCell>
+                  <TableCell className="text-muted-foreground text-right">{anteil(k.betrag)}</TableCell>
+                </TableRow>
               ))}
               {ausgaben_kategorien.length === 0 && (
-                <tr>
-                  <td colSpan={3} className="py-3 text-center text-slate-400 text-xs pl-3">
+                <TableRow>
+                  <TableCell colSpan={3} className="text-muted-foreground pl-7 text-xs">
                     Keine Ausgaben im gewählten Zeitraum
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               )}
+            </TableBody>
 
-              {/* Summenzeilen */}
-              <tr className="border-t-2 border-slate-200 dark:border-slate-600">
-                <td className="py-2 text-slate-500 dark:text-slate-400 text-xs">Ausgaben gesamt</td>
-                <td className="py-2 text-right tabular-nums text-red-500 dark:text-red-400 font-medium">
-                  {eur(ausgaben_gesamt)}
-                </td>
-                <td className="py-2 text-right tabular-nums text-slate-400">
-                  {einnahmen > 0 ? ((ausgaben_gesamt / einnahmen) * 100).toFixed(1) + ' %' : '—'}
-                </td>
-              </tr>
-              <tr className="bg-slate-50 dark:bg-slate-700/50 rounded">
-                <td className="py-2.5 font-bold text-slate-700 dark:text-slate-100 pl-1">Gewinn / Verlust</td>
-                <td className={`py-2.5 text-right tabular-nums font-bold ${gewinn >= 0 ? 'text-blue-600 dark:text-blue-400' : 'text-red-600 dark:text-red-400'}`}>
+            {/* Summenzeilen */}
+            <TableFooter>
+              <TableRow>
+                <TableCell>Ausgaben gesamt</TableCell>
+                <TableCell className="text-foreground text-right font-medium">{eur(ausgaben_gesamt)}</TableCell>
+                <TableCell className="text-right">{anteil(ausgaben_gesamt)}</TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell className="text-foreground font-semibold">Gewinn / Verlust</TableCell>
+                <TableCell className={cn('text-right font-semibold', gewinn >= 0 ? 'text-foreground' : 'text-destructive')}>
                   {eur(gewinn)}
-                </td>
-                <td className={`py-2.5 text-right tabular-nums font-bold ${gewinn >= 0 ? 'text-blue-600 dark:text-blue-400' : 'text-red-600 dark:text-red-400'}`}>
-                  {einnahmen > 0 ? ((gewinn / einnahmen) * 100).toFixed(1) + ' %' : '—'}
-                </td>
-              </tr>
-            </tbody>
-          </table>
+                </TableCell>
+                <TableCell className={cn('text-right font-semibold', gewinn >= 0 ? 'text-foreground' : 'text-destructive')}>
+                  {anteil(gewinn)}
+                </TableCell>
+              </TableRow>
+            </TableFooter>
+          </Table>
         </div>
       </div>
-    </div>
+    </section>
   )
 }

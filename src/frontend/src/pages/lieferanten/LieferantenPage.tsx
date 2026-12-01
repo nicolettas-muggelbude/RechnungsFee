@@ -27,6 +27,9 @@ import { SelectFeld } from '@/components/SelectFeld'
 import { Field, FieldLabel, FieldError } from '@/components/ui/field'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { TabelleLeer } from '@/components/tabelle-leer'
+import { DeliveryTruck01Icon } from '@hugeicons/core-free-icons'
 
 const schema = z.object({
   firmenname: z.string().min(1, 'Firmenname erforderlich'),
@@ -214,38 +217,48 @@ function LieferantDetail({ lieferant, initialTab }: { lieferant: Lieferant; init
               Direkt gebuchte Ausgaben mit diesem Lieferanten (Journal, Split-Buchung, Buchungsvorlage).
               Zahlungen auf Eingangsrechnungen findest du im Kontokorrent.
             </p>
-            {laedtAusgaben ? (
-              <p className="text-sm text-slate-400 dark:text-slate-500">Lade…</p>
-            ) : !direkteAusgaben?.length ? (
-              <p className="text-sm text-slate-400 dark:text-slate-500">Noch keine direkt gebuchten Ausgaben.</p>
-            ) : (
-              <>
-                <ul className="divide-y divide-slate-100 dark:divide-slate-700 text-sm">
-                  {direkteAusgaben.map((e) => (
-                    <li key={e.id} className="flex items-baseline justify-between gap-3 py-1.5">
-                      <div className="min-w-0">
-                        <p className={`truncate text-slate-700 dark:text-slate-200 ${e.storniert ? 'line-through opacity-60' : ''}`}>{e.beschreibung}</p>
-                        <p className="text-xs text-slate-400 dark:text-slate-500">
-                          {new Date(e.datum).toLocaleDateString('de-DE')} · {e.belegnr}
-                          {e.storniert && <> · storniert{e.storno_belegnr ? ` (${e.storno_belegnr})` : ''}</>}
-                        </p>
-                      </div>
-                      <span className={`shrink-0 font-medium tabular-nums ${e.storniert ? 'text-slate-400 line-through' : 'text-red-600 dark:text-red-400'}`}>
-                        {parseFloat(e.brutto_betrag).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' })}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-                <p className="flex justify-between border-t border-slate-200 dark:border-slate-700 pt-2 text-sm font-medium text-slate-700 dark:text-slate-200">
-                  <span>Summe (ohne stornierte)</span>
-                  <span className="tabular-nums">
-                    {direkteAusgaben.filter((e) => !e.storniert)
-                      .reduce((s, e) => s + parseFloat(e.brutto_betrag), 0)
-                      .toLocaleString('de-DE', { style: 'currency', currency: 'EUR' })}
-                  </span>
-                </p>
-              </>
-            )}
+            {/* Laden und Leerzustand als Tabellenzeile */}
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Datum</TableHead>
+                  <TableHead>Beleg</TableHead>
+                  <TableHead>Beschreibung</TableHead>
+                  <TableHead className="text-right">Betrag</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {laedtAusgaben ? (
+                  <TabelleLeer spalten={4} laedt text="Lade…" />
+                ) : !direkteAusgaben?.length ? (
+                  <TabelleLeer spalten={4} text="Noch keine direkt gebuchten Ausgaben." />
+                ) : direkteAusgaben.map((e) => (
+                  <TableRow key={e.id} className={e.storniert ? '[&>td]:opacity-60' : ''}>
+                    <TableCell className="text-muted-foreground whitespace-nowrap">{new Date(e.datum).toLocaleDateString('de-DE')}</TableCell>
+                    <TableCell className="text-muted-foreground font-mono text-xs whitespace-nowrap">{e.belegnr}</TableCell>
+                    <TableCell className="max-w-0 w-full">
+                      <p className={`truncate ${e.storniert ? 'line-through' : ''}`}>{e.beschreibung}</p>
+                      {e.storniert && <p className="text-muted-foreground text-xs">storniert{e.storno_belegnr ? ` (${e.storno_belegnr})` : ''}</p>}
+                    </TableCell>
+                    <TableCell className={`text-right font-medium whitespace-nowrap ${e.storniert ? 'text-muted-foreground line-through' : 'text-red-600 dark:text-red-400'}`}>
+                      {parseFloat(e.brutto_betrag).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' })}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+              {!!direkteAusgaben?.length && !laedtAusgaben && (
+                <TableFooter>
+                  <TableRow className="font-medium">
+                    <TableCell colSpan={3}>Summe (ohne stornierte)</TableCell>
+                    <TableCell className="text-right whitespace-nowrap">
+                      {direkteAusgaben.filter((e) => !e.storniert)
+                        .reduce((s, e) => s + parseFloat(e.brutto_betrag), 0)
+                        .toLocaleString('de-DE', { style: 'currency', currency: 'EUR' })}
+                    </TableCell>
+                  </TableRow>
+                </TableFooter>
+              )}
+            </Table>
           </div>
         ) : tab === 'kontokorrent' ? (
           <div className="space-y-4">
@@ -392,52 +405,51 @@ function LieferantDetail({ lieferant, initialTab }: { lieferant: Lieferant; init
             {/* Bewegungsliste */}
             <div>
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">Kontokorrent</p>
-              {laegtBewegungen && <p className="text-xs text-slate-400 dark:text-slate-500">Lade…</p>}
-              {!laegtBewegungen && gefilterteBewegungen.length === 0 && (
-                <p className="text-xs text-slate-400 dark:text-slate-500 italic">Keine Bewegungen im gewählten Zeitraum.</p>
-              )}
-              {gefilterteBewegungen.length > 0 && (
-                <div className="border border-slate-200 dark:border-slate-700 rounded-lg overflow-x-auto text-xs">
-                  <table className="w-full">
-                    <thead>
-                      <tr className="bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-[10px] uppercase tracking-wide">
-                        <th className="text-left px-2 py-1.5">Datum</th>
-                        <th className="text-left px-2 py-1.5">Typ</th>
-                        <th className="text-left px-2 py-1.5 hidden sm:table-cell">Beleg</th>
-                        <th className="text-right px-2 py-1.5 min-w-[96px]">Betrag</th>
-                        <th className="text-right px-2 py-1.5 min-w-[96px]">Saldo</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
-                      {gefilterteBewegungen.map((b: KontokorrentBewegung, i: number) => (
-                        <tr key={i} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                          <td className="px-2 py-1.5 text-slate-600 dark:text-slate-300 whitespace-nowrap">{formatDatum(b.datum)}</td>
-                          <td className="px-2 py-1.5">
-                            <span className={`px-1.5 py-0.5 rounded border text-[10px] ${typFarbe[b.typ] ?? ''}`}>
-                              {typLabel[b.typ] ?? b.typ}
-                            </span>
-                          </td>
-                          <td className="px-2 py-1.5 text-slate-400 dark:text-slate-500 font-mono hidden sm:table-cell">{b.belegnr}</td>
-                          <td className={`px-2 py-1.5 text-right font-mono whitespace-nowrap ${b.betrag < 0 ? 'text-green-600 dark:text-green-400' : 'text-slate-700 dark:text-slate-200'}`}>
-                            {b.betrag < 0 ? '-' : '+'}{formatEuro(Math.abs(b.betrag))}
-                          </td>
-                          <td className={`px-2 py-1.5 text-right font-mono font-semibold whitespace-nowrap ${b.saldo <= 0 ? 'text-green-600 dark:text-green-400' : 'text-slate-700 dark:text-slate-200'}`}>
-                            {formatEuro(b.saldo)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                    <tfoot>
-                      <tr className="bg-slate-50 dark:bg-slate-800 font-semibold border-t border-slate-200 dark:border-slate-700">
-                        <td colSpan={3} className="px-2 py-1.5 text-slate-500 dark:text-slate-400 text-[10px] uppercase">Offener Saldo</td>
-                        <td colSpan={2} className={`px-2 py-1.5 text-right font-mono ${(gefilterteBewegungen.at(-1)?.saldo ?? 0) <= 0 ? 'text-green-600 dark:text-green-400' : 'text-slate-700 dark:text-slate-200'}`}>
-                          {formatEuro(gefilterteBewegungen.at(-1)?.saldo ?? 0)}
-                        </td>
-                      </tr>
-                    </tfoot>
-                  </table>
-                </div>
-              )}
+              {/* Laden und Leerzustand als Tabellenzeile */}
+              <Table className="text-xs">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Datum</TableHead>
+                    <TableHead>Typ</TableHead>
+                    <TableHead className="hidden sm:table-cell">Beleg</TableHead>
+                    <TableHead className="text-right min-w-[96px]">Betrag</TableHead>
+                    <TableHead className="text-right min-w-[96px]">Saldo</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {laegtBewegungen ? (
+                    <TabelleLeer spalten={5} laedt text="Lade…" />
+                  ) : gefilterteBewegungen.length === 0 ? (
+                    <TabelleLeer spalten={5} text="Keine Bewegungen im gewählten Zeitraum." />
+                  ) : gefilterteBewegungen.map((b: KontokorrentBewegung, i: number) => (
+                    <TableRow key={i}>
+                      <TableCell className="whitespace-nowrap">{formatDatum(b.datum)}</TableCell>
+                      <TableCell>
+                        <span className={`px-1.5 py-0.5 rounded border text-[10px] ${typFarbe[b.typ] ?? ''}`}>
+                          {typLabel[b.typ] ?? b.typ}
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground font-mono hidden sm:table-cell">{b.belegnr}</TableCell>
+                      <TableCell className={`text-right font-mono whitespace-nowrap ${b.betrag < 0 ? 'text-green-600 dark:text-green-400' : ''}`}>
+                        {b.betrag < 0 ? '-' : '+'}{formatEuro(Math.abs(b.betrag))}
+                      </TableCell>
+                      <TableCell className={`text-right font-mono font-semibold whitespace-nowrap ${b.saldo <= 0 ? 'text-green-600 dark:text-green-400' : ''}`}>
+                        {formatEuro(b.saldo)}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+                {gefilterteBewegungen.length > 0 && (
+                  <TableFooter>
+                    <TableRow className="font-semibold">
+                      <TableCell colSpan={3} className="text-muted-foreground">Offener Saldo</TableCell>
+                      <TableCell colSpan={2} className={`text-right font-mono ${(gefilterteBewegungen.at(-1)?.saldo ?? 0) <= 0 ? 'text-green-600 dark:text-green-400' : ''}`}>
+                        {formatEuro(gefilterteBewegungen.at(-1)?.saldo ?? 0)}
+                      </TableCell>
+                    </TableRow>
+                  </TableFooter>
+                )}
+              </Table>
             </div>
           </div>
         ) : (
@@ -673,51 +685,48 @@ export function LieferantenPage() {
 
         {/* Tabelle */}
         <div className="flex-1 overflow-y-auto min-h-0">
-          <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
-          {isLoading ? (
-            <p className="text-slate-400 dark:text-slate-500 text-sm p-5">Lade…</p>
-          ) : !gefiltert.length ? (
-            <p className="text-slate-400 dark:text-slate-500 text-sm p-5">{suche ? 'Keine Treffer.' : 'Noch keine Lieferanten angelegt.'}</p>
-          ) : (
-            <table className="w-full text-sm">
-              <thead className="sticky top-0 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
-                <tr className="text-left">
-                  <th className="px-4 py-2.5 text-xs font-semibold text-slate-500 dark:text-slate-400">Firmenname</th>
-                  <th className="px-4 py-2.5 text-xs font-semibold text-slate-500 dark:text-slate-400">Adresse</th>
-                  <th className="px-4 py-2.5 text-xs font-semibold text-slate-500 dark:text-slate-400">E-Mail</th>
-                  <th className="px-4 py-2.5 text-xs font-semibold text-slate-500 dark:text-slate-400">Lieferantennr.</th>
-                  <th className="px-4 py-2.5 w-28"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {gefiltert.map((l) => (
-                  <tr
-                    key={l.id}
-                    onClick={() => setSelected(selected?.id === l.id ? null : l)}
-                    className={`border-b border-slate-100 dark:border-slate-700 last:border-0 cursor-pointer transition-colors ${
-                      selected?.id === l.id ? 'bg-blue-50 dark:bg-blue-950' : 'hover:bg-slate-50 dark:hover:bg-slate-700'
-                    }`}
-                  >
-                    <td className={`px-4 py-2.5 font-medium truncate max-w-[120px] ${selected?.id === l.id ? 'text-blue-700 dark:text-blue-300' : 'text-slate-800 dark:text-slate-100'}`}>
-                      {l.firmenname}
-                    </td>
-                    <td className="px-4 py-2.5 text-slate-500 dark:text-slate-400 text-xs">
-                      {[l.strasse && l.hausnummer ? `${l.strasse} ${l.hausnummer}` : l.strasse, l.plz && l.ort ? `${l.plz} ${l.ort}` : l.ort].filter(Boolean).join(', ') || '—'}
-                    </td>
-                    <td className="px-4 py-2.5 text-slate-500 dark:text-slate-400">{l.email || '—'}</td>
-                    <td className="px-4 py-2.5 text-slate-400 dark:text-slate-500 font-mono text-xs">{l.lieferantennummer || '—'}</td>
-                    <td className="px-4 py-2.5">
-                      <div className="flex gap-2 justify-end" onClick={(e) => e.stopPropagation()}>
-                        <Button variant="link" onClick={() => openEdit(l)} className="h-auto p-0">Bearbeiten</Button>
-                        <Button variant="link" onClick={() => handleDelete(l)} className="h-auto p-0">Löschen</Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-          </div>
+          {/* Laden und Leerzustand als Tabellenzeile, die Spaltenköpfe bleiben sichtbar */}
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Firmenname</TableHead>
+                <TableHead>Adresse</TableHead>
+                <TableHead>E-Mail</TableHead>
+                <TableHead>Lieferantennr.</TableHead>
+                <TableHead className="w-28"><span className="sr-only">Aktionen</span></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {isLoading ? (
+                <TabelleLeer spalten={5} laedt text="Lade…" icon={DeliveryTruck01Icon} />
+              ) : !gefiltert.length ? (
+                <TabelleLeer spalten={5} text={suche ? 'Keine Treffer.' : 'Noch keine Lieferanten angelegt.'} icon={DeliveryTruck01Icon} />
+              ) : gefiltert.map((l) => (
+                <TableRow
+                  key={l.id}
+                  onClick={() => setSelected(selected?.id === l.id ? null : l)}
+                  className={`cursor-pointer ${
+                    selected?.id === l.id ? '[&>td]:bg-primary/15! [&>td:first-child]:shadow-[inset_2px_0_0_var(--primary)]' : ''
+                  }`}
+                >
+                  <TableCell className="font-medium truncate max-w-[120px]">
+                    {l.firmenname}
+                  </TableCell>
+                  <TableCell className="text-muted-foreground text-xs">
+                    {[l.strasse && l.hausnummer ? `${l.strasse} ${l.hausnummer}` : l.strasse, l.plz && l.ort ? `${l.plz} ${l.ort}` : l.ort].filter(Boolean).join(', ') || '—'}
+                  </TableCell>
+                  <TableCell className="text-muted-foreground">{l.email || '—'}</TableCell>
+                  <TableCell className="text-muted-foreground font-mono text-xs">{l.lieferantennummer || '—'}</TableCell>
+                  <TableCell>
+                    <div className="flex gap-2 justify-end" onClick={(e) => e.stopPropagation()}>
+                      <Button variant="link" onClick={() => openEdit(l)} className="h-auto p-0">Bearbeiten</Button>
+                      <Button variant="link" onClick={() => handleDelete(l)} className="h-auto p-0">Löschen</Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </div>
 
         {/* Stammdaten-Karte des ausgewählten Lieferanten */}

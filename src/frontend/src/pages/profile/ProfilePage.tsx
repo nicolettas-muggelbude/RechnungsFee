@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   getProfile, createProfil, aktiviereProfil, benenneProfilUm, archiviereProfil,
@@ -10,6 +10,10 @@ import { Field, FieldLabel } from '@/components/ui/field'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
 import { TitleCard } from '@/components/card/components/title-card'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { TabelleLeer } from '@/components/tabelle-leer'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { Archive02Icon, Delete02Icon, Key01Icon, LockIcon, PencilEdit02Icon } from '@hugeicons/core-free-icons'
 
 export async function neustart() {
   // Zwingend: nur ein Neustart lädt database/connection.py mit dem neuen Profil-Zeiger
@@ -268,13 +272,22 @@ export function ProfilePage() {
 
       {!neustartFuer && (
         <>
-          <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-sm overflow-hidden">
-            <div className="divide-y divide-slate-100 dark:divide-slate-700">
-              {isLoading && <p className="p-4 text-sm text-slate-400">Lade Profile…</p>}
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="text-left">Profil</TableHead>
+                <TableHead className="text-left">Status</TableHead>
+                <TableHead className="text-right">Aktionen</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {/* Laden als Zeile, die Spaltenköpfe bleiben sichtbar */}
+              {isLoading && <TabelleLeer spalten={3} laedt text="Lade Profile…" />}
               {data?.profile.map((p) => (
-                <div key={p.name}>
-                <div className="flex items-center justify-between px-4 py-3">
+                <Fragment key={p.name}>
+                <TableRow>
                   {umbenennenFuer === p.name ? (
+                    <TableCell colSpan={3}>
                     <div className="flex items-center gap-2 flex-1">
                       <Input
                         type="text"
@@ -302,18 +315,24 @@ export function ProfilePage() {
                         Abbrechen
                       </Button>
                     </div>
+                    </TableCell>
                   ) : (
                     <>
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-medium text-slate-800 dark:text-slate-100">{p.name}</span>
-                        {p.passwort && <span title="Mit Passwort geschützt" aria-label="Mit Passwort geschützt">🔒</span>}
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium">{p.name}</span>
+                          {p.passwort && <span title="Mit Passwort geschützt"><HugeiconsIcon icon={LockIcon} size={14} className="text-muted-foreground" aria-label="Mit Passwort geschützt" /></span>}
+                        </div>
+                      </TableCell>
+                      <TableCell>
                         {p.aktiv && (
                           <span className="text-[10px] font-medium text-green-700 dark:text-green-300 bg-green-50 dark:bg-green-950 border border-green-200 dark:border-green-800 rounded px-1.5 py-0.5">
                             aktiv
                           </span>
                         )}
-                      </div>
-                      <div className="flex items-center gap-2">
+                      </TableCell>
+                      <TableCell>
+                      <div className="flex items-center justify-end gap-2">
                         {!p.aktiv && (
                           <Button variant="outline" size="sm"
                             type="button"
@@ -327,8 +346,9 @@ export function ProfilePage() {
                           type="button"
                           onClick={() => umbenennenStarten(p.name)}
                           title="Umbenennen"
+                          aria-label="Umbenennen"
                         >
-                          ✏️
+                          <HugeiconsIcon icon={PencilEdit02Icon} size={14} aria-hidden="true" />
                         </Button>
                         <Button variant="outline" size="sm"
                           type="button"
@@ -336,7 +356,7 @@ export function ProfilePage() {
                           title={p.passwort ? 'Passwort ändern oder entfernen' : 'Passwort festlegen'}
                           aria-label={p.passwort ? 'Passwort ändern oder entfernen' : 'Passwort festlegen'}
                         >
-                          🔑
+                          <HugeiconsIcon icon={Key01Icon} size={14} aria-hidden="true" />
                         </Button>
                         {!p.aktiv && (
                           <Button variant="outline" size="sm"
@@ -344,17 +364,21 @@ export function ProfilePage() {
                             onClick={() => archivieren(p.name)}
                             disabled={archivierenMut.isPending}
                             title="Archivieren (aus der Liste ausblenden, nichts wird gelöscht)"
+                            aria-label="Archivieren"
                           >
-                            📥
+                            <HugeiconsIcon icon={Archive02Icon} size={14} aria-hidden="true" />
                           </Button>
                         )}
                       </div>
+                      </TableCell>
                     </>
                   )}
-                </div>
+                </TableRow>
 
                 {aktivierenFuer === p.name && (
-                  <div className="mx-4 mb-3 space-y-2">
+                  <TableRow className="hover:[&>td]:bg-table-card!">
+                  <TableCell colSpan={3} className="h-auto py-3">
+                  <div className="space-y-2">
                   <form
                     onSubmit={(e) => { e.preventDefault(); setFormFehler(null); aktivierenMut.mutate({ name: p.name, passwort: aktivierenPw }) }}
                     className="flex items-end gap-2"
@@ -377,12 +401,16 @@ export function ProfilePage() {
                   </form>
                   <FormFehler text={formFehler} />
                   </div>
+                  </TableCell>
+                  </TableRow>
                 )}
 
                 {passwortFuer === p.name && (
+                  <TableRow className="hover:[&>td]:bg-table-card!">
+                  <TableCell colSpan={3} className="h-auto py-3">
                   <form
                     onSubmit={(e) => { e.preventDefault(); passwortSpeichern(p.name) }}
-                    className="mx-4 mb-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg p-4 space-y-3"
+                    className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg p-4 space-y-3"
                   >
                     <p className="text-sm font-medium text-slate-800 dark:text-slate-100">
                       {p.passwort ? `Passwort für „${p.name}" ändern oder entfernen` : `Passwort für „${p.name}" festlegen`}
@@ -423,11 +451,13 @@ export function ProfilePage() {
                       </Button>
                     </div>
                   </form>
+                  </TableCell>
+                  </TableRow>
                 )}
-                </div>
+                </Fragment>
               ))}
-            </div>
-          </div>
+            </TableBody>
+          </Table>
 
           {pwMeldung && (
             <p role="status" className="text-sm text-green-800 dark:text-green-200 bg-green-50 dark:bg-green-950 border border-green-200 dark:border-green-800 rounded-lg px-3 py-2">
@@ -507,12 +537,21 @@ export function ProfilePage() {
               <p className="text-muted-foreground text-sm px-4 py-3 border-b border-slate-100 dark:border-slate-700">
                 Ausgeblendet, aber vollständig erhalten – Datenbank, Belege und Backups liegen unverändert bereit.
               </p>
-              <div className="divide-y divide-slate-100 dark:divide-slate-700">
+              <div className="p-3">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="text-left">Profil</TableHead>
+                    <TableHead className="text-right">Aktionen</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                 {data.archiviert.map((name) => (
-                  <div key={name}>
-                    <div className="flex items-center justify-between px-4 py-3">
-                      <span className="text-sm font-medium text-slate-600 dark:text-slate-300">{name}</span>
-                      <div className="flex items-center gap-2">
+                  <Fragment key={name}>
+                    <TableRow>
+                      <TableCell className="font-medium">{name}</TableCell>
+                      <TableCell>
+                      <div className="flex items-center justify-end gap-2">
                         <Button variant="outline" size="sm"
                           type="button"
                           onClick={() => wiederherstellenMut.mutate(name)}
@@ -524,14 +563,18 @@ export function ProfilePage() {
                           type="button"
                           onClick={() => loeschenStarten(name)}
                           title="Endgültig löschen"
+                          aria-label="Endgültig löschen"
                         >
-                          🗑
+                          <HugeiconsIcon icon={Delete02Icon} size={14} aria-hidden="true" />
                         </Button>
                       </div>
-                    </div>
+                      </TableCell>
+                    </TableRow>
 
                     {loeschenFuer === name && (
-                      <div className="mx-4 mb-3 bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-lg p-4 space-y-3">
+                      <TableRow className="hover:[&>td]:bg-table-card!">
+                      <TableCell colSpan={2} className="h-auto py-3">
+                      <div className="bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-lg p-4 space-y-3">
                         <p className="text-sm font-medium text-red-800 dark:text-red-200">
                           Achtung: Das löscht die komplette Firma „{name}" unwiderruflich – Datenbank, alle
                           Rechnungen und Buchungen, hochgeladene Belege und Backups dieses Profils.
@@ -570,9 +613,13 @@ export function ProfilePage() {
                           </Button>
                         </div>
                       </div>
+                      </TableCell>
+                      </TableRow>
                     )}
-                  </div>
+                  </Fragment>
                 ))}
+                </TableBody>
+              </Table>
               </div>
             </TitleCard>
           )}

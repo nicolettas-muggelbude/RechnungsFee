@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { berechneAnlageS, getAnlageSPdfUrl, getUnternehmen, openUrl, type AnlageSErgebnis } from '../../api/client'
 import { ExportButtons } from '../../components/ExportButtons'
@@ -8,63 +8,11 @@ import { SelectFeld } from '@/components/SelectFeld'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { TitleCard } from '@/components/card/components/title-card'
+import { ZeilenTabelle, Zeile, ErgebnisZeile } from '@/components/zeilen-tabelle'
 
 function euroFmt(v: string | number): string {
   const n = typeof v === 'string' ? parseFloat(v) : v
   return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(Math.abs(n))
-}
-
-function Abschnitt({ titel, children }: { titel: string; children: React.ReactNode }) {
-  return (
-    <div className="mb-4">
-      <div className="bg-slate-100 dark:bg-slate-700 px-3 py-1.5 rounded-t text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wide">
-        {titel}
-      </div>
-      <div className="bg-white dark:bg-slate-800 rounded-b border border-t-0 border-slate-200 dark:border-slate-700 px-4 divide-y divide-slate-100 dark:divide-slate-700">
-        {children}
-      </div>
-    </div>
-  )
-}
-
-function ZeileNr({ zeile, label, wert, leer = false }: {
-  zeile: string; label: string; wert?: string; leer?: boolean
-}) {
-  return (
-    <div className="flex items-center gap-3 py-2">
-      <span className="shrink-0 inline-flex items-center justify-center w-11 h-6 rounded text-xs font-bold text-white bg-blue-600 dark:bg-blue-700">
-        Z. {zeile}
-      </span>
-      <span className="flex-1 text-sm text-slate-700 dark:text-slate-200">{label}</span>
-      <span className={`tabular-nums text-sm font-medium ${leer ? 'text-slate-300 dark:text-slate-600' : 'text-slate-800 dark:text-slate-100'}`}>
-        {wert ?? <span className="text-slate-300 dark:text-slate-600">—</span>}
-      </span>
-    </div>
-  )
-}
-
-function ZeileText({ label, wert }: { label: string; wert?: string }) {
-  return (
-    <div className="flex items-center gap-3 py-2">
-      <span className="shrink-0 w-11" />
-      <span className="flex-1 text-sm text-slate-700 dark:text-slate-200">{label}</span>
-      <span className={`text-sm font-medium ${wert ? 'text-slate-800 dark:text-slate-100' : 'text-slate-300 dark:text-slate-600'}`}>
-        {wert || '—'}
-      </span>
-    </div>
-  )
-}
-
-function SummenZeile({ label, betrag }: { label: string; betrag: number }) {
-  const negativ = betrag < 0
-  return (
-    <div className="bg-slate-800 dark:bg-slate-900 text-white font-bold text-base flex items-center justify-between px-4 py-2.5 rounded-xl">
-      <span>{label}</span>
-      <span className={`tabular-nums ${negativ ? 'text-red-400' : ''}`}>
-        {euroFmt(betrag)}
-      </span>
-    </div>
-  )
 }
 
 export function AnlageSPage() {
@@ -129,63 +77,60 @@ export function AnlageSPage() {
         <div className="space-y-0">
 
           {/* Persönliche Angaben */}
-          <Abschnitt titel="Persönliche Angaben">
-            <ZeileNr zeile="1" label="Name, Vorname"
+          <ZeilenTabelle titel="Persönliche Angaben" nrKopf="Nr." bezeichnungKopf="Angabe" wertKopf="Wert">
+            <Zeile nr="Z. 1" label="Name, Vorname"
               wert={[data.nachname, data.vorname].filter(Boolean).join(', ') || undefined} />
-            <ZeileText label="Finanzamt" wert={data.finanzamt || undefined} />
-            <ZeileNr zeile="3" label="Steuernummer" wert={data.steuernummer || undefined} />
-            <ZeileNr zeile="4" label="Art der Tätigkeit (Berufsbezeichnung)" wert={data.berufsbezeichnung || undefined} />
-          </Abschnitt>
+            <Zeile label="Finanzamt" wert={data.finanzamt || undefined} />
+            <Zeile nr="Z. 3" label="Steuernummer" wert={data.steuernummer || undefined} />
+            <Zeile nr="Z. 4" label="Art der Tätigkeit (Berufsbezeichnung)" wert={data.berufsbezeichnung || undefined} />
+          </ZeilenTabelle>
 
           {/* Laufende Einkünfte */}
-          <Abschnitt titel="Laufende Einkünfte (aus EÜR)">
-            <div className="flex items-center gap-3 py-2">
-              <span className="shrink-0 inline-flex items-center justify-center w-11 h-6 rounded text-xs font-bold text-white bg-teal-600 dark:bg-teal-700">
-                KZ 100
-              </span>
-              <span className="flex-1 text-sm text-slate-700 dark:text-slate-200">
-                {istGewinn ? 'Gewinn aus freiberuflicher Tätigkeit' : 'Verlust aus freiberuflicher Tätigkeit'}
-              </span>
-              <span className={`tabular-nums text-sm font-medium ${!istGewinn ? 'text-red-600 dark:text-red-400' : 'text-slate-800 dark:text-slate-100'}`}>
-                {!istGewinn && '− '}{euroFmt(gv)}
-              </span>
-            </div>
-          </Abschnitt>
+          <ZeilenTabelle titel="Laufende Einkünfte (aus EÜR)" nrKopf="Nr.">
+            <Zeile nr="KZ 100"
+              label={istGewinn ? 'Gewinn aus freiberuflicher Tätigkeit' : 'Verlust aus freiberuflicher Tätigkeit'}
+              wert={<>{!istGewinn && '− '}{euroFmt(gv)}</>}
+              negativ={!istGewinn} />
+          </ZeilenTabelle>
 
           {/* Issue #567: Einnahmen aus nebenberuflicher Tätigkeit (§ 3 Nr. 26/26a EStG) */}
           {data.nebentaetigkeiten.length > 0 && (
-            <Abschnitt titel="Einnahmen aus nebenberuflicher Tätigkeit">
+            <ZeilenTabelle titel="Einnahmen aus nebenberuflicher Tätigkeit" nrKopf="Nr." wertKopf="Wert"
+              className="mb-1">
               {data.nebentaetigkeiten.map(n => (
-                <div key={n.zeile}>
-                  <ZeileNr zeile={String(n.zeile)}
+                <Fragment key={n.zeile}>
+                  <Zeile nr={`Z. ${n.zeile}`}
                     label={n.zeile === 57 ? 'aus der Tätigkeit als' : 'aus allen weiteren Tätigkeiten'}
                     wert={n.taetigkeit} />
-                  <ZeileText label={`Gesamtbetrag (KZ ${n.zeile === 57 ? 191 : 193})`} wert={euroFmt(n.einnahmen)} />
-                  <ZeileText label={`davon als steuerfrei behandelt (KZ ${n.zeile === 57 ? 192 : 194})`} wert={euroFmt(n.steuerfrei)} />
-                </div>
+                  <Zeile label={`Gesamtbetrag (KZ ${n.zeile === 57 ? 191 : 193})`} wert={euroFmt(n.einnahmen)} />
+                  <Zeile label={`davon als steuerfrei behandelt (KZ ${n.zeile === 57 ? 192 : 194})`} wert={euroFmt(n.steuerfrei)} />
+                </Fragment>
               ))}
-              <p className="text-xs text-slate-400 dark:text-slate-500 py-2">
-                Zeilen nach Vordruck 2025. Der Gewinn oben ist bereits um den steuerfreien Teil gemindert. In ELSTER zusätzlich angeben, in welcher Zeile der steuerpflichtige Rest enthalten ist.
-              </p>
-            </Abschnitt>
+            </ZeilenTabelle>
+          )}
+          {data.nebentaetigkeiten.length > 0 && (
+            <p className="text-muted-foreground mb-4 px-1 text-xs">
+              Zeilen nach Vordruck 2025. Der Gewinn oben ist bereits um den steuerfreien Teil gemindert. In ELSTER zusätzlich angeben, in welcher Zeile der steuerpflichtige Rest enthalten ist.
+            </p>
           )}
 
           {/* KFZ */}
           {data.kfz_hinweise.length > 0 && (
-            <Abschnitt titel="KFZ – Privatnutzung">
+            <ZeilenTabelle titel="KFZ – Privatnutzung" nrKopf="Nr." wertKopf="Wert">
               {data.kfz_hinweise.map((k, i) => (
-                <ZeileNr key={i} zeile="18"
+                <Zeile key={i} nr="Z. 18"
                   label={`${k.bezeichnung}${k.kennzeichen ? ` (${k.kennzeichen})` : ''} – ${parseFloat(k.privat_anteil_prozent).toFixed(0)} % Privatanteil`}
-                  wert="→ Betrag manuell ermitteln"
+                  wert="Betrag manuell ermitteln"
                 />
               ))}
-            </Abschnitt>
+            </ZeilenTabelle>
           )}
 
           {/* Ergebnis */}
-          <SummenZeile
+          <ErgebnisZeile
             label={istGewinn ? `Gewinn ${jahr} (ELSTER KZ 100)` : `Verlust ${jahr} (ELSTER KZ 100)`}
-            betrag={gv}
+            wert={euroFmt(gv)}
+            negativ={gv < 0}
           />
 
           {/* KFZ-Hinweis */}

@@ -34,6 +34,10 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
 import { Kennzahl, MetricPanel, MetricPanelGrid } from '@/components/kennzahl'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { Cancel01Icon, MinusSignIcon, PlusSignIcon } from '@hugeicons/core-free-icons'
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { TabelleLeer } from '@/components/tabelle-leer'
 
 // ---------------------------------------------------------------------------
 // Hilfsfunktionen
@@ -148,116 +152,116 @@ function PositionenTabelle({
   const [editingPreisIdx, setEditingPreisIdx] = useState<number | null>(null)
 
   return (
-    <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
-      <table className="w-full text-xs">
-        <thead className="bg-slate-50 dark:bg-slate-900">
-          <tr>
-            {mitDatum && <th className="px-3 py-2 text-left text-slate-500 dark:text-slate-400 font-medium w-32">Datum</th>}
-            <th className="px-3 py-2 text-left text-slate-500 dark:text-slate-400 font-medium">Beschreibung</th>
-            <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium w-16">Menge</th>
-            <th className="px-3 py-2 text-left text-slate-500 dark:text-slate-400 font-medium w-20">Einheit</th>
-            <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium w-24" title={eingabeModus === 'netto' ? 'ohne MwSt' : 'mit MwSt'}>
-              {eingabeModus === 'netto' ? 'Netto (€)' : 'Brutto (€)'}
-            </th>
-            <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium w-16">Rabatt %</th>
-            <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium w-16">USt %</th>
-            <th className="px-3 py-2 w-8" />
-          </tr>
-        </thead>
-        <tbody>
-          {positionen.map((pos, i) => (
-            <tr key={i} className="border-t border-slate-100 dark:border-slate-700">
-              {mitDatum && (
-                <td className="px-2 py-1.5">
-                  <Input type="date" value={pos.leistungsdatum ?? ''} aria-label="Leistungsdatum"
-                    onChange={e => update(i, 'leistungsdatum', e.target.value)} className="border-0 bg-transparent text-xs" />
-                </td>
+    <Table className="text-xs">
+      <TableHeader>
+        <TableRow>
+          {mitDatum && <TableHead className="text-left w-32">Datum</TableHead>}
+          <TableHead className="text-left">Beschreibung</TableHead>
+          <TableHead className="text-right w-16">Menge</TableHead>
+          <TableHead className="text-left w-20">Einheit</TableHead>
+          <TableHead className="text-right w-24" title={eingabeModus === 'netto' ? 'ohne MwSt' : 'mit MwSt'}>
+            {eingabeModus === 'netto' ? 'Netto (€)' : 'Brutto (€)'}
+          </TableHead>
+          <TableHead className="text-right w-16">Rabatt %</TableHead>
+          <TableHead className="text-right w-16">USt %</TableHead>
+          <TableHead className="w-8" />
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {positionen.map((pos, i) => (
+          <TableRow key={i}>
+            {mitDatum && (
+              <TableCell className="h-auto px-2 py-1.5">
+                <Input type="date" value={pos.leistungsdatum ?? ''} aria-label="Leistungsdatum"
+                  onChange={e => update(i, 'leistungsdatum', e.target.value)} className="border-0 bg-transparent text-xs" />
+              </TableCell>
+            )}
+            <TableCell className="h-auto px-2 py-1.5">
+              <ArtikelAutocomplete
+                value={pos.beschreibung}
+                onChange={v => update(i, 'beschreibung', v)}
+                onArtikelWahl={a => onArtikelWahl(i, a)}
+                placeholder="Beschreibung oder Artikel suchen"
+                inputClassName="w-full border-0 outline-none bg-transparent text-slate-700 dark:text-slate-200 text-xs placeholder-slate-400 dark:placeholder-slate-500"
+              />
+            </TableCell>
+            <TableCell className="h-auto px-2 py-1.5">
+              <div className="flex items-center gap-0.5 justify-end">
+                <Button aria-label="Menge verringern" variant="ghost" size="icon-sm" type="button" tabIndex={-1}
+                  onClick={() => update(i, 'menge', adjustMenge(pos.menge, -stepFuerEinheit(pos.einheit)))}
+                  className="shrink-0"><HugeiconsIcon icon={MinusSignIcon} size={14} aria-hidden="true" /></Button>
+                <Input value={pos.menge} onChange={e => update(i, 'menge', e.target.value)}
+                  type="text" className="w-8 border-0 bg-transparent text-center text-xs" />
+                <Button aria-label="Menge erhöhen" variant="ghost" size="icon-sm" type="button" tabIndex={-1}
+                  onClick={() => update(i, 'menge', adjustMenge(pos.menge, +stepFuerEinheit(pos.einheit)))}
+                  className="shrink-0"><HugeiconsIcon icon={PlusSignIcon} size={14} aria-hidden="true" /></Button>
+              </div>
+            </TableCell>
+            <TableCell className="h-auto px-2 py-1.5">
+              <Input value={pos.einheit} onChange={e => update(i, 'einheit', e.target.value)}
+                placeholder="Stk." className="border-0 bg-transparent text-xs" />
+            </TableCell>
+            <TableCell className="h-auto px-2 py-1.5">
+              <Input
+                value={editingPreisIdx === i ? pos.einzelpreis : formatPreis(pos.einzelpreis)}
+                onChange={e => update(i, 'einzelpreis', e.target.value)}
+                onFocus={() => setEditingPreisIdx(i)}
+                onBlur={() => setEditingPreisIdx(null)}
+                type="text" placeholder="0,00" className="border-0 bg-transparent text-xs text-right" />
+            </TableCell>
+            <TableCell className="h-auto px-2 py-1.5">
+              <Input value={pos.rabatt_prozent ?? ''} onChange={e => update(i, 'rabatt_prozent', e.target.value)}
+                type="text" placeholder="0" className="border-0 bg-transparent text-xs text-right" />
+            </TableCell>
+            <TableCell className="h-auto px-2 py-1.5">
+              {istKleinunternehmer ? (
+                <div className="text-right text-xs text-muted-foreground px-1">§19</div>
+              ) : (
+                <SelectFeld value={pos.ust_satz} onChange={e => update(i, 'ust_satz', e.target.value)}
+                  className="w-full border-0 bg-transparent text-xs text-right">
+                  {ustSaetze.map(u => (
+                    <option key={u.satz} value={u.satz}>{u.satz} %</option>
+                  ))}
+                </SelectFeld>
               )}
-              <td className="px-2 py-1.5">
-                <ArtikelAutocomplete
-                  value={pos.beschreibung}
-                  onChange={v => update(i, 'beschreibung', v)}
-                  onArtikelWahl={a => onArtikelWahl(i, a)}
-                  placeholder="Beschreibung oder Artikel suchen"
-                  inputClassName="w-full border-0 outline-none bg-transparent text-slate-700 dark:text-slate-200 text-xs placeholder-slate-400 dark:placeholder-slate-500"
-                />
-              </td>
-              <td className="px-2 py-1.5">
-                <div className="flex items-center gap-0.5 justify-end">
-                  <Button aria-label="Menge verringern" variant="ghost" size="icon-sm" type="button" tabIndex={-1}
-                    onClick={() => update(i, 'menge', adjustMenge(pos.menge, -stepFuerEinheit(pos.einheit)))}
-                    className="shrink-0">−</Button>
-                  <Input value={pos.menge} onChange={e => update(i, 'menge', e.target.value)}
-                    type="text" className="w-8 border-0 bg-transparent text-center text-xs" />
-                  <Button aria-label="Menge erhöhen" variant="ghost" size="icon-sm" type="button" tabIndex={-1}
-                    onClick={() => update(i, 'menge', adjustMenge(pos.menge, +stepFuerEinheit(pos.einheit)))}
-                    className="shrink-0">+</Button>
-                </div>
-              </td>
-              <td className="px-2 py-1.5">
-                <Input value={pos.einheit} onChange={e => update(i, 'einheit', e.target.value)}
-                  placeholder="Stk." className="border-0 bg-transparent text-xs" />
-              </td>
-              <td className="px-2 py-1.5">
-                <Input
-                  value={editingPreisIdx === i ? pos.einzelpreis : formatPreis(pos.einzelpreis)}
-                  onChange={e => update(i, 'einzelpreis', e.target.value)}
-                  onFocus={() => setEditingPreisIdx(i)}
-                  onBlur={() => setEditingPreisIdx(null)}
-                  type="text" placeholder="0,00" className="border-0 bg-transparent text-xs text-right" />
-              </td>
-              <td className="px-2 py-1.5">
-                <Input value={pos.rabatt_prozent ?? ''} onChange={e => update(i, 'rabatt_prozent', e.target.value)}
-                  type="text" placeholder="0" className="border-0 bg-transparent text-xs text-right" />
-              </td>
-              <td className="px-2 py-1.5">
-                {istKleinunternehmer ? (
-                  <div className="text-right text-xs text-slate-400 dark:text-slate-500 px-1">§19</div>
-                ) : (
-                  <SelectFeld value={pos.ust_satz} onChange={e => update(i, 'ust_satz', e.target.value)}
-                    className="w-full border-0 bg-transparent text-xs text-right">
-                    {ustSaetze.map(u => (
-                      <option key={u.satz} value={u.satz}>{u.satz} %</option>
-                    ))}
-                  </SelectFeld>
-                )}
-              </td>
-              <td className="px-2 py-1.5 text-center">
-                {positionen.length > 1 && (
-                  <Button aria-label="Position entfernen" variant="ghost" size="icon-sm" type="button" onClick={() => onChange(positionen.filter((_, idx) => idx !== i))}>×</Button>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-        <tfoot className="bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-700">
-          {!istKleinunternehmer && (
-            <>
-              <tr>
-                <td colSpan={mitDatum ? 5 : 4} className="px-3 py-2 text-right text-slate-500 dark:text-slate-400" title="ohne MwSt">
-                  Netto{eingabeModus === 'brutto' && <span className="text-slate-400 dark:text-slate-500"> (berechnet)</span>}
-                </td>
-                <td colSpan={3} className="px-3 py-2 text-right font-medium text-slate-700 dark:text-slate-200">
-                  {summen.netto.toFixed(2).replace('.', ',')} €
-                </td>
-              </tr>
-              <tr className="border-t border-slate-100 dark:border-slate-700">
-                <td colSpan={mitDatum ? 5 : 4} className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 text-xs">USt</td>
-                <td colSpan={3} className="px-3 py-2 text-right text-slate-600 dark:text-slate-300">
-                  {summen.ust.toFixed(2).replace('.', ',')} €
-                </td>
-              </tr>
-            </>
-          )}
-          <tr className="border-t border-slate-100 dark:border-slate-700">
-            <td colSpan={mitDatum ? 5 : 4} className="px-3 py-2 text-right font-semibold text-slate-700 dark:text-slate-200" title="mit MwSt">Brutto</td>
-            <td colSpan={3} className="px-3 py-2 text-right font-semibold text-slate-800 dark:text-slate-100">
-              {summen.brutto.toFixed(2).replace('.', ',')} €
-            </td>
-          </tr>
-        </tfoot>
-      </table>
-    </div>
+            </TableCell>
+            <TableCell className="h-auto px-2 py-1.5 text-center">
+              {positionen.length > 1 && (
+                <Button aria-label="Position entfernen" variant="ghost" size="icon-sm" type="button" onClick={() => onChange(positionen.filter((_, idx) => idx !== i))}>
+                  <HugeiconsIcon icon={Cancel01Icon} size={14} aria-hidden="true" />
+                </Button>
+              )}
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+      <TableFooter>
+        {!istKleinunternehmer && (
+          <>
+            <TableRow>
+              <TableCell colSpan={mitDatum ? 5 : 4} className="h-9 text-right text-muted-foreground" title="ohne MwSt">
+                Netto{eingabeModus === 'brutto' && <span> (berechnet)</span>}
+              </TableCell>
+              <TableCell colSpan={3} className="h-9 text-right font-medium">
+                {summen.netto.toFixed(2).replace('.', ',')} €
+              </TableCell>
+            </TableRow>
+            <TableRow>
+              <TableCell colSpan={mitDatum ? 5 : 4} className="h-9 text-right text-muted-foreground text-xs">USt</TableCell>
+              <TableCell colSpan={3} className="h-9 text-right">
+                {summen.ust.toFixed(2).replace('.', ',')} €
+              </TableCell>
+            </TableRow>
+          </>
+        )}
+        <TableRow>
+          <TableCell colSpan={mitDatum ? 5 : 4} className="h-9 text-right font-semibold" title="mit MwSt">Brutto</TableCell>
+          <TableCell colSpan={3} className="h-9 text-right font-semibold">
+            {summen.brutto.toFixed(2).replace('.', ',')} €
+          </TableCell>
+        </TableRow>
+      </TableFooter>
+    </Table>
   )
 }
 
@@ -1136,19 +1140,18 @@ function AngebotDetail({
         {angebot.positionen && angebot.positionen.length > 0 && (
           <div>
             <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">Positionen</p>
-            <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
-              <table className="w-full text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-900">
-                  <tr>
-                    <th className="px-3 py-2 text-left text-slate-500 dark:text-slate-400 font-medium">Beschreibung</th>
-                    <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium">Menge</th>
-                    <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium">Einzelpreis</th>
-                    <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium">USt</th>
-                    <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium" title="ohne MwSt">Netto</th>
-                    <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium" title="mit MwSt">Brutto</th>
-                  </tr>
-                </thead>
-                <tbody>
+            <Table className="text-xs">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="text-left">Beschreibung</TableHead>
+                    <TableHead className="text-right">Menge</TableHead>
+                    <TableHead className="text-right">Einzelpreis</TableHead>
+                    <TableHead className="text-right">USt</TableHead>
+                    <TableHead className="text-right" title="ohne MwSt">Netto</TableHead>
+                    <TableHead className="text-right" title="mit MwSt">Brutto</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {angebot.positionen.map((pos, i) => {
                     const posRabatt = parseFloat(pos.rabatt_prozent ?? '0') || 0
                     // pos.netto ist der eingegebene Einzelpreis, pos.brutto/pos.ust_betrag sind
@@ -1160,33 +1163,33 @@ function AngebotDetail({
                     const ustPos = parseFloat(pos.ust_betrag as any) || 0
                     const nettoPos = bruttoPos - ustPos
                     return (
-                    <tr key={i} className="border-t border-slate-100 dark:border-slate-700">
-                      <td className="px-3 py-2 text-slate-700 dark:text-slate-200 whitespace-pre-wrap">
+                    <TableRow key={i}>
+                      <TableCell className="whitespace-pre-wrap">
                         {pos.beschreibung}
                         {posRabatt > 0 && (
-                          <span className="text-slate-400 dark:text-slate-500 text-xs ml-1">(− {posRabatt} %)</span>
+                          <span className="text-muted-foreground text-xs ml-1">(− {posRabatt} %)</span>
                         )}
-                      </td>
-                      <td className="px-3 py-2 text-right text-slate-500 dark:text-slate-400">
+                      </TableCell>
+                      <TableCell className="text-right text-muted-foreground">
                         {formatMenge(pos.menge)}{pos.einheit ? ` ${pos.einheit}` : ''}
-                      </td>
-                      <td className="px-3 py-2 text-right text-slate-600 dark:text-slate-300">
+                      </TableCell>
+                      <TableCell className="text-right">
                         {(parseFloat(pos.netto as any) || 0).toFixed(2).replace('.', ',')} €
-                      </td>
-                      <td className="px-3 py-2 text-right text-slate-400 dark:text-slate-500">
+                      </TableCell>
+                      <TableCell className="text-right text-muted-foreground">
                         {pos.differenzbesteuerung ? '§25a' : `${pos.ust_satz}%`}
-                      </td>
-                      <td className="px-3 py-2 text-right text-slate-600 dark:text-slate-300">
+                      </TableCell>
+                      <TableCell className="text-right">
                         {nettoPos.toFixed(2).replace('.', ',')} €
-                      </td>
-                      <td className="px-3 py-2 text-right font-medium text-slate-700 dark:text-slate-200">
+                      </TableCell>
+                      <TableCell className="text-right font-medium">
                         {bruttoPos.toFixed(2).replace('.', ',')} €
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                     )
                   })}
-                </tbody>
-                <tfoot className="bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-700">
+                </TableBody>
+                <TableFooter>
                   {(() => {
                     const reRabattProz = parseFloat(String(angebot.rabatt_prozent ?? '0')) || 0
                     const reRabattBetrag = angebot.rabatt_betrag ? parseFloat(String(angebot.rabatt_betrag)) : null
@@ -1197,26 +1200,25 @@ function AngebotDetail({
                     const rabattBetrag = reRabattBetrag != null ? reRabattBetrag : zwischensumme * reRabattProz / 100
                     return (
                       <>
-                        <tr>
-                          <td colSpan={5} className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 text-xs">Zwischensumme</td>
-                          <td className="px-3 py-2 text-right text-slate-600 dark:text-slate-300">{zwischensumme.toFixed(2).replace('.', ',')} €</td>
-                        </tr>
-                        <tr>
-                          <td colSpan={5} className="px-3 py-2 text-right text-slate-400 dark:text-slate-500 text-xs">{rabattLbl}</td>
-                          <td className="px-3 py-2 text-right text-slate-400 dark:text-slate-500 text-xs">− {rabattBetrag.toFixed(2).replace('.', ',')} €</td>
-                        </tr>
+                        <TableRow>
+                          <TableCell colSpan={5} className="h-9 text-right text-muted-foreground text-xs">Zwischensumme</TableCell>
+                          <TableCell className="h-9 text-right">{zwischensumme.toFixed(2).replace('.', ',')} €</TableCell>
+                        </TableRow>
+                        <TableRow>
+                          <TableCell colSpan={5} className="h-9 text-right text-muted-foreground text-xs">{rabattLbl}</TableCell>
+                          <TableCell className="h-9 text-right text-muted-foreground text-xs">− {rabattBetrag.toFixed(2).replace('.', ',')} €</TableCell>
+                        </TableRow>
                       </>
                     )
                   })()}
-                  <tr>
-                    <td colSpan={5} className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium">Gesamt</td>
-                    <td className="px-3 py-2 text-right font-bold text-slate-800 dark:text-slate-100">
+                  <TableRow>
+                    <TableCell colSpan={5} className="h-9 text-right text-muted-foreground font-medium">Gesamt</TableCell>
+                    <TableCell className="h-9 text-right font-bold">
                       {brutto.toFixed(2).replace('.', ',')} €
-                    </td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
+                    </TableCell>
+                  </TableRow>
+                </TableFooter>
+            </Table>
           </div>
         )}
 
@@ -1385,64 +1387,55 @@ export function AngebotePage() {
 
         {/* Tabelle */}
         <div ref={listContainerRef} tabIndex={0} className="flex-1 overflow-y-auto min-h-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 dark:focus-visible:ring-blue-500 focus-visible:ring-offset-2 rounded-sm">
-          <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
-          {isLoading ? (
-            <div className="p-6 animate-pulse space-y-2">
-              {[1, 2, 3].map(i => <div key={i} className="h-12 bg-slate-100 dark:bg-slate-800 rounded" />)}
-            </div>
-          ) : !angebote?.length ? (
-            <div className="p-10 text-center">
-              <p className="text-slate-500 dark:text-slate-400">Noch keine Angebote vorhanden.</p>
-              <p className="text-slate-400 dark:text-slate-500 text-sm mt-1">Klicke auf „+ Neues Angebot" um zu starten.</p>
-            </div>
-          ) : angeboteGefiltert.length === 0 ? (
-            <div className="p-10 text-center">
-              <p className="text-slate-500 dark:text-slate-400">Keine Angebote für diese Filter.</p>
-              <Button variant="link" onClick={() => { setSuche(''); setStatusFilter('') }} className="h-auto p-0 mt-2">Filter zurücksetzen</Button>
-            </div>
-          ) : (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-slate-50 dark:bg-slate-900 border-b border-slate-100 dark:border-slate-700">
-                  <th className="px-5 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Datum</th>
-                  <th className="px-5 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Nummer</th>
-                  <th className="px-5 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Gültig bis</th>
-                  <th className="px-5 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Kunde</th>
-                  <th className="px-5 py-3 text-right text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide" title="mit MwSt">Brutto</th>
-                  <th className="px-5 py-3 text-center text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {angeboteGefiltert.map(a => (
-                  <tr
-                    key={a.id}
-                    data-angebot-id={a.id}
-                    tabIndex={0}
-                    onClick={() => { setSelectedId(a.id); setFormModus(null) }}
-                    className={`border-b border-slate-50 dark:border-slate-700 last:border-0 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer transition-colors focus:outline-none ${
-                      selectedId === a.id ? 'bg-blue-100 dark:bg-slate-600 border-l-2 border-l-blue-500' : ''
-                    }`}
-                  >
-                    <td className="px-5 py-3 text-slate-500 dark:text-slate-400">{formatDatum(a.datum)}</td>
-                    <td className="px-5 py-3 font-mono text-xs text-slate-400 dark:text-slate-500">{a.rechnungsnummer}</td>
-                    <td className={`px-5 py-3 font-medium ${a.gueltig_bis && a.gueltig_bis < heuteIso() && a.angebot_status === 'offen' ? 'text-red-600 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}`}>
-                      {formatDatum(a.gueltig_bis)}
-                    </td>
-                    <td className="px-5 py-3 text-slate-700 dark:text-slate-200">{a.kunde_name ?? a.partner_freitext ?? '—'}</td>
-                    <td className="px-5 py-3 text-right text-slate-700 dark:text-slate-200">
-                      {(parseFloat(a.brutto_gesamt as any) || 0).toFixed(2).replace('.', ',')} €
-                    </td>
-                    <td className="px-5 py-3 text-center">
-                      {a.ist_entwurf
-                        ? <span className="inline-block text-xs font-medium px-2 py-0.5 rounded border bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800">Entwurf</span>
-                        : <StatusBadge status={a.angebot_status} />}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-          </div>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="text-left">Datum</TableHead>
+                <TableHead className="text-left">Nummer</TableHead>
+                <TableHead className="text-left">Gültig bis</TableHead>
+                <TableHead className="text-left">Kunde</TableHead>
+                <TableHead className="text-right" title="mit MwSt">Brutto</TableHead>
+                <TableHead className="text-center">Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {/* Laden und Leerzustand als Zeile, die Spaltenköpfe bleiben sichtbar */}
+              {isLoading ? (
+                <TabelleLeer spalten={6} laedt text="Lade Angebote…" />
+              ) : !angebote?.length ? (
+                <TabelleLeer spalten={6} text={<>Noch keine Angebote vorhanden.<span className="mt-1 block">Klicke auf „+ Neues Angebot" um zu starten.</span></>} />
+              ) : angeboteGefiltert.length === 0 && (
+                <TabelleLeer spalten={6} text="Keine Angebote für diese Filter."
+                  aktion={<Button variant="link" onClick={() => { setSuche(''); setStatusFilter('') }} className="h-auto p-0">Filter zurücksetzen</Button>} />
+              )}
+              {!isLoading && angeboteGefiltert.map(a => (
+                <TableRow
+                  key={a.id}
+                  data-angebot-id={a.id}
+                  tabIndex={0}
+                  onClick={() => { setSelectedId(a.id); setFormModus(null) }}
+                  className={`cursor-pointer focus:outline-none focus-visible:[&>td]:bg-muted ${
+                    selectedId === a.id ? '[&>td]:bg-primary/15! [&>td:first-child]:shadow-[inset_2px_0_0_var(--primary)]' : ''
+                  }`}
+                >
+                  <TableCell className="text-muted-foreground">{formatDatum(a.datum)}</TableCell>
+                  <TableCell className="font-mono text-xs text-muted-foreground">{a.rechnungsnummer}</TableCell>
+                  <TableCell className={`font-medium ${a.gueltig_bis && a.gueltig_bis < heuteIso() && a.angebot_status === 'offen' ? 'text-red-600 dark:text-red-400' : 'text-muted-foreground'}`}>
+                    {formatDatum(a.gueltig_bis)}
+                  </TableCell>
+                  <TableCell>{a.kunde_name ?? a.partner_freitext ?? '—'}</TableCell>
+                  <TableCell className="text-right">
+                    {(parseFloat(a.brutto_gesamt as any) || 0).toFixed(2).replace('.', ',')} €
+                  </TableCell>
+                  <TableCell className="text-center">
+                    {a.ist_entwurf
+                      ? <span className="inline-block text-xs font-medium px-2 py-0.5 rounded border bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800">Entwurf</span>
+                      : <StatusBadge status={a.angebot_status} />}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </div>
       </PageContainer>
 

@@ -17,6 +17,8 @@ import { Modal } from './Modal'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/button/components/button'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { TabelleLeer } from '@/components/tabelle-leer'
 
 type ImportTyp = 'kunden' | 'lieferanten' | 'artikel'
 type Schritt = 1 | 2 | 3 | 4
@@ -236,30 +238,31 @@ export function ImportDialog({ typ, onClose }: ImportDialogProps) {
         {/* Schritt 2 */}
         {schritt === 2 && spaltenInfo && (
           <div className="space-y-3">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase border-b border-slate-200 dark:border-slate-700">
-                  <th className="pb-2 pr-4">Spalte in CSV</th>
-                  <th className="pb-2 pr-4">Beispielwerte</th>
-                  <th className="pb-2">Zielfeld</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Spalte in CSV</TableHead>
+                  <TableHead>Beispielwerte</TableHead>
+                  <TableHead>Zielfeld</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {spaltenInfo.spaltennamen.length === 0 && <TabelleLeer spalten={3} text="Keine Spalten in der Datei erkannt." />}
                 {spaltenInfo.spaltennamen.map((sp, i) => (
-                  <tr key={sp}>
-                    <td className="py-1.5 pr-4 font-medium text-slate-700 dark:text-slate-300 text-xs">{sp}</td>
-                    <td className="py-1.5 pr-4 text-xs text-slate-400 dark:text-slate-500">{spaltenInfo.vorschau.slice(0, 2).map(r => r[i]).filter(Boolean).join(' · ')}</td>
-                    <td className="py-1.5">
+                  <TableRow key={sp}>
+                    <TableCell className="text-xs font-medium">{sp}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{spaltenInfo.vorschau.slice(0, 2).map(r => r[i]).filter(Boolean).join(' · ')}</TableCell>
+                    <TableCell>
                       <SelectFeld id={`import-mapping-${i}`} aria-label={`Zielfeld für CSV-Spalte ${sp}`} value={mapping[sp] ?? '__ignorieren__'} onChange={e => setMapping(m => ({ ...m, [sp]: e.target.value }))}
                         className="text-xs">
                         <option value="__ignorieren__">— ignorieren —</option>
                         {felder.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}
                       </SelectFeld>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
             {mappingSpeichernOffen ? (
               <div className="flex items-center gap-2">
                 <Input id="import-mapping-name" aria-label="Name für Mapping-Vorlage" type="text" placeholder="Name für Mapping…" value={mappingName} onChange={e => setMappingName(e.target.value)} />
@@ -282,20 +285,22 @@ export function ImportDialog({ typ, onClose }: ImportDialogProps) {
               <span className="text-yellow-600 dark:text-yellow-400 font-medium">{vorschauZeilen.filter(z => z.status === 'duplikat').length} Duplikat</span>
               <span className="text-red-600 dark:text-red-400 font-medium">{vorschauZeilen.filter(z => z.status === 'fehler').length} Fehler</span>
             </div>
-            <div className="max-h-64 overflow-y-auto">
-              <table className="w-full text-xs">
-                <thead className="sticky top-0 bg-white dark:bg-slate-900">
-                  <tr className="text-left font-semibold text-slate-400 uppercase border-b border-slate-200 dark:border-slate-700">
-                    <th className="pb-1.5 pr-3">Z.</th><th className="pb-1.5 pr-3">Status</th><th className="pb-1.5 pr-3">Aktion</th><th className="pb-1.5">Daten</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            {/* Vertikal scrollt der Tabellen-Container selbst, damit der Kopf sticky bleibt */}
+            <div className="[&_[data-slot=table-container]]:max-h-64 [&_[data-slot=table-container]]:overflow-y-auto">
+              <Table className="text-xs">
+                <TableHeader className="sticky top-0 z-10 bg-table-shell">
+                  <TableRow>
+                    <TableHead>Z.</TableHead><TableHead>Status</TableHead><TableHead>Aktion</TableHead><TableHead>Daten</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {vorschauZeilen.length === 0 && <TabelleLeer spalten={4} text="Keine Zeilen in der Datei." />}
                   {vorschauZeilen.slice(0, VORSCHAU_MAX_ZEILEN).map(z => (
-                    <tr key={z.zeile}>
-                      <td className="py-1.5 pr-3 text-slate-400">{z.zeile}</td>
-                      <td className="py-1.5 pr-3"><StatusBadge status={z.status} /></td>
-                      <td className="py-1.5 pr-3">
-                        {z.status === 'fehler' ? <span className="text-red-500 text-xs">{z.fehler}</span> : (
+                    <TableRow key={z.zeile} className={z.status === 'fehler' ? '[&>td]:bg-destructive/10!' : undefined}>
+                      <TableCell className="text-muted-foreground">{z.zeile}</TableCell>
+                      <TableCell><StatusBadge status={z.status} /></TableCell>
+                      <TableCell>
+                        {z.status === 'fehler' ? <span className="text-destructive text-xs">{z.fehler}</span> : (
                           <SelectFeld id={`import-aktion-${z.zeile}`} aria-label={`Aktion für Zeile ${z.zeile}`} value={aktionen[z.zeile] ?? 'ignorieren'} onChange={e => setAktionen(a => ({ ...a, [z.zeile]: e.target.value as ImportZeileAktion['aktion'] }))}
                             className="text-xs">
                             <option value="übernehmen">Übernehmen</option>
@@ -303,14 +308,14 @@ export function ImportDialog({ typ, onClose }: ImportDialogProps) {
                             {z.status === 'duplikat' && <option value="überschreiben">Überschreiben</option>}
                           </SelectFeld>
                         )}
-                      </td>
-                      <td className="py-1.5 text-slate-500 dark:text-slate-400">
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">
                         {Object.entries(z.daten).filter(([k]) => !k.startsWith('__')).slice(0, 3).map(([, v]) => v).filter(Boolean).join(' · ')}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
             {vorschauZeilen.length > VORSCHAU_MAX_ZEILEN && (
               <p className="text-xs text-slate-400 dark:text-slate-500 text-center">

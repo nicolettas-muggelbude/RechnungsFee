@@ -10,6 +10,9 @@ import { Field, FieldLabel } from '@/components/ui/field'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
 import { TitleCard } from '@/components/card/components/title-card'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { TabelleLeer } from '@/components/tabelle-leer'
+import { Alert02Icon, DatabaseIcon } from '@hugeicons/core-free-icons'
 
 type TabId = 'backup' | 'wiederherstellung'
 
@@ -436,45 +439,52 @@ function LokaleBackupListe({ onErfolg }: { onErfolg: () => void }) {
     }
   }
 
-  if (isLoading) {
-    return <p className="text-sm text-slate-400 py-2">Lade Backup-Liste…</p>
-  }
-  if (error) {
-    return <p className="text-sm text-red-500 py-2">Fehler beim Laden der Backups</p>
-  }
-  if (!liste || liste.length === 0) {
-    return (
-      <p className="text-sm text-slate-500 dark:text-slate-400 py-2">
-        Noch keine lokalen Backups vorhanden. Backups werden automatisch beim Beenden der App erstellt.
-      </p>
-    )
-  }
+  const leer = !liste || liste.length === 0
 
   return (
     <div className="space-y-3">
-      <div className="divide-y divide-slate-100 dark:divide-slate-700 border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden">
-        {liste.map(eintrag => (
-          <div key={eintrag.dateiname}
-            className={`flex items-center justify-between px-4 py-3 text-sm transition-colors ${
-              selected?.dateiname === eintrag.dateiname
-                ? 'bg-orange-50 dark:bg-orange-950'
-                : 'bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750'
-            }`}>
-            <div className="space-y-0.5 min-w-0">
-              <p className="font-medium text-slate-800 dark:text-slate-100 truncate">
-                {formatTimestamp(eintrag.timestamp)}
-              </p>
-              <p className="text-xs text-slate-400 font-mono">{eintrag.dateiname} · {formatBytes(eintrag.groesse)}</p>
-            </div>
-            <Button variant="outline" size="sm"
-              type="button"
-              onClick={() => setSelected(selected?.dateiname === eintrag.dateiname ? null : eintrag)}
-              className="ml-3 shrink-0">
-              Auswählen
-            </Button>
-          </div>
-        ))}
-      </div>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="text-left">Zeitpunkt</TableHead>
+            <TableHead className="text-left">Datei</TableHead>
+            <TableHead className="text-right">Größe</TableHead>
+            <TableHead className="text-right"><span className="sr-only">Aktion</span></TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {/* Laden, Fehler und Leerzustand als Zeile, die Spaltenköpfe bleiben sichtbar */}
+          {isLoading ? (
+            <TabelleLeer spalten={4} laedt text="Lade Backup-Liste…" />
+          ) : error ? (
+            <TabelleLeer spalten={4} icon={Alert02Icon} text={<span className="text-destructive">Fehler beim Laden der Backups</span>} />
+          ) : leer && (
+            <TabelleLeer
+              spalten={4}
+              icon={DatabaseIcon}
+              text="Noch keine lokalen Backups vorhanden. Backups werden automatisch beim Beenden der App erstellt."
+            />
+          )}
+          {!isLoading && !error && liste?.map(eintrag => (
+            <TableRow key={eintrag.dateiname}
+              className={selected?.dateiname === eintrag.dateiname
+                ? '[&>td]:bg-primary/15! [&>td:first-child]:shadow-[inset_2px_0_0_var(--primary)]'
+                : undefined}>
+              <TableCell className="font-medium whitespace-nowrap">{formatTimestamp(eintrag.timestamp)}</TableCell>
+              <TableCell className="text-xs text-muted-foreground font-mono truncate max-w-0 w-full">{eintrag.dateiname}</TableCell>
+              <TableCell className="text-right text-xs text-muted-foreground whitespace-nowrap">{formatBytes(eintrag.groesse)}</TableCell>
+              <TableCell className="text-right">
+                <Button variant="outline" size="sm"
+                  type="button"
+                  onClick={() => setSelected(selected?.dateiname === eintrag.dateiname ? null : eintrag)}
+                  className="shrink-0">
+                  Auswählen
+                </Button>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
 
       {selected && (
         <div className="bg-orange-50 dark:bg-orange-950 border border-orange-200 dark:border-orange-800 rounded-lg p-4 space-y-3">

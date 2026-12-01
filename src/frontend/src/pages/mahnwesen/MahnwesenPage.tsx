@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { letzteZahlungsart, merkeZahlungsart } from '../../utils/zahlungsartWahl'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -21,6 +21,11 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
 import { Kennzahl, MetricPanel, MetricPanelGrid } from '@/components/kennzahl'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { TabelleLeer } from '@/components/tabelle-leer'
+import { LeerZustand } from '@/components/leer-zustand'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { Notification01Icon, PauseIcon } from '@hugeicons/core-free-icons'
 
 function formatEuro(v: string | number): string {
   const n = typeof v === 'string' ? parseFloat(v) : v
@@ -429,51 +434,64 @@ function KundeDetail({
         {/* Offene Rechnungen */}
         <div className={kunde.nur_offene_gebuehr ? 'hidden' : undefined}>
           <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">Offene Rechnungen</p>
-          <div className="space-y-1.5">
-            {kunde.rechnungen.map((rm) => (
-              <div key={rm.rechnung_id}>
-                <div
-                  onClick={() => rm.zahlungserinnerung_faellig && toggleZe(rm.rechnung_id)}
-                  className={`flex items-center justify-between text-sm rounded-lg px-3 py-2 bg-slate-50 dark:bg-slate-900 ${rm.zahlungserinnerung_faellig ? 'cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800' : ''}`}
-                >
-                  <div>
-                    <span className="font-mono text-xs text-slate-500 dark:text-slate-400 mr-2">{rm.rechnungsnummer ?? '–'}</span>
-                    <span className="text-xs text-slate-400 dark:text-slate-500">
-                      fällig {formatDatum(rm.faellig_am)} ({tageSeit(rm.faellig_am)}d) · {formatEuro(rm.offener_betrag)}
-                    </span>
-                  </div>
-                  {rechnungStatusBadge(rm)}
-                </div>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="text-left">Nummer</TableHead>
+                <TableHead className="text-left">Fällig</TableHead>
+                <TableHead className="text-right">Offen</TableHead>
+                <TableHead className="text-right">Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {kunde.rechnungen.map((rm) => (
+                <Fragment key={rm.rechnung_id}>
+                  <TableRow
+                    onClick={() => rm.zahlungserinnerung_faellig && toggleZe(rm.rechnung_id)}
+                    className={rm.zahlungserinnerung_faellig ? 'cursor-pointer' : undefined}
+                  >
+                    <TableCell className="font-mono text-xs text-muted-foreground">{rm.rechnungsnummer ?? '–'}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                      {formatDatum(rm.faellig_am)} ({tageSeit(rm.faellig_am)}d)
+                    </TableCell>
+                    <TableCell className="text-right text-xs whitespace-nowrap">{formatEuro(rm.offener_betrag)}</TableCell>
+                    <TableCell className="text-right">{rechnungStatusBadge(rm)}</TableCell>
+                  </TableRow>
 
-                {zeRechnungId === rm.rechnung_id && (
-                  <div className="mt-1.5 ml-3 pl-3 border-l-2 border-red-200 dark:border-red-800 space-y-2">
-                    {zeVorschauMut.isPending && <p className="text-xs text-slate-400">Berechne…</p>}
-                    {zeVorschau && (
-                      <>
-                        <div className="text-xs bg-slate-50 dark:bg-slate-900 rounded-lg p-2.5 space-y-1">
-                          <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400">Offener Betrag</span><span>{formatEuro(zeVorschau.offener_betrag_gesamt)}</span></div>
-                          {parseFloat(zeVorschau.mahngebuehr) > 0 && (
-                            <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400">Mahngebühr</span><span>{formatEuro(zeVorschau.mahngebuehr)}</span></div>
+                  {zeRechnungId === rm.rechnung_id && (
+                    <TableRow className="hover:[&>td]:bg-table-card!">
+                      <TableCell colSpan={4} className="h-auto py-2">
+                        <div className="pl-3 border-l-2 border-red-200 dark:border-red-800 space-y-2">
+                          {zeVorschauMut.isPending && <p className="text-xs text-muted-foreground">Berechne…</p>}
+                          {zeVorschau && (
+                            <>
+                              <div className="text-xs bg-slate-50 dark:bg-slate-900 rounded-lg p-2.5 space-y-1">
+                                <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400">Offener Betrag</span><span>{formatEuro(zeVorschau.offener_betrag_gesamt)}</span></div>
+                                {parseFloat(zeVorschau.mahngebuehr) > 0 && (
+                                  <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400">Mahngebühr</span><span>{formatEuro(zeVorschau.mahngebuehr)}</span></div>
+                                )}
+                                <div className="flex justify-between font-semibold text-slate-800 dark:text-slate-100 pt-1 border-t border-slate-200 dark:border-slate-700">
+                                  <span>Gesamt</span><span>{formatEuro(zeVorschau.gesamtforderung)}</span>
+                                </div>
+                              </div>
+                              <Button size="sm"
+                                type="button"
+                                onClick={() => erstellenMut.mutate({ rechnungId: rm.rechnung_id, stufe: 1 })}
+                                disabled={erstellenMut.isPending}
+                                className="w-full"
+                              >
+                                {erstellenMut.isPending ? 'Lege an…' : `${zeVorschau.bezeichnung} als Entwurf anlegen`}
+                              </Button>
+                            </>
                           )}
-                          <div className="flex justify-between font-semibold text-slate-800 dark:text-slate-100 pt-1 border-t border-slate-200 dark:border-slate-700">
-                            <span>Gesamt</span><span>{formatEuro(zeVorschau.gesamtforderung)}</span>
-                          </div>
                         </div>
-                        <Button size="sm"
-                          type="button"
-                          onClick={() => erstellenMut.mutate({ rechnungId: rm.rechnung_id, stufe: 1 })}
-                          disabled={erstellenMut.isPending}
-                          className="w-full"
-                        >
-                          {erstellenMut.isPending ? 'Lege an…' : `${zeVorschau.bezeichnung} als Entwurf anlegen`}
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </Fragment>
+              ))}
+            </TableBody>
+          </Table>
         </div>
 
         {/* Mahnung (konsolidiert, Stufe >= konsolidiert_ab_stufe) */}
@@ -538,7 +556,7 @@ function KundeDetail({
             )}
           </div>
           {mahnungen.length === 0 ? (
-            <p className="text-xs text-slate-400 dark:text-slate-500">Noch keine Mahnung angelegt.</p>
+            <LeerZustand icon={Notification01Icon} text="Noch keine Mahnung angelegt." className="py-6" />
           ) : (
             <div className="space-y-1.5">
               {mahnungen.map((m) => (
@@ -795,80 +813,80 @@ export function MahnwesenPage() {
 
         {/* Tabelle */}
         <div className="flex-1 overflow-y-auto min-h-0">
-          <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
-            {isLoading ? (
-              <p className="p-5 text-slate-400 dark:text-slate-500 text-sm">Lade…</p>
-            ) : gefiltert.length === 0 ? (
-              <p className="p-5 text-slate-400 dark:text-slate-500 text-sm">
-                {kunden.length === 0 ? 'Keine Kunden mit offenen/überfälligen Rechnungen.' : 'Keine Einträge für die gewählten Filter.'}
-              </p>
-            ) : (
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="bg-slate-50 dark:bg-slate-900 border-b border-slate-100 dark:border-slate-700">
-                    <th className="px-5 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Kunde</th>
-                    <th className="px-5 py-3 text-center text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Rechnungen</th>
-                    <th className="px-5 py-3 text-right text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Fällig seit</th>
-                    <th className="px-5 py-3 text-right text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Betrag</th>
-                    <th className="px-5 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {gefiltert.map((k) => (
-                    <tr
-                      key={k.kunde_id}
-                      onClick={() => setAusgewaehltKundeId(k.kunde_id)}
-                      className={`border-b border-slate-50 dark:border-slate-700 last:border-0 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer transition-colors ${
-                        ausgewaehlt?.kunde_id === k.kunde_id ? 'bg-blue-100 dark:bg-slate-600 border-l-2 border-l-blue-500' : ''
-                      }`}
-                    >
-                      <td className="px-5 py-3 text-slate-700 dark:text-slate-200">{k.kunde_name}</td>
-                      <td className="px-5 py-3 text-center text-slate-600 dark:text-slate-300">{k.nur_offene_gebuehr ? '–' : k.anzahl_offene_rechnungen}</td>
-                      <td className="px-5 py-3 text-right text-slate-500 dark:text-slate-400">
-                        {k.nur_offene_gebuehr ? 'nur Gebühr offen' : `${formatDatum(k.aeltestes_faellig_am)} (${tageSeit(k.aeltestes_faellig_am)}d)`}
-                      </td>
-                      <td className="px-5 py-3 text-right font-medium text-slate-800 dark:text-slate-100">{formatEuro(k.offener_betrag_gesamt)}</td>
-                      <td className="px-5 py-3">
-                        <div className="flex flex-wrap gap-1">
-                          {k.mahnsperre_bis && (
-                            <span
-                              title={k.mahnsperre_grund ?? undefined}
-                              className="inline-block px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300"
-                            >
-                              ⏸ pausiert bis {formatDatum(k.mahnsperre_bis)}
-                            </span>
-                          )}
-                          {k.aktionsfaellig && (
-                            <span className={`inline-block px-1.5 py-0.5 rounded-full text-[10px] font-medium ${STATUS_FARBE.faellig}`}>
-                              {k.naechste_stufe_bezeichnung} fällig
-                            </span>
-                          )}
-                          {k.anzahl_zahlungserinnerung_faellig > 0 && (
-                            <span className={`inline-block px-1.5 py-0.5 rounded-full text-[10px] font-medium ${STATUS_FARBE.faellig}`}>
-                              {k.anzahl_zahlungserinnerung_faellig} fällig
-                            </span>
-                          )}
-                          {k.anzahl_entwurf > 0 && (
-                            <span className={`inline-block px-1.5 py-0.5 rounded-full text-[10px] font-medium ${STATUS_FARBE.entwurf}`}>
-                              {k.anzahl_entwurf} Entwurf
-                            </span>
-                          )}
-                          {k.anzahl_versendet > 0 && (
-                            <span className={`inline-block px-1.5 py-0.5 rounded-full text-[10px] font-medium ${STATUS_FARBE.versendet}`}>
-                              {k.anzahl_versendet} versendet
-                            </span>
-                          )}
-                          {!k.aktionsfaellig && k.anzahl_zahlungserinnerung_faellig === 0 && k.anzahl_entwurf === 0 && k.anzahl_versendet === 0 && (
-                            <span className={`inline-block px-1.5 py-0.5 rounded-full text-[10px] font-medium ${STATUS_FARBE.offen}`}>Offen</span>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="text-left">Kunde</TableHead>
+                <TableHead className="text-center">Rechnungen</TableHead>
+                <TableHead className="text-right">Fällig seit</TableHead>
+                <TableHead className="text-right">Betrag</TableHead>
+                <TableHead className="text-left">Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {/* Laden und Leerzustand als Zeile, die Spaltenköpfe bleiben sichtbar */}
+              {isLoading ? (
+                <TabelleLeer spalten={5} laedt text="Lade…" />
+              ) : gefiltert.length === 0 && (
+                <TabelleLeer
+                  spalten={5}
+                  icon={Notification01Icon}
+                  text={kunden.length === 0 ? 'Keine Kunden mit offenen/überfälligen Rechnungen.' : 'Keine Einträge für die gewählten Filter.'}
+                />
+              )}
+              {gefiltert.map((k) => (
+                <TableRow
+                  key={k.kunde_id}
+                  onClick={() => setAusgewaehltKundeId(k.kunde_id)}
+                  className={`cursor-pointer ${
+                    ausgewaehlt?.kunde_id === k.kunde_id ? '[&>td]:bg-primary/15! [&>td:first-child]:shadow-[inset_2px_0_0_var(--primary)]' : ''
+                  }`}
+                >
+                  <TableCell>{k.kunde_name}</TableCell>
+                  <TableCell className="text-center">{k.nur_offene_gebuehr ? '–' : k.anzahl_offene_rechnungen}</TableCell>
+                  <TableCell className="text-right text-muted-foreground">
+                    {k.nur_offene_gebuehr ? 'nur Gebühr offen' : `${formatDatum(k.aeltestes_faellig_am)} (${tageSeit(k.aeltestes_faellig_am)}d)`}
+                  </TableCell>
+                  <TableCell className="text-right font-medium">{formatEuro(k.offener_betrag_gesamt)}</TableCell>
+                  <TableCell>
+                    <div className="flex flex-wrap gap-1">
+                      {k.mahnsperre_bis && (
+                        <span
+                          title={k.mahnsperre_grund ?? undefined}
+                          className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300"
+                        >
+                          <HugeiconsIcon icon={PauseIcon} size={10} aria-hidden="true" /> pausiert bis {formatDatum(k.mahnsperre_bis)}
+                        </span>
+                      )}
+                      {k.aktionsfaellig && (
+                        <span className={`inline-block px-1.5 py-0.5 rounded-full text-[10px] font-medium ${STATUS_FARBE.faellig}`}>
+                          {k.naechste_stufe_bezeichnung} fällig
+                        </span>
+                      )}
+                      {k.anzahl_zahlungserinnerung_faellig > 0 && (
+                        <span className={`inline-block px-1.5 py-0.5 rounded-full text-[10px] font-medium ${STATUS_FARBE.faellig}`}>
+                          {k.anzahl_zahlungserinnerung_faellig} fällig
+                        </span>
+                      )}
+                      {k.anzahl_entwurf > 0 && (
+                        <span className={`inline-block px-1.5 py-0.5 rounded-full text-[10px] font-medium ${STATUS_FARBE.entwurf}`}>
+                          {k.anzahl_entwurf} Entwurf
+                        </span>
+                      )}
+                      {k.anzahl_versendet > 0 && (
+                        <span className={`inline-block px-1.5 py-0.5 rounded-full text-[10px] font-medium ${STATUS_FARBE.versendet}`}>
+                          {k.anzahl_versendet} versendet
+                        </span>
+                      )}
+                      {!k.aktionsfaellig && k.anzahl_zahlungserinnerung_faellig === 0 && k.anzahl_entwurf === 0 && k.anzahl_versendet === 0 && (
+                        <span className={`inline-block px-1.5 py-0.5 rounded-full text-[10px] font-medium ${STATUS_FARBE.offen}`}>Offen</span>
+                      )}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </div>
         </PageContainer>
       </div>

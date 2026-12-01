@@ -26,6 +26,8 @@ import { Input } from '@/components/ui/input'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
 import { TitleCard } from '@/components/card/components/title-card'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { TabelleLeer } from '@/components/tabelle-leer'
 
 type ImportTyp = 'kunden' | 'lieferanten' | 'artikel' | 'gemischt'
 type Schritt = 1 | 2 | 3 | 4
@@ -300,36 +302,35 @@ function ImportFlow({ typ }: { typ: ImportTyp }) {
       {/* Schritt 2: Feldzuordnung */}
       {schritt === 2 && spaltenInfo && (
         <div className="space-y-4">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide border-b border-slate-200 dark:border-slate-700">
-                  <th className="pb-2 pr-4">Spalte in CSV</th>
-                  <th className="pb-2 pr-4">Beispielwerte</th>
-                  <th className="pb-2">Zielfeld</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {spaltenInfo.spaltennamen.map((sp, i) => (
-                  <tr key={sp}>
-                    <td className="py-2 pr-4 font-medium text-slate-700 dark:text-slate-300">{sp}</td>
-                    <td className="py-2 pr-4 text-slate-400 dark:text-slate-500 text-xs">
-                      {spaltenInfo.vorschau.slice(0, 3).map(row => row[i]).filter(Boolean).join(' · ')}
-                    </td>
-                    <td className="py-2">
-                      <SelectFeld
-                        value={mapping[sp] ?? '__ignorieren__'}
-                        onChange={e => setMapping(m => ({ ...m, [sp]: e.target.value }))}
-                      >
-                        <option value="__ignorieren__">— ignorieren —</option>
-                        {felder.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}
-                      </SelectFeld>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Spalte in CSV</TableHead>
+                <TableHead>Beispielwerte</TableHead>
+                <TableHead>Zielfeld</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {spaltenInfo.spaltennamen.length === 0 && <TabelleLeer spalten={3} text="Keine Spalten in der Datei erkannt." />}
+              {spaltenInfo.spaltennamen.map((sp, i) => (
+                <TableRow key={sp}>
+                  <TableCell className="font-medium">{sp}</TableCell>
+                  <TableCell className="text-muted-foreground text-xs">
+                    {spaltenInfo.vorschau.slice(0, 3).map(row => row[i]).filter(Boolean).join(' · ')}
+                  </TableCell>
+                  <TableCell>
+                    <SelectFeld
+                      value={mapping[sp] ?? '__ignorieren__'}
+                      onChange={e => setMapping(m => ({ ...m, [sp]: e.target.value }))}
+                    >
+                      <option value="__ignorieren__">— ignorieren —</option>
+                      {felder.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}
+                    </SelectFeld>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
 
           <div className="flex items-center gap-3 flex-wrap">
             <Button variant="outline" size="lg" onClick={() => setSchritt(1)}>
@@ -371,24 +372,26 @@ function ImportFlow({ typ }: { typ: ImportTyp }) {
             <span className="text-red-600 dark:text-red-400 font-medium">{vorschauZeilen.filter(z => z.status === 'fehler').length} Fehler</span>
           </div>
 
-          <div className="overflow-x-auto max-h-96">
-            <table className="w-full text-xs">
-              <thead className="sticky top-0 bg-white dark:bg-slate-900">
-                <tr className="text-left font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide border-b border-slate-200 dark:border-slate-700">
-                  <th className="pb-2 pr-3">Zeile</th>
-                  <th className="pb-2 pr-3">Status</th>
-                  <th className="pb-2 pr-3">Aktion</th>
-                  <th className="pb-2">Daten</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+          {/* Vertikal scrollt der Tabellen-Container selbst, damit der Kopf sticky bleibt */}
+          <div className="[&_[data-slot=table-container]]:max-h-96 [&_[data-slot=table-container]]:overflow-y-auto">
+            <Table className="text-xs">
+              <TableHeader className="sticky top-0 z-10 bg-table-shell">
+                <TableRow>
+                  <TableHead>Zeile</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Aktion</TableHead>
+                  <TableHead>Daten</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {vorschauZeilen.length === 0 && <TabelleLeer spalten={4} text="Keine Zeilen in der Datei." />}
                 {vorschauZeilen.map(z => (
-                  <tr key={z.zeile}>
-                    <td className="py-2 pr-3 text-slate-400">{z.zeile}</td>
-                    <td className="py-2 pr-3"><StatusBadge status={z.status} /></td>
-                    <td className="py-2 pr-3">
+                  <TableRow key={z.zeile} className={z.status === 'fehler' ? '[&>td]:bg-destructive/10!' : undefined}>
+                    <TableCell className="text-muted-foreground">{z.zeile}</TableCell>
+                    <TableCell><StatusBadge status={z.status} /></TableCell>
+                    <TableCell>
                       {z.status === 'fehler' ? (
-                        <span className="text-red-500 dark:text-red-400">{z.fehler}</span>
+                        <span className="text-destructive">{z.fehler}</span>
                       ) : (
                         <SelectFeld
                           value={aktionen[z.zeile] ?? 'ignorieren'}
@@ -400,14 +403,14 @@ function ImportFlow({ typ }: { typ: ImportTyp }) {
                           {z.status === 'duplikat' && <option value="überschreiben">Überschreiben</option>}
                         </SelectFeld>
                       )}
-                    </td>
-                    <td className="py-2 text-slate-600 dark:text-slate-400">
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
                       {Object.entries(z.daten).filter(([k]) => !k.startsWith('__')).slice(0, 4).map(([k, v]) => v ? `${k}: ${v}` : null).filter(Boolean).join(' · ')}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
 
           <div className="flex items-center gap-3">
@@ -556,7 +559,26 @@ function RechnungenBelegeImportFlow() {
           {quellen.map(q => <label key={q} className="grid gap-2 text-sm sm:grid-cols-2 sm:items-center"><span className="text-slate-700 dark:text-slate-300">{q}</span><SelectFeld value={mapping[q] ?? ''} onChange={e => setMapping(m => ({ ...m, [q]: e.target.value }))} className="min-w-0 w-full max-w-full"><option value="">Bitte auswählen …</option>{kategorien.filter((k: Kategorie) => k.kontenart !== 'Erlös').map(k => <option key={k.id} value={k.name}>{k.name}</option>)}</SelectFeld></label>)}
           {!mappingUnveraendert && <Button variant="outline" size="lg" onClick={vorschauLaden} disabled={laedt}>Vorschau mit Zuordnung aktualisieren</Button>}
         </section>}
-        <div className="max-w-full overflow-x-auto"><table className="w-full text-left text-sm"><thead className="text-xs uppercase text-slate-500"><tr><th className="p-2">Zeile</th><th className="p-2">Nummer</th><th className="p-2">Partner</th><th className="p-2">Datum</th><th className="p-2">Brutto</th><th className="p-2">Prüfung</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-slate-700">{vorschau.map(z => <tr key={z.zeile}><td className="p-2">{z.zeile}</td><td className="p-2">{z.rechnungsnummer ?? '–'}</td><td className="p-2">{z.partner ?? '–'}</td><td className="p-2">{z.datum ?? '–'}</td><td className="p-2">{z.brutto ?? '–'}</td><td className="p-2 text-xs">{[...z.fehler, ...z.warnungen].join(' · ') || 'Bereit'}</td></tr>)}</tbody></table></div>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Zeile</TableHead><TableHead>Nummer</TableHead><TableHead>Partner</TableHead><TableHead>Datum</TableHead><TableHead>Brutto</TableHead><TableHead>Prüfung</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {vorschau.length === 0 && <TabelleLeer spalten={6} text="Keine Zeilen in der Datei." />}
+            {vorschau.map(z => (
+              <TableRow key={z.zeile} className={z.fehler.length > 0 ? '[&>td]:bg-destructive/10!' : z.warnungen.length > 0 ? '[&>td]:bg-warning/10!' : undefined}>
+                <TableCell>{z.zeile}</TableCell>
+                <TableCell>{z.rechnungsnummer ?? '–'}</TableCell>
+                <TableCell>{z.partner ?? '–'}</TableCell>
+                <TableCell>{z.datum ?? '–'}</TableCell>
+                <TableCell>{z.brutto ?? '–'}</TableCell>
+                <TableCell className={`text-xs ${z.fehler.length > 0 ? 'text-destructive' : ''}`}>{[...z.fehler, ...z.warnungen].join(' · ') || 'Bereit'}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
         <Button size="lg" onClick={importStarten} disabled={laedt || !mappingUnveraendert || !mappingVollstaendig || vorschau.every(z => z.fehler.length > 0)}>{laedt ? 'Import läuft …' : 'Import starten'}</Button>
         {quellen.length > 0 && !mappingVollstaendig && <span className="ml-3 text-sm text-amber-700 dark:text-amber-300">Bitte alle Kategorien zuordnen.</span>}
       </>}

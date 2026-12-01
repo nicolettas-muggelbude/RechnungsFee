@@ -20,6 +20,7 @@ import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
 import { TitleCard } from '@/components/card/components/title-card'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
 
 // ---------------------------------------------------------------------------
 // Hilfskomponenten
@@ -2008,16 +2009,22 @@ function SignaturSektion({ data }: { data: Unternehmen }) {
           {zeigHilfe && (
             <div className="rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-3">
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">Markdown-Syntax</p>
-              <table className="w-full text-xs">
-                <tbody>
+              <Table className="text-xs">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="text-left">Syntax</TableHead>
+                    <TableHead className="text-left">Ergebnis</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {MD_CHEATSHEET.map(r => (
-                    <tr key={r.syntax} className="border-t border-slate-100 dark:border-slate-800 first:border-0">
-                      <td className="py-1 pr-3 font-mono text-slate-600 dark:text-slate-300">{r.syntax}</td>
-                      <td className="py-1 text-slate-400 dark:text-slate-500">→ {r.ergebnis}</td>
-                    </tr>
+                    <TableRow key={r.syntax}>
+                      <TableCell className="font-mono">{r.syntax}</TableCell>
+                      <TableCell className="text-muted-foreground">{r.ergebnis}</TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
               <p className="text-xs text-slate-400 dark:text-slate-500 mt-2">HTML-Tags wie <code className="font-mono">&lt;pre&gt;</code> werden ebenfalls unterstützt.</p>
             </div>
           )}

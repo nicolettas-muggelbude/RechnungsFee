@@ -36,7 +36,10 @@ import { SelectFeld } from '@/components/SelectFeld'
 import { Input } from '@/components/ui/input'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { SegmentTabs } from '@/components/SegmentTabs'
-import { Calendar04Icon, Calendar03Icon, Calendar01Icon, CalendarAdd01Icon } from '@hugeicons/core-free-icons'
+import { Calendar04Icon, Calendar03Icon, Calendar01Icon, CalendarAdd01Icon, Undo02Icon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { TabelleLeer } from '@/components/tabelle-leer'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
 
@@ -502,49 +505,46 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
                 </div>
               </div>
 
-              <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
-                <table className="w-full text-xs">
-                  <thead>
-                    <tr className="bg-slate-50 dark:bg-slate-700/50 text-slate-500 dark:text-slate-400">
-                      <th className="px-3 py-2 text-left w-8">
-                        <input type="checkbox" className="h-3 w-3"
-                          checked={auswahl.size === vorschau.transaktionen.filter(t => !t.ist_duplikat).length && auswahl.size > 0}
-                          onChange={e => e.target.checked
-                            ? setAuswahl(new Set(vorschau.transaktionen.filter(t => !t.ist_duplikat).map(t => t.dedupe_hash)))
-                            : setAuswahl(new Set())} />
-                      </th>
-                      <th className="px-3 py-2 text-left">Datum</th>
-                      <th className="px-3 py-2 text-right">Betrag</th>
-                      <th className="px-3 py-2 text-left">Partner</th>
-                      <th className="px-3 py-2 text-left">Verwendungszweck</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {vorschau.transaktionen.slice(0, VORSCHAU_MAX_ZEILEN).map(tx => (
-                      <tr key={tx.dedupe_hash}
-                        className={`border-t border-slate-100 dark:border-slate-700/50 ${
-                          tx.ist_duplikat ? 'opacity-40' : 'hover:bg-slate-50 dark:hover:bg-slate-700/30'
-                        }`}
-                      >
-                        <td className="px-3 py-1.5">
-                          {tx.ist_duplikat
-                            ? <span className="text-amber-500">↩</span>
-                            : <input type="checkbox" className="h-3 w-3"
-                                checked={auswahl.has(tx.dedupe_hash)}
-                                onChange={() => toggleAuswahl(tx.dedupe_hash)} />
-                          }
-                        </td>
-                        <td className="px-3 py-1.5 whitespace-nowrap text-slate-600 dark:text-slate-300">{datumFmt(tx.datum)}</td>
-                        <td className={`px-3 py-1.5 text-right font-mono font-medium whitespace-nowrap ${
-                          parseFloat(tx.betrag) >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'
-                        }`}>{euroFmt(tx.betrag)}</td>
-                        <td className="px-3 py-1.5 text-slate-700 dark:text-slate-200 max-w-[180px] truncate">{tx.partner_name ?? '–'}</td>
-                        <td className="px-3 py-1.5 text-slate-500 dark:text-slate-400 max-w-[200px] truncate">{tx.verwendungszweck ?? '–'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <Table className="text-xs">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-8 text-left">
+                      <input type="checkbox" className="h-3 w-3"
+                        checked={auswahl.size === vorschau.transaktionen.filter(t => !t.ist_duplikat).length && auswahl.size > 0}
+                        onChange={e => e.target.checked
+                          ? setAuswahl(new Set(vorschau.transaktionen.filter(t => !t.ist_duplikat).map(t => t.dedupe_hash)))
+                          : setAuswahl(new Set())} />
+                    </TableHead>
+                    <TableHead className="text-left">Datum</TableHead>
+                    <TableHead className="text-right">Betrag</TableHead>
+                    <TableHead className="text-left">Partner</TableHead>
+                    <TableHead className="text-left">Verwendungszweck</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {vorschau.transaktionen.length === 0 && <TabelleLeer spalten={5} text="Keine Transaktionen in der Datei." />}
+                  {vorschau.transaktionen.slice(0, VORSCHAU_MAX_ZEILEN).map(tx => (
+                    <TableRow key={tx.dedupe_hash}
+                      className={tx.ist_duplikat ? 'opacity-40' : auswahl.has(tx.dedupe_hash) ? '[&>td]:bg-primary/5!' : undefined}
+                    >
+                      <TableCell>
+                        {tx.ist_duplikat
+                          ? <HugeiconsIcon icon={Undo02Icon} size={14} className="text-warning" aria-label="Bereits importiert" />
+                          : <input type="checkbox" className="h-3 w-3"
+                              checked={auswahl.has(tx.dedupe_hash)}
+                              onChange={() => toggleAuswahl(tx.dedupe_hash)} />
+                        }
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">{datumFmt(tx.datum)}</TableCell>
+                      <TableCell className={`text-right font-mono font-medium whitespace-nowrap ${
+                        parseFloat(tx.betrag) >= 0 ? 'text-success' : 'text-destructive'
+                      }`}>{euroFmt(tx.betrag)}</TableCell>
+                      <TableCell className="max-w-[180px] truncate">{tx.partner_name ?? '–'}</TableCell>
+                      <TableCell className="text-muted-foreground max-w-[200px] truncate">{tx.verwendungszweck ?? '–'}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
               {vorschau.transaktionen.length > VORSCHAU_MAX_ZEILEN && (
                 <p className="text-xs text-slate-400 dark:text-slate-500 text-center">
                   Zeige die ersten {VORSCHAU_MAX_ZEILEN} von {vorschau.transaktionen.length} Zeilen – die restlichen {vorschau.transaktionen.length - VORSCHAU_MAX_ZEILEN} werden beim Import ebenfalls berücksichtigt.
@@ -1529,57 +1529,50 @@ function Transaktionsliste({ konto }: { konto: Konto }) {
         }`}>{toast.text}</div>
       )}
 
-      {isLoading && (
-        <p className="text-sm text-slate-500 dark:text-slate-400 py-4">Lade Transaktionen…</p>
-      )}
-
-      {!isLoading && txs.length === 0 && (
-        <div className="py-12 text-center text-slate-400 dark:text-slate-500 text-sm">
-          {filterModus === 'alle' ? 'Noch keine Transaktionen importiert.' : 'Keine Transaktionen im gewählten Zeitraum.'}
-        </div>
-      )}
-
-      {!isLoading && txs.length > 0 && (
-      <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="bg-slate-50 dark:bg-slate-700/50 text-slate-500 dark:text-slate-400 text-xs">
-              <th className="px-4 py-2.5 text-left">Datum</th>
-              <th className="px-4 py-2.5 text-right">Bankbetrag</th>
-              <th className="px-4 py-2.5 text-left">Partner / Verwendungszweck</th>
-              <th className="px-4 py-2.5 text-left">Art</th>
-              <th className="px-4 py-2.5 text-left">Buchung / Zuordnung</th>
-            </tr>
-          </thead>
-          <tbody>
-            {gefilterteTxs.map(tx => (
-              <tr key={tx.id} className="border-t border-slate-100 dark:border-slate-700/50 hover:bg-slate-50 dark:hover:bg-slate-700/30">
-                <td className="px-4 py-2.5 whitespace-nowrap text-slate-600 dark:text-slate-300 text-xs">{datumFmt(tx.datum)}</td>
-                <td className={`px-4 py-2.5 text-right font-mono font-medium whitespace-nowrap text-sm ${
-                  parseFloat(tx.betrag) >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'
-                }`}>{euroFmt(tx.betrag)}</td>
-                <td className="px-4 py-2.5 max-w-[240px]">
-                  <p className="text-slate-700 dark:text-slate-200 truncate">{tx.partner_name ?? '–'}</p>
-                  <p className="text-xs text-slate-400 dark:text-slate-500 truncate">{tx.verwendungszweck ?? ''}</p>
-                </td>
-                <td className="px-4 py-2.5">
-                  <KlassifizierungBadge tx={tx} />
-                  <KlassifizierungAktionen
-                    tx={tx}
-                    pending={klassifiziereMut.isPending || umbuchungMut.isPending}
-                    onSetzen={(t, patch) => klassifiziereMut.mutate({ tx: t, patch })}
-                    onUmbuchung={setUmbuchungTx}
-                  />
-                </td>
-                <td className="px-4 py-2.5">
-                  <BuchungsCelle tx={tx} ladendeTxId={ladendeTxId} buchePending={bucheMut.isPending} onBuchen={t => abgleichMut.mutate(t)} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      )}
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="text-left">Datum</TableHead>
+            <TableHead className="text-right">Bankbetrag</TableHead>
+            <TableHead className="text-left">Partner / Verwendungszweck</TableHead>
+            <TableHead className="text-left">Art</TableHead>
+            <TableHead className="text-left">Buchung / Zuordnung</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {isLoading && <TabelleLeer spalten={5} laedt text="Lade Transaktionen…" />}
+          {!isLoading && txs.length === 0 && (
+            <TabelleLeer spalten={5} text={filterModus === 'alle' ? 'Noch keine Transaktionen importiert.' : 'Keine Transaktionen im gewählten Zeitraum.'} />
+          )}
+          {!isLoading && txs.length > 0 && gefilterteTxs.length === 0 && (
+            <TabelleLeer spalten={5} text="Keine Transaktionen für diesen Filter." />
+          )}
+          {!isLoading && gefilterteTxs.map(tx => (
+            <TableRow key={tx.id}>
+              <TableCell className="whitespace-nowrap text-xs">{datumFmt(tx.datum)}</TableCell>
+              <TableCell className={`text-right font-mono font-medium whitespace-nowrap ${
+                parseFloat(tx.betrag) >= 0 ? 'text-success' : 'text-destructive'
+              }`}>{euroFmt(tx.betrag)}</TableCell>
+              <TableCell className="h-auto max-w-[240px] py-2.5">
+                <p className="truncate">{tx.partner_name ?? '–'}</p>
+                <p className="text-xs text-muted-foreground truncate">{tx.verwendungszweck ?? ''}</p>
+              </TableCell>
+              <TableCell className="h-auto py-2.5">
+                <KlassifizierungBadge tx={tx} />
+                <KlassifizierungAktionen
+                  tx={tx}
+                  pending={klassifiziereMut.isPending || umbuchungMut.isPending}
+                  onSetzen={(t, patch) => klassifiziereMut.mutate({ tx: t, patch })}
+                  onUmbuchung={setUmbuchungTx}
+                />
+              </TableCell>
+              <TableCell className="h-auto py-2.5">
+                <BuchungsCelle tx={tx} ladendeTxId={ladendeTxId} buchePending={bucheMut.isPending} onBuchen={t => abgleichMut.mutate(t)} />
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
 
       {abgleichDialog && (
         <AbgleichDialog

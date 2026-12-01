@@ -12,10 +12,14 @@ import { SelectFeld } from '@/components/SelectFeld'
 import { Input } from '@/components/ui/input'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { SegmentTabs } from '@/components/SegmentTabs'
-import { CalendarRangeIcon, Calendar03Icon } from '@hugeicons/core-free-icons'
+import { CalendarRangeIcon, Calendar03Icon, ArrowDown01Icon, ArrowRight01Icon, ArrowUpRight01Icon, CreditCardIcon, Invoice01Icon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
 import { TitleCard } from '@/components/card/components/title-card'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { TabelleLeer } from '@/components/tabelle-leer'
+import { ZeilenTabelle, Zeile } from '@/components/zeilen-tabelle'
 
 // ---------------------------------------------------------------------------
 // KZ-Metadaten – Reihenfolge wie im amtlichen Formular USt 1 A 2026
@@ -129,34 +133,35 @@ function KZZeile({ kz, label, wert, istSteuer = false, bold = false, zeitraum, g
   const postenZeile = (p: UStVAPosten, istGegenbuchung: boolean) => (
     <div
       key={`${p.quelle}-${p.quelle_id}`}
-      className={`flex items-center justify-between gap-2 text-xs bg-slate-50 dark:bg-slate-900 rounded-lg px-2.5 py-1.5 ${istGegenbuchung ? 'ml-5' : ''}`}
+      className={`bg-muted/60 flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-xs ${istGegenbuchung ? 'ml-5' : ''}`}
     >
       <div className="min-w-0 truncate">
-        <span className="text-slate-400 dark:text-slate-500 mr-2 tabular-nums">{formatDatumKurz(p.datum)}</span>
-        <span className={p.storniert ? 'text-slate-400 dark:text-slate-500 line-through' : 'text-slate-600 dark:text-slate-300'}>{p.beschreibung}</span>
+        <span className="text-muted-foreground mr-2 tabular-nums">{formatDatumKurz(p.datum)}</span>
+        <span className={p.storniert ? 'text-muted-foreground line-through' : 'text-foreground'}>{p.beschreibung}</span>
         {p.storniert && p.storno_belegnr && (
           <span className="ml-1.5 inline-block align-baseline rounded bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-400 text-[9px] px-1 py-px">
-            storniert ↯ {p.storno_belegnr}
+            storniert durch {p.storno_belegnr}
           </span>
         )}
         {istGegenbuchung && p.storno_von_belegnr && (
           <span className="ml-1.5 inline-block align-baseline rounded bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-400 text-[9px] px-1 py-px">
-            ↳ Storno zu {p.storno_von_belegnr}
+            Storno zu {p.storno_von_belegnr}
           </span>
         )}
-        {!istGegenbuchung && p.referenz && <span className="text-slate-400 dark:text-slate-500 ml-1">({p.referenz})</span>}
+        {!istGegenbuchung && p.referenz && <span className="text-muted-foreground ml-1">({p.referenz})</span>}
       </div>
       <div className="flex items-center gap-2 shrink-0">
-        <span className={`tabular-nums font-medium ${parseFloat(p.betrag) < 0 ? 'text-red-500 dark:text-red-400' : 'text-slate-700 dark:text-slate-200'}`}>{euroFmt(p.betrag)}</span>
+        <span className={`tabular-nums font-medium ${parseFloat(p.betrag) < 0 ? 'text-destructive' : 'text-foreground'}`}>{euroFmt(p.betrag)}</span>
         {p.rechnung_id != null && p.rechnungsnummer && (
-          <button
+          <Button variant="ghost" size="xs"
             type="button"
             title={`Zur Rechnung ${p.rechnungsnummer} springen`}
             onClick={(e) => { e.stopPropagation(); navigate(`/rechnungen?open=${p.rechnung_id}`) }}
-            className="text-[10px] bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 rounded px-1.5 py-0.5 hover:bg-blue-100 dark:hover:bg-blue-900 transition-colors"
           >
-            🧾 {p.rechnungsnummer} ↗
-          </button>
+            <HugeiconsIcon icon={Invoice01Icon} size={12} />
+            {p.rechnungsnummer}
+            <HugeiconsIcon icon={ArrowUpRight01Icon} size={12} />
+          </Button>
         )}
         {p.quelle === 'journal' && (
           <Button variant="ghost" size="xs"
@@ -165,68 +170,66 @@ function KZZeile({ kz, label, wert, istSteuer = false, bold = false, zeitraum, g
             onClick={(e) => { e.stopPropagation(); oeffneZahlungsbeleg(p.quelle_id) }}
             className="font-mono"
           >
-            💳 {p.referenz} ↗
+            <HugeiconsIcon icon={CreditCardIcon} size={12} />
+            {p.referenz}
+            <HugeiconsIcon icon={ArrowUpRight01Icon} size={12} />
           </Button>
         )}
       </div>
     </div>
   )
 
+  const betrag = n === 0 ? undefined : <span className={negativ ? 'text-success' : undefined}>{euroFmt(wert)}</span>
+
   return (
-    <div>
-      <div
-        onClick={() => aufklappbar && setOffen(o => !o)}
-        className={`flex items-center gap-3 py-2 ${bold ? 'border-t border-slate-200 dark:border-slate-600 mt-1 pt-3' : ''} ${aufklappbar ? 'cursor-pointer select-none' : ''}`}
-      >
-        <span className={`shrink-0 inline-flex items-center justify-center w-9 h-6 rounded text-xs font-bold text-white ${bold ? 'bg-slate-700 dark:bg-slate-500' : 'bg-blue-600 dark:bg-blue-700'}`}>
-          {kz}
-        </span>
-        <span className={`flex-1 text-sm flex items-center gap-1.5 ${istSteuer ? 'text-slate-500 dark:text-slate-400 text-xs' : bold ? 'font-semibold text-slate-800 dark:text-slate-100' : 'text-slate-700 dark:text-slate-200'}`}>
-          {label}
-          {aufklappbar && <span className="text-slate-300 dark:text-slate-600 text-xs">{offen ? '▾' : '▸'}</span>}
-        </span>
-        <span className={`tabular-nums text-sm font-medium ${negativ ? 'text-green-600 dark:text-green-400' : bold ? 'text-slate-800 dark:text-slate-100' : 'text-slate-700 dark:text-slate-200'}`}>
-          {n === 0 ? <span className="text-slate-300 dark:text-slate-600">—</span> : euroFmt(wert)}
-        </span>
-      </div>
+    <>
+      <Zeile nr={kz} klein={istSteuer} hervorgehoben={bold} wert={betrag}
+        label={aufklappbar ? (
+          <button
+            type="button"
+            aria-expanded={offen}
+            onClick={() => setOffen(o => !o)}
+            className="inline-flex items-center gap-1.5 text-left select-none hover:underline"
+          >
+            {label}
+            <HugeiconsIcon icon={ArrowDown01Icon} size={14}
+              className={`text-muted-foreground shrink-0 transition-transform duration-200 ${offen ? 'rotate-180' : ''}`} />
+          </button>
+        ) : label}
+      />
       {gerundetWert !== undefined && gerundetWert !== wert && (
-        <p className="pl-12 pr-1 -mt-1.5 pb-1.5 text-xs text-slate-400 dark:text-slate-500">
-          ELSTER-Eingabewert (volle Euro, §123 AO): <span className="tabular-nums">{euroFmt(gerundetWert)}</span>
-        </p>
+        <TableRow>
+          <TableCell />
+          <TableCell colSpan={2} className="text-muted-foreground h-8 text-xs">
+            ELSTER-Eingabewert (volle Euro, §123 AO): <span className="tabular-nums">{euroFmt(gerundetWert)}</span>
+          </TableCell>
+        </TableRow>
       )}
       {offen && aufklappbar && (
-        <div className="pb-2 pl-12 pr-1 space-y-1">
-          {fehler && <p className="text-xs text-red-600 dark:text-red-400 py-1">{fehler}</p>}
-          {isLoading ? (
-            <p className="text-xs text-slate-400 dark:text-slate-500 py-1">Lade Posten...</p>
-          ) : !posten?.length ? (
-            <p className="text-xs text-slate-400 dark:text-slate-500 py-1">Keine Einzelposten gefunden.</p>
-          ) : (
-            // Index im Key: eine Rechnung ab dem Stichtag (Issue #497) kann im selben Monat mehrere
-            // Posten mit gleicher quelle_id haben (Rechnung, Storno, Skonto)
-            gefiltert.map((g, i) => (
-              <div key={g.original.quelle + '-' + g.original.quelle_id + '-' + i} className={g.original.storniert ? 'opacity-60' : ''}>
-                {postenZeile(g.original, false)}
-                {g.gegenbuchung && postenZeile(g.gegenbuchung, true)}
-              </div>
-            ))
-          )}
-        </div>
+        <TableRow>
+          <TableCell />
+          <TableCell colSpan={2} className="h-auto">
+            <div className="space-y-1 py-2">
+              {fehler && <p className="text-destructive py-1 text-xs">{fehler}</p>}
+              {isLoading ? (
+                <p className="text-muted-foreground py-1 text-xs">Lade Posten...</p>
+              ) : !posten?.length ? (
+                <p className="text-muted-foreground py-1 text-xs">Keine Einzelposten gefunden.</p>
+              ) : (
+                // Index im Key: eine Rechnung ab dem Stichtag (Issue #497) kann im selben Monat mehrere
+                // Posten mit gleicher quelle_id haben (Rechnung, Storno, Skonto)
+                gefiltert.map((g, i) => (
+                  <div key={g.original.quelle + '-' + g.original.quelle_id + '-' + i} className={g.original.storniert ? 'opacity-60' : ''}>
+                    {postenZeile(g.original, false)}
+                    {g.gegenbuchung && postenZeile(g.gegenbuchung, true)}
+                  </div>
+                ))
+              )}
+            </div>
+          </TableCell>
+        </TableRow>
       )}
-    </div>
-  )
-}
-
-function Abschnitt({ titel, children }: { titel: string; children: React.ReactNode }) {
-  return (
-    <div className="mb-4">
-      <div className="bg-slate-100 dark:bg-slate-700 px-3 py-1.5 rounded-t text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wide">
-        {titel}
-      </div>
-      <div className="bg-white dark:bg-slate-800 rounded-b border border-t-0 border-slate-200 dark:border-slate-700 px-4 divide-y divide-slate-100 dark:divide-slate-700">
-        {children}
-      </div>
-    </div>
+    </>
   )
 }
 
@@ -450,45 +453,41 @@ export function UStVAPage() {
             <>
               {/* Auto-berechnete Felder – nur mit Wert */}
               {gruppen.length === 0 ? (
-                <p className="text-sm text-slate-400 dark:text-slate-500 mb-4">Keine Buchungen im Zeitraum.</p>
+                <ZeilenTabelle nrKopf="Kz." titel="Kennzahlen" leerText="Keine Buchungen im Zeitraum." />
               ) : gruppen.map(({ abschnitt, zeilen }) => (
-                <Abschnitt key={abschnitt} titel={abschnitt}>
+                <ZeilenTabelle key={abschnitt} nrKopf="Kz." titel={abschnitt}>
                   {zeilen.map(([, nr, bezeichnung, istSteuer]) => (
                     <KZZeile key={nr} kz={nr} label={bezeichnung}
                       wert={kzWert(nr)} istSteuer={istSteuer} zeitraum={zeitraum}
                       gerundetWert={manuell[nr] === undefined ? ergebnis.gerundet?.[nr] : undefined}
                       stornierteAusblenden={stornierteAusblenden} />
                   ))}
-                </Abschnitt>
+                </ZeilenTabelle>
               ))}
 
               {/* Manuelle Felder – nicht für Kleinunternehmer (melden nur §13b/ig. Erwerb, Issue #459) */}
-              {!ergebnis.ist_kleinunternehmer && <details className="mb-4">
-                <summary className="cursor-pointer text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 mb-2 select-none">
-                  Manuelle Felder (Umsätze 0 %) ▸
+              {!ergebnis.ist_kleinunternehmer && <details className="group mb-4">
+                <summary className="text-muted-foreground hover:text-foreground mb-2 inline-flex cursor-pointer list-none items-center gap-1 px-1 text-xs font-medium select-none [&::-webkit-details-marker]:hidden">
+                  Manuelle Felder (Umsätze 0 %)
+                  <HugeiconsIcon icon={ArrowRight01Icon} size={14} className="transition-transform duration-200 group-open:rotate-90" />
                 </summary>
-                <div className="mt-2 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 divide-y divide-slate-100 dark:divide-slate-700">
+                <ZeilenTabelle nrKopf="Kz." className="mt-2">
                   {KZ_META.filter(([,,, , auto]) => !auto).map(([, nr, bezeichnung]) => (
-                    <div key={nr} className="flex items-center gap-3 px-4 py-2">
-                      <span className="shrink-0 inline-flex items-center justify-center w-9 h-6 rounded text-xs font-bold text-white bg-slate-500 dark:bg-slate-600">
-                        {nr}
-                      </span>
-                      <span className="flex-1 text-sm text-slate-600 dark:text-slate-300 text-xs">{bezeichnung}</span>
-                      <Input
+                    <Zeile key={nr} nr={nr} label={bezeichnung} klein
+                      wert={<Input
                         type="number" step="0.01" min="0"
                         value={manuell[nr] ?? ''}
                         onChange={e => setManuell(m => ({ ...m, [nr]: e.target.value }))}
                         placeholder="0,00"
-                        className="w-28 text-right"
-                      />
-                    </div>
+                        className="ml-auto w-28 text-right"
+                      />} />
                   ))}
-                </div>
+                </ZeilenTabelle>
               </details>}
 
               {/* Zahllast */}
               {zahllast !== null && (
-                <Abschnitt titel="H. Vorauszahlung / Überschuss">
+                <ZeilenTabelle nrKopf="Kz." titel="H. Vorauszahlung / Überschuss">
                   <KZZeile kz="—"
                     label={`${parseFloat(zahllast) < 0 ? 'Verbleibender Überschuss (Erstattung)' : 'Umsatzsteuer-Vorauszahlung'} (centgenau laut Buchhaltung)`}
                     wert={zahllast} bold />
@@ -498,7 +497,7 @@ export function UStVAPage() {
                       label={`${parseFloat(ergebnis.zahllast_elster_voraussichtlich ?? '0') < 0 ? 'Verbleibender Überschuss (Erstattung)' : 'Umsatzsteuer-Vorauszahlung'} (voraussichtlich laut ELSTER)`}
                       wert={ergebnis.zahllast_elster_voraussichtlich ?? '0'} istSteuer />
                   )}
-                </Abschnitt>
+                </ZeilenTabelle>
               )}
 
               {!hatManuelleUeberschreibung && ergebnis.zahllast_rundungsdifferenz !== undefined
@@ -513,7 +512,7 @@ export function UStVAPage() {
 
               <p className="text-xs text-slate-400 dark:text-slate-500 mt-2">
                 Grundlage: Journalbuchungen {ergebnis.von} bis {ergebnis.bis} (Ist-Versteuerung).
-                Felder mit grauem KZ-Chip sind manuell einzutragen.
+                Felder unter „Manuelle Felder“ sind manuell einzutragen.
               </p>
             </>
           )}
@@ -521,25 +520,31 @@ export function UStVAPage() {
       )}
 
       {/* Historie */}
-      {historie && historie.length > 0 && (
-        <div className="mt-8">
-          <h2 className="text-sm font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wide mb-3">
-            Gespeicherte Voranmeldungen
-          </h2>
-          <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 divide-y divide-slate-100 dark:divide-slate-700 overflow-hidden">
-            {historie.map(e => (
-              <div key={e.zeitraum} className="flex items-center justify-between px-4 py-3">
-                <div>
-                  <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{zeitraumLabel(e.zeitraum)}</span>
-                  <span className="text-xs text-slate-400 dark:text-slate-500 ml-2">{e.zeitraum_typ}</span>
-                </div>
-                <span className={`text-sm font-medium tabular-nums ${e.zahllast < 0 ? 'text-green-600 dark:text-green-400' : 'text-slate-700 dark:text-slate-200'}`}>
-                  {euroFmt(e.zahllast)}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
+      {historie && (
+        <section className="mt-8">
+          <h2 className="text-foreground mb-2 px-1 text-sm font-medium">Gespeicherte Voranmeldungen</h2>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Zeitraum</TableHead>
+                <TableHead>Art</TableHead>
+                <TableHead className="text-right">Zahllast</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {historie.length === 0 && <TabelleLeer spalten={3} text="Noch keine Voranmeldungen gespeichert." />}
+              {historie.map(e => (
+                <TableRow key={e.zeitraum}>
+                  <TableCell className="font-medium">{zeitraumLabel(e.zeitraum)}</TableCell>
+                  <TableCell className="text-muted-foreground">{e.zeitraum_typ}</TableCell>
+                  <TableCell className={`text-right font-medium ${e.zahllast < 0 ? 'text-success' : ''}`}>
+                    {euroFmt(e.zahllast)}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </section>
       )}
     </PageContainer>
   )

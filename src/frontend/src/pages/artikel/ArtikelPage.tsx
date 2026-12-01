@@ -21,6 +21,9 @@ import { Textarea } from '@/components/ui/textarea'
 import { Field, FieldLabel, FieldDescription, FieldError } from '@/components/ui/field'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { TabelleLeer } from '@/components/tabelle-leer'
+import { Invoice01Icon, PackageIcon } from '@hugeicons/core-free-icons'
 
 // ---------------------------------------------------------------------------
 // Typen-Config
@@ -811,7 +814,7 @@ export function ArtikelFormModal({
 
 function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => void }) {
   const qc = useQueryClient()
-  const { data: rechnungen } = useQuery({
+  const { data: rechnungen, isLoading: laedtRechnungen } = useQuery({
     queryKey: ['artikel-rechnungen', artikel.id],
     queryFn: () => getArtikelRechnungen(artikel.id),
   })
@@ -1077,24 +1080,31 @@ function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => vo
           <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wide mb-2">
             Verknüpfte Rechnungen ({rechnungen?.length ?? 0})
           </p>
-          {rechnungen && rechnungen.length > 0 ? (
-            <div className="space-y-1.5">
-              {rechnungen.map((r, i) => (
-                <div key={i} className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 flex items-start justify-between gap-2">
-                  <div>
-                    <span className="text-xs font-medium text-slate-700 dark:text-slate-200">{r.rechnungsnummer ?? `RE-${r.rechnung_id}`}</span>
-                    {r.kunde_name && <span className="text-xs text-slate-500 dark:text-slate-400 ms-2">{r.kunde_name}</span>}
-                  </div>
-                  <div className="text-xs text-slate-400 dark:text-slate-500 text-right shrink-0">
-                    <div>{r.menge} {r.einheit}</div>
-                    <div>{new Date(r.datum).toLocaleDateString('de-DE')}</div>
-                  </div>
-                </div>
+          {/* Laden und Leerzustand als Tabellenzeile */}
+          <Table className="text-xs">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Rechnung</TableHead>
+                <TableHead>Kunde</TableHead>
+                <TableHead className="text-right">Menge</TableHead>
+                <TableHead className="text-right">Datum</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {laedtRechnungen ? (
+                <TabelleLeer spalten={4} laedt text="Lade…" icon={Invoice01Icon} />
+              ) : !rechnungen?.length ? (
+                <TabelleLeer spalten={4} text="Noch in keiner Rechnung verwendet." icon={Invoice01Icon} />
+              ) : rechnungen.map((r, i) => (
+                <TableRow key={i}>
+                  <TableCell className="font-medium whitespace-nowrap">{r.rechnungsnummer ?? `RE-${r.rechnung_id}`}</TableCell>
+                  <TableCell className="text-muted-foreground">{r.kunde_name}</TableCell>
+                  <TableCell className="text-muted-foreground text-right whitespace-nowrap">{r.menge} {r.einheit}</TableCell>
+                  <TableCell className="text-muted-foreground text-right whitespace-nowrap">{new Date(r.datum).toLocaleDateString('de-DE')}</TableCell>
+                </TableRow>
               ))}
-            </div>
-          ) : (
-            <p className="text-xs text-slate-400 dark:text-slate-500">Noch in keiner Rechnung verwendet.</p>
-          )}
+            </TableBody>
+          </Table>
         </div>
       </div>
 
@@ -1288,41 +1298,54 @@ export function ArtikelPage() {
 
         {/* Liste */}
         <div className="flex-1 overflow-y-auto min-h-0">
-          <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden divide-y divide-slate-100 dark:divide-slate-700">
-          {isLoading ? (
-            <div className="p-8 text-center text-slate-400 dark:text-slate-500 text-sm">Lädt…</div>
-          ) : gefiltert.length === 0 ? (
-            <div className="p-8 text-center text-slate-400 dark:text-slate-500 text-sm">Keine Artikel gefunden.</div>
-          ) : (
-            gefiltert.map(a => (
-              <button
-                key={a.id}
-                onClick={() => setSelected(a)}
-                className={`w-full text-start px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors ${
-                  selected?.id === a.id ? 'bg-blue-50 dark:bg-blue-950/30 border-e-2 border-blue-500' : ''
-                }`}
-              >
-                <div className="flex items-center justify-between mb-0.5">
-                  <span className="font-medium text-sm text-slate-800 dark:text-slate-100">{a.bezeichnung}</span>
-                  <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">{formatEuro(a.vk_brutto)}</span>
-                </div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-xs text-slate-400 dark:text-slate-500">{artikelNrAnzeige(a)}</span>
-                  <span className={`text-xs px-1.5 py-0.5 rounded-full ${TYP_FARBEN[a.typ]}`}>
-                    {TYP_LABELS[a.typ]}
-                  </span>
-                  {a.differenzbesteuerung && (
-                    <span className="text-xs px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300">§25a</span>
-                  )}
-                  {a.gruppe_obj && (
-                    <span className="text-xs text-slate-400 dark:text-slate-500">· {a.gruppe_obj.name}</span>
-                  )}
-                  {!a.aktiv && <span className="text-xs text-slate-400 dark:text-slate-500 italic">inaktiv</span>}
-                </div>
-              </button>
-            ))
-          )}
-          </div>
+          {/* Laden und Leerzustand als Tabellenzeile, die Spaltenköpfe bleiben sichtbar */}
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Bezeichnung</TableHead>
+                <TableHead>Artikelnr.</TableHead>
+                <TableHead>Typ</TableHead>
+                <TableHead>Gruppe</TableHead>
+                <TableHead className="text-right">VK brutto</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {isLoading ? (
+                <TabelleLeer spalten={5} laedt text="Lädt…" icon={PackageIcon} />
+              ) : gefiltert.length === 0 ? (
+                <TabelleLeer spalten={5} text="Keine Artikel gefunden." icon={PackageIcon} />
+              ) : gefiltert.map(a => (
+                <TableRow
+                  key={a.id}
+                  tabIndex={0}
+                  aria-selected={selected?.id === a.id}
+                  onClick={() => setSelected(a)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelected(a) } }}
+                  className={`cursor-pointer focus-visible:outline-2 focus-visible:outline-ring ${
+                    selected?.id === a.id ? '[&>td]:bg-primary/15! [&>td:first-child]:shadow-[inset_2px_0_0_var(--primary)]' : ''
+                  }`}
+                >
+                  <TableCell className="font-medium">
+                    {a.bezeichnung}
+                    {!a.aktiv && <span className="text-muted-foreground ms-2 text-xs font-normal italic">inaktiv</span>}
+                  </TableCell>
+                  <TableCell className="text-muted-foreground text-xs whitespace-nowrap">{artikelNrAnzeige(a)}</TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-1.5">
+                      <span className={`text-xs px-1.5 py-0.5 rounded-full whitespace-nowrap ${TYP_FARBEN[a.typ]}`}>
+                        {TYP_LABELS[a.typ]}
+                      </span>
+                      {a.differenzbesteuerung && (
+                        <span className="text-xs px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300">§25a</span>
+                      )}
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-muted-foreground text-xs">{a.gruppe_obj?.name ?? '—'}</TableCell>
+                  <TableCell className="text-right font-semibold whitespace-nowrap">{formatEuro(a.vk_brutto)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </div>
         </PageContainer>
       </div>

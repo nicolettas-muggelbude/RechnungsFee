@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { berechneGUV, getUnternehmen, type GUVErgebnis } from '../../api/client'
 import { formatWirtschaftsjahrLabel } from '../../utils/wirtschaftsjahr'
@@ -6,11 +6,28 @@ import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { TitleCard } from '@/components/card/components/title-card'
+import { TableCell, TableRow } from '@/components/table/components/table'
+import { ZeilenTabelle, Zeile, SummenZeile, ErgebnisZeile } from '@/components/zeilen-tabelle'
 import { PageContainer, PageHeader } from '@/components/page/page'
 
 function euroFmt(v: string | number): string {
   const n = typeof v === 'string' ? parseFloat(v) : v
   return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(n)
+}
+
+/** Aufschlüsselung einer Position nach EÜR-Zeilen */
+function DetailZeile({ zeile, bezeichnung, wert, negativ = false }: {
+  zeile: number | string; bezeichnung: string; wert: ReactNode; negativ?: boolean
+}) {
+  return (
+    <TableRow>
+      <TableCell className="h-9" />
+      <TableCell className="text-muted-foreground h-9 pl-8 text-xs">
+        <span className="font-mono mr-2">Z. {zeile}</span>{bezeichnung}
+      </TableCell>
+      <TableCell className={`h-9 text-right text-xs ${negativ ? 'text-destructive' : 'text-muted-foreground'}`}>{wert}</TableCell>
+    </TableRow>
+  )
 }
 
 export function GUVPage() {
@@ -68,86 +85,43 @@ export function GUVPage() {
 
       {ergebnis && (
         <>
-          <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden mb-4">
-
-            {/* ── Erträge ─────────────────────────────────────────────── */}
-            <div className="px-4 py-2 bg-slate-50 dark:bg-slate-700/50 border-b border-slate-200 dark:border-slate-700">
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Erträge</span>
-            </div>
+          {/* Erträge */}
+          <ZeilenTabelle titel="Erträge" nrKopf="Nr." bezeichnungKopf="Position"
+            fuss={<SummenZeile label="Summe Erträge" wert={euroFmt(ergebnis.summe_ertraege)}
+              negativ={parseFloat(ergebnis.summe_ertraege) < 0} />}>
             {ertraege.map(p => (
-              <div key={p.nr}>
-                <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-100 dark:border-slate-700 text-sm text-slate-700 dark:text-slate-300">
-                  <span className="text-slate-400 dark:text-slate-500 mr-3 tabular-nums w-4 shrink-0">{p.nr}.</span>
-                  <span className="flex-1">{p.bezeichnung}</span>
-                  <span className="tabular-nums ml-4">{euroFmt(p.betrag)}</span>
-                </div>
-                {detailansicht && p.euer_zeilen.length > 0 && (
-                  <div className="bg-slate-50 dark:bg-slate-900/40 divide-y divide-slate-100 dark:divide-slate-800 border-b border-slate-100 dark:border-slate-700">
-                    {p.euer_zeilen.map(z => (
-                      <div key={z.zeile} className="flex items-center gap-3 pl-10 pr-4 py-1.5">
-                        <span className="shrink-0 inline-flex items-center justify-center w-9 h-5 rounded text-xs font-bold text-white bg-blue-500 dark:bg-blue-700">
-                          Z.{z.zeile}
-                        </span>
-                        <span className="flex-1 text-xs text-slate-500 dark:text-slate-400">{z.bezeichnung}</span>
-                        <span className="tabular-nums text-xs text-slate-500 dark:text-slate-400">{euroFmt(z.betrag)}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+              <Fragment key={p.nr}>
+                <Zeile nr={`${p.nr}.`} label={p.bezeichnung} wert={euroFmt(p.betrag)} negativ={parseFloat(p.betrag) < 0} />
+                {detailansicht && p.euer_zeilen.map(z => (
+                  <DetailZeile key={z.zeile} zeile={z.zeile} bezeichnung={z.bezeichnung} wert={euroFmt(z.betrag)} />
+                ))}
+              </Fragment>
             ))}
-            <div className="flex items-center justify-between px-4 py-2.5 bg-emerald-50 dark:bg-emerald-950/40 border-t border-emerald-200 dark:border-emerald-800 font-semibold text-sm text-emerald-800 dark:text-emerald-300">
-              <span>Summe Erträge</span>
-              <span className="tabular-nums">{euroFmt(ergebnis.summe_ertraege)}</span>
-            </div>
+          </ZeilenTabelle>
 
-            {/* ── Aufwendungen ─────────────────────────────────────────── */}
-            <div className="px-4 py-2 bg-slate-50 dark:bg-slate-700/50 border-t border-b border-slate-200 dark:border-slate-700">
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Aufwendungen</span>
-            </div>
+          {/* Aufwendungen: als Abzug mit Minuszeichen */}
+          <ZeilenTabelle titel="Aufwendungen" nrKopf="Nr." bezeichnungKopf="Position"
+            fuss={<SummenZeile label="Summe Aufwendungen"
+              wert={<>{parseFloat(ergebnis.summe_aufwendungen) > 0 ? '−' : ''}{euroFmt(ergebnis.summe_aufwendungen)}</>}
+              negativ />}>
             {aufwendungen.map(p => (
-              <div key={p.nr}>
-                <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-100 dark:border-slate-700 text-sm text-slate-700 dark:text-slate-300">
-                  <span className="text-slate-400 dark:text-slate-500 mr-3 tabular-nums w-4 shrink-0">{p.nr}.</span>
-                  <span className="flex-1">{p.bezeichnung}</span>
-                  <span className="tabular-nums ml-4 text-red-600 dark:text-red-400">
-                    {parseFloat(p.betrag) > 0 ? '−' : ''}{euroFmt(p.betrag)}
-                  </span>
-                </div>
-                {detailansicht && p.euer_zeilen.length > 0 && (
-                  <div className="bg-slate-50 dark:bg-slate-900/40 divide-y divide-slate-100 dark:divide-slate-800 border-b border-slate-100 dark:border-slate-700">
-                    {p.euer_zeilen.map(z => (
-                      <div key={z.zeile} className="flex items-center gap-3 pl-10 pr-4 py-1.5">
-                        <span className="shrink-0 inline-flex items-center justify-center w-9 h-5 rounded text-xs font-bold text-white bg-blue-500 dark:bg-blue-700">
-                          Z.{z.zeile}
-                        </span>
-                        <span className="flex-1 text-xs text-slate-500 dark:text-slate-400">{z.bezeichnung}</span>
-                        <span className="tabular-nums text-xs text-red-500 dark:text-red-400">
-                          {parseFloat(z.betrag) > 0 ? '−' : ''}{euroFmt(z.betrag)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+              <Fragment key={p.nr}>
+                <Zeile nr={`${p.nr}.`} label={p.bezeichnung} negativ
+                  wert={<>{parseFloat(p.betrag) > 0 ? '−' : ''}{euroFmt(p.betrag)}</>} />
+                {detailansicht && p.euer_zeilen.map(z => (
+                  <DetailZeile key={z.zeile} zeile={z.zeile} bezeichnung={z.bezeichnung} negativ
+                    wert={<>{parseFloat(z.betrag) > 0 ? '−' : ''}{euroFmt(z.betrag)}</>} />
+                ))}
+              </Fragment>
             ))}
-            <div className="flex items-center justify-between px-4 py-2.5 bg-red-50 dark:bg-red-950/40 border-t border-red-200 dark:border-red-800 font-semibold text-sm text-red-800 dark:text-red-300">
-              <span>Summe Aufwendungen</span>
-              <span className="tabular-nums">
-                {parseFloat(ergebnis.summe_aufwendungen) > 0 ? '−' : ''}{euroFmt(ergebnis.summe_aufwendungen)}
-              </span>
-            </div>
+          </ZeilenTabelle>
 
-            {/* ── Jahresergebnis ───────────────────────────────────────── */}
-            <div className={`flex items-center justify-between px-4 py-3 font-bold text-base ${
-              jahresergebnis >= 0
-                ? 'bg-slate-800 dark:bg-slate-900 text-white'
-                : 'bg-red-700 text-white'
-            }`}>
-              <span>{jahresergebnis >= 0 ? 'Jahresüberschuss (Gewinn)' : 'Jahresfehlbetrag (Verlust)'}</span>
-              <span className="tabular-nums">{euroFmt(ergebnis.jahresergebnis)}</span>
-            </div>
-          </div>
+          {/* Jahresergebnis */}
+          <ErgebnisZeile className="mb-4"
+            label={jahresergebnis >= 0 ? 'Jahresüberschuss (Gewinn)' : 'Jahresfehlbetrag (Verlust)'}
+            wert={euroFmt(ergebnis.jahresergebnis)}
+            negativ={jahresergebnis < 0}
+          />
 
           {/* Hinweis */}
           <div className="p-4 bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-800 rounded-xl text-xs text-blue-700 dark:text-blue-300 leading-relaxed">

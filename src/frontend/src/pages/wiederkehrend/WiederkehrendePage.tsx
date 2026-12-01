@@ -23,6 +23,11 @@ import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
 import { TitleCard } from '@/components/card/components/title-card'
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { TabelleLeer } from '@/components/tabelle-leer'
+import { LeerZustand } from '@/components/leer-zustand'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { Cancel01Icon, Invoice01Icon, MinusSignIcon, PlusSignIcon, RepeatIcon } from '@hugeicons/core-free-icons'
 
 // ---------------------------------------------------------------------------
 // Konstanten & Hilfsfunktionen
@@ -133,24 +138,23 @@ function PositionenTabelle({
   const gesamt = berechneGesamt(positionen, eingabeModus)
 
   return (
-    <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
-      <table className="w-full text-xs">
-        <thead className="bg-slate-50 dark:bg-slate-900">
-          <tr>
-            <th className="px-3 py-2 text-left text-slate-500 dark:text-slate-400 font-medium">Beschreibung</th>
-            <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium w-16">Menge</th>
-            <th className="px-3 py-2 text-left text-slate-500 dark:text-slate-400 font-medium w-20">Einheit</th>
-            <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium w-24" title={eingabeModus === 'netto' ? 'ohne MwSt' : 'mit MwSt'}>
+    <Table className="text-xs">
+        <TableHeader>
+          <TableRow>
+            <TableHead className="text-left">Beschreibung</TableHead>
+            <TableHead className="text-right w-16">Menge</TableHead>
+            <TableHead className="text-left w-20">Einheit</TableHead>
+            <TableHead className="text-right w-24" title={eingabeModus === 'netto' ? 'ohne MwSt' : 'mit MwSt'}>
               {eingabeModus === 'netto' ? 'Netto (€)' : 'Brutto (€)'}
-            </th>
-            <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium w-16">USt %</th>
-            <th className="px-3 py-2 w-8" />
-          </tr>
-        </thead>
-        <tbody>
+            </TableHead>
+            <TableHead className="text-right w-16">USt %</TableHead>
+            <TableHead className="w-8"><span className="sr-only">Aktionen</span></TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {positionen.map((pos, i) => (
-            <tr key={i} className="border-t border-slate-100 dark:border-slate-700">
-              <td className="px-2 py-1.5">
+            <TableRow key={i}>
+              <TableCell>
                 <ArtikelAutocomplete
                   value={pos.beschreibung}
                   onChange={v => update(i, 'beschreibung', v)}
@@ -158,24 +162,24 @@ function PositionenTabelle({
                   placeholder="Beschreibung oder Artikel suchen"
                   inputClassName="w-full border-0 outline-none bg-transparent text-slate-700 dark:text-slate-200 text-xs placeholder-slate-400 dark:placeholder-slate-500"
                 />
-              </td>
-              <td className="px-2 py-1.5">
+              </TableCell>
+              <TableCell>
                 <div className="flex items-center gap-0.5 justify-end">
                   <Button aria-label="Menge verringern" variant="ghost" size="icon-sm" type="button" tabIndex={-1}
                     onClick={() => update(i, 'menge', adjustMenge(pos.menge, -stepFuerEinheit(pos.einheit)))}
-                    className="shrink-0">−</Button>
+                    className="shrink-0"><HugeiconsIcon icon={MinusSignIcon} size={12} aria-hidden="true" /></Button>
                   <Input value={pos.menge} onChange={e => update(i, 'menge', e.target.value)}
                     type="text" className="w-8 border-0 bg-transparent text-center text-xs" />
                   <Button aria-label="Menge erhöhen" variant="ghost" size="icon-sm" type="button" tabIndex={-1}
                     onClick={() => update(i, 'menge', adjustMenge(pos.menge, +stepFuerEinheit(pos.einheit)))}
-                    className="shrink-0">+</Button>
+                    className="shrink-0"><HugeiconsIcon icon={PlusSignIcon} size={12} aria-hidden="true" /></Button>
                 </div>
-              </td>
-              <td className="px-2 py-1.5">
+              </TableCell>
+              <TableCell>
                 <Input value={pos.einheit} onChange={e => update(i, 'einheit', e.target.value)}
                   placeholder="Stk." className="border-0 bg-transparent text-xs" />
-              </td>
-              <td className="px-2 py-1.5">
+              </TableCell>
+              <TableCell>
                 <Input
                   value={editingPreisIdx === i ? pos.einzelpreis : formatPreis(pos.einzelpreis)}
                   onChange={e => onChange(positionen.map((p, idx) =>
@@ -183,8 +187,8 @@ function PositionenTabelle({
                   onFocus={() => setEditingPreisIdx(i)}
                   onBlur={() => setEditingPreisIdx(null)}
                   type="text" placeholder="0,00" className="border-0 bg-transparent text-xs text-right" />
-              </td>
-              <td className="px-2 py-1.5">
+              </TableCell>
+              <TableCell>
                 <SelectFeld value={pos.ust_satz} onChange={e => update(i, 'ust_satz', e.target.value)}
                   disabled={sperreUstAufNull}
                   className="w-full border-0 bg-transparent text-xs text-right">
@@ -196,39 +200,38 @@ function PositionenTabelle({
                     ))
                   )}
                 </SelectFeld>
-              </td>
-              <td className="px-2 py-1.5 text-center">
+              </TableCell>
+              <TableCell className="text-center">
                 {positionen.length > 1 && (
-                  <Button aria-label="Position entfernen" variant="ghost" size="icon-sm" type="button" onClick={() => onChange(positionen.filter((_, idx) => idx !== i))}>×</Button>
+                  <Button aria-label="Position entfernen" variant="ghost" size="icon-sm" type="button" onClick={() => onChange(positionen.filter((_, idx) => idx !== i))}><HugeiconsIcon icon={Cancel01Icon} size={14} aria-hidden="true" /></Button>
                 )}
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           ))}
-        </tbody>
-        <tfoot className="bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-700">
-          <tr>
-            <td colSpan={3} className="px-3 py-2 text-right text-slate-500 dark:text-slate-400" title="ohne MwSt">
-              Netto{eingabeModus === 'brutto' && <span className="text-slate-400 dark:text-slate-500"> (berechnet)</span>}
-            </td>
-            <td colSpan={3} className="px-3 py-2 text-right font-medium text-slate-700 dark:text-slate-200">
+        </TableBody>
+        <TableFooter>
+          <TableRow>
+            <TableCell colSpan={3} className="text-right text-muted-foreground" title="ohne MwSt">
+              Netto{eingabeModus === 'brutto' && <span> (berechnet)</span>}
+            </TableCell>
+            <TableCell colSpan={3} className="text-right font-medium">
               {gesamt.netto.toFixed(2).replace('.', ',')} €
-            </td>
-          </tr>
-          <tr className="border-t border-slate-100 dark:border-slate-700">
-            <td colSpan={3} className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 text-xs">USt</td>
-            <td colSpan={3} className="px-3 py-2 text-right text-slate-600 dark:text-slate-300">
+            </TableCell>
+          </TableRow>
+          <TableRow>
+            <TableCell colSpan={3} className="text-right text-muted-foreground">USt</TableCell>
+            <TableCell colSpan={3} className="text-right">
               {gesamt.ust.toFixed(2).replace('.', ',')} €
-            </td>
-          </tr>
-          <tr className="border-t border-slate-100 dark:border-slate-700">
-            <td colSpan={3} className="px-3 py-2 text-right font-semibold text-slate-700 dark:text-slate-200" title="mit MwSt">Brutto</td>
-            <td colSpan={3} className="px-3 py-2 text-right font-semibold text-slate-800 dark:text-slate-100">
+            </TableCell>
+          </TableRow>
+          <TableRow>
+            <TableCell colSpan={3} className="text-right font-semibold" title="mit MwSt">Brutto</TableCell>
+            <TableCell colSpan={3} className="text-right font-semibold">
               {gesamt.brutto.toFixed(2).replace('.', ',')} €
-            </td>
-          </tr>
-        </tfoot>
-      </table>
-    </div>
+            </TableCell>
+          </TableRow>
+        </TableFooter>
+    </Table>
   )
 }
 
@@ -739,48 +742,44 @@ function VorlageDetail({
           <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">
             Generierte Rechnungen
           </p>
-          {isLoading && <p className="text-sm text-slate-400 dark:text-slate-500 py-4 text-center">Lade…</p>}
-          {!isLoading && rechnungen.length === 0 && (
-            <p className="text-sm text-slate-400 dark:text-slate-500 py-4 text-center">
-              Noch keine Rechnungen erstellt.
-            </p>
-          )}
-          {rechnungen.length > 0 && (
-            <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
-              <table className="w-full text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-900">
-                  <tr>
-                    <th className="px-3 py-2 text-left text-slate-500 dark:text-slate-400 font-medium">Datum</th>
-                    <th className="px-3 py-2 text-left text-slate-500 dark:text-slate-400 font-medium">Nummer</th>
-                    <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium" title="mit MwSt">Brutto</th>
-                    <th className="px-3 py-2 text-center text-slate-500 dark:text-slate-400 font-medium">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rechnungen.map(r => {
-                    const zs = ZS_LABEL[r.zahlungsstatus ?? 'offen'] ?? ZS_LABEL.offen
-                    return (
-                      <tr key={r.id}
-                        onClick={() => navigate(`/rechnungen?id=${r.id}`)}
-                        className="border-t border-slate-100 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer transition-colors">
-                        <td className="px-3 py-2 text-slate-500 dark:text-slate-400">{fmt(r.datum)}</td>
-                        <td className="px-3 py-2 font-mono text-slate-600 dark:text-slate-300">{r.rechnungsnummer ?? '—'}</td>
-                        <td className="px-3 py-2 text-right font-medium text-slate-700 dark:text-slate-200">
-                          {parseFloat(r.brutto_gesamt || '0').toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €
-                        </td>
-                        <td className="px-3 py-2 text-center">
-                          {r.ist_entwurf
-                            ? <span className="inline-block text-xs font-medium px-1.5 py-0.5 rounded border bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800">Entwurf</span>
-                            : <span className={`inline-block text-xs font-medium px-1.5 py-0.5 rounded border ${zs.cls}`}>{zs.label}</span>
-                          }
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
+          <Table className="text-xs">
+            <TableHeader>
+              <TableRow>
+                <TableHead className="text-left">Datum</TableHead>
+                <TableHead className="text-left">Nummer</TableHead>
+                <TableHead className="text-right" title="mit MwSt">Brutto</TableHead>
+                <TableHead className="text-center">Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {/* Laden und Leerzustand als Zeile, die Spaltenköpfe bleiben sichtbar */}
+              {isLoading ? (
+                <TabelleLeer spalten={4} laedt text="Lade…" />
+              ) : rechnungen.length === 0 && (
+                <TabelleLeer spalten={4} icon={Invoice01Icon} text="Noch keine Rechnungen erstellt." />
+              )}
+              {rechnungen.map(r => {
+                const zs = ZS_LABEL[r.zahlungsstatus ?? 'offen'] ?? ZS_LABEL.offen
+                return (
+                  <TableRow key={r.id}
+                    onClick={() => navigate(`/rechnungen?id=${r.id}`)}
+                    className="cursor-pointer">
+                    <TableCell className="text-muted-foreground">{fmt(r.datum)}</TableCell>
+                    <TableCell className="font-mono">{r.rechnungsnummer ?? '—'}</TableCell>
+                    <TableCell className="text-right font-medium">
+                      {parseFloat(r.brutto_gesamt || '0').toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €
+                    </TableCell>
+                    <TableCell className="text-center">
+                      {r.ist_entwurf
+                        ? <span className="inline-block text-xs font-medium px-1.5 py-0.5 rounded border bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800">Entwurf</span>
+                        : <span className={`inline-block text-xs font-medium px-1.5 py-0.5 rounded border ${zs.cls}`}>{zs.label}</span>
+                      }
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
+            </TableBody>
+          </Table>
         </div>
       </div>
     </div>
@@ -1016,15 +1015,14 @@ export function WiederkehrendePage() {
           )}
 
           {isLoading ? (
-            <p className="text-sm text-slate-400 dark:text-slate-500">Lade Vorlagen…</p>
+            <LeerZustand laedt text="Lade Vorlagen…" />
           ) : vorlagen.length === 0 ? (
-            <div className="text-center py-16 text-slate-400 dark:text-slate-500 space-y-2">
-              <p className="text-4xl">🔁</p>
-              <p className="text-sm">Noch keine Vorlagen angelegt.</p>
-              <p className="text-xs">Erstelle eine Vorlage für regelmäßige Leistungen wie Hosting, Wartung oder Miete.</p>
-            </div>
+            <LeerZustand
+              icon={RepeatIcon}
+              text={<>Noch keine Vorlagen angelegt.<br />Erstelle eine Vorlage für regelmäßige Leistungen wie Hosting, Wartung oder Miete.</>}
+            />
           ) : vorlagenGefiltert.length === 0 ? (
-            <p className="text-sm text-slate-400 dark:text-slate-500 text-center py-8">Keine Vorlagen entsprechen dem Filter.</p>
+            <LeerZustand icon={RepeatIcon} text="Keine Vorlagen entsprechen dem Filter." />
           ) : (
             <div className={`grid gap-4 ${formModus !== null ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'}`}>
               {vorlagenGefiltert.map(v => (

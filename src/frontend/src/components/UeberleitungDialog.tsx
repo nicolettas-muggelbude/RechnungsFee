@@ -2,6 +2,8 @@ import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getCockpitUeberleitung, type UeberleitungZeile } from '../api/client'
 import { Button } from '@/components/button/components/button'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { TabelleLeer } from '@/components/tabelle-leer'
 
 // Issue #603 Stufe 3: Woher kommt der Unterschied zwischen den Dashboard-Kacheln (brutto,
 // alle Zahlungen) und dem Cockpit (netto, nur EÜR-relevant)? Gleicher Zeitraum wie die Kacheln.
@@ -12,12 +14,12 @@ function CockpitWert({ z, seite }: { z: UeberleitungZeile; seite: 'eingaenge' | 
   const eigen = seite === 'eingaenge' ? z.cockpit_einnahmen : z.cockpit_ausgaben
   const fremd = seite === 'eingaenge' ? z.cockpit_ausgaben : z.cockpit_einnahmen
   const fremdLabel = seite === 'eingaenge' ? 'bei Ausgaben' : 'bei Einnahmen'
-  if (eigen === 0 && fremd === 0) return <span className="text-slate-400 dark:text-slate-500">–</span>
+  if (eigen === 0 && fremd === 0) return <span className="text-muted-foreground">–</span>
   return (
     <span className="tabular-nums">
       {eigen !== 0 && euro(eigen)}
       {fremd !== 0 && (
-        <span className="block text-xs text-slate-500 dark:text-slate-400">{euro(fremd)} {fremdLabel}</span>
+        <span className="block text-xs text-muted-foreground">{euro(fremd)} {fremdLabel}</span>
       )}
     </span>
   )
@@ -32,47 +34,44 @@ function Tabelle({ titel, zeilen, seite, onKategorie }: {
   return (
     <section className="space-y-2">
       <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-200">{titel}</h3>
-      {zeilen.length === 0 ? (
-        <p className="text-sm text-slate-400 dark:text-slate-500">Keine Buchungen im Zeitraum.</p>
-      ) : (
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left text-xs text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
-              <th scope="col" className="py-1.5 pr-3 font-semibold">Kategorie</th>
-              <th scope="col" className="py-1.5 pr-3 font-semibold text-right">Kachel (brutto)</th>
-              <th scope="col" className="py-1.5 pr-3 font-semibold text-right">Cockpit (netto)</th>
-              <th scope="col" className="py-1.5 font-semibold">Warum</th>
-            </tr>
-          </thead>
-          <tbody>
-            {zeilen.map((z) => {
-              const unveraendert = z.grund === 'Zählt unverändert.'
-              return (
-                <tr key={`${z.kategorie_id}`} className="border-b border-slate-100 dark:border-slate-700/60 align-top">
-                  <td className="py-1.5 pr-3">
-                    {z.kategorie_id !== null ? (
-                      <button
-                        type="button"
-                        onClick={() => onKategorie(z, seite)}
-                        className="text-left text-blue-600 dark:text-blue-400 hover:underline"
-                        title="Buchungen dieser Kategorie im Journal anzeigen"
-                      >
-                        {z.kategorie}
-                      </button>
-                    ) : z.kategorie}
-                    <span className="block text-xs text-slate-400 dark:text-slate-500">
-                      {z.anzahl} Buchung{z.anzahl !== 1 ? 'en' : ''}{z.euer_zeile ? ` · EÜR-Zeile ${z.euer_zeile}` : ''}
-                    </span>
-                  </td>
-                  <td className="py-1.5 pr-3 text-right tabular-nums">{euro(z.brutto)}</td>
-                  <td className="py-1.5 pr-3 text-right"><CockpitWert z={z} seite={seite} /></td>
-                  <td className={`py-1.5 text-xs ${unveraendert ? 'text-slate-400 dark:text-slate-500' : 'text-slate-600 dark:text-slate-300'}`}>{z.grund}</td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      )}
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead scope="col">Kategorie</TableHead>
+            <TableHead scope="col" className="text-right">Kachel (brutto)</TableHead>
+            <TableHead scope="col" className="text-right">Cockpit (netto)</TableHead>
+            <TableHead scope="col">Warum</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {zeilen.length === 0 && <TabelleLeer spalten={4} text="Keine Buchungen im Zeitraum." />}
+          {zeilen.map((z) => {
+            const unveraendert = z.grund === 'Zählt unverändert.'
+            return (
+              <TableRow key={`${z.kategorie_id}`} className="align-top">
+                <TableCell className="h-auto py-2">
+                  {z.kategorie_id !== null ? (
+                    <button
+                      type="button"
+                      onClick={() => onKategorie(z, seite)}
+                      className="text-left text-blue-600 dark:text-blue-400 hover:underline"
+                      title="Buchungen dieser Kategorie im Journal anzeigen"
+                    >
+                      {z.kategorie}
+                    </button>
+                  ) : z.kategorie}
+                  <span className="block text-xs text-muted-foreground">
+                    {z.anzahl} Buchung{z.anzahl !== 1 ? 'en' : ''}{z.euer_zeile ? ` · EÜR-Zeile ${z.euer_zeile}` : ''}
+                  </span>
+                </TableCell>
+                <TableCell className="h-auto py-2 text-right">{euro(z.brutto)}</TableCell>
+                <TableCell className="h-auto py-2 text-right"><CockpitWert z={z} seite={seite} /></TableCell>
+                <TableCell className={`h-auto py-2 text-xs whitespace-normal ${unveraendert ? 'text-muted-foreground' : ''}`}>{z.grund}</TableCell>
+              </TableRow>
+            )
+          })}
+        </TableBody>
+      </Table>
     </section>
   )
 }

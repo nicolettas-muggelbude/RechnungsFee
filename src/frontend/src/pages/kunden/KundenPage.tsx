@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { Fragment, useState, useEffect } from 'react'
 import { ImportDialog } from '../../components/ImportDialog'
 import { useAnsicht } from '../../hooks/useAnsicht'
 import { useSplitterBreite } from '../../hooks/useSplitterBreite'
@@ -33,6 +33,10 @@ import { SelectFeld } from '@/components/SelectFeld'
 import { Field, FieldLabel, FieldDescription, FieldError } from '@/components/ui/field'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { TabelleLeer } from '@/components/tabelle-leer'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { Alert02Icon, ArrowDown01Icon, ArrowRight01Icon, Invoice01Icon, PauseIcon, SquareLock02Icon, UserGroupIcon } from '@hugeicons/core-free-icons'
 
 function formatEuro(val: string | number): string {
   const n = typeof val === 'string' ? parseFloat(val) : val
@@ -457,52 +461,51 @@ function KundeKontokorrent({ kunde, debitorNr, setDebitorNr, debitorEdit, setDeb
       {/* Bewegungsliste */}
       <div>
         <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">Kontokorrent</p>
-        {isLoading && <p className="text-xs text-slate-400 dark:text-slate-500">Lade…</p>}
-        {!isLoading && gefilterteBewebungen.length === 0 && (
-          <p className="text-xs text-slate-400 dark:text-slate-500 italic">Keine Bewegungen im gewählten Zeitraum.</p>
-        )}
-        {gefilterteBewebungen.length > 0 && (
-          <div className="border border-slate-200 dark:border-slate-700 rounded-lg overflow-x-auto text-xs">
-            <table className="w-full">
-              <thead>
-                <tr className="bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-[10px] uppercase tracking-wide">
-                  <th className="text-left px-2 py-1.5">Datum</th>
-                  <th className="text-left px-2 py-1.5">Typ</th>
-                  <th className="text-left px-2 py-1.5 hidden sm:table-cell">Beleg</th>
-                  <th className="text-right px-2 py-1.5 min-w-[96px]">Betrag</th>
-                  <th className="text-right px-2 py-1.5 min-w-[96px]">Saldo</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
-                {gefilterteBewebungen.map((b: KontokorrentBewegung, i: number) => (
-                  <tr key={i} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                    <td className="px-2 py-1.5 text-slate-600 dark:text-slate-300 whitespace-nowrap">{formatDatum(b.datum)}</td>
-                    <td className="px-2 py-1.5">
-                      <span className={`px-1.5 py-0.5 rounded border text-[10px] whitespace-nowrap ${typFarbe[b.typ] ?? ''}`}>
-                        {typLabel[b.typ] ?? b.typ}
-                      </span>
-                    </td>
-                    <td className="px-2 py-1.5 text-slate-400 dark:text-slate-500 font-mono hidden sm:table-cell">{b.belegnr}</td>
-                    <td className={`px-2 py-1.5 text-right font-mono whitespace-nowrap ${b.betrag < 0 ? 'text-green-600 dark:text-green-400' : 'text-slate-700 dark:text-slate-200'}`}>
-                      {b.betrag < 0 ? '-' : '+'}{formatEuro(Math.abs(b.betrag))}
-                    </td>
-                    <td className={`px-2 py-1.5 text-right font-mono font-semibold whitespace-nowrap ${b.saldo <= 0 ? 'text-green-600 dark:text-green-400' : 'text-slate-700 dark:text-slate-200'}`}>
-                      {formatEuro(b.saldo)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr className="bg-slate-50 dark:bg-slate-800 font-semibold border-t border-slate-200 dark:border-slate-700">
-                  <td colSpan={3} className="px-2 py-1.5 text-slate-500 dark:text-slate-400 text-[10px] uppercase">Offener Saldo</td>
-                  <td colSpan={2} className={`px-2 py-1.5 text-right font-mono ${(gefilterteBewebungen.at(-1)?.saldo ?? 0) <= 0 ? 'text-green-600 dark:text-green-400' : 'text-slate-700 dark:text-slate-200'}`}>
-                    {formatEuro(gefilterteBewebungen.at(-1)?.saldo ?? 0)}
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        )}
+        {/* Laden und Leerzustand als Tabellenzeile */}
+        <Table className="text-xs">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Datum</TableHead>
+              <TableHead>Typ</TableHead>
+              <TableHead className="hidden sm:table-cell">Beleg</TableHead>
+              <TableHead className="text-right min-w-[96px]">Betrag</TableHead>
+              <TableHead className="text-right min-w-[96px]">Saldo</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {isLoading ? (
+              <TabelleLeer spalten={5} laedt text="Lade…" />
+            ) : gefilterteBewebungen.length === 0 ? (
+              <TabelleLeer spalten={5} text="Keine Bewegungen im gewählten Zeitraum." />
+            ) : gefilterteBewebungen.map((b: KontokorrentBewegung, i: number) => (
+              <TableRow key={i}>
+                <TableCell className="whitespace-nowrap">{formatDatum(b.datum)}</TableCell>
+                <TableCell>
+                  <span className={`px-1.5 py-0.5 rounded border text-[10px] whitespace-nowrap ${typFarbe[b.typ] ?? ''}`}>
+                    {typLabel[b.typ] ?? b.typ}
+                  </span>
+                </TableCell>
+                <TableCell className="text-muted-foreground font-mono hidden sm:table-cell">{b.belegnr}</TableCell>
+                <TableCell className={`text-right font-mono whitespace-nowrap ${b.betrag < 0 ? 'text-green-600 dark:text-green-400' : ''}`}>
+                  {b.betrag < 0 ? '-' : '+'}{formatEuro(Math.abs(b.betrag))}
+                </TableCell>
+                <TableCell className={`text-right font-mono font-semibold whitespace-nowrap ${b.saldo <= 0 ? 'text-green-600 dark:text-green-400' : ''}`}>
+                  {formatEuro(b.saldo)}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+          {gefilterteBewebungen.length > 0 && (
+            <TableFooter>
+              <TableRow className="font-semibold">
+                <TableCell colSpan={3} className="text-muted-foreground">Offener Saldo</TableCell>
+                <TableCell colSpan={2} className={`text-right font-mono ${(gefilterteBewebungen.at(-1)?.saldo ?? 0) <= 0 ? 'text-green-600 dark:text-green-400' : ''}`}>
+                  {formatEuro(gefilterteBewebungen.at(-1)?.saldo ?? 0)}
+                </TableCell>
+              </TableRow>
+            </TableFooter>
+          )}
+        </Table>
       </div>
     </div>
   )
@@ -762,69 +765,91 @@ function KundeRechnungen({ kunde, initialTab }: { kunde: Kunde; initialTab?: 'ko
           <KundeKontokorrent kunde={kunde} debitorNr={debitorNr} setDebitorNr={setDebitorNr} debitorEdit={debitorEdit} setDebitorEdit={setDebitorEdit} qc={qcKontokorrent} />
         ) : tab === 'dokumente' ? (
           <KundeDokumente kundeId={kunde.id!} />
-        ) : (<div className="space-y-1.5">
-        {isLoading && <p className="text-xs text-slate-400 dark:text-slate-500 p-1">Lade…</p>}
-        {!isLoading && !liste.length && (
-          <p className="text-xs text-slate-400 dark:text-slate-500 p-1">
-            {tab === 'rechnungen' ? 'Noch keine Ausgangsrechnungen.' : 'Noch keine Angebote.'}
-          </p>
-        )}
-        {liste.map((r: Rechnung) => (
-          <div key={r.id} className="border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden">
-            <button
-              type="button"
-              onClick={() => setOffeneRechnung(offeneRechnung === r.id ? null : r.id)}
-              className="w-full flex items-center justify-between px-3 py-2 text-xs hover:bg-slate-50 dark:hover:bg-slate-700 text-left gap-2 dark:bg-slate-800"
-            >
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="font-mono text-slate-400 dark:text-slate-500 shrink-0">{r.rechnungsnummer ?? (r.ist_entwurf ? 'Entwurf' : '—')}</span>
-                  <span className="font-semibold text-slate-700 dark:text-slate-200">{formatEuro(r.brutto_gesamt)}</span>
-                </div>
-                <div className="text-slate-400 dark:text-slate-500">{formatDatum(r.datum)}</div>
-              </div>
-              <div className="flex items-center gap-1 shrink-0">
-                {tab === 'angebote' ? (
-                  <span className={`px-1.5 py-0.5 rounded-full border text-[10px] ${
-                    r.angebot_status === 'akzeptiert' ? 'bg-green-50 text-green-700 border-green-200 dark:bg-green-950 dark:text-green-300 dark:border-green-800'
-                    : r.angebot_status === 'abgelehnt' ? 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950 dark:text-red-300 dark:border-red-800'
-                    : r.angebot_status === 'abgelaufen' ? 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
-                    : 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950 dark:text-blue-300 dark:border-blue-800'
-                  }`}>
-                    {r.angebot_status === 'akzeptiert' ? 'Akzeptiert' : r.angebot_status === 'abgelehnt' ? 'Abgelehnt' : r.angebot_status === 'abgelaufen' ? 'Abgelaufen' : 'Offen'}
-                  </span>
-                ) : (
-                  <span className={`px-1.5 py-0.5 rounded-full border text-[10px] ${
-                    r.zahlungsstatus === 'bezahlt' ? 'bg-green-50 text-green-700 border-green-200 dark:bg-green-950 dark:text-green-300 dark:border-green-800'
-                    : r.zahlungsstatus === 'teilweise' ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800'
-                    : 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950 dark:text-red-300 dark:border-red-800'
-                  }`}>
-                    {r.zahlungsstatus === 'bezahlt' ? 'Bezahlt' : r.zahlungsstatus === 'teilweise' ? 'Teil' : 'Offen'}
-                  </span>
-                )}
-                <span className="text-slate-400 dark:text-slate-500">{offeneRechnung === r.id ? '▲' : '▼'}</span>
-              </div>
-            </button>
-            {offeneRechnung === r.id && r.positionen.length > 0 && (
-              <div className="border-t border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2">
-                {r.positionen.map((p) => (
-                  <div key={p.id} className="flex items-start justify-between gap-2 py-1 border-b border-slate-100 dark:border-slate-700 last:border-0 text-xs">
-                    <span className="text-slate-700 dark:text-slate-200 min-w-0">
-                      {p.beschreibung}
-                      {p.artikel_typ && (
-                        <span className="ms-1 text-slate-400 dark:text-slate-500 bg-slate-200 dark:bg-slate-700 rounded px-1 py-0.5 text-[10px]">
-                          {p.artikel_typ === 'artikel' ? 'Artikel' : p.artikel_typ === 'dienstleistung' ? 'Dienstl.' : 'Fremdl.'}
+        ) : (
+        /* Laden und Leerzustand als Tabellenzeile; Klick klappt die Positionen auf */
+        <Table className="text-xs">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Nummer</TableHead>
+              <TableHead>Datum</TableHead>
+              <TableHead className="text-right">Betrag</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead className="w-10"><span className="sr-only">Positionen</span></TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {isLoading ? (
+              <TabelleLeer spalten={5} laedt text="Lade…" icon={Invoice01Icon} />
+            ) : !liste.length ? (
+              <TabelleLeer spalten={5} text={tab === 'rechnungen' ? 'Noch keine Ausgangsrechnungen.' : 'Noch keine Angebote.'} icon={Invoice01Icon} />
+            ) : liste.map((r: Rechnung) => {
+              const istOffen = offeneRechnung === r.id
+              return (
+                <Fragment key={r.id}>
+                  <TableRow
+                    onClick={() => setOffeneRechnung(istOffen ? null : r.id)}
+                    className={`cursor-pointer ${istOffen ? '[&>td]:bg-primary/15! [&>td:first-child]:shadow-[inset_2px_0_0_var(--primary)]' : ''}`}
+                  >
+                    <TableCell className="text-muted-foreground font-mono whitespace-nowrap">{r.rechnungsnummer ?? (r.ist_entwurf ? 'Entwurf' : '—')}</TableCell>
+                    <TableCell className="text-muted-foreground whitespace-nowrap">{formatDatum(r.datum)}</TableCell>
+                    <TableCell className="text-right font-semibold whitespace-nowrap">{formatEuro(r.brutto_gesamt)}</TableCell>
+                    <TableCell>
+                      {tab === 'angebote' ? (
+                        <span className={`px-1.5 py-0.5 rounded-full border text-[10px] ${
+                          r.angebot_status === 'akzeptiert' ? 'bg-green-50 text-green-700 border-green-200 dark:bg-green-950 dark:text-green-300 dark:border-green-800'
+                          : r.angebot_status === 'abgelehnt' ? 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950 dark:text-red-300 dark:border-red-800'
+                          : r.angebot_status === 'abgelaufen' ? 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
+                          : 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950 dark:text-blue-300 dark:border-blue-800'
+                        }`}>
+                          {r.angebot_status === 'akzeptiert' ? 'Akzeptiert' : r.angebot_status === 'abgelehnt' ? 'Abgelehnt' : r.angebot_status === 'abgelaufen' ? 'Abgelaufen' : 'Offen'}
+                        </span>
+                      ) : (
+                        <span className={`px-1.5 py-0.5 rounded-full border text-[10px] ${
+                          r.zahlungsstatus === 'bezahlt' ? 'bg-green-50 text-green-700 border-green-200 dark:bg-green-950 dark:text-green-300 dark:border-green-800'
+                          : r.zahlungsstatus === 'teilweise' ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800'
+                          : 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950 dark:text-red-300 dark:border-red-800'
+                        }`}>
+                          {r.zahlungsstatus === 'bezahlt' ? 'Bezahlt' : r.zahlungsstatus === 'teilweise' ? 'Teil' : 'Offen'}
                         </span>
                       )}
-                    </span>
-                    <span className="text-slate-500 dark:text-slate-400 shrink-0">{formatEuro(p.brutto)}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        ))}
-        </div>)}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-expanded={istOffen}
+                        aria-label={istOffen ? 'Positionen schließen' : 'Positionen anzeigen'}
+                        onClick={(ev) => { ev.stopPropagation(); setOffeneRechnung(istOffen ? null : r.id) }}
+                      >
+                        <HugeiconsIcon icon={ArrowDown01Icon} size={16} className={`transition-transform ${istOffen ? 'rotate-180' : ''}`} />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                  {istOffen && r.positionen.length > 0 && (
+                    <TableRow>
+                      <TableCell colSpan={5} className="bg-muted/40! h-auto py-2">
+                        {r.positionen.map((p) => (
+                          <div key={p.id} className="flex items-start justify-between gap-2 py-1 border-b border-border last:border-0 text-xs">
+                            <span className="min-w-0">
+                              {p.beschreibung}
+                              {p.artikel_typ && (
+                                <span className="ms-1 text-slate-400 dark:text-slate-500 bg-slate-200 dark:bg-slate-700 rounded px-1 py-0.5 text-[10px]">
+                                  {p.artikel_typ === 'artikel' ? 'Artikel' : p.artikel_typ === 'dienstleistung' ? 'Dienstl.' : 'Fremdl.'}
+                                </span>
+                              )}
+                            </span>
+                            <span className="text-muted-foreground shrink-0">{formatEuro(p.brutto)}</span>
+                          </div>
+                        ))}
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </Fragment>
+              )
+            })}
+          </TableBody>
+        </Table>
+        )}
       </div>
     </div>
   )
@@ -1096,81 +1121,79 @@ export function KundenPage() {
 
         {/* Tabelle */}
         <div className="flex-1 overflow-y-auto min-h-0">
-          <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
-          {isLoading ? (
-            <p className="text-slate-400 dark:text-slate-500 text-sm p-5">Lade…</p>
-          ) : !gefiltert.length ? (
-            <p className="text-slate-400 dark:text-slate-500 text-sm p-5">{suche ? 'Keine Treffer.' : 'Noch keine Kunden.'}</p>
-          ) : (
-            <table className="w-full text-sm">
-              <thead className="sticky top-0 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
-                <tr className="text-left">
-                  <th className="px-4 py-2.5 text-xs font-semibold text-slate-500 dark:text-slate-400">Name / Firma</th>
-                  <th className="px-4 py-2.5 text-xs font-semibold text-slate-500 dark:text-slate-400">Adresse</th>
-                  <th className="px-4 py-2.5 text-xs font-semibold text-slate-500 dark:text-slate-400">E-Mail</th>
-                  <th className="px-4 py-2.5 text-xs font-semibold text-slate-500 dark:text-slate-400">Kundennr.</th>
-                  <th className="px-4 py-2.5 w-28"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {gefiltert.map((k) => {
+          {/* Laden und Leerzustand als Tabellenzeile, die Spaltenköpfe bleiben sichtbar */}
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name / Firma</TableHead>
+                <TableHead>Adresse</TableHead>
+                <TableHead>E-Mail</TableHead>
+                <TableHead>Kundennr.</TableHead>
+                <TableHead className="w-28"><span className="sr-only">Aktionen</span></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {isLoading ? (
+                <TabelleLeer spalten={5} laedt text="Lade…" icon={UserGroupIcon} />
+              ) : !gefiltert.length ? (
+                <TabelleLeer spalten={5} text={suche ? 'Keine Treffer.' : 'Noch keine Kunden.'} icon={UserGroupIcon} />
+              ) : gefiltert.map((k) => {
                   const isSelected = selected?.id === k.id
                   const mw = k.id != null ? mahnwesenByKundeId.get(k.id) : undefined
                   return (
-                    <>
-                      <tr
-                        key={k.id}
+                    <Fragment key={k.id}>
+                      <TableRow
                         onClick={() => setSelected(isSelected ? null : k)}
-                        className={`border-b border-slate-100 dark:border-slate-700 cursor-pointer transition-colors ${
-                          isSelected ? 'bg-blue-50 dark:bg-blue-950' : 'hover:bg-slate-50 dark:hover:bg-slate-700'
+                        className={`cursor-pointer ${
+                          isSelected ? '[&>td]:bg-primary/15! [&>td:first-child]:shadow-[inset_2px_0_0_var(--primary)]' : ''
                         }`}
                       >
-                        <td className={`px-4 py-2.5 font-medium ${isSelected ? 'text-blue-700 dark:text-blue-300' : 'text-slate-800 dark:text-slate-100'}`}>
-                          <span className="mr-1 text-slate-400">{isSelected ? '▼' : '▶'}</span>
+                        <TableCell className="font-medium">
+                          <HugeiconsIcon icon={isSelected ? ArrowDown01Icon : ArrowRight01Icon} size={14} className="text-muted-foreground mr-1 inline align-[-2px]" aria-hidden="true" />
                           {kundeName(k)}
                           {mw?.mahnsperre_bis && (
-                            <span title={mw.mahnsperre_grund ?? undefined} className="ml-2 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 align-middle">
-                              ⏸ pausiert
+                            <span title={mw.mahnsperre_grund ?? undefined} className="ml-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 align-middle">
+                              <HugeiconsIcon icon={PauseIcon} size={10} aria-hidden="true" /> pausiert
                             </span>
                           )}
                           {!mw?.mahnsperre_bis && mw && (mw.aktionsfaellig || mw.anzahl_zahlungserinnerung_faellig > 0) && (
-                            <span className="ml-2 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300 align-middle">
-                              ⚠ überfällig
+                            <span className="ml-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300 align-middle">
+                              <HugeiconsIcon icon={Alert02Icon} size={10} aria-hidden="true" /> überfällig
                             </span>
                           )}
                           {k.mahnung_gesperrt && (
-                            <span title="Wegen ausstehender Mahnungen gesperrt – neue Dokumente werden blockiert" className="ml-2 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300 align-middle">
-                              🔒 Kundensperrung
+                            <span title="Wegen ausstehender Mahnungen gesperrt – neue Dokumente werden blockiert" className="ml-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300 align-middle">
+                              <HugeiconsIcon icon={SquareLock02Icon} size={10} aria-hidden="true" /> Kundensperrung
                             </span>
                           )}
                           {k.mahnung_warnung && (
-                            <span title="Wegen ausstehender Mahnungen mit Warnhinweis versehen" className="ml-2 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 align-middle">
-                              ⚠️ Mahnwarnung
+                            <span title="Wegen ausstehender Mahnungen mit Warnhinweis versehen" className="ml-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 align-middle">
+                              <HugeiconsIcon icon={Alert02Icon} size={10} aria-hidden="true" /> Mahnwarnung
                             </span>
                           )}
-                        </td>
-                        <td className="px-4 py-2.5 text-slate-500 dark:text-slate-400 text-xs">
+                        </TableCell>
+                        <TableCell className="text-muted-foreground text-xs">
                           {[k.strasse && k.hausnummer ? `${k.strasse} ${k.hausnummer}` : k.strasse, k.plz && k.ort ? `${k.plz} ${k.ort}` : k.ort].filter(Boolean).join(', ') || '—'}
-                        </td>
-                        <td className="px-4 py-2.5 text-slate-500 dark:text-slate-400">{k.email || '—'}</td>
-                        <td className="px-4 py-2.5 text-slate-400 dark:text-slate-500 font-mono text-xs">{k.kundennummer || '—'}</td>
-                        <td className="px-4 py-2.5">
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">{k.email || '—'}</TableCell>
+                        <TableCell className="text-muted-foreground font-mono text-xs">{k.kundennummer || '—'}</TableCell>
+                        <TableCell>
                           <div className="flex gap-2 justify-end" onClick={(e) => e.stopPropagation()}>
                             <Button variant="link" onClick={() => openEdit(k)} className="h-auto p-0">Bearbeiten</Button>
                             <Button variant="link" onClick={() => handleDelete(k)} className="h-auto p-0">Löschen</Button>
                           </div>
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                       {isSelected && (
-                        <tr key={`${k.id}-detail`} className="bg-blue-50 dark:bg-blue-950 border-b border-slate-200 dark:border-slate-700">
-                          <td colSpan={5} className="px-6 py-4">
+                        <TableRow>
+                          <TableCell colSpan={5} className="bg-muted/40! h-auto px-6 py-4">
                             {mw && (mw.mahnsperre_bis || mw.aktionsfaellig || mw.anzahl_zahlungserinnerung_faellig > 0 || mw.anzahl_entwurf > 0 || mw.anzahl_versendet > 0) && (
                               <div className="mb-3 flex items-center justify-between gap-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2">
                                 <div className="flex flex-wrap items-center gap-1.5 text-xs">
                                   <span className="font-medium text-slate-500 dark:text-slate-400 mr-1">Mahnstatus:</span>
                                   {mw.mahnsperre_bis && (
                                     <span title={mw.mahnsperre_grund ?? undefined} className="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300">
-                                      ⏸ pausiert bis {formatDatum(mw.mahnsperre_bis)}
+                                      <HugeiconsIcon icon={PauseIcon} size={10} className="mr-0.5 inline align-[-1px]" aria-hidden="true" />pausiert bis {formatDatum(mw.mahnsperre_bis)}
                                     </span>
                                   )}
                                   {mw.aktionsfaellig && (
@@ -1281,16 +1304,14 @@ export function KundenPage() {
                                 </div>
                               )}
                             </div>
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       )}
-                    </>
+                    </Fragment>
                   )
                 })}
-              </tbody>
-            </table>
-          )}
-          </div>
+            </TableBody>
+          </Table>
         </div>
         </PageContainer>
       </div>

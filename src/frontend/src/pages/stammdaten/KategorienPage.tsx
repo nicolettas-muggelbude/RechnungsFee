@@ -1,4 +1,4 @@
-import { useState, useId } from 'react'
+import { Fragment, useState, useId } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   getKategorien, toggleKategorieAktiv,
@@ -15,6 +15,10 @@ import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
 import { TitleCard } from '@/components/card/components/title-card'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { LeerZustand } from '@/components/leer-zustand'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { BubbleChatEditIcon, Cancel01Icon } from '@hugeicons/core-free-icons'
 
 const KONTENART_META: Record<string, { label: string; cls: string; beschreibung: string }> = {
   Erlös:   { label: 'Erlöse',   cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300', beschreibung: 'Betriebseinnahmen' },
@@ -57,11 +61,11 @@ function BeschreibungEditor({
   }
 
   return (
-    <tr className="bg-sky-50 dark:bg-sky-950/40">
-      <td colSpan={8} className="px-4 py-3">
+    <TableRow className="hover:[&>td]:bg-muted/40!">
+      <TableCell colSpan={8} className="bg-muted/40! h-auto py-3">
         <div className="space-y-2">
-          <p className="text-xs font-medium text-sky-700 dark:text-sky-300">
-            💬 Verwendungsbeispiele / Notizen zu „{kategorie.name}"
+          <p className="flex items-center gap-1.5 text-xs font-medium text-sky-700 dark:text-sky-300">
+            <HugeiconsIcon icon={BubbleChatEditIcon} size={14} aria-hidden="true" /> Verwendungsbeispiele / Notizen zu „{kategorie.name}"
           </p>
           <Textarea
             rows={3}
@@ -96,8 +100,8 @@ function BeschreibungEditor({
             )}
           </div>
         </div>
-      </td>
-    </tr>
+      </TableCell>
+    </TableRow>
   )
 }
 
@@ -498,7 +502,7 @@ export function KategorienPage() {
         </div>
       )}
 
-      {isLoading && <p className="text-slate-400 text-sm">Lade…</p>}
+      {isLoading && <LeerZustand laedt text="Lade…" />}
 
       {/* Gruppen */}
       <div className="space-y-8">
@@ -517,35 +521,34 @@ export function KategorienPage() {
               {meta.beschreibung && (
                 <p className="text-muted-foreground text-sm px-4 py-2.5 border-b border-slate-200 dark:border-slate-700">{meta.beschreibung}</p>
               )}
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="bg-slate-50 dark:bg-slate-900 text-xs text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
-                      <th className="text-left px-4 py-2.5 font-medium sticky left-0 bg-slate-50 dark:bg-slate-900 z-10">Bezeichnung</th>
-                      <th className="text-left px-3 py-2.5 font-medium w-28">SKR03</th>
-                      <th className="text-left px-3 py-2.5 font-medium w-28">SKR04</th>
-                      <th className="text-left px-3 py-2.5 font-medium w-24">EÜR-Zeile</th>
-                      {hatEks && <th className="text-left px-3 py-2.5 font-medium w-20">EKS</th>}
-                      <th className="text-left px-3 py-2.5 font-medium w-24">USt-Satz</th>
-                      <th className="text-left px-3 py-2.5 font-medium w-16">VSt %</th>
-                      <th className="px-3 py-2.5 w-28 text-right" />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {liste.map((k, i) => (
-                      <>
-                        <tr
-                          key={k.id}
-                          className={`border-b border-slate-100 dark:border-slate-700 last:border-0 transition-opacity ${
-                            !k.aktiv ? 'opacity-40' : ''
-                          } ${i % 2 === 0 ? '' : 'bg-slate-50/50 dark:bg-slate-900/30'}`}
+              <div className="p-3">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="text-left sticky left-0 bg-table-shell z-10">Bezeichnung</TableHead>
+                      <TableHead className="text-left w-28">SKR03</TableHead>
+                      <TableHead className="text-left w-28">SKR04</TableHead>
+                      <TableHead className="text-left w-24">EÜR-Zeile</TableHead>
+                      {hatEks && <TableHead className="text-left w-20">EKS</TableHead>}
+                      <TableHead className="text-left w-24">USt-Satz</TableHead>
+                      <TableHead className="text-left w-16">VSt %</TableHead>
+                      <TableHead className="w-28 text-right"><span className="sr-only">Aktionen</span></TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {liste.map((k) => (
+                      <Fragment key={k.id}>
+                        <TableRow
+                          className={`transition-opacity ${!k.aktiv ? 'opacity-40' : ''}`}
                         >
-                          <td className="px-4 py-2 sticky left-0 bg-table-card z-10">
+                          <TableCell className="sticky left-0 z-10">
                             <div className="flex items-center gap-2">
                               {editModus && (
                                 <button
                                   type="button"
                                   title={k.beschreibung ? 'Verwendungsbeispiel bearbeiten' : 'Verwendungsbeispiel hinzufügen'}
+                                  aria-label={k.beschreibung ? 'Verwendungsbeispiel bearbeiten' : 'Verwendungsbeispiel hinzufügen'}
+                                  aria-expanded={expandedId === k.id}
                                   onClick={() => setExpandedId(expandedId === k.id ? null : k.id)}
                                   className={`shrink-0 text-sm leading-none transition-colors ${
                                     expandedId === k.id
@@ -555,10 +558,10 @@ export function KategorienPage() {
                                         : 'text-slate-300 dark:text-slate-600 hover:text-slate-400 dark:hover:text-slate-400'
                                   }`}
                                 >
-                                  💬
+                                  <HugeiconsIcon icon={BubbleChatEditIcon} size={16} aria-hidden="true" />
                                 </button>
                               )}
-                              <span className="text-slate-800 dark:text-slate-100">{k.name}</span>
+                              <span>{k.name}</span>
                               {k.beschreibung && expandedId !== k.id && (
                                 <InfoTooltip text={k.beschreibung} side="top" align="left" />
                               )}
@@ -573,10 +576,10 @@ export function KategorienPage() {
                                 </span>
                               )}
                             </div>
-                          </td>
+                          </TableCell>
 
                           {/* SKR03 */}
-                          <td className="px-3 py-2">
+                          <TableCell>
                             {editModus ? (
                               <KontoCellEdit
                                 key={`${k.id}-skr03-${k.konto_skr03 ?? ''}`}
@@ -587,14 +590,14 @@ export function KategorienPage() {
                                 onReset={() => resetMutation.mutate(k.id)}
                               />
                             ) : (
-                              <span className={`font-mono text-xs ${k.user_modified_skr03 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-600 dark:text-slate-300'}`}>
-                                {k.konto_skr03 ?? <span className="text-slate-300 dark:text-slate-600">—</span>}
+                              <span className={`font-mono text-xs ${k.user_modified_skr03 ? 'text-amber-600 dark:text-amber-400' : ''}`}>
+                                {k.konto_skr03 ?? <span className="text-muted-foreground">—</span>}
                               </span>
                             )}
-                          </td>
+                          </TableCell>
 
                           {/* SKR04 */}
-                          <td className="px-3 py-2">
+                          <TableCell>
                             {editModus ? (
                               <KontoCellEdit
                                 key={`${k.id}-skr04-${k.konto_skr04 ?? ''}`}
@@ -605,13 +608,13 @@ export function KategorienPage() {
                                 onReset={() => resetMutation.mutate(k.id)}
                               />
                             ) : (
-                              <span className={`font-mono text-xs ${k.user_modified_skr04 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-600 dark:text-slate-300'}`}>
-                                {k.konto_skr04 ?? <span className="text-slate-300 dark:text-slate-600">—</span>}
+                              <span className={`font-mono text-xs ${k.user_modified_skr04 ? 'text-amber-600 dark:text-amber-400' : ''}`}>
+                                {k.konto_skr04 ?? <span className="text-muted-foreground">—</span>}
                               </span>
                             )}
-                          </td>
+                          </TableCell>
 
-                          <td className="px-3 py-2 text-slate-500 dark:text-slate-400 text-xs">
+                          <TableCell className="text-muted-foreground text-xs">
                             {editModus ? (
                               <EuerZeileEdit
                                 key={`${k.id}-euer-${k.euer_zeile ?? 'null'}`}
@@ -624,27 +627,27 @@ export function KategorienPage() {
                             ) : (
                               k.euer_zeile
                                 ? <span>Zeile {k.euer_zeile}</span>
-                                : <span className="text-slate-300 dark:text-slate-600">—</span>
+                                : <span className="text-muted-foreground">—</span>
                             )}
-                          </td>
+                          </TableCell>
                           {hatEks && (
-                            <td className="px-3 py-2 font-mono text-xs">
+                            <TableCell className="font-mono text-xs">
                               {k.eks_kategorie
-                                ? <span className="text-slate-700 dark:text-slate-300">{k.eks_kategorie}</span>
-                                : <span className="text-slate-300 dark:text-slate-600">—</span>
+                                ? <span>{k.eks_kategorie}</span>
+                                : <span className="text-muted-foreground">—</span>
                               }
-                            </td>
+                            </TableCell>
                           )}
-                          <td className="px-3 py-2">
+                          <TableCell>
                             <UstBadge satz={k.ust_satz_standard} />
-                          </td>
-                          <td className="px-3 py-2 text-xs text-slate-500 dark:text-slate-400">
+                          </TableCell>
+                          <TableCell className="text-xs text-muted-foreground">
                             {Number(k.vorsteuer_prozent) === 100
                               ? '100 %'
                               : <span className="text-amber-600 dark:text-amber-400">{k.vorsteuer_prozent} %</span>
                             }
-                          </td>
-                          <td className="px-3 py-2 text-right">
+                          </TableCell>
+                          <TableCell className="text-right">
                             <div className="flex items-center justify-end gap-1.5">
                               {editModus && (k.user_modified_skr03 || k.user_modified_skr04) && (
                                 <Button variant="outline" size="sm"
@@ -687,7 +690,7 @@ export function KategorienPage() {
                                       type="button"
                                       onClick={() => setLoeschFehler(null)}
                                       title="Schließen"
-                                    >✕</Button>
+                                    ><HugeiconsIcon icon={Cancel01Icon} size={12} aria-hidden="true" /></Button>
                                   </div>
                                 ) : (
                                   <Button variant="outline" size="sm"
@@ -713,8 +716,8 @@ export function KategorienPage() {
                                 </button>
                               )}
                             </div>
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
 
                         {/* Beschreibungs-Editor (aufgeklappt) */}
                         {expandedId === k.id && (
@@ -725,10 +728,10 @@ export function KategorienPage() {
                             onClose={() => setExpandedId(null)}
                           />
                         )}
-                      </>
+                      </Fragment>
                     ))}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
             </TitleCard>
           )
@@ -739,7 +742,7 @@ export function KategorienPage() {
       {!isLoading && kategorien.length > 0 && (
         <div className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-5 py-4 text-xs text-slate-500 dark:text-slate-400 space-y-1">
           <p className="font-semibold text-slate-600 dark:text-slate-300 mb-2">Legende</p>
-          <p><span className="font-mono">ℹ</span> – Mouseover auf das Info-Icon zeigt Verwendungsbeispiele. Im Bearbeitungsmodus: 💬-Button zum Anpassen.</p>
+          <p><span className="font-mono">ℹ</span> – Mouseover auf das Info-Icon zeigt Verwendungsbeispiele. Im Bearbeitungsmodus: Sprechblasen-Button zum Anpassen.</p>
           <p><span className="font-mono">📄 PDF</span> – Alle Kategorien mit Beschreibungen als Nachschlageblatt exportieren (ohne Kontonummern).</p>
           <p><span className="font-mono">SKR03/04</span> – DATEV-Kontonummern (Standardkontenrahmen). Geänderte Werte erscheinen orange.</p>
           <p><span className="font-mono">EÜR-Zeile</span> – Zeile in der Einnahmen-Überschuss-Rechnung (Anlage EÜR)</p>

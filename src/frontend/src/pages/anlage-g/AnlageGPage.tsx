@@ -9,63 +9,11 @@ import { Input } from '@/components/ui/input'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { TitleCard } from '@/components/card/components/title-card'
+import { ZeilenTabelle, Zeile, ErgebnisZeile } from '@/components/zeilen-tabelle'
 
 function euroFmt(v: string | number): string {
   const n = typeof v === 'string' ? parseFloat(v) : v
   return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(Math.abs(n))
-}
-
-function Abschnitt({ titel, children }: { titel: string; children: React.ReactNode }) {
-  return (
-    <div className="mb-4">
-      <div className="bg-slate-100 dark:bg-slate-700 px-3 py-1.5 rounded-t text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wide">
-        {titel}
-      </div>
-      <div className="bg-white dark:bg-slate-800 rounded-b border border-t-0 border-slate-200 dark:border-slate-700 px-4 divide-y divide-slate-100 dark:divide-slate-700">
-        {children}
-      </div>
-    </div>
-  )
-}
-
-function ZeileNr({ zeile, label, wert, leer = false }: {
-  zeile: string; label: string; wert?: string; leer?: boolean
-}) {
-  return (
-    <div className="flex items-center gap-3 py-2">
-      <span className="shrink-0 inline-flex items-center justify-center w-11 h-6 rounded text-xs font-bold text-white bg-green-600 dark:bg-green-700">
-        Z. {zeile}
-      </span>
-      <span className="flex-1 text-sm text-slate-700 dark:text-slate-200">{label}</span>
-      <span className={`tabular-nums text-sm font-medium ${leer ? 'text-slate-300 dark:text-slate-600' : 'text-slate-800 dark:text-slate-100'}`}>
-        {wert ?? <span className="text-slate-300 dark:text-slate-600">—</span>}
-      </span>
-    </div>
-  )
-}
-
-function ZeileText({ label, wert }: { label: string; wert?: string }) {
-  return (
-    <div className="flex items-center gap-3 py-2">
-      <span className="shrink-0 w-11" />
-      <span className="flex-1 text-sm text-slate-700 dark:text-slate-200">{label}</span>
-      <span className={`text-sm font-medium ${wert ? 'text-slate-800 dark:text-slate-100' : 'text-slate-300 dark:text-slate-600'}`}>
-        {wert || '—'}
-      </span>
-    </div>
-  )
-}
-
-function SummenZeile({ label, betrag }: { label: string; betrag: number }) {
-  const negativ = betrag < 0
-  return (
-    <div className="bg-slate-800 dark:bg-slate-900 text-white font-bold text-base flex items-center justify-between px-4 py-2.5 rounded-xl">
-      <span>{label}</span>
-      <span className={`tabular-nums ${negativ ? 'text-red-400' : ''}`}>
-        {euroFmt(betrag)}
-      </span>
-    </div>
-  )
 }
 
 export function AnlageGPage() {
@@ -148,104 +96,94 @@ export function AnlageGPage() {
         <div className="space-y-0">
 
           {/* Persönliche Angaben */}
-          <Abschnitt titel="Persönliche Angaben">
-            <ZeileNr zeile="1" label="Name, Vorname"
+          <ZeilenTabelle titel="Persönliche Angaben" nrKopf="Nr." bezeichnungKopf="Angabe" wertKopf="Wert">
+            <Zeile nr="Z. 1" label="Name, Vorname"
               wert={[data.nachname, data.vorname].filter(Boolean).join(', ') || undefined} />
-            <ZeileText label="Finanzamt" wert={data.finanzamt || undefined} />
-            <ZeileNr zeile="3" label="Steuernummer" wert={data.steuernummer || undefined} />
-            <ZeileNr zeile="4" label="genaue Bezeichnung des Gewerbes" wert={data.art_des_gewerbes || undefined} />
-          </Abschnitt>
+            <Zeile label="Finanzamt" wert={data.finanzamt || undefined} />
+            <Zeile nr="Z. 3" label="Steuernummer" wert={data.steuernummer || undefined} />
+            <Zeile nr="Z. 4" label="genaue Bezeichnung des Gewerbes" wert={data.art_des_gewerbes || undefined} />
+          </ZeilenTabelle>
 
           {/* Laufende Einkünfte */}
-          <Abschnitt titel="Laufende Einkünfte (aus EÜR §4 Abs. 3 EStG)">
-            <div className="flex items-center gap-3 py-2">
-              <span className="shrink-0 inline-flex items-center justify-center w-11 h-6 rounded text-xs font-bold text-white bg-teal-600 dark:bg-teal-700">
-                {istGewinn ? 'KZ 10' : 'KZ 11'}
-              </span>
-              <span className="flex-1 text-sm text-slate-700 dark:text-slate-200">
-                {istGewinn ? 'Gewinn 1. Betrieb' : 'Verlust 1. Betrieb'}
-              </span>
-              <span className={`tabular-nums text-sm font-medium ${!istGewinn ? 'text-red-600 dark:text-red-400' : 'text-slate-800 dark:text-slate-100'}`}>
-                {!istGewinn && '− '}{euroFmt(gv)}
-              </span>
-            </div>
-          </Abschnitt>
+          <ZeilenTabelle titel="Laufende Einkünfte (aus EÜR §4 Abs. 3 EStG)" nrKopf="Nr.">
+            <Zeile nr={istGewinn ? 'KZ 10' : 'KZ 11'}
+              label={istGewinn ? 'Gewinn 1. Betrieb' : 'Verlust 1. Betrieb'}
+              wert={<>{!istGewinn && '− '}{euroFmt(gv)}</>}
+              negativ={!istGewinn} />
+          </ZeilenTabelle>
 
           {/* KFZ */}
           {data.kfz_hinweise.length > 0 && (
-            <Abschnitt titel="KFZ – Privatnutzung">
+            <ZeilenTabelle titel="KFZ – Privatnutzung" nrKopf="Nr." wertKopf="Wert">
               {data.kfz_hinweise.map((k, i) => (
-                <ZeileNr key={i} zeile="→"
+                <Zeile key={i}
                   label={`${k.bezeichnung}${k.kennzeichen ? ` (${k.kennzeichen})` : ''} – ${parseFloat(k.privat_anteil_prozent).toFixed(0)} % Privatanteil`}
-                  wert="→ Betrag manuell ermitteln"
+                  wert="Betrag manuell ermitteln"
                 />
               ))}
-            </Abschnitt>
+            </ZeilenTabelle>
           )}
 
           {/* Gewerbesteuer §35 EStG */}
-          <Abschnitt titel="Gewerbesteuer-Anrechnung §35 EStG">
-            <ZeileText label="Freibetrag Einzelunternehmer" wert="24.500,00 €" />
+          <ZeilenTabelle titel="Gewerbesteuer-Anrechnung §35 EStG" nrKopf="Nr." wertKopf="Wert">
+            <Zeile label="Freibetrag Einzelunternehmer" wert="24.500,00 €" />
             {data.gewst_pflichtig ? (
               <>
-                <ZeileNr zeile="52"
+                <Zeile nr="Z. 52"
                   label="Gewerbesteuer-Vorauszahlungen lt. Journal"
                   wert={gewstGezahlt > 0 ? euroFmt(gewstGezahlt) : undefined}
                 />
                 {/* Z.51 Messbetrag: Richtwert als Vorschlag, überschreibbar mit Bescheid-Wert */}
-                <div className="flex items-center gap-3 py-2">
-                  <span className="shrink-0 inline-flex items-center justify-center w-11 h-6 rounded text-xs font-bold text-white bg-green-600 dark:bg-green-700">
-                    Z. 51
-                  </span>
-                  <span className="flex-1 text-sm text-slate-700 dark:text-slate-200">
+                <Zeile nr="Z. 51"
+                  label={<>
                     Gewerbesteuer-Messbetrag (Z. 51)
                     {richtwertMessbetrag > 0 && !messbetragInput && (
-                      <span className="ml-2 text-xs text-amber-600 dark:text-amber-400">
+                      <span className="text-muted-foreground ml-2 text-xs">
                         Schätzwert aus Jahresgewinn – optional mit Bescheid-Wert überschreiben
                       </span>
                     )}
-                  </span>
-                  <Input
+                  </>}
+                  wert={<Input
                     type="text"
                     inputMode="decimal"
                     placeholder={richtwertMessbetrag > 0 ? euroFmt(richtwertMessbetrag) : '0,00'}
                     value={messbetragInput}
                     onChange={e => setMessbetragInput(e.target.value)}
-                    className="w-28 text-right"
-                  />
-                </div>
+                    className="ml-auto w-28 text-right"
+                  />}
+                />
                 {/* Hebesatz: optional, für korrekte §35-Deckelung bei Hebesatz < 400 % */}
-                <div className="flex items-center gap-3 py-2">
-                  <span className="shrink-0 w-11" />
-                  <span className="flex-1 text-sm text-slate-700 dark:text-slate-200">
+                <Zeile
+                  label={<>
                     Hebesatz der Gemeinde (%)
-                    <span className="ml-2 text-xs text-slate-400 dark:text-slate-500">optional</span>
-                  </span>
-                  <Input
+                    <span className="text-muted-foreground ml-2 text-xs">optional</span>
+                  </>}
+                  wert={<Input
                     type="text"
                     inputMode="decimal"
                     placeholder="z. B. 400"
                     value={hebesatzInput}
                     onChange={e => setHebesatzInput(e.target.value)}
-                    className="w-28 text-right"
-                  />
-                </div>
+                    className="ml-auto w-28 text-right"
+                  />}
+                />
                 {messbetrag > 0 && hebesatz > 0 && (
-                  <ZeileText
+                  <Zeile
                     label={`Anrechenbarer Betrag (Messbetrag × ${anrechnungsFaktor.toFixed(1).replace('.', ',')}, §35 EStG)`}
                     wert={euroFmt(anrechnungsbetrag)}
                   />
                 )}
               </>
             ) : (
-              <ZeileText label="Gewinn unter Freibetrag – voraussichtlich keine Gewerbesteuer" wert="" />
+              <Zeile label="Gewinn unter Freibetrag – voraussichtlich keine Gewerbesteuer" />
             )}
-          </Abschnitt>
+          </ZeilenTabelle>
 
           {/* Ergebnis */}
-          <SummenZeile
+          <ErgebnisZeile
             label={istGewinn ? `Gewinn ${jahr} (ELSTER KZ 10/11)` : `Verlust ${jahr} (ELSTER KZ 10/11)`}
-            betrag={gv}
+            wert={euroFmt(gv)}
+            negativ={gv < 0}
           />
 
           {/* KFZ-Hinweis */}

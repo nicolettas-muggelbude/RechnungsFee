@@ -19,6 +19,11 @@ import { Textarea } from '@/components/ui/textarea'
 import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { TabelleLeer } from '@/components/tabelle-leer'
+import { LeerZustand } from '@/components/leer-zustand'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { ArrowMoveDownRightIcon, Building03Icon } from '@hugeicons/core-free-icons'
 
 const AKTUELLES_JAHR = new Date().getFullYear()
 
@@ -244,7 +249,7 @@ function AnlagegutFormular({
 // AfA-Plan-Modal
 // ---------------------------------------------------------------------------
 function AfaPlanModal({ gut, onClose }: { gut: Anlagegut; onClose: () => void }) {
-  const { data: plan = [] } = useQuery({
+  const { data: plan = [], isLoading } = useQuery({
     queryKey: ['afa-plan', gut.id],
     queryFn: () => getAfaPlan(gut.id),
   })
@@ -268,37 +273,45 @@ function AfaPlanModal({ gut, onClose }: { gut: Anlagegut; onClose: () => void })
         </div>
 
         <div className="overflow-y-auto flex-1">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-slate-50 dark:bg-slate-700 border-b border-slate-200 dark:border-slate-600">
-                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-slate-400">Jahr</th>
-                <th className="px-4 py-2.5 text-right text-xs font-semibold text-slate-500 dark:text-slate-400">AfA brutto</th>
-                {privat > 0 && <th className="px-4 py-2.5 text-right text-xs font-semibold text-slate-500 dark:text-slate-400">AfA abziehbar</th>}
-                <th className="px-4 py-2.5 text-right text-xs font-semibold text-slate-500 dark:text-slate-400">Restwert Ende</th>
-              </tr>
-            </thead>
-            <tbody>
-              {plan.map((z, i) => (
-                <tr key={z.jahr} className={`border-b border-slate-100 dark:border-slate-700 ${z.jahr === AKTUELLES_JAHR ? 'bg-blue-50 dark:bg-blue-950/30' : i % 2 === 0 ? '' : 'bg-slate-50 dark:bg-slate-800/50'}`}>
-                  <td className="px-4 py-2">
-                    <span className={z.jahr === AKTUELLES_JAHR ? 'font-bold text-blue-700 dark:text-blue-400' : 'text-slate-700 dark:text-slate-300'}>{z.jahr}</span>
-                    {z.jahr === AKTUELLES_JAHR && <span className="ml-1.5 text-xs bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 px-1.5 py-0.5 rounded-full">aktuell</span>}
-                    {z.wechsel_zu_linear && (
-                      <span
-                        className="ml-1.5 text-xs bg-amber-100 dark:bg-amber-900 text-amber-700 dark:text-amber-300 px-1.5 py-0.5 rounded-full"
-                        title="Ab hier ist linear günstiger als degressiv – automatischer Wechsel"
-                      >
-                        ↳ Wechsel zu linear
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-4 py-2 text-right text-slate-700 dark:text-slate-300">{euro(z.afa_brutto)}</td>
-                  {privat > 0 && <td className="px-4 py-2 text-right font-medium text-slate-800 dark:text-slate-200">{euro(z.afa_abziehbar)}</td>}
-                  <td className="px-4 py-2 text-right text-slate-500 dark:text-slate-400">{euro(z.restbuchwert_ende)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="p-3">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="text-left">Jahr</TableHead>
+                  <TableHead className="text-right">AfA brutto</TableHead>
+                  {privat > 0 && <TableHead className="text-right">AfA abziehbar</TableHead>}
+                  <TableHead className="text-right">Restwert Ende</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {/* Laden und Leerzustand als Zeile, die Spaltenköpfe bleiben sichtbar */}
+                {isLoading ? (
+                  <TabelleLeer spalten={privat > 0 ? 4 : 3} laedt text="Lade AfA-Plan…" />
+                ) : plan.length === 0 && (
+                  <TabelleLeer spalten={privat > 0 ? 4 : 3} text="Kein AfA-Plan vorhanden." />
+                )}
+                {plan.map(z => (
+                  <TableRow key={z.jahr} className={z.jahr === AKTUELLES_JAHR ? '[&>td]:bg-primary/10! [&>td:first-child]:shadow-[inset_2px_0_0_var(--primary)]' : undefined}>
+                    <TableCell>
+                      <span className={z.jahr === AKTUELLES_JAHR ? 'font-bold text-primary' : ''}>{z.jahr}</span>
+                      {z.jahr === AKTUELLES_JAHR && <span className="ml-1.5 text-xs bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 px-1.5 py-0.5 rounded-full">aktuell</span>}
+                      {z.wechsel_zu_linear && (
+                        <span
+                          className="ml-1.5 inline-flex items-center gap-0.5 text-xs bg-amber-100 dark:bg-amber-900 text-amber-700 dark:text-amber-300 px-1.5 py-0.5 rounded-full"
+                          title="Ab hier ist linear günstiger als degressiv – automatischer Wechsel"
+                        >
+                          <HugeiconsIcon icon={ArrowMoveDownRightIcon} size={12} aria-hidden="true" /> Wechsel zu linear
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right">{euro(z.afa_brutto)}</TableCell>
+                    {privat > 0 && <TableCell className="text-right font-medium">{euro(z.afa_abziehbar)}</TableCell>}
+                    <TableCell className="text-right text-muted-foreground">{euro(z.restbuchwert_ende)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         </div>
 
         {vollAbgeschrieben && (
@@ -420,11 +433,10 @@ export function AnlageverzeichnisPage() {
         {/* Liste nach Typ */}
         <div className="flex-1 overflow-y-auto min-h-0 space-y-5">
           {gueter.length === 0 && (
-            <div className="text-center py-16 text-slate-400 dark:text-slate-500">
-              <p className="text-4xl mb-3">🏛️</p>
-              <p className="text-sm font-medium mb-1">Noch keine Wirtschaftsgüter erfasst</p>
-              <p className="text-xs">Füge KFZ, EDV-Anlagen oder sonstige Wirtschaftsgüter hinzu</p>
-            </div>
+            <LeerZustand
+              icon={Building03Icon}
+              text={<><span className="font-medium text-foreground">Noch keine Wirtschaftsgüter erfasst</span><br />Füge KFZ, EDV-Anlagen oder sonstige Wirtschaftsgüter hinzu</>}
+            />
           )}
           {TYP_GRUPPEN.map(({ key, label, icon }) => {
             const gruppe = gueter.filter(g => g.typ === key)
