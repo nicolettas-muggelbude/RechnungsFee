@@ -2244,11 +2244,12 @@ export type ArtikelCreate = {
   vk_brutto: string
   vk_netto?: string
   vk_eingabe?: string
-  ek_netto?: string
-  lieferant_id?: number
-  lieferanten_artikelnr?: string
-  hersteller?: string
-  artikelcode?: string
+  // null = Feld geleert (beim Ändern wird nur übernommen, was mitgeschickt wird)
+  ek_netto?: string | null
+  lieferant_id?: number | null
+  lieferanten_artikelnr?: string | null
+  hersteller?: string | null
+  artikelcode?: string | null
   beschreibung?: string | null
   gruppe_id?: number | null
   differenzbesteuerung?: boolean
