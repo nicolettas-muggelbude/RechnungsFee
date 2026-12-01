@@ -166,7 +166,7 @@ export function FristenPage() {
         </div>
       )}
 
-      <p className="text-xs text-slate-400 dark:text-slate-500 text-center">
+      <p className="text-muted-foreground text-center text-xs">
         Alle Angaben ohne Gewähr. Fristen können sich durch individuelle Bescheide oder Dauerfristverlängerung verschieben.
         Kein Ersatz für steuerliche Beratung.
       </p>
