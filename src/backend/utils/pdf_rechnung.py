@@ -40,7 +40,7 @@ class RechnungPDF(RechnungPDFBase):
         ist_lieferschein = getattr(r, "dokument_typ", "Rechnung") == "Lieferschein"
 
         hat_artikelcode = art_nr_spalte(self._unt, r.positionen)  # Issue #562
-        CODE_W = 20
+        CODE_W = 22  # Issue #626: 20 → 22 mm, dazu kleinere Schrift bei langen Nummern
 
         if ist_lieferschein:
             if hat_artikelcode:
@@ -129,8 +129,7 @@ class RechnungPDF(RechnungPDFBase):
             if mit_datum:
                 self.cell(col_w[int(mit_pos)], DESC_H, positionsdatum(pos, r), align="L")
             if hat_artikelcode:
-                self.multi_cell(col_w[code_idx], DESC_H, art_nr_anzeige(pos, self._unt),
-                                new_x="RIGHT", new_y="TOP", align="L")
+                self._art_nr_zelle(col_w[code_idx], DESC_H, art_nr_anzeige(pos, self._unt))
 
         DESC_H = 3.5  # Zeilenhöhe Beschreibung – bleibt kompakt für mehrzeilige Texte
         for pos in r.positionen:
@@ -138,10 +137,11 @@ class RechnungPDF(RechnungPDFBase):
                 continue  # Issue #600: Abzug steht im Summenblock
             # Issue #462: Position vollständig auf die nächste Seite, wenn sie nicht mehr passt
             _beschr = [(col_w[desc_idx], pos.beschreibung)]
+            _art_nr = None
             if hat_artikelcode and getattr(pos, "artikel", None):
-                _beschr.append((col_w[code_idx], art_nr_anzeige(pos, self._unt)))
+                _art_nr = (col_w[code_idx], art_nr_anzeige(pos, self._unt))
             _rabatt = (getattr(pos, "rabatt_prozent", Decimal("0")) or Decimal("0")) > 0 and not ist_lieferschein
-            _hoehe = self._positionshoehe(_beschr, 3.5, 5, 0.75, 1.5 + (5 if _rabatt else 0))
+            _hoehe = self._positionshoehe(_beschr, 3.5, 5, 0.75, 1.5 + (5 if _rabatt else 0), art_nr=_art_nr)
             if self._umbruch_vor_position(_hoehe, KOPF_H):
                 _tabellenkopf()
             menge_str = _fmt_zahl(pos.menge)

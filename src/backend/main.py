@@ -40,7 +40,7 @@ from database.seed import (
 )
 from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf
 
-SCHEMA_VERSION = 208
+SCHEMA_VERSION = 209
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -4734,6 +4734,61 @@ def _run_migrations() -> None:
             conn.execute(text("PRAGMA user_version = 208"))
             conn.commit()
             print("[Migration] Schema auf Version 208 (Issue #613: Verrechnung ohne Vorsteuer bei §19)")
+
+    if version < 209:
+        with engine.connect() as conn:
+            n209 = _repariere_artikelnummern_626(conn)
+            if n209:
+                print(f"[Migration] {n209} Artikelnummer(n) mit Datums-Platzhaltern korrigiert (Issue #626)")
+            conn.execute(text("PRAGMA user_version = 209"))
+            conn.commit()
+            print("[Migration] Schema auf Version 209 (Issue #626: Datums-Platzhalter in Artikelnummern)")
+
+
+_DATUMS_PLATZHALTER_626 = re.compile(r"YYYY|JJJJ|YY|JJ|MM|TT|NN", re.IGNORECASE)
+
+
+def _repariere_artikelnummern_626(conn) -> int:
+    """Issue #626: Die Artikelanlage ersetzte im Nummernkreis-Format nur die #, Datums-Platzhalter
+    blieben wörtlich stehen („ART-YYYY-####“ → „ART-YYYY-0004“). Setzt bei Artikeln, deren Nummer
+    genau dem aktuellen Format mit unersetzten Platzhaltern entspricht, das Anlagedatum ein
+    (wie es die Vergabe hätte tun sollen). Artikel sind nicht GoBD-versiegelt. Kollidiert die
+    neue Nummer mit einer vorhandenen, bleibt die alte stehen."""
+    from datetime import date as _date
+    from utils.belegnummer import belegnr_aus_format
+
+    if not {"artikelnummer", "erstellt_am"} <= {
+        r[1] for r in conn.execute(text("PRAGMA table_info(artikel)")).fetchall()
+    }:
+        return 0
+    fmt = conn.execute(text("SELECT format FROM nummernkreise WHERE typ = 'artikel'")).scalar()
+    if not fmt or not _DATUMS_PLATZHALTER_626.search(fmt):
+        return 0
+    # Muster der alten Vergabe: alles wörtlich, nur die #-Gruppen wurden zur Zahl
+    teile = re.split(r"#+", fmt)
+    if len(teile) < 2:
+        return 0
+    muster = re.compile(r"(\d+)".join(re.escape(t) for t in teile))
+    vorhanden = {r[0] for r in conn.execute(text("SELECT artikelnummer FROM artikel")).fetchall()}
+    geaendert = 0
+    for aid, nummer, erstellt in conn.execute(
+        text("SELECT id, artikelnummer, erstellt_am FROM artikel ORDER BY id")
+    ).fetchall():
+        m = muster.fullmatch(nummer or "")
+        if not m:
+            continue
+        try:
+            datum = _date.fromisoformat(str(erstellt)[:10]) if erstellt else _date.today()
+        except ValueError:
+            datum = _date.today()
+        neu = belegnr_aus_format(fmt, datum, int(m.group(1)))
+        if neu == nummer or neu in vorhanden:
+            continue
+        conn.execute(text("UPDATE artikel SET artikelnummer = :n WHERE id = :id"), {"n": neu, "id": aid})
+        vorhanden.discard(nummer)
+        vorhanden.add(neu)
+        geaendert += 1
+    return geaendert
 
 
 def _repariere_verrechnung_ku_613(conn) -> int:

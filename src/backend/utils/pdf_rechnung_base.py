@@ -467,16 +467,43 @@ class RechnungPDFBase(FPDF):
     # -------------------------------------------------------------------------
 
     def _positionshoehe(self, beschreibungen: list[tuple[float, str]], zeilen_h: float,
-                        min_h: float, versatz: float, zusatz: float) -> float:
+                        min_h: float, versatz: float, zusatz: float,
+                        art_nr: tuple[float, str] | None = None) -> float:
         """Vorab berechnete Höhe einer Positionszeile: die längste mehrzeilige Spalte
-        (Beschreibung, ggf. Art.-Nr.) im aktuellen Font, mindestens min_h, plus Zusatz
-        (Rabatt-Unterzeile, Abstand)."""
+        (Beschreibung im aktuellen Font, ggf. Art.-Nr. in ihrer angepassten Schriftgröße),
+        mindestens min_h, plus Zusatz (Rabatt-Unterzeile, Abstand)."""
         zeilen = max(
             (len(self.multi_cell(breite, zeilen_h, text or "", align="L", dry_run=True, output="LINES"))
              for breite, text in beschreibungen),
             default=1,
         )
+        if art_nr:
+            breite, text = art_nr
+            basis = self.font_size_pt
+            self.set_font_size(self._art_nr_groesse(text, breite))
+            zeilen = max(zeilen, len(self.multi_cell(breite, zeilen_h, text or "", align="L",
+                                                     dry_run=True, output="LINES")))
+            self.set_font_size(basis)
         return max(min_h, versatz + zeilen * zeilen_h) + zusatz
+
+    # Issue #626: lange Artikelnummern (z. B. ART-2026-0023) passen nicht in die Spalte „Art.-Nr.“ -
+    # die Schrift wird bis ART_NR_MIN_PT kleiner, erst danach bricht die Nummer um
+    ART_NR_MIN_PT = 7.0
+
+    def _art_nr_groesse(self, text: str, breite: float) -> float:
+        basis = self.font_size_pt
+        verfuegbar = breite - 2 * self.c_margin
+        w = self.get_string_width(text or "")
+        if w <= verfuegbar:
+            return basis
+        return max(self.ART_NR_MIN_PT, basis * verfuegbar / w * 0.995)
+
+    def _art_nr_zelle(self, breite: float, h: float, text: str) -> None:
+        """Art.-Nr. in die Spalte schreiben (Cursor danach rechts daneben, gleiche Höhe)."""
+        basis = self.font_size_pt
+        self.set_font_size(self._art_nr_groesse(text, breite))
+        self.multi_cell(breite, h, text, new_x="RIGHT", new_y="TOP", align="L")
+        self.set_font_size(basis)
 
     def _umbruch_vor_position(self, hoehe: float, kopf_hoehe: float, vor_umbruch=None) -> bool:
         """Fügt vor einer Position einen Seitenumbruch ein, wenn sie nicht mehr vollständig auf die
