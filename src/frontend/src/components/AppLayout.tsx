@@ -10,6 +10,8 @@ import { SidebarInset, SidebarProvider } from '@/components/sidebar/components/s
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { Button } from '@/components/button/components/button'
 import { SeitenPanelKontext } from '@/components/seiten-panel-kontext'
+import { useAnsicht } from '../hooks/useAnsicht'
+import { AppLayoutKlassisch } from './AppLayoutKlassisch'
 
 // Issue #451: Postfach-Abruf beim Start nur einmal pro App-Sitzung
 let postfachStartAbrufErledigt = false
@@ -25,7 +27,17 @@ function formatDatum(iso: string): string {
 // Die Navigation selbst steckt in components/app-sidebar.tsx und lib/navigation.ts.
 // ---------------------------------------------------------------------------
 
+/**
+ * App-Rahmen je nach Design (Ansicht → Farbschema): „Klassisch“ ist der Rahmen von vor dem
+ * Redesign (unverändert übernommen), „Neu“ der shadcn-Rahmen mit einklappbarer Seitenleiste.
+ * Die Seiten selbst gibt es nur einmal.
+ */
 export function AppLayout() {
+  const { einstellungen } = useAnsicht()
+  return einstellungen.design === 'klassisch' ? <AppLayoutKlassisch /> : <AppLayoutNeu />
+}
+
+function AppLayoutNeu() {
   const location = useLocation()
   const navigate = useNavigate()
   const mainRef = useRef<HTMLElement>(null)

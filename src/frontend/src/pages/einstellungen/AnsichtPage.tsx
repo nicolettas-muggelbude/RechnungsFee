@@ -98,13 +98,13 @@ export function AnsichtPage() {
             aktiv={einstellungen.design === 'neu'}
             onClick={() => set({ design: 'neu' })}
             titel="Neu (Standard)"
-            beschreibung="Das neue Design mit neutralen Grautönen."
+            beschreibung="Das neue Design mit einklappbarer Seitenleiste und neutralen Grautönen."
           />
           <OptionCard
             aktiv={einstellungen.design === 'klassisch'}
             onClick={() => set({ design: 'klassisch' })}
             titel="Klassisch"
-            beschreibung="Die gewohnten Farben von RechnungsFee, mit besser lesbaren Kontrasten."
+            beschreibung="Aussehen und Aufbau wie bisher, mit der gewohnten Seitenleiste."
           />
         </div>
       </section>
