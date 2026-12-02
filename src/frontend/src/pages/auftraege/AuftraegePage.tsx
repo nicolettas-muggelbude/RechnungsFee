@@ -1,8 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
-import { useAnsicht } from '../../hooks/useAnsicht'
-import { useSplitterBreite } from '../../hooks/useSplitterBreite'
 import { useDetailBreite } from '../../hooks/useDetailBreite'
-import { DetailTrennlinie } from '../../components/DetailTrennlinie'
+import { SeitenPanel } from '@/components/seiten-panel'
 import { DateInput } from '../../components/DateInput'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -1213,10 +1211,9 @@ function AuftragDetail({
 // ---------------------------------------------------------------------------
 
 export function AuftraegePage() {
-  const { einstellungen } = useAnsicht()
-  const manuell = einstellungen.splitter === 'manuell'
-  const [splitterBreite, startSplitterDrag] = useSplitterBreite('auftraege', 33)
-  const detailBreite = useDetailBreite('auftraege')
+  const detailBreite = useDetailBreite('auftraege', 512, 'w-[32rem]')
+  // Formular-Panel: ohne manuelle Breite doppelt so breit wie die Liste
+  const formularBreite = useDetailBreite('auftraege-formular', 720, 'flex-[2]')
   const [searchParams, setSearchParams] = useSearchParams()
   const qc = useQueryClient()
 
@@ -1346,11 +1343,9 @@ export function AuftraegePage() {
 
   return (
     <div className="flex h-full">
-      {/* Liste – schrumpft auf 1/3 wenn Formular aktiv */}
-      <PageContainer
-        className={`${zeigFormular ? (manuell ? 'shrink-0' : 'w-1/3 min-w-[260px] shrink-0') : 'flex-1'} h-full border-e border-slate-200 dark:border-slate-700 min-w-0 min-h-0 transition-all`}
-        style={zeigFormular && manuell ? { width: splitterBreite, minWidth: '220px' } : undefined}
-      >
+      {/* Seitenbereich; Formular und Detail erscheinen als eigene Karte daneben (SeitenPanel) */}
+      <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
+      <PageContainer className="min-h-0 flex-1">
         {/* Header – bleibt beim Scrollen stehen */}
         <PageHeader
           title="Aufträge"
@@ -1453,22 +1448,19 @@ export function AuftraegePage() {
           </Table>
         </div>
       </PageContainer>
+      </div>
 
-      {zeigFormular && manuell && (
-        <div
-          className="w-1 shrink-0 bg-slate-200 dark:bg-slate-700 hover:bg-indigo-400 dark:hover:bg-indigo-500 cursor-col-resize transition-colors select-none"
-          onMouseDown={startSplitterDrag}
-        />
-      )}
-
-      {/* Rechter Panel: Formular oder Detail */}
+      {/* Formular als eigene Karte rechts neben dem Seitenbereich */}
       {zeigFormular && (
-        <div className="flex-1 border-l border-slate-200 dark:border-slate-700 overflow-auto">
-          <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between">
-            <h3 className="font-semibold text-slate-800 dark:text-slate-100">
+        <SeitenPanel breite={formularBreite}>
+        <div className="min-h-0 flex-1 overflow-auto">
+          <div className="flex items-center justify-between gap-4 px-6 pt-6 pb-2">
+            <h2 className="text-foreground text-2xl font-normal tracking-tight">
               {editAuftrag ? 'Auftrag bearbeiten' : 'Neuer Auftrag'}
-            </h3>
-            <Button aria-label="Schließen" variant="ghost" size="icon-sm" type="button" onClick={() => { setZeigFormular(false); setEditAuftrag(undefined) }}>×</Button>
+            </h2>
+            <Button aria-label="Schließen" variant="ghost" size="icon" type="button" onClick={() => { setZeigFormular(false); setEditAuftrag(undefined) }}>
+              <HugeiconsIcon icon={Cancel01Icon} size={18} />
+            </Button>
           </div>
           <div className="p-6">
             <AuftragFormular
@@ -1479,11 +1471,13 @@ export function AuftraegePage() {
             />
           </div>
         </div>
+        </SeitenPanel>
       )}
 
-      {selAuftrag && !zeigFormular && <DetailTrennlinie detail={detailBreite} />}
+      {/* Detail-Panel nur bei Auswahl, als eigene Karte rechts neben dem Seitenbereich */}
       {selAuftrag && !zeigFormular && (
-        <div style={detailBreite.style} className={`${detailBreite.breiteKlasse} shrink-0 border-l border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col`}>
+        <SeitenPanel breite={detailBreite} className="shrink-0">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           <AuftragDetail
             auftrag={selAuftrag}
             onEdit={() => handleEdit(selAuftrag)}
@@ -1491,6 +1485,7 @@ export function AuftraegePage() {
             onDelete={() => handleDelete(selAuftrag.id)}
           />
         </div>
+        </SeitenPanel>
       )}
     </div>
   )

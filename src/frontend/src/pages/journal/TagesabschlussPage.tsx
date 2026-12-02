@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react'
+import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   getTagesabschluesse,
@@ -16,7 +16,9 @@ import { PageContainer, PageHeader } from '@/components/page/page'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
 import { TabelleLeer } from '@/components/tabelle-leer'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { Alert02Icon, ArrowDown01Icon, CheckmarkCircle02Icon, SquareLock02Icon } from '@hugeicons/core-free-icons'
+import { Alert02Icon, ArrowRight01Icon, Cancel01Icon, CheckmarkCircle02Icon, SquareLock02Icon } from '@hugeicons/core-free-icons'
+import { SeitenPanel } from '@/components/seiten-panel'
+import { useDetailBreite } from '../../hooks/useDetailBreite'
 import { Button } from '@/components/button/components/button'
 
 // ---------------------------------------------------------------------------
@@ -55,7 +57,7 @@ function ZaehlprotokollAnzeige({ json }: { json: string }) {
   try {
     parsed = JSON.parse(json)
   } catch {
-    return <p className="text-xs text-slate-400 italic">Zählprotokoll-Daten ungültig.</p>
+    return <p className="text-xs text-muted-foreground italic">Zählprotokoll-Daten ungültig.</p>
   }
 
   const scheineZeilen = Object.entries(parsed.scheine ?? {})
@@ -75,7 +77,7 @@ function ZaehlprotokollAnzeige({ json }: { json: string }) {
     }))
 
   if (scheineZeilen.length === 0 && muenzenZeilen.length === 0) {
-    return <p className="text-xs text-slate-400 italic">Alle Positionen waren 0.</p>
+    return <p className="text-xs text-muted-foreground italic">Alle Positionen waren 0.</p>
   }
 
   const gesamt =
@@ -83,36 +85,36 @@ function ZaehlprotokollAnzeige({ json }: { json: string }) {
     muenzenZeilen.reduce((s, z) => s + z.betrag, 0)
 
   return (
-    <div className="text-xs border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden">
+    <div className="text-xs border border-border rounded-lg overflow-hidden">
       {scheineZeilen.length > 0 && (
         <>
-          <div className="bg-slate-50 dark:bg-slate-900 px-3 py-1 text-slate-500 dark:text-slate-400 font-medium border-b border-slate-200 dark:border-slate-700">
+          <div className="bg-muted px-3 py-1 text-muted-foreground font-medium border-b border-border">
             Scheine
           </div>
           {scheineZeilen.map((z) => (
-            <div key={z.label} className="grid grid-cols-[1fr_40px_80px] px-3 py-1 gap-2 border-b border-slate-100 dark:border-slate-700 dark:bg-slate-800">
-              <span className="text-slate-700 dark:text-slate-200">{z.label}</span>
-              <span className="text-right text-slate-500 dark:text-slate-400">× {z.anzahl}</span>
-              <span className="text-right font-medium dark:text-slate-200">{formatEuro(z.betrag)}</span>
+            <div key={z.label} className="grid grid-cols-[1fr_40px_80px] px-3 py-1 gap-2 border-b border-border">
+              <span className="text-foreground">{z.label}</span>
+              <span className="text-right text-muted-foreground">× {z.anzahl}</span>
+              <span className="text-right font-medium">{formatEuro(z.betrag)}</span>
             </div>
           ))}
         </>
       )}
       {muenzenZeilen.length > 0 && (
         <>
-          <div className="bg-slate-50 dark:bg-slate-900 px-3 py-1 text-slate-500 dark:text-slate-400 font-medium border-b border-slate-200 dark:border-slate-700">
+          <div className="bg-muted px-3 py-1 text-muted-foreground font-medium border-b border-border">
             Münzen
           </div>
           {muenzenZeilen.map((z) => (
-            <div key={z.label} className="grid grid-cols-[1fr_40px_80px] px-3 py-1 gap-2 border-b border-slate-100 dark:border-slate-700 dark:bg-slate-800">
-              <span className="text-slate-700 dark:text-slate-200">{z.label}</span>
-              <span className="text-right text-slate-500 dark:text-slate-400">× {z.anzahl}</span>
-              <span className="text-right font-medium dark:text-slate-200">{formatEuro(z.betrag)}</span>
+            <div key={z.label} className="grid grid-cols-[1fr_40px_80px] px-3 py-1 gap-2 border-b border-border">
+              <span className="text-foreground">{z.label}</span>
+              <span className="text-right text-muted-foreground">× {z.anzahl}</span>
+              <span className="text-right font-medium">{formatEuro(z.betrag)}</span>
             </div>
           ))}
         </>
       )}
-      <div className="grid grid-cols-[1fr_40px_80px] px-3 py-1.5 gap-2 bg-slate-50 dark:bg-slate-900 font-semibold text-slate-700 dark:text-slate-200">
+      <div className="grid grid-cols-[1fr_40px_80px] px-3 py-1.5 gap-2 bg-muted font-semibold text-foreground">
         <span className="col-span-2">Gesamt</span>
         <span className="text-right">{formatEuro(gesamt)}</span>
       </div>
@@ -143,9 +145,9 @@ function SignaturBlock({ abschluss }: { abschluss: Tagesabschluss }) {
   const hash = abschluss.signatur
 
   return (
-    <div className="border border-slate-200 dark:border-slate-700 rounded-lg p-3 space-y-2">
+    <div className="border border-border rounded-lg p-3 space-y-2">
       <div className="flex items-center justify-between gap-3">
-        <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1">
+        <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1">
           Integritätsprüfung (SHA-256)
           <InfoTooltip text="Jeder Eintrag wird mit einem SHA-256-Hash digital signiert. Damit kann bei einer Betriebsprüfung bewiesen werden, dass keine nachträglichen Änderungen vorgenommen wurden (GoBD-Konformität nach §146 AO)." />
         </span>
@@ -159,7 +161,7 @@ function SignaturBlock({ abschluss }: { abschluss: Tagesabschluss }) {
       </div>
 
       {hash ? (
-        <p className="font-mono text-[11px] text-slate-400 dark:text-slate-500 break-all">{hash}</p>
+        <p className="font-mono text-[11px] text-muted-foreground break-all">{hash}</p>
       ) : (
         <p className="text-xs text-amber-600 dark:text-amber-400 italic">Keine Signatur gespeichert (Altdaten vor GoBD-Update).</p>
       )}
@@ -204,22 +206,22 @@ function AbschlussDetail({ a }: { a: Tagesabschluss }) {
   return (
     <div className="space-y-4 py-1">
       {/* Kennzahlen */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+      <div className="grid grid-cols-2 gap-3 text-sm">
         <div>
-          <span className="block text-xs text-slate-400 dark:text-slate-500 mb-0.5">Anfangsbestand</span>
-          <span className="font-medium dark:text-slate-200">{formatEuro(a.anfangsbestand)}</span>
+          <span className="block text-xs text-muted-foreground mb-0.5">Anfangsbestand</span>
+          <span className="font-medium">{formatEuro(a.anfangsbestand)}</span>
         </div>
         <div>
-          <span className="block text-xs text-slate-400 dark:text-slate-500 mb-0.5">Einnahmen (Bar)</span>
+          <span className="block text-xs text-muted-foreground mb-0.5">Einnahmen (Bar)</span>
           <span className="font-medium text-green-600">{formatEuro(a.einnahmen_bar)}</span>
         </div>
         <div>
-          <span className="block text-xs text-slate-400 dark:text-slate-500 mb-0.5">Ausgaben (Bar)</span>
+          <span className="block text-xs text-muted-foreground mb-0.5">Ausgaben (Bar)</span>
           <span className="font-medium text-red-600">{formatEuro(a.ausgaben_bar)}</span>
         </div>
         <div>
-          <span className="block text-xs text-slate-400 dark:text-slate-500 mb-0.5">Buchungen gesamt</span>
-          <span className="font-medium dark:text-slate-200">{a.kassenbewegungen_anzahl}</span>
+          <span className="block text-xs text-muted-foreground mb-0.5">Buchungen gesamt</span>
+          <span className="font-medium">{a.kassenbewegungen_anzahl}</span>
         </div>
       </div>
 
@@ -240,11 +242,11 @@ function AbschlussDetail({ a }: { a: Tagesabschluss }) {
 
       {/* Zählprotokoll */}
       <div>
-        <p className="text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Zählprotokoll</p>
+        <p className="text-xs font-semibold text-muted-foreground mb-1.5">Zählprotokoll</p>
         {a.zaehlung_json ? (
           <ZaehlprotokollAnzeige json={a.zaehlung_json} />
         ) : (
-          <p className="text-xs text-slate-400 italic">Kein Zählprotokoll erfasst.</p>
+          <p className="text-xs text-muted-foreground italic">Kein Zählprotokoll erfasst.</p>
         )}
       </div>
 
@@ -289,49 +291,49 @@ function DifferenzStatistik({ abschluesse }: { abschluesse: Tagesabschluss[] }) 
 
   return (
     <div className={`rounded-xl border overflow-hidden ${
-      zeigeWarnung ? 'border-amber-300 dark:border-amber-700' : 'border-slate-200 dark:border-slate-700'
+      zeigeWarnung ? 'border-amber-300 dark:border-amber-700' : 'border-border'
     }`}>
       {/* Header */}
       <div className={`px-4 py-2.5 flex items-center justify-between ${
-        zeigeWarnung ? 'bg-amber-50 dark:bg-amber-950' : 'bg-slate-50 dark:bg-slate-800'
+        zeigeWarnung ? 'bg-amber-50 dark:bg-amber-950' : 'bg-muted'
       }`}>
         <span className={`text-xs font-semibold ${
-          zeigeWarnung ? 'text-amber-700 dark:text-amber-300' : 'text-slate-600 dark:text-slate-300'
+          zeigeWarnung ? 'text-amber-700 dark:text-amber-300' : 'text-muted-foreground'
         }`}>
           Differenz-Statistik
         </span>
         <span className={`text-xs ${
-          zeigeWarnung ? 'text-amber-600 dark:text-amber-400' : 'text-slate-400 dark:text-slate-500'
+          zeigeWarnung ? 'text-amber-600 dark:text-amber-400' : 'text-muted-foreground'
         }`}>
           {gesamt} {gesamt === 1 ? 'Abschluss' : 'Abschlüsse'}
         </span>
       </div>
 
       {/* Kennzahlen-Kacheln */}
-      <div className="bg-white dark:bg-slate-800 grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-slate-100 dark:divide-slate-700">
+      <div className="bg-card grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-border">
         <div className="px-4 py-3">
-          <span className="block text-xs text-slate-400 dark:text-slate-500 mb-0.5">Ausgeglichen</span>
+          <span className="block text-xs text-muted-foreground mb-0.5">Ausgeglichen</span>
           <span className="text-lg font-bold text-green-600">
             {gesamt - mitDifferenz.length}
           </span>
-          <span className="text-xs text-slate-400 dark:text-slate-500 ml-1">
+          <span className="text-xs text-muted-foreground ml-1">
             ({Math.round(((gesamt - mitDifferenz.length) / gesamt) * 100)} %)
           </span>
         </div>
 
         <div className="px-4 py-3">
-          <span className="block text-xs text-slate-400 dark:text-slate-500 mb-0.5">Mit Differenz</span>
-          <span className={`text-lg font-bold ${mitDifferenz.length > 0 ? 'text-amber-600' : 'text-slate-700 dark:text-slate-200'}`}>
+          <span className="block text-xs text-muted-foreground mb-0.5">Mit Differenz</span>
+          <span className={`text-lg font-bold ${mitDifferenz.length > 0 ? 'text-amber-600' : 'text-foreground'}`}>
             {mitDifferenz.length}
           </span>
-          <span className="text-xs text-slate-400 dark:text-slate-500 ml-1">
+          <span className="text-xs text-muted-foreground ml-1">
             ({Math.round(differenzQuote * 100)} %)
           </span>
         </div>
 
         <div className="px-4 py-3">
-          <span className="block text-xs text-slate-400 dark:text-slate-500 mb-0.5">Mankos</span>
-          <span className={`text-lg font-bold ${mankos.length > 0 ? 'text-red-600' : 'text-slate-400 dark:text-slate-500'}`}>
+          <span className="block text-xs text-muted-foreground mb-0.5">Mankos</span>
+          <span className={`text-lg font-bold ${mankos.length > 0 ? 'text-red-600' : 'text-muted-foreground'}`}>
             {mankos.length}
           </span>
           {maxManko !== null && (
@@ -342,8 +344,8 @@ function DifferenzStatistik({ abschluesse }: { abschluesse: Tagesabschluss[] }) 
         </div>
 
         <div className="px-4 py-3">
-          <span className="block text-xs text-slate-400 dark:text-slate-500 mb-0.5">Überschüsse</span>
-          <span className={`text-lg font-bold ${ueberschuesse.length > 0 ? 'text-blue-600' : 'text-slate-400 dark:text-slate-500'}`}>
+          <span className="block text-xs text-muted-foreground mb-0.5">Überschüsse</span>
+          <span className={`text-lg font-bold ${ueberschuesse.length > 0 ? 'text-blue-600' : 'text-muted-foreground'}`}>
             {ueberschuesse.length}
           </span>
           {maxUeberschuss !== null && (
@@ -356,9 +358,9 @@ function DifferenzStatistik({ abschluesse }: { abschluesse: Tagesabschluss[] }) 
 
       {/* Ø-Differenz */}
       {mitDifferenz.length > 0 && (
-        <div className="bg-white dark:bg-slate-800 border-t border-slate-100 dark:border-slate-700 px-4 py-2 flex items-center gap-2">
-          <span className="text-xs text-slate-400 dark:text-slate-500">Ø Differenz (absolut):</span>
-          <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+        <div className="bg-card border-t border-border px-4 py-2 flex items-center gap-2">
+          <span className="text-xs text-muted-foreground">Ø Differenz (absolut):</span>
+          <span className="text-xs font-semibold text-foreground">
             {formatEuro(durchschnittAbsolut)}
           </span>
         </div>
@@ -387,6 +389,7 @@ function DifferenzStatistik({ abschluesse }: { abschluesse: Tagesabschluss[] }) 
 export function TagesabschlussPage() {
   const qc = useQueryClient()
   const [offeneId, setOffeneId] = useState<number | null>(null)
+  const detailBreite = useDetailBreite('tagesabschluss')
   const [dialogOffen, setDialogOffen] = useState(false)
 
   // Export-Leiste
@@ -399,6 +402,8 @@ export function TagesabschlussPage() {
     queryKey: ['tagesabschluss'],
     queryFn: getTagesabschluesse,
   })
+
+  const offenerAbschluss = abschluesse.find((a) => a.id === offeneId) ?? null
 
   function toggleDetail(id: number) {
     setOffeneId((prev) => (prev === id ? null : id))
@@ -433,8 +438,8 @@ export function TagesabschlussPage() {
 
       {/* Export-Leiste */}
       {abschluesse.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3">
-          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 mr-1">PDF-Export:</span>
+        <div className="flex flex-wrap items-center gap-2 bg-muted border border-border rounded-xl px-4 py-3">
+          <span className="text-xs font-semibold text-muted-foreground mr-1">PDF-Export:</span>
 
           <SelectFeld
             value={exportZeitraum}
@@ -493,8 +498,8 @@ export function TagesabschlussPage() {
             const istOffen = offeneId === a.id
 
             return (
-              <Fragment key={a.id}>
                 <TableRow
+                  key={a.id}
                   onClick={() => toggleDetail(a.id)}
                   className={`cursor-pointer ${istOffen ? '[&>td]:bg-primary/10!' : ''}`}
                 >
@@ -523,26 +528,37 @@ export function TagesabschlussPage() {
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      aria-expanded={istOffen}
+                      aria-pressed={istOffen}
                       aria-label={istOffen ? 'Details schließen' : 'Details anzeigen'}
                       onClick={(ev) => { ev.stopPropagation(); toggleDetail(a.id) }}
                     >
-                      <HugeiconsIcon icon={ArrowDown01Icon} size={16} className={`transition-transform ${istOffen ? 'rotate-180' : ''}`} />
+                      <HugeiconsIcon icon={ArrowRight01Icon} size={16} />
                     </Button>
                   </TableCell>
                 </TableRow>
-                {istOffen && (
-                  <TableRow>
-                    <TableCell colSpan={7} className="bg-muted/40! h-auto py-3">
-                      <AbschlussDetail a={a} />
-                    </TableCell>
-                  </TableRow>
-                )}
-              </Fragment>
             )
           })}
         </TableBody>
       </Table>
+
+      {/* Detail als eigene Karte rechts neben dem Seitenbereich */}
+      {offenerAbschluss && (
+        <SeitenPanel breite={detailBreite} className="shrink-0">
+          <div className="min-h-0 flex-1 overflow-auto">
+            <div className="flex items-center justify-between gap-4 px-5 pt-5 pb-2">
+              <h2 className="text-foreground text-2xl font-normal tracking-tight tabular-nums">
+                Tagesabschluss {formatDatum(offenerAbschluss.datum)}
+              </h2>
+              <Button variant="ghost" size="icon" aria-label="Schließen" onClick={() => setOffeneId(null)}>
+                <HugeiconsIcon icon={Cancel01Icon} size={18} />
+              </Button>
+            </div>
+            <div className="px-5 pb-5">
+              <AbschlussDetail key={offenerAbschluss.id} a={offenerAbschluss} />
+            </div>
+          </div>
+        </SeitenPanel>
+      )}
 
       {/* Dialog */}
       {dialogOffen && (

@@ -1,8 +1,6 @@
 import { useState, useId } from 'react'
-import { useAnsicht } from '../../hooks/useAnsicht'
-import { useSplitterBreite } from '../../hooks/useSplitterBreite'
 import { useDetailBreite } from '../../hooks/useDetailBreite'
-import { DetailTrennlinie } from '../../components/DetailTrennlinie'
+import { SeitenPanel } from '@/components/seiten-panel'
 import { DateInput } from '../../components/DateInput'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -26,7 +24,8 @@ import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
 import { TitleCard } from '@/components/card/components/title-card'
 import { LeerZustand } from '@/components/leer-zustand'
-import { BookOpen01Icon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { BookOpen01Icon, Cancel01Icon } from '@hugeicons/core-free-icons'
 
 // ---------------------------------------------------------------------------
 // Konstanten
@@ -691,10 +690,8 @@ function VorlageDetail({
 export default function BuchungsvorlagenPage() {
   const qc = useQueryClient()
   const navigate = useNavigate()
-  const { einstellungen } = useAnsicht()
-  const manuell = einstellungen.splitter === 'manuell'
-  const [splitterBreite, startSplitterDrag] = useSplitterBreite('buchungsvorlagen', 33)
   const detailBreite = useDetailBreite('buchungsvorlagen')
+  const formularBreite = useDetailBreite('buchungsvorlagen-formular', 560, 'w-[36rem]')
   const [selId, setSelId] = useState<number | null>(null)
   const [formModus, setFormModus] = useState<'neu' | 'bearbeiten' | null>(null)
   const [suche, setSuche] = useState('')
@@ -798,11 +795,9 @@ export default function BuchungsvorlagenPage() {
 
   return (
     <div className="flex h-full overflow-hidden">
-      {/* Linke Spalte – Liste */}
-      <PageContainer
-        className={`${formModus ? (manuell ? 'shrink-0' : 'w-1/3 min-w-[260px] shrink-0') : 'flex-1'} h-full border-e border-slate-200 dark:border-slate-700 min-w-0 overflow-hidden`}
-        style={formModus && manuell ? { width: splitterBreite, minWidth: '220px' } : undefined}
-      >
+      {/* Seitenbereich; Formular und Detail erscheinen als eigene Karte daneben (SeitenPanel) */}
+      <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
+      <PageContainer className="min-h-0 min-w-0 flex-1 overflow-hidden">
 
         {/* Kopfzeile */}
         <PageHeader
@@ -861,20 +856,23 @@ export default function BuchungsvorlagenPage() {
           ))}
         </div>
       </PageContainer>
+      </div>
 
-      {formModus && manuell && (
-        <div
-          className="w-1 shrink-0 bg-slate-200 dark:bg-slate-700 hover:bg-indigo-400 dark:hover:bg-indigo-500 cursor-col-resize transition-colors select-none"
-          onMouseDown={startSplitterDrag}
-        />
-      )}
-
-      {/* Rechte Spalte – Formular */}
+      {/* Formular als eigene Karte rechts neben dem Seitenbereich */}
       {formModus && (
-        <div className="flex-1 border-l border-slate-200 dark:border-slate-700 overflow-y-auto p-6">
+        <SeitenPanel breite={formularBreite}>
+        <div className="min-h-0 flex-1 overflow-auto">
+          <div className="flex items-center justify-between gap-4 px-6 pt-6 pb-2">
+            <h2 className="text-foreground text-2xl font-normal tracking-tight">
+              {formModus === 'neu' ? 'Neue Vorlage' : 'Vorlage bearbeiten'}
+            </h2>
+            <Button aria-label="Schließen" variant="ghost" size="icon" onClick={() => setFormModus(null)}>
+              <HugeiconsIcon icon={Cancel01Icon} size={18} />
+            </Button>
+          </div>
+          <div className="p-6">
           {formModus === 'neu' && (
             <>
-              <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100 mb-5">Neue Vorlage</h2>
               <VorlageFormular
                 kategorien={kategorien as { id: number; name: string; kontenart: string }[]}
                 lieferanten={lieferanten.map(l => ({ id: l.id!, name: l.firmenname }))}
@@ -887,7 +885,6 @@ export default function BuchungsvorlagenPage() {
           )}
           {formModus === 'bearbeiten' && selVorlage && (
             <>
-              <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100 mb-5">Vorlage bearbeiten</h2>
               <VorlageFormular
                 initial={selVorlage}
                 kategorien={kategorien as { id: number; name: string; kontenart: string }[]}
@@ -899,13 +896,16 @@ export default function BuchungsvorlagenPage() {
               />
             </>
           )}
+          </div>
         </div>
+        </SeitenPanel>
       )}
 
-      {/* Rechte Spalte – Detail (schmal) */}
-      {formModus === null && selVorlage && <DetailTrennlinie detail={detailBreite} />}
+      {/* Detail als eigene Karte rechts neben dem Seitenbereich */}
       {formModus === null && selVorlage && (
-        <div style={detailBreite.style} className={`${detailBreite.breiteKlasse} shrink-0 border-l border-slate-200 dark:border-slate-700 overflow-y-auto p-6`}>
+        <SeitenPanel breite={detailBreite} className="shrink-0">
+        <div className="min-h-0 flex-1 overflow-hidden">
+        <div className="h-full overflow-y-auto p-6">
           <VorlageDetail
             vorlage={selVorlage}
             onBearbeiten={() => setFormModus('bearbeiten')}
@@ -915,6 +915,8 @@ export default function BuchungsvorlagenPage() {
             onBelegLoeschen={() => belegLoeschenMut.mutate(selVorlage.id)}
           />
         </div>
+        </div>
+        </SeitenPanel>
       )}
 
       {buchungsHinweis && (

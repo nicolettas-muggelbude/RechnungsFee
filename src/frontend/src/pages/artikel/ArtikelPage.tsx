@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { ImportDialog } from '../../components/ImportDialog'
-import { useAnsicht } from '../../hooks/useAnsicht'
-import { useSplitterBreite } from '../../hooks/useSplitterBreite'
+import { useDetailBreite } from '../../hooks/useDetailBreite'
+import { SeitenPanel } from '@/components/seiten-panel'
 import { LieferantErstellenModal } from '../../components/LieferantErstellenModal'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
@@ -23,7 +23,8 @@ import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
 import { TabelleLeer } from '@/components/tabelle-leer'
-import { Invoice01Icon, PackageIcon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { Cancel01Icon, Invoice01Icon, PackageIcon } from '@hugeicons/core-free-icons'
 
 // ---------------------------------------------------------------------------
 // Typen-Config
@@ -1163,9 +1164,8 @@ function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => vo
 // ---------------------------------------------------------------------------
 
 export function ArtikelPage() {
-  const { einstellungen } = useAnsicht()
-  const manuell = einstellungen.splitter === 'manuell'
-  const [splitterBreite, startSplitterDrag] = useSplitterBreite('artikel', 33)
+  const detailBreite = useDetailBreite('artikel')
+  const formularBreite = useDetailBreite('artikel-formular', 560, 'w-[36rem]')
   const [suche, setSuche] = useState('')
   const [typFilter, setTypFilter] = useState<ArtikelTyp | ''>('')
   const [gruppeFilter, setGruppeFilter] = useState<number | ''>('')
@@ -1221,11 +1221,8 @@ export function ArtikelPage() {
 
   return (
     <div className="flex h-full gap-0">
-      {/* Liste */}
-      <div
-        className={`${showForm ? (manuell ? 'shrink-0' : 'w-1/3 min-w-[260px] shrink-0') : 'flex-1'} flex flex-col border-e border-slate-200 dark:border-slate-700 min-w-0 transition-all`}
-        style={showForm && manuell ? { width: splitterBreite, minWidth: '220px' } : undefined}
-      >
+      {/* Seitenbereich; Formular und Detail erscheinen als eigene Karte daneben (SeitenPanel) */}
+      <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
         <PageContainer className="min-h-0 flex-1">
         {/* Header */}
         <PageHeader
@@ -1350,38 +1347,30 @@ export function ArtikelPage() {
         </PageContainer>
       </div>
 
-      {showForm && manuell && (
-        <div
-          className="w-1 shrink-0 bg-slate-200 dark:bg-slate-700 hover:bg-indigo-400 dark:hover:bg-indigo-500 cursor-col-resize transition-colors select-none"
-          onMouseDown={startSplitterDrag}
-        />
-      )}
-
-      {/* Detail-Panel */}
-      {!showForm && (
-        <div className="flex-1 overflow-hidden">
-          {selected ? (
+      {/* Detail-Panel nur bei Auswahl, als eigene Karte rechts neben dem Seitenbereich */}
+      {!showForm && selected && (
+        <SeitenPanel breite={detailBreite} className="shrink-0">
+          <div className="min-h-0 flex-1 overflow-hidden">
             <ArtikelDetail
               key={selected.id}
               artikel={selected}
               onEdit={() => openEdit(selected)}
             />
-          ) : (
-            <div className="h-full flex items-center justify-center text-slate-400 dark:text-slate-500 text-sm">
-              Artikel auswählen
-            </div>
-          )}
-        </div>
+          </div>
+        </SeitenPanel>
       )}
 
-      {/* Formular-Panel */}
+      {/* Formular als eigene Karte rechts neben dem Seitenbereich */}
       {showForm && (
-        <div className="flex-1 border-l border-slate-200 dark:border-slate-700 overflow-y-auto">
-          <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between shrink-0">
-            <h3 className="font-semibold text-slate-800 dark:text-slate-100">
+        <SeitenPanel breite={formularBreite}>
+        <div className="min-h-0 flex-1 overflow-auto">
+          <div className="flex items-center justify-between gap-4 px-6 pt-6 pb-2">
+            <h2 className="text-foreground text-2xl font-normal tracking-tight">
               {editArtikel ? 'Artikel bearbeiten' : 'Neuer Artikel'}
-            </h3>
-            <Button aria-label="Schließen" variant="ghost" size="icon-sm" onClick={closeForm}>×</Button>
+            </h2>
+            <Button aria-label="Schließen" variant="ghost" size="icon" onClick={closeForm}>
+              <HugeiconsIcon icon={Cancel01Icon} size={18} />
+            </Button>
           </div>
           <div className="p-6">
             <ArtikelFormModal
@@ -1395,6 +1384,7 @@ export function ArtikelPage() {
             />
           </div>
         </div>
+        </SeitenPanel>
       )}
 
       {/* Gruppen-Modal */}

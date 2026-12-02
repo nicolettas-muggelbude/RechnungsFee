@@ -1,9 +1,7 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { useAnsicht } from '../../hooks/useAnsicht'
-import { useSplitterBreite } from '../../hooks/useSplitterBreite'
 import { useDetailBreite } from '../../hooks/useDetailBreite'
-import { DetailTrennlinie } from '../../components/DetailTrennlinie'
+import { SeitenPanel } from '@/components/seiten-panel'
 import { DateInput } from '../../components/DateInput'
 import { ExportButtons } from '../../components/ExportButtons'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -23,7 +21,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { TabelleLeer } from '@/components/tabelle-leer'
 import { LeerZustand } from '@/components/leer-zustand'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { ArrowMoveDownRightIcon, Building03Icon } from '@hugeicons/core-free-icons'
+import { ArrowMoveDownRightIcon, Building03Icon, Cancel01Icon } from '@hugeicons/core-free-icons'
 
 const AKTUELLES_JAHR = new Date().getFullYear()
 
@@ -329,10 +327,8 @@ function AfaPlanModal({ gut, onClose }: { gut: Anlagegut; onClose: () => void })
 // ---------------------------------------------------------------------------
 export function AnlageverzeichnisPage() {
   const qc = useQueryClient()
-  const { einstellungen } = useAnsicht()
-  const manuell = einstellungen.splitter === 'manuell'
-  const [splitterBreite, startSplitterDrag] = useSplitterBreite('anlageverzeichnis', 50)
   const detailBreite = useDetailBreite('anlageverzeichnis')
+  const formularBreite = useDetailBreite('anlageverzeichnis-formular', 560, 'w-[36rem]')
   const [jahr, setJahr] = useState(AKTUELLES_JAHR)
   const buchungsjahre = useBuchungsjahre()  // Issue #589
   const [formModus, setFormModus] = useState<'neu' | 'bearbeiten' | null>(null)
@@ -398,11 +394,9 @@ export function AnlageverzeichnisPage() {
 
   return (
     <div className="flex h-full overflow-hidden">
-      {/* Linke Spalte */}
-      <PageContainer
-        className={`${formModus ? (manuell ? 'shrink-0' : 'w-1/2 min-w-[320px] shrink-0') : 'flex-1'} h-full border-e border-slate-200 dark:border-slate-700 overflow-hidden`}
-        style={formModus && manuell ? { width: splitterBreite, minWidth: '280px' } : undefined}
-      >
+      {/* Seitenbereich; Formular und Detail erscheinen als eigene Karte daneben (SeitenPanel) */}
+      <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
+      <PageContainer className="min-h-0 flex-1 overflow-hidden">
 
         {/* Kopf */}
         <PageHeader
@@ -483,20 +477,21 @@ export function AnlageverzeichnisPage() {
           })}
         </div>
       </PageContainer>
+      </div>
 
-      {formModus && manuell && (
-        <div
-          className="w-1 shrink-0 bg-slate-200 dark:bg-slate-700 hover:bg-indigo-400 dark:hover:bg-indigo-500 cursor-col-resize transition-colors select-none"
-          onMouseDown={startSplitterDrag}
-        />
-      )}
-
-      {/* Rechte Spalte – Formular */}
+      {/* Formular als eigene Karte rechts neben dem Seitenbereich */}
       {formModus && (
-        <div className="flex-1 overflow-y-auto p-6 border-l border-slate-200 dark:border-slate-700">
-          <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100 mb-5">
-            {formModus === 'neu' ? 'Wirtschaftsgut anlegen' : 'Wirtschaftsgut bearbeiten'}
-          </h2>
+        <SeitenPanel breite={formularBreite}>
+        <div className="min-h-0 flex-1 overflow-auto">
+          <div className="flex items-center justify-between gap-4 px-6 pt-6 pb-2">
+            <h2 className="text-foreground text-2xl font-normal tracking-tight">
+              {formModus === 'neu' ? 'Wirtschaftsgut anlegen' : 'Wirtschaftsgut bearbeiten'}
+            </h2>
+            <Button aria-label="Schließen" variant="ghost" size="icon" onClick={() => { setFormModus(null); vorschlagSchliessen() }}>
+              <HugeiconsIcon icon={Cancel01Icon} size={18} />
+            </Button>
+          </div>
+          <div className="p-6">
           <AnlagegutFormular
             key={formModus === 'neu' ? `neu-${ausJournal ?? ''}` : `bearbeiten-${selGut?.id}`}
             initial={formModus === 'bearbeiten' ? selGut : undefined}
@@ -506,19 +501,24 @@ export function AnlageverzeichnisPage() {
               : selGut && updateMut.mutate({ id: selGut.id, data: d })}
             onAbbrechen={() => { setFormModus(null); vorschlagSchliessen() }}
           />
+          </div>
         </div>
+        </SeitenPanel>
       )}
 
-      {/* Rechte Spalte – Detail */}
-      {formModus === null && selGut && <DetailTrennlinie detail={detailBreite} />}
+      {/* Detail als eigene Karte rechts neben dem Seitenbereich */}
       {formModus === null && selGut && (
-        <div style={detailBreite.style} className={`${detailBreite.breiteKlasse} shrink-0 border-l border-slate-200 dark:border-slate-700 overflow-y-auto p-5`}>
+        <SeitenPanel breite={detailBreite} className="shrink-0">
+        <div className="min-h-0 flex-1 overflow-hidden">
+        <div className="h-full overflow-y-auto p-5">
           <div className="flex items-start justify-between mb-4">
             <div>
-              <h2 className="font-semibold text-slate-800 dark:text-slate-100 text-sm">{selGut.bezeichnung}</h2>
-              <p className="text-xs text-slate-500 mt-0.5">{TYP_LABEL[selGut.typ]}</p>
+              <h2 className="font-semibold text-foreground text-sm">{selGut.bezeichnung}</h2>
+              <p className="text-xs text-muted-foreground mt-0.5">{TYP_LABEL[selGut.typ]}</p>
             </div>
-            <Button aria-label="Schließen" variant="ghost" size="icon-sm" onClick={() => setSelId(null)}>✕</Button>
+            <Button aria-label="Schließen" variant="ghost" size="icon" onClick={() => setSelId(null)}>
+              <HugeiconsIcon icon={Cancel01Icon} size={18} />
+            </Button>
           </div>
 
           <div className="space-y-2 text-sm mb-5">
@@ -532,14 +532,14 @@ export function AnlageverzeichnisPage() {
               ...(selGut.verkauft_am ? [['Verkauft am', fmt(selGut.verkauft_am)]] : []),
             ].map(([k, v]) => (
               <div key={k} className="flex justify-between">
-                <span className="text-slate-500 dark:text-slate-400">{k}</span>
-                <span className="font-medium text-slate-800 dark:text-slate-200">{v}</span>
+                <span className="text-muted-foreground">{k}</span>
+                <span className="font-medium text-foreground">{v}</span>
               </div>
             ))}
           </div>
 
           {selGut.notizen && (
-            <div className="bg-slate-50 dark:bg-slate-700/50 rounded-lg p-3 text-xs text-slate-600 dark:text-slate-300 mb-4">
+            <div className="bg-muted rounded-lg p-3 text-xs text-muted-foreground mb-4">
               {selGut.notizen}
             </div>
           )}
@@ -558,6 +558,8 @@ export function AnlageverzeichnisPage() {
             Löschen
           </Button>
         </div>
+        </div>
+        </SeitenPanel>
       )}
 
       {planGut && <AfaPlanModal gut={planGut} onClose={() => setPlanGut(null)} />}

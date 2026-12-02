@@ -13,8 +13,8 @@ import {
 import { MahnungMailDialog, mahnungMailVorlage } from '../../components/MahnungMailDialog'
 import { sendeUeberThunderbird, ThunderbirdNichtGefundenError } from '../../utils/thunderbirdVersand'
 import { DateInput } from '../../components/DateInput'
-import { useDetailBreite, type DetailBreite } from '../../hooks/useDetailBreite'
-import { DetailTrennlinie } from '../../components/DetailTrennlinie'
+import { useDetailBreite } from '../../hooks/useDetailBreite'
+import { SeitenPanel } from '@/components/seiten-panel'
 import { Input } from '@/components/ui/input'
 import { SelectFeld } from '@/components/SelectFeld'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -25,7 +25,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { TabelleLeer } from '@/components/tabelle-leer'
 import { LeerZustand } from '@/components/leer-zustand'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { Notification01Icon, PauseIcon } from '@hugeicons/core-free-icons'
+import { Cancel01Icon, Notification01Icon, PauseIcon } from '@hugeicons/core-free-icons'
 
 function formatEuro(v: string | number): string {
   const n = typeof v === 'string' ? parseFloat(v) : v
@@ -168,9 +168,8 @@ async function mahnungThunderbird(
 // ---------------------------------------------------------------------------
 
 function KundeDetail({
-  kunde, onClose, onErstellt, unternehmen, detailBreite,
+  kunde, onClose, onErstellt, unternehmen,
 }: {
-  detailBreite: DetailBreite
   kunde: MahnwesenKundeUebersicht
   onClose: () => void
   onErstellt: (ergebnis: Mahnung, rechnungsnummern: Map<number, string>) => void
@@ -303,17 +302,19 @@ function KundeDetail({
   }
 
   return (
-    <div style={detailBreite.style} className={`${detailBreite.breiteKlasse} shrink-0 border-l border-slate-200 dark:border-slate-700 h-full overflow-auto`}>
-      <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between">
+    <div className="h-full overflow-auto">
+      <div className="px-5 py-4 border-b border-border flex items-center justify-between">
         <div>
-          <p className="font-semibold text-slate-800 dark:text-slate-100">{kunde.kunde_name}</p>
-          <p className="text-xs text-slate-400 dark:text-slate-500">
+          <p className="font-semibold text-foreground">{kunde.kunde_name}</p>
+          <p className="text-xs text-muted-foreground">
             {kunde.nur_offene_gebuehr
               ? `Nur noch offene Mahngebühr/Zinsen · ${formatEuro(kunde.offener_betrag_gesamt)}`
               : `${kunde.anzahl_offene_rechnungen} offene Rechnung${kunde.anzahl_offene_rechnungen !== 1 ? 'en' : ''} · ${formatEuro(kunde.offener_betrag_gesamt)}`}
           </p>
         </div>
-        <Button aria-label="Schließen" variant="ghost" size="icon-sm" onClick={onClose}>×</Button>
+        <Button aria-label="Schließen" variant="ghost" size="icon" onClick={onClose}>
+          <HugeiconsIcon icon={Cancel01Icon} size={18} />
+        </Button>
       </div>
 
       <div className="p-5 space-y-5">
@@ -756,8 +757,8 @@ export function MahnwesenPage() {
 
   return (
     <div className="flex h-full">
-      {/* Linke Spalte */}
-      <div className="flex-1 flex flex-col border-e border-slate-200 dark:border-slate-700 min-w-0 min-h-0">
+      {/* Seitenbereich; das Detail erscheint als eigene Karte daneben (SeitenPanel) */}
+      <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
         <PageContainer className="min-h-0 flex-1">
         <PageHeader
           title="Mahnwesen"
@@ -891,15 +892,17 @@ export function MahnwesenPage() {
         </PageContainer>
       </div>
 
-      {ausgewaehlt && <DetailTrennlinie detail={detailBreite} />}
       {ausgewaehlt && (
+        <SeitenPanel breite={detailBreite} className="shrink-0">
+        <div className="min-h-0 flex-1 overflow-hidden">
         <KundeDetail
-          detailBreite={detailBreite}
           kunde={ausgewaehlt}
           onClose={() => setAusgewaehltKundeId(null)}
           unternehmen={unternehmen}
           onErstellt={(ergebnis, nrMap) => setLetzteErgebnisse((prev) => [...(prev ?? []), { ergebnis, nrMap }])}
         />
+        </div>
+        </SeitenPanel>
       )}
     </div>
   )
