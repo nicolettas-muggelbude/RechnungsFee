@@ -339,6 +339,26 @@ fn schreibe_temp_anhang(dateiname: String, data: Vec<u8>) -> Result<String, Stri
     Ok(pfad.to_string_lossy().into_owned())
 }
 
+/// IPC-Command (Issue #618): PDF im Standard-PDF-Programm des Systems öffnen statt im eigenen
+/// Fenster - für Rechner, auf denen der eingebaute PDF-Betrachter von WebKitGTK nicht anzeigt.
+/// Schreibt nur eine PDF-Datei (Inhalt muss mit %PDF beginnen, Endung immer .pdf) als
+/// `rechnungsfee_<name>.pdf` in den Temp-Ordner und öffnet genau diese Datei.
+#[tauri::command]
+fn oeffne_pdf_extern(app: tauri::AppHandle, dateiname: String, data: Vec<u8>) -> Result<(), String> {
+    if !data.starts_with(b"%PDF") {
+        return Err("Das Dokument ist keine PDF-Datei.".into());
+    }
+    let mut name = temp_anhang_name(&dateiname);
+    if !name.to_ascii_lowercase().ends_with(".pdf") {
+        name.push_str(".pdf");
+    }
+    let pfad = std::env::temp_dir().join(name);
+    std::fs::write(&pfad, &data).map_err(|e| format!("PDF konnte nicht gespeichert werden: {e}"))?;
+    app.shell()
+        .open(pfad.to_string_lossy().into_owned(), None)
+        .map_err(|e| format!("Kein PDF-Programm gefunden: {e}"))
+}
+
 #[cfg(test)]
 mod tests_sicherheit {
     use super::{ist_web_oder_mail, temp_anhang_name};
@@ -838,7 +858,7 @@ pub fn run() {
 
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![get_backend_port, get_backend_token, kill_backend, open_url, confirm_close, oeffne_pdf_fenster, lese_gedroppte_datei, speichern_unter, schreibe_temp_anhang])
+        .invoke_handler(tauri::generate_handler![get_backend_port, get_backend_token, kill_backend, open_url, confirm_close, oeffne_pdf_fenster, lese_gedroppte_datei, speichern_unter, schreibe_temp_anhang, oeffne_pdf_extern])
         .build(tauri::generate_context!())
         .expect("Fehler beim Erstellen der Tauri-Anwendung")
         .run(|app_handle, event| {

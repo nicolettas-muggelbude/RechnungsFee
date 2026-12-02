@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
+import { pdfExternAktiv } from '../hooks/useAnsicht'
 export { invoke }
 
 // --- API-Basis-URL ---
@@ -188,11 +189,33 @@ export function dokumentPdfUrl(
     `${prefix[dok.dokument_typ ?? ''] ?? 'Rechnung'}_${dok.rechnungsnummer || dok.id}`)
 }
 
+/** Issue #618: PDF laden, in den Temp-Ordner legen (Rust prüft %PDF und Endung) und mit dem
+ *  Standard-PDF-Programm öffnen. Dateiname aus Content-Disposition, sonst aus dem Titel. */
+async function oeffnePdfExtern(url: string, title: string) {
+  const istBlob = url.startsWith('blob:')
+  const res = istBlob ? await fetch(url) : await apiFetch(new URL(url, window.location.href).toString())
+  if (!res.ok) throw new Error(`PDF konnte nicht geladen werden: ${res.status}`)
+  const daten = new Uint8Array(await res.arrayBuffer())
+  const cd = res.headers.get('Content-Disposition') ?? ''
+  const treffer = cd.match(/filename[*]?=(?:UTF-8''|"?)([^";\r\n]+)/i)
+  let name = `${title}.pdf`
+  if (treffer) {
+    try { name = decodeURIComponent(treffer[1].trim()) } catch { name = treffer[1].trim() }
+  }
+  await invoke('oeffne_pdf_extern', { dateiname: name, data: Array.from(daten) })
+}
+
 /** Öffnet ein Dokument in einem neuen Tauri-WebView-Fenster (eigenes OS-Fenster).
  *  Adressen des Backends öffnet Rust (oeffne_pdf_fenster), damit unter Linux das
  *  Speichern-Symbol des PDF-Betrachters mit Download-Ordner, sprechendem Namen und Hinweis
  *  speichert (Issue #544). blob:-URLs kann nur das Frontend selbst öffnen. */
 export async function openInPdfWindow(url: string, title = 'Dokument', vorne = false) {
+  // Issue #618: auf Wunsch im Standard-PDF-Programm des Systems (z. B. Atril) statt im eigenen
+  // Fenster - der eingebaute Betrachter von WebKitGTK zeigt auf manchen Rechnern nichts an
+  if (pdfExternAktiv()) {
+    await oeffnePdfExtern(url, title)
+    return
+  }
   if (!url.startsWith('blob:')) {
     // Dev-Modus: relative /api-Adresse (Vite-Proxy) – das neue Fenster braucht eine absolute
     const absolut = await signiereUrl(new URL(url, window.location.href).toString())
