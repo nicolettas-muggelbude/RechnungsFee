@@ -42,7 +42,7 @@ from database.seed import (
 )
 from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf
 
-SCHEMA_VERSION = 213
+SCHEMA_VERSION = 214
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -4780,6 +4780,16 @@ def _run_migrations() -> None:
             conn.execute(text("PRAGMA user_version = 213"))
             conn.commit()
             print("[Migration] Schema auf Version 213 (Issue #635: weitere offene Rechnungen in der Mahnung)")
+
+    if version < 214:
+        with engine.connect() as conn:
+            # Issue #633: eigenes Zahlungsziel je Kunde (NULL = Unternehmens-Standard)
+            _spalten = {r[1] for r in conn.execute(text("PRAGMA table_info(kunden)")).fetchall()}
+            if _spalten and "zahlungsziel_tage" not in _spalten:
+                conn.execute(text("ALTER TABLE kunden ADD COLUMN zahlungsziel_tage INTEGER"))
+            conn.execute(text("PRAGMA user_version = 214"))
+            conn.commit()
+            print("[Migration] Schema auf Version 214 (Issue #633: Zahlungsziel je Kunde)")
 
 
 def _repariere_vorlagen_positionen_634(conn) -> int:

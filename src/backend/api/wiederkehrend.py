@@ -241,6 +241,9 @@ def _erstelle_entwurf(vorlage: Rechnungsvorlage, db: Session) -> tuple[int, str,
     unt = db.query(Unternehmen).first()
     ist_kleinunternehmer = unt.ist_kleinunternehmer if unt else False
     zt = vorlage.zahlungsziel_tage
+    if zt is None:  # Issue #633: dann das Zahlungsziel des Kunden, sonst der Standard
+        from .rechnungen import kunden_zahlungsziel
+        zt = kunden_zahlungsziel(db, vorlage.kunde_id)
     if zt is None and unt:
         zt = int(getattr(unt, "standard_zahlungsziel", 14) or 14)
 

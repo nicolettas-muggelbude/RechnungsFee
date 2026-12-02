@@ -1007,6 +1007,8 @@ def update_kunde(kunde_id: int, data: KundeUpdate, db: Session = Depends(get_db)
     dump = data.model_dump(exclude_none=True)
     if "webseite" in data.model_fields_set:  # Issue #630: geleertes Feld ("" → None) auch speichern
         dump["webseite"] = data.webseite
+    if "zahlungsziel_tage" in data.model_fields_set:  # Issue #633: leer = zurück zum Standard
+        dump["zahlungsziel_tage"] = data.zahlungsziel_tage
     neue_nr = dump.get("kundennummer")
     if neue_nr and neue_nr != kunde.kundennummer:
         if db.query(Kunde).filter(Kunde.kundennummer == neue_nr, Kunde.id != kunde_id).first():

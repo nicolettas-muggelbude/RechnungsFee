@@ -913,6 +913,8 @@ export type Kunde = {
   leitweg_id?: string | null
   skonto_prozent?: number | null
   skonto_tage?: number | null
+  /** Issue #633: eigenes Zahlungsziel in Tagen, leer = Unternehmens-Standard */
+  zahlungsziel_tage?: number | null
   ust_idnr_validiert?: boolean
   ust_idnr_validierung_datum?: string | null
   aktiv?: boolean

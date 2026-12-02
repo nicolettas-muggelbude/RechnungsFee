@@ -726,6 +726,8 @@ class KundeBase(BaseModel):
     leitweg_id: Optional[str] = None
     skonto_prozent: Optional[Decimal] = None
     skonto_tage: Optional[int] = None
+    # Issue #633: eigenes Zahlungsziel (Tage), leer = Unternehmens-Standard
+    zahlungsziel_tage: Optional[int] = Field(default=None, ge=0, le=365)
 
     @field_validator("webseite")
     @classmethod

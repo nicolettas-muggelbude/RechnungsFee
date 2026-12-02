@@ -588,6 +588,8 @@ class Kunde(Base):
     leitweg_id: Mapped[str | None] = mapped_column(String(50))
     skonto_prozent: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     skonto_tage: Mapped[int | None] = mapped_column(Integer)
+    # Issue #633: eigenes Zahlungsziel in Tagen (0 = sofort fällig), NULL = Unternehmens-Standard
+    zahlungsziel_tage: Mapped[int | None] = mapped_column(Integer)
     mahnung_gesperrt: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     mahnung_warnung: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     mahnsperre_bis: Mapped[date | None] = mapped_column(Date)

@@ -1656,7 +1656,9 @@ def _create_rechnung(data: RechnungCreate, db: Session, import_quelle: str | Non
         _unt = db.query(Unternehmen).first()
         if _unt:
             from datetime import timedelta as _td
-            _zt = int(getattr(_unt, "standard_zahlungsziel", 14) or 14)
+            _zt = kunden_zahlungsziel(db, data.kunde_id)  # Issue #633
+            if _zt is None:
+                _zt = int(getattr(_unt, "standard_zahlungsziel", 14) or 14)
             proforma_faellig_am = data.datum + _td(days=_zt)
 
     rechnung = Rechnung(
@@ -4880,7 +4882,7 @@ def rechnung_duplizieren(rechnung_id: int, mit_positionen: bool = True, db: Sess
     return create_rechnung(RechnungCreate(
         typ="ausgang", dokument_typ="Rechnung", ist_entwurf=True,
         datum=heute, leistung_von=heute,
-        faellig_am=_faelligkeit_vorgabe(db, heute),
+        faellig_am=_faelligkeit_vorgabe(db, heute, quelle.kunde_id),
         kunde_id=quelle.kunde_id,
         partner_freitext=quelle.partner_freitext, partner_strasse=quelle.partner_strasse,
         partner_hausnummer=quelle.partner_hausnummer, partner_plz=quelle.partner_plz,
@@ -4921,7 +4923,9 @@ def ersatzrechnung_erstellen(rechnung_id: int, db: Session = Depends(get_db)):
     heute = date.today()
     rechnungsnummer = None  # Issue #465/#551: Nummer erst beim Finalisieren
     unternehmen = db.query(Unternehmen).first()
-    zahlungsziel = getattr(unternehmen, "standard_zahlungsziel", 14) or 14
+    zahlungsziel = kunden_zahlungsziel(db, original.kunde_id)  # Issue #633
+    if zahlungsziel is None:
+        zahlungsziel = getattr(unternehmen, "standard_zahlungsziel", 14) or 14
     from datetime import timedelta
     faellig_am = heute + timedelta(days=int(zahlungsziel))
 
@@ -5611,8 +5615,22 @@ def _skonto_vorgabe(db: Session, kunde_id: Optional[int]) -> tuple[Optional[Deci
     return None, None
 
 
-def _faelligkeit_vorgabe(db: Session, datum: date) -> Optional[date]:
-    """Issue #563: Fälligkeit aus dem Standard-Zahlungsziel (0 = keine Vorgabe, wie Issue #411)."""
+def kunden_zahlungsziel(db: Session, kunde_id: Optional[int]) -> Optional[int]:
+    """Issue #633: eigenes Zahlungsziel des Kunden in Tagen (0 = sofort fällig), None = es gilt
+    das Unternehmens-Standard-Zahlungsziel."""
+    if not kunde_id:
+        return None
+    kunde = db.get(Kunde, kunde_id)
+    return kunde.zahlungsziel_tage if kunde is not None else None
+
+
+def _faelligkeit_vorgabe(db: Session, datum: date, kunde_id: Optional[int] = None) -> Optional[date]:
+    """Issue #563: Fälligkeit aus dem Standard-Zahlungsziel (0 = keine Vorgabe, wie Issue #411).
+    Issue #633: ein Zahlungsziel beim Kunden hat Vorrang (dort 0 = sofort fällig)."""
+    eigenes = kunden_zahlungsziel(db, kunde_id)
+    if eigenes is not None:
+        from datetime import timedelta
+        return datum + timedelta(days=eigenes)
     unt = db.query(Unternehmen).first()
     tage = 14 if unt is None or unt.standard_zahlungsziel is None else int(unt.standard_zahlungsziel)
     if tage == 0:
@@ -5675,7 +5693,7 @@ def _lieferschein_zu_rechnung_konvertieren(
     )
     # Issue #563: Lieferscheine kennen weder Fälligkeit noch Skonto - Vorgaben wie im Formular
     if rechnung.faellig_am is None:
-        rechnung.faellig_am = _faelligkeit_vorgabe(db, datum)
+        rechnung.faellig_am = _faelligkeit_vorgabe(db, datum, rechnung.kunde_id)
     _setze_skonto_vorgabe(rechnung, db)
     db.add(rechnung)
     db.flush()
@@ -6159,7 +6177,9 @@ def abschlag_aus_dokument(dok_id: int, data: AbschlagAusDokumentRequest, db: Ses
         else f"Abschlag auf {art} {nr_text}"
     )
     heute = date.today()
-    zahlungsziel = getattr(unternehmen, "standard_zahlungsziel", 14) or 14
+    zahlungsziel = kunden_zahlungsziel(db, dok.kunde_id)  # Issue #633
+    if zahlungsziel is None:
+        zahlungsziel = getattr(unternehmen, "standard_zahlungsziel", 14) or 14
     abschlag = Rechnung(
         typ="ausgang", rechnungsnummer=None, datum=heute,
         faellig_am=heute + timedelta(days=int(zahlungsziel)),
@@ -6216,7 +6236,9 @@ def rechnung_aus_angebot(angebot_id: int, db: Session = Depends(get_db)):
     heute = date.today()
     rechnungsnummer = None  # Issue #465/#551: Nummer erst beim Finalisieren
     unternehmen = db.query(Unternehmen).first()
-    zahlungsziel = getattr(unternehmen, "standard_zahlungsziel", 14) or 14
+    zahlungsziel = kunden_zahlungsziel(db, angebot.kunde_id)  # Issue #633
+    if zahlungsziel is None:
+        zahlungsziel = getattr(unternehmen, "standard_zahlungsziel", 14) or 14
     from datetime import timedelta
     faellig_am = heute + timedelta(days=int(zahlungsziel))
 
@@ -6285,7 +6307,9 @@ def proforma_aus_angebot(angebot_id: int, db: Session = Depends(get_db)):
     proforma_nr = _naechste_proformanummer(heute, db)
 
     _unt = db.query(Unternehmen).first()
-    _zt = int(getattr(_unt, "standard_zahlungsziel", 14) or 14) if _unt else 14
+    _zt = kunden_zahlungsziel(db, angebot.kunde_id)  # Issue #633
+    if _zt is None:
+        _zt = int(getattr(_unt, "standard_zahlungsziel", 14) or 14) if _unt else 14
     from datetime import timedelta as _td
     _faellig = heute + _td(days=_zt)
 
@@ -6621,7 +6645,9 @@ def rechnung_aus_auftrag(auftrag_id: int, db: Session = Depends(get_db)):
     heute = date.today()
     rechnungsnummer = None  # Issue #465/#551: Nummer erst beim Finalisieren
     unternehmen = db.query(Unternehmen).first()
-    zahlungsziel = getattr(unternehmen, "standard_zahlungsziel", 14) or 14
+    zahlungsziel = kunden_zahlungsziel(db, auftrag.kunde_id)  # Issue #633
+    if zahlungsziel is None:
+        zahlungsziel = getattr(unternehmen, "standard_zahlungsziel", 14) or 14
     from datetime import timedelta
     faellig_am = heute + timedelta(days=int(zahlungsziel))
 

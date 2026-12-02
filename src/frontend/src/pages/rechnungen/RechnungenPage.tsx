@@ -3678,6 +3678,12 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
     if (!leistungManuell) setLeistungVon(datum)
   }, [datum, leistungManuell])
 
+  // Issue #633: eigenes Zahlungsziel des gewählten Kunden hat Vorrang vor dem Standard
+  const kundenZahlungsziel = typ === 'ausgang' && partnerId
+    ? kunden?.find((c) => String(c.id) === partnerId)?.zahlungsziel_tage ?? null
+    : null
+  const wirksamesZahlungsziel = kundenZahlungsziel ?? zahlungsziel
+
   // Fälligkeitsdatum = Rechnungsdatum + Zahlungsziel (nur neue Rechnungen, nicht bei Prefill aus Analyse)
   useEffect(() => {
     if (initial) return
@@ -3685,9 +3691,9 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
     if (!datum) return
     const d = new Date(datum)
     if (isNaN(d.getTime())) return
-    d.setDate(d.getDate() + zahlungsziel)
+    d.setDate(d.getDate() + wirksamesZahlungsziel)
     setFaelligAm(d.toISOString().slice(0, 10))
-  }, [datum, zahlungsziel, initial, prefillFromAnalyse])
+  }, [datum, wirksamesZahlungsziel, initial, prefillFromAnalyse])
 
 
   // Kategorie-Gruppen analog BuchungForm
