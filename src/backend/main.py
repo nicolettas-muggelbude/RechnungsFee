@@ -39,7 +39,7 @@ from database.seed import (
 )
 from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf
 
-SCHEMA_VERSION = 205
+SCHEMA_VERSION = 207
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -4699,6 +4699,35 @@ def _run_migrations() -> None:
             conn.execute(text("PRAGMA user_version = 205"))
             conn.commit()
             print("[Migration] Schema auf Version 205 (Issue #607: Anlagegut ↔ Buchung)")
+
+    if version < 206:
+        with engine.connect() as conn:
+            # Multi-Konto-Export: seed_bank_templates() legt nur fehlende Vorlagen an, eine bereits
+            # angelegte Vorlage behielte sonst das Mapping ohne Referenzkonto (keine Aufteilung nach Konten)
+            import json as _json
+            from database.seed import SYSTEM_BANK_TEMPLATES
+            _tpl = next(t for t in SYSTEM_BANK_TEMPLATES if t["id"] == "multi-konto-export")
+            _mapping = {"__erkennungs__": _tpl["erkennungs_spalten"], **_tpl["column_mapping"]}
+            if conn.execute(text("SELECT name FROM sqlite_master WHERE type='table' AND name='bank_templates'")).first():
+                conn.execute(
+                    text("UPDATE bank_templates SET column_mapping = :m WHERE id = 'multi-konto-export'"),
+                    {"m": _json.dumps(_mapping, ensure_ascii=False)},
+                )
+            conn.execute(text("PRAGMA user_version = 206"))
+            conn.commit()
+            print("[Migration] Schema auf Version 206 (Multi-Konto-Export: Referenzkonto im Mapping)")
+
+    if version < 207:
+        with engine.connect() as conn:
+            # Vorlage heißt jetzt Finanzguru-Export; die ID bleibt stabil, damit bestehende
+            # Importe und Zuordnungen weiter auf dieselbe Vorlage zeigen.
+            if conn.execute(text("SELECT name FROM sqlite_master WHERE type='table' AND name='bank_templates'")).first():
+                conn.execute(
+                    text("UPDATE bank_templates SET name = 'Finanzguru-Export (Excel/CSV)', bank = 'Finanzguru' WHERE id = 'multi-konto-export'"),
+                )
+            conn.execute(text("PRAGMA user_version = 207"))
+            conn.commit()
+            print("[Migration] Schema auf Version 207 (Vorlage Multi-Konto-Export → Finanzguru-Export)")
 
 
 _ABSCHLAG_ZEILE_606 = "Abzgl. Abschlagsrechnung "

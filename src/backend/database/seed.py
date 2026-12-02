@@ -623,13 +623,14 @@ SYSTEM_BANK_TEMPLATES = [
         "erkennungs_spalten": ["Buchungsdatum", "Zahlungsbetrag", "Zahlungswährung", "Wallet-Saldo nach Transaktion", "Wallet-IBAN", "Zahlungsfreigeber"],
     },
     {
-        # Multi-Konto-Export (XLSX oder CSV): eine Zeile je Buchung über alle Konten,
-        # "Name Referenzkonto" benennt das Herkunftskonto, "Kontostand" den Saldo danach.
+        # Finanzguru-Export (XLSX oder CSV): eine Zeile je Buchung über alle Konten,
+        # "Referenzkonto" trägt IBAN/E-Mail/Konto-ID des Herkunftskontos, "Name Referenzkonto"
+        # dessen Anzeigenamen, "Kontostand" den Saldo danach.
         # Das Datum steht in der XLSX als Excel-Serienwert und wird beim Import in
         # dd.mm.yyyy umgewandelt (utils/bank_csv_parser.xlsx_zu_csv_text).
         "id": "multi-konto-export",
-        "name": "Multi-Konto-Export (Excel/CSV)",
-        "bank": "Multi-Bank",
+        "name": "Finanzguru-Export (Excel/CSV)",
+        "bank": "Finanzguru",
         "format": "XLSX",
         "delimiter": ";",
         "encoding": "UTF-8",
@@ -638,6 +639,8 @@ SYSTEM_BANK_TEMPLATES = [
         "skip_rows": 0,
         "column_mapping": {
             "Buchungstag":                    "datum",
+            "Referenzkonto":                  "quell_konto",
+            "Name Referenzkonto":             "quell_konto_name",
             "Betrag":                         "betrag",
             "Kontostand":                     "saldo",
             "Waehrung":                       "waehrung",

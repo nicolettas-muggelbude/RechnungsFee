@@ -26,6 +26,7 @@ import {
   type Konto,
   type BankTemplate,
   type BankVorschauResponse,
+  type BankKontenGruppe,
   type BankTransaktion,
   type BankAbgleichVorschlag,
 } from '../../api/client'
@@ -114,6 +115,9 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
   const [analyseStatus, setAnalyseStatus] = useState<AnalyseStatus>({ art: 'idle' })
   const [vorschau, setVorschau] = useState<BankVorschauResponse | null>(null)
   const [auswahl, setAuswahl] = useState<Set<string>>(new Set())
+  const [gruppenKonto, setGruppenKonto] = useState<Record<string, number>>({})
+  const [gruppenSpeichern, setGruppenSpeichern] = useState<Record<string, boolean>>({})
+  const [gruppenUeberspringen, setGruppenUeberspringen] = useState<Record<string, boolean>>({})
   const [fehler, setFehler] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -133,6 +137,13 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
     if (result.erkanntes_template) setTemplateId(result.erkanntes_template)
     setVorschau(result)
     setAuswahl(new Set(result.transaktionen.filter(t => !t.ist_duplikat).map(t => t.dedupe_hash)))
+    setGruppenKonto(Object.fromEntries(
+      (result.konten ?? [])
+        .filter(g => g.konto_id != null)
+        .map(g => [g.quell_konto, g.konto_id as number]),
+    ))
+    setGruppenSpeichern({})
+    setGruppenUeberspringen({})
 
     const emailIds = result.email_konto_ids
     if (result.konto_iban && result.erkanntes_konto_id) {
@@ -229,6 +240,9 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
     setFreieKontoauswahl(false)
     setAnalyseStatus({ art: 'idle' })
     setVorschau(null)
+    setGruppenKonto({})
+    setGruppenSpeichern({})
+    setGruppenUeberspringen({})
     setTemplateId('')
   }
 
@@ -244,24 +258,50 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
       ? geschaeftskonten.filter(k => k.id != null && analyseStatus.kontoIds.includes(k.id))
       : geschaeftskonten
 
-  const txAuswahl = vorschau?.transaktionen.filter(t => auswahl.has(t.dedupe_hash)) ?? []
+  const gruppen = vorschau?.konten ?? []
+  const istMultiKonto = gruppen.length > 1
+  const offeneGruppen = gruppen.filter(g => !gruppenUeberspringen[g.quell_konto] && !gruppenKonto[g.quell_konto])
+  const uebersprungeneGruppen = gruppen.filter(g => gruppenUeberspringen[g.quell_konto])
+
+  // Kann IBAN/E-Mail/Konto-ID am gewählten Konto hinterlegt werden? (neu | schon | konflikt)
+  function speicherStatus(g: BankKontenGruppe): 'neu' | 'schon' | 'konflikt' | null {
+    const konto = geschaeftskonten.find(k => k.id === gruppenKonto[g.quell_konto])
+    if (!konto) return null
+    const vorhanden = g.art === 'iban' ? konto.iban : konto.kennung
+    const norm = (s: string) => s.replace(/\s/g, '').toUpperCase()
+    if (!vorhanden) return 'neu'
+    return norm(vorhanden) === norm(g.quell_konto) ? 'schon' : 'konflikt'
+  }
+
+  const zuordnungenSpeichern = gruppen
+    .filter(g => !gruppenUeberspringen[g.quell_konto] && speicherStatus(g) === 'neu' && gruppenSpeichern[g.quell_konto] !== false)
+    .map(g => ({ quell_konto: g.quell_konto, konto_id: gruppenKonto[g.quell_konto] }))
+
+  const txAuswahl = (vorschau?.transaktionen.filter(t => auswahl.has(t.dedupe_hash)) ?? [])
+    .filter(t => !(istMultiKonto && t.quell_konto && gruppenUeberspringen[t.quell_konto]))
+    .map(t => istMultiKonto && t.quell_konto
+      ? { ...t, konto_id: gruppenKonto[t.quell_konto] ?? null }
+      : t)
   const txDuplikate = vorschau?.transaktionen.filter(t => t.ist_duplikat).length ?? 0
 
   const autoBuchenMut = useMutation({
-    mutationFn: (importId?: number) => autoBuchen(aktuellesKontoId!, importId),
+    mutationFn: (p: { kontoId: number; importId?: number }) => autoBuchen(p.kontoId, p.importId),
   })
 
   const importMut = useMutation({
     mutationFn: () =>
       importiereBankTransaktionen({
-        konto_id: aktuellesKontoId!,
+        konto_id: aktuellesKontoId ?? undefined,
         template_id: templateId,
         dateiname: datei?.name ?? 'import.csv',
         transaktionen: txAuswahl,
+        zuordnungen_speichern: istMultiKonto ? zuordnungenSpeichern : [],
       }),
     onSuccess: (res) => {
       setSchritt(3)
-      autoBuchenMut.mutate(res.import_id)
+      for (const k of res.konten ?? []) {
+        autoBuchenMut.mutate({ kontoId: k.konto_id, importId: k.import_id })
+      }
     },
     onError: (e: Error) => setFehler(e.message),
   })
@@ -356,7 +396,7 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
               </div>
 
               {/* Analyse-Ergebnis */}
-              {analyseStatus.art === 'iban_match' && (
+              {!istMultiKonto && analyseStatus.art === 'iban_match' && (
                 <div className="flex items-start gap-3 p-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-xl">
                   <span className="text-green-500 text-lg leading-none mt-0.5">✓</span>
                   <div className="flex-1">
@@ -371,7 +411,7 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
                 </div>
               )}
 
-              {analyseStatus.art === 'iban_kein_konto' && (
+              {!istMultiKonto && analyseStatus.art === 'iban_kein_konto' && (
                 <div className="p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl space-y-3">
                   <div className="flex items-start gap-2">
                     <span className="text-amber-500 text-lg leading-none mt-0.5">⚠</span>
@@ -402,7 +442,7 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
                 </div>
               )}
 
-              {analyseStatus.art === 'email_match' && (
+              {!istMultiKonto && analyseStatus.art === 'email_match' && (
                 <div className="space-y-2">
                   <div className="flex items-start gap-2 p-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-xl">
                     <span className="text-green-500 text-base leading-none mt-0.5">✓</span>
@@ -430,7 +470,101 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
                 </div>
               )}
 
-              {(analyseStatus.art === 'email_auswahl' || analyseStatus.art === 'kein_iban') && (
+              {istMultiKonto && (
+                <div className="space-y-2">
+                  <div className="flex items-start gap-2 p-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-xl">
+                    <span className="text-blue-500 text-base leading-none mt-0.5">ℹ</span>
+                    <p className="text-xs text-blue-700 dark:text-blue-300">
+                      Die Datei enthält Buchungen von {gruppen.length} Konten. Ordne jedem Herkunftskonto das passende Konto zu.
+                    </p>
+                  </div>
+                  {gruppen.map(g => {
+                    const status = speicherStatus(g)
+                    const artText = g.art === 'iban' ? 'IBAN' : g.art === 'email' ? 'E-Mail' : 'Konto-ID'
+                    const kennungText = g.art === 'iban' ? ibanFmt(g.quell_konto) : g.quell_konto
+                    const automatisch = g.konto_id != null && gruppenKonto[g.quell_konto] === g.konto_id
+                    return (
+                      <div key={g.quell_konto} className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium text-slate-700 dark:text-slate-200 truncate">
+                              {g.quell_konto_name ?? g.quell_konto}
+                            </p>
+                            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                              {artText}: <span className="font-mono">{kennungText}</span> · {g.anzahl} Buchungen
+                            </p>
+                          </div>
+                          {automatisch && g.erkannt_ueber && (
+                            <span className="shrink-0 text-[11px] px-2 py-0.5 rounded-full bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300">
+                              erkannt über {g.erkannt_ueber === 'iban' ? 'IBAN' : g.erkannt_ueber === 'kennung' ? 'Kennung' : 'Name'}
+                            </span>
+                          )}
+                        </div>
+                        <select
+                          aria-label={`Konto für ${g.quell_konto_name ?? g.quell_konto}`}
+                          value={gruppenUeberspringen[g.quell_konto] ? 'skip' : (gruppenKonto[g.quell_konto] ?? '')}
+                          onChange={e => {
+                            const wert = e.target.value
+                            setGruppenUeberspringen(prev => ({ ...prev, [g.quell_konto]: wert === 'skip' }))
+                            setGruppenKonto(prev => {
+                              const next = { ...prev }
+                              if (wert === 'skip' || wert === '') delete next[g.quell_konto]
+                              else next[g.quell_konto] = Number(wert)
+                              return next
+                            })
+                          }}
+                          className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100"
+                        >
+                          <option value="">– Konto wählen –</option>
+                          <option value="skip">– nicht übernehmen (z. B. privat) –</option>
+                          {geschaeftskonten.map(k => (
+                            <option key={k.id} value={k.id}>
+                              {k.name} ({k.anbieter}){k.iban ? ` · ${ibanFmt(k.iban)}` : k.kennung ? ` · ${k.kennung}` : ''}
+                            </option>
+                          ))}
+                        </select>
+                        {gruppenUeberspringen[g.quell_konto] && (
+                          <p className="text-xs text-slate-500 dark:text-slate-400">
+                            {g.anzahl} Buchungen werden nicht importiert.
+                          </p>
+                        )}
+                        {status === 'neu' && (
+                          <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+                            <input
+                              type="checkbox"
+                              className="h-3 w-3"
+                              checked={gruppenSpeichern[g.quell_konto] !== false}
+                              onChange={e => setGruppenSpeichern(prev => ({ ...prev, [g.quell_konto]: e.target.checked }))}
+                            />
+                            {artText} am Konto hinterlegen (nächster Import erkennt das Konto automatisch)
+                          </label>
+                        )}
+                        {status === 'konflikt' && (
+                          <p className="text-xs text-amber-700 dark:text-amber-300">
+                            Am gewählten Konto ist bereits eine andere {artText === 'IBAN' ? 'IBAN' : 'Kennung'} hinterlegt – die Zuordnung gilt nur für diesen Import.
+                          </p>
+                        )}
+                      </div>
+                    )
+                  })}
+                  <button
+                    type="button"
+                    onClick={() => { navigate('/konten'); onClose() }}
+                    className="text-xs font-medium text-blue-600 dark:text-blue-400 underline hover:no-underline"
+                  >
+                    Fehlendes Konto anlegen
+                  </button>
+                  {vorschau && (
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      {txAuswahl.length} Transaktionen
+                      {uebersprungeneGruppen.length > 0 && ` · ${uebersprungeneGruppen.length} Herkunftskonten nicht übernommen`}
+                      {txDuplikate > 0 && ` · ${txDuplikate} bereits importiert`}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {!istMultiKonto && (analyseStatus.art === 'email_auswahl' || analyseStatus.art === 'kein_iban') && (
                 <div className="space-y-2">
                   <div className={`flex items-start gap-2 p-3 rounded-xl border ${
                     analyseStatus.art === 'kein_iban'
@@ -558,6 +692,16 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
                   {importMut.data.erfolg} importiert · {importMut.data.duplikate} Duplikate
                   {importMut.data.fehler > 0 && ` · ${importMut.data.fehler} Fehler`}
                 </p>
+                {(importMut.data.konten?.length ?? 0) > 1 && (
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Auf {importMut.data.konten.length} Konten verteilt
+                  </p>
+                )}
+                {(importMut.data.nicht_gespeichert?.length ?? 0) > 0 && (
+                  <p className="text-xs text-amber-700 dark:text-amber-300">
+                    Nicht am Konto hinterlegt (anderer Wert vorhanden): {importMut.data.nicht_gespeichert.join(', ')}
+                  </p>
+                )}
               </div>
 
               {autoBuchenMut.isPending && (
@@ -619,9 +763,9 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
                   >
                     {analyseStatus.art === 'laden' ? 'Analysiere…' : 'Analysieren'}
                   </button>
-                ) : analyseStatus.art === 'iban_match' || analyseStatus.art === 'kein_iban' || analyseStatus.art === 'email_match' || analyseStatus.art === 'email_auswahl' ? (
+                ) : istMultiKonto || analyseStatus.art === 'iban_match' || analyseStatus.art === 'kein_iban' || analyseStatus.art === 'email_match' || analyseStatus.art === 'email_auswahl' ? (
                   <button
-                    disabled={!aktuellesKontoId}
+                    disabled={istMultiKonto ? offeneGruppen.length > 0 : !aktuellesKontoId}
                     onClick={() => setSchritt(2)}
                     className="px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-40"
                   >
@@ -638,21 +782,21 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
                 ← Zurück
               </button>
               <button
-                disabled={txAuswahl.length === 0 || importMut.isPending}
+                disabled={txAuswahl.length === 0 || importMut.isPending || offeneGruppen.length > 0}
                 onClick={() => importMut.mutate()}
                 className="px-4 py-2 text-sm bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-40"
               >
-                {importMut.isPending ? 'Importiere…' : `${txAuswahl.length} Transaktionen importieren`}
+                {importMut.isPending ? 'Importiere...' : `${txAuswahl.length} Transaktionen importieren`}
               </button>
             </>
           )}
 
           {schritt === 3 && (
             <button
-              onClick={() => onErfolg(aktuellesKontoId!)}
+              onClick={() => onErfolg(importMut.data?.konten?.[0]?.konto_id ?? aktuellesKontoId!)}
               className="ml-auto px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700"
             >
-              {autoBuchenMut.isPending ? 'Zur Transaktionsliste (läuft noch…)' : 'Zur Transaktionsliste'}
+              {autoBuchenMut.isPending ? 'Zur Transaktionsliste (läuft noch...)' : 'Zur Transaktionsliste'}
             </button>
           )}
         </div>

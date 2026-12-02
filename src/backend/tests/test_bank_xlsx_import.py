@@ -17,8 +17,9 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from database.connection import Base
-from database.models import BankTemplate
+from database.models import BankImport, BankTemplate, BankTransaktion, Konto
 from database.seed import seed_bank_templates
+from api.bank_import import ImportiereRequest, _vorschau_fuer_bytes, importieren
 from utils.bank_csv_parser import (
     find_best_template,
     is_xlsx,
@@ -167,3 +168,168 @@ def test_multi_konto_export_wird_erkannt_und_geparst(templates):
     assert txs[1]["datum"] == date(2026, 11, 30)
     assert txs[1]["betrag"] == Decimal("1553.14")
     assert txs[1]["partner_iban"] == "DE08600501010008038108"
+
+
+@pytest.fixture
+def db_mit_vorlagen():
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    db = sessionmaker(bind=engine)()
+    seed_bank_templates(db)
+    yield db
+    db.close()
+
+
+def _multi_konto_xlsx() -> bytes:
+    return _xlsx_bauen([
+        KOPFZEILE,
+        [46357, "konto-1", "Girokonto (Commerzbank)", -15.76, 2828.76, "EUR", "Amazon", "", "Rechnung 1", "REF1"],
+        [46356, "konto-2", "Girokonto (Sparkasse)", 1553.14, 1994.81, "EUR", "Rentenversicherung", "DE08600501010008038108", "Rente 11.2026", "REF2"],
+    ])
+
+
+def test_multi_konto_datei_wird_nach_konten_gruppiert(db_mit_vorlagen):
+    db = db_mit_vorlagen
+    db.add_all([
+        Konto(name="Girokonto (Commerzbank)", anbieter="Commerzbank"),
+        Konto(name="Girokonto (Sparkasse)", anbieter="Sparkasse"),
+    ])
+    db.commit()
+
+    vorschau = _vorschau_fuer_bytes(_multi_konto_xlsx(), None, None, db)
+
+    assert [g.quell_konto for g in vorschau.konten] == ["konto-1", "konto-2"]
+    assert [g.quell_konto_name for g in vorschau.konten] == [
+        "Girokonto (Commerzbank)",
+        "Girokonto (Sparkasse)",
+    ]
+    assert [g.anzahl for g in vorschau.konten] == [1, 1]
+    assert [g.erkannt_ueber for g in vorschau.konten] == ["name", "name"]
+    assert {t.konto_id for t in vorschau.transaktionen} == {g.konto_id for g in vorschau.konten}
+
+
+def test_kurze_oder_mehrdeutige_kontonamen_ordnen_nicht_zu(db_mit_vorlagen):
+    db = db_mit_vorlagen
+    db.add_all([
+        Konto(name="2", anbieter="PayPal", kontoart="zahlungsdienstleister", kennung="a@example.org"),
+        Konto(name="Girokonto", anbieter="Bank", iban="DE42700500000856354258"),
+    ])
+    db.commit()
+    raw = _xlsx_bauen([
+        KOPFZEILE,
+        [46357, "konto-1", "C24 Smartkonto", -1.5, 10, "EUR", "A", "", "x", "R1"],
+        [46357, "konto-2", "Girokonto (Commerzbank)", -2.5, 20, "EUR", "B", "", "y", "R2"],
+        [46357, "konto-3", "Girokonto (Sparkasse)", -3.5, 30, "EUR", "C", "", "z", "R3"],
+    ])
+
+    gruppen = {g.quell_konto_name: g for g in _vorschau_fuer_bytes(raw, None, None, db).konten}
+
+    assert gruppen["C24 Smartkonto"].konto_id is None
+    assert gruppen["Girokonto (Commerzbank)"].konto_id is None
+    assert gruppen["Girokonto (Sparkasse)"].konto_id is None
+
+
+def test_zuordnung_ueber_iban_und_email(db_mit_vorlagen):
+    db = db_mit_vorlagen
+    giro = Konto(name="Hausbank", anbieter="Sparkasse", iban="DE89500105175592776384")
+    paypal = Konto(name="PayPal", anbieter="PayPal", kontoart="zahlungsdienstleister", kennung="ich@example.com")
+    db.add_all([giro, paypal])
+    db.commit()
+    raw = _xlsx_bauen([
+        KOPFZEILE,
+        [46357, "DE89500105175592776384", "Extra-Konto", -1.5, 10, "EUR", "A", "", "x", "R1"],
+        [46357, "ich@example.com", "ich@example.com", -2.5, 20, "EUR", "B", "", "y", "R2"],
+        [46357, "3ea87ccf-9b5f", "Unbekannt", -3.5, 30, "EUR", "C", "", "z", "R3"],
+    ])
+
+    gruppen = {g.quell_konto: g for g in _vorschau_fuer_bytes(raw, None, None, db).konten}
+
+    assert gruppen["DE89500105175592776384"].art == "iban"
+    assert gruppen["DE89500105175592776384"].konto_id == giro.id
+    assert gruppen["DE89500105175592776384"].erkannt_ueber == "iban"
+    assert gruppen["ich@example.com"].art == "email"
+    assert gruppen["ich@example.com"].konto_id == paypal.id
+    assert gruppen["ich@example.com"].erkannt_ueber == "kennung"
+    assert gruppen["3ea87ccf-9b5f"].art == "id"
+    assert gruppen["3ea87ccf-9b5f"].konto_id is None
+
+
+def test_zuordnung_wird_am_konto_hinterlegt(db_mit_vorlagen):
+    db = db_mit_vorlagen
+    ohne = Konto(name="Neues Giro", anbieter="Bank")
+    db.add(ohne)
+    db.commit()
+    raw = _xlsx_bauen([
+        KOPFZEILE,
+        [46357, "DE40690514102115072114", "Tagesgeld", -1.5, 10, "EUR", "A", "", "x", "R1"],
+        [46357, "f171f908-9bdd", "C24 Smartkonto", -2.5, 20, "EUR", "B", "", "y", "R2"],
+    ])
+    vorschau = _vorschau_fuer_bytes(raw, None, None, db)
+    for tx in vorschau.transaktionen:
+        tx.konto_id = ohne.id
+
+    importieren(ImportiereRequest(
+        template_id="multi-konto-export",
+        dateiname="export.xlsx",
+        transaktionen=vorschau.transaktionen,
+        zuordnungen_speichern=[
+            {"quell_konto": "DE40690514102115072114", "konto_id": ohne.id},
+            {"quell_konto": "f171f908-9bdd", "konto_id": ohne.id},
+        ],
+    ), db)
+
+    db.refresh(ohne)
+    assert ohne.iban == "DE40690514102115072114"
+    assert ohne.kennung == "f171f908-9bdd"
+    zweite = {g.quell_konto: g for g in _vorschau_fuer_bytes(raw, None, None, db).konten}
+    assert zweite["DE40690514102115072114"].erkannt_ueber == "iban"
+    assert zweite["f171f908-9bdd"].erkannt_ueber == "kennung"
+
+
+def test_vorhandene_iban_wird_nicht_ueberschrieben(db_mit_vorlagen):
+    db = db_mit_vorlagen
+    konto = Konto(name="Giro", anbieter="Bank", iban="DE02120300000000202051")
+    db.add(konto)
+    db.commit()
+    raw = _xlsx_bauen([
+        KOPFZEILE,
+        [46357, "DE40690514102115072114", "Tagesgeld", -1.5, 10, "EUR", "A", "", "x", "R1"],
+        [46357, "andere-id", "Sonstiges", -2.5, 20, "EUR", "B", "", "y", "R2"],
+    ])
+    vorschau = _vorschau_fuer_bytes(raw, None, None, db)
+    for tx in vorschau.transaktionen:
+        tx.konto_id = konto.id
+
+    ergebnis = importieren(ImportiereRequest(
+        template_id="multi-konto-export",
+        dateiname="export.xlsx",
+        transaktionen=vorschau.transaktionen,
+        zuordnungen_speichern=[{"quell_konto": "DE40690514102115072114", "konto_id": konto.id}],
+    ), db)
+
+    db.refresh(konto)
+    assert konto.iban == "DE02120300000000202051"
+    assert ergebnis.nicht_gespeichert == ["DE40690514102115072114"]
+
+
+def test_import_legt_je_konto_einen_import_an(db_mit_vorlagen):
+    db = db_mit_vorlagen
+    db.add_all([
+        Konto(name="Girokonto (Commerzbank)", anbieter="Commerzbank"),
+        Konto(name="Girokonto (Sparkasse)", anbieter="Sparkasse"),
+    ])
+    db.commit()
+
+    vorschau = _vorschau_fuer_bytes(_multi_konto_xlsx(), None, None, db)
+    ergebnis = importieren(ImportiereRequest(
+        konto_id=None,
+        template_id="multi-konto-export",
+        dateiname="export.xlsx",
+        transaktionen=vorschau.transaktionen,
+    ), db)
+
+    assert ergebnis.erfolg == 2
+    assert len(ergebnis.konten) == 2
+    assert db.query(BankImport).count() == 2
+    for gruppe in ergebnis.konten:
+        assert db.query(BankTransaktion).filter(BankTransaktion.konto_id == gruppe.konto_id).count() == 1

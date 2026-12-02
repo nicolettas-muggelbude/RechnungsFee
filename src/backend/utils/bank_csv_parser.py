@@ -221,6 +221,8 @@ def parse_csv(
             "waehrung": "EUR",
             "saldo": None,
             "referenz": None,
+            "quell_konto": None,
+            "quell_konto_name": None,
             "roh": dict(row),  # Originaldaten für Debugging
         }
 
