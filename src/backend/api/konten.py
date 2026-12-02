@@ -76,6 +76,10 @@ def update_konto(konto_id: int, data: KontoUpdate, db: Session = Depends(get_db)
         db.query(Konto).update({"ist_standard": False})
     for key, value in data.model_dump(exclude_none=True).items():
         setattr(konto, key, value)
+    # Leere Kennung/BIC/DATEV-Nummer beim Bearbeiten wirklich leeren statt "" zu speichern
+    for feld in ("kennung", "bic", "datev_kontonummer"):
+        if feld in data.model_fields_set:
+            setattr(konto, feld, (getattr(data, feld) or "").strip() or None)
     # Issue #604: leerer Kontoinhaber setzt auf Standard (Firmenname) zurück
     if "kontoinhaber" in data.model_fields_set:
         konto.kontoinhaber = (data.kontoinhaber or "").strip() or None

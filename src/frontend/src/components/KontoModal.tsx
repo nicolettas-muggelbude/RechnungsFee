@@ -134,10 +134,13 @@ export function KontoModal({ konto, initialIban, initialKennung, initialName, zI
   }, [])
 
   function onSubmit(data: FormValues) {
+    const kennung = (data.kennung ?? '').trim()
     const payload = {
       ...data,
       bic:               data.bic               || undefined,
-      kennung:           data.kennung           || undefined,
+      // Beim Bearbeiten leer mitsenden, damit sich die Kennung auch löschen lässt;
+      // beim Anlegen bleibt ein leeres Feld weg (Bankkonten brauchen keine Kennung).
+      kennung:           konto ? kennung : (kennung || undefined),
       iban:              data.iban              || undefined,
       datev_kontonummer: data.datev_kontonummer || undefined,
       // Issue #604: leer mitsenden, damit „zurück auf Standard" beim Bearbeiten wirkt
