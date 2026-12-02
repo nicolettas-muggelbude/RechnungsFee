@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from database.connection import get_db
-from database.models import Konto, BankTransaktion
+from database.models import Konto, BankImport, BankTransaktion
 from utils.datev_konten import geldtransit_konto, kontenrahmen, naechste_freie_kontonummer
 from .schemas import KontoCreate, KontoUpdate, KontoResponse
 
@@ -105,5 +105,19 @@ def delete_konto(konto_id: int, db: Session = Depends(get_db)):
             detail="Das Standard-Konto kann nicht gelöscht werden. "
                    "Bitte zuerst ein anderes Konto als Standard festlegen.",
         )
+    # Import-Protokolle hängen mit NOT NULL am Konto; ohne Konto sind sie wertlos.
+    # SQLAlchemy würde sonst konto_id auf NULL setzen und SQLite lehnt das ab.
+    import_ids = [i.id for i in db.query(BankImport.id).filter(BankImport.konto_id == konto_id).all()]
+    if import_ids:
+        belegt = db.query(BankTransaktion.id).filter(
+            BankTransaktion.import_id.in_(import_ids)
+        ).first()
+        if belegt:
+            raise HTTPException(
+                status_code=409,
+                detail="Konto kann nicht gelöscht werden – es sind Transaktionen verknüpft. "
+                       "Bitte das Konto deaktivieren.",
+            )
+        db.query(BankImport).filter(BankImport.konto_id == konto_id).delete(synchronize_session=False)
     db.delete(konto)
     db.commit()

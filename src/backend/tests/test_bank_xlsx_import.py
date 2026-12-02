@@ -19,7 +19,7 @@ from sqlalchemy.orm import sessionmaker
 from database.connection import Base
 from database.models import BankImport, BankTemplate, BankTransaktion, Konto
 from database.seed import seed_bank_templates
-from api.bank_import import ImportiereRequest, _vorschau_fuer_bytes, importieren
+from api.bank_import import ImportiereRequest, _konten_mit_kennung, _vorschau_fuer_bytes, importieren
 from utils.bank_csv_parser import (
     find_best_template,
     is_xlsx,
@@ -252,6 +252,34 @@ def test_zuordnung_ueber_iban_und_email(db_mit_vorlagen):
     assert gruppen["ich@example.com"].erkannt_ueber == "kennung"
     assert gruppen["3ea87ccf-9b5f"].art == "id"
     assert gruppen["3ea87ccf-9b5f"].konto_id is None
+
+
+def test_kennung_erkennt_auch_bankkonto(db_mit_vorlagen):
+    """Finanzguru führt manche Bankkonten unter einer Konto-ID statt unter der IBAN."""
+    db = db_mit_vorlagen
+    giro = Konto(
+        name="Giro Sparkasse",
+        anbieter="Sparkasse",
+        kontoart="bank",
+        iban="DE89500105175592776384",
+        kennung="5a9c45af-755e-3dca-b063-bae6b8b32ce3",
+    )
+    db.add(giro)
+    db.commit()
+    raw = _xlsx_bauen([
+        KOPFZEILE,
+        [46357, "5a9c45af-755e-3dca-b063-bae6b8b32ce3", "Girokonto (Sparkasse)", -1.5, 10, "EUR", "A", "", "x", "R1"],
+        [46357, "DE40690514102115072114", "Tagesgeld", -2.5, 20, "EUR", "B", "", "y", "R2"],
+    ])
+
+    vorschau = _vorschau_fuer_bytes(raw, None, None, db)
+    gruppen = {g.quell_konto: g for g in vorschau.konten}
+
+    assert gruppen["5a9c45af-755e-3dca-b063-bae6b8b32ce3"].konto_id == giro.id
+    assert gruppen["5a9c45af-755e-3dca-b063-bae6b8b32ce3"].erkannt_ueber == "kennung"
+    assert gruppen["DE40690514102115072114"].konto_id is None
+    # Auch der E-Mail-Pfad (_konten_mit_kennung) darf das Bankkonto finden
+    assert _konten_mit_kennung(db, "5A9C45AF-755E-3DCA-B063-BAE6B8B32CE3") == [giro.id]
 
 
 def test_zuordnung_wird_am_konto_hinterlegt(db_mit_vorlagen):

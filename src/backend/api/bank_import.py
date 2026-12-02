@@ -956,17 +956,17 @@ def _enriche_tx(tx: BankTransaktion, rechnungen_map: dict, journale_map: dict) -
 # ---------------------------------------------------------------------------
 
 def _konten_mit_kennung(db: Session, email: str) -> list[int]:
-    """Aktive Zahlungsdienstleister, deren Kennung exakt der Adresse entspricht.
+    """Aktive Konten, deren Kennung exakt der Adresse entspricht.
 
-    Bankkonten bleiben außen vor – die haben eine IBAN. Vergleich ohne Großschreibung
-    und ohne Leerzeichen am Rand. Privatkonten sind für den Import nicht wählbar.
+    Gilt für Zahlungsdienstleister und Bankkonten: Finanzguru führt ein Konto je nach Anbindung
+    unter seiner Konto-ID statt unter der IBAN. Vergleich ohne Großschreibung und ohne
+    Leerzeichen am Rand. Privatkonten sind für den Import nicht wählbar.
     """
     ziel = email.strip().lower()
     konten = (
         db.query(Konto)
         .filter(
             Konto.aktiv == True,
-            Konto.kontoart == "zahlungsdienstleister",
             Konto.kontotyp != "privat",
         )
         .order_by(Konto.id)

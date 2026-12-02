@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { listen } from '@tauri-apps/api/event'
 import { DateInput } from '../../components/DateInput'
+import { KontoModal } from '../../components/KontoModal'
 import { bankImportFilter, type BankImportFilterModus } from '../../store/filterStore'
 import {
   getKonten,
@@ -118,6 +119,7 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
   const [gruppenKonto, setGruppenKonto] = useState<Record<string, number>>({})
   const [gruppenSpeichern, setGruppenSpeichern] = useState<Record<string, boolean>>({})
   const [gruppenUeberspringen, setGruppenUeberspringen] = useState<Record<string, boolean>>({})
+  const [neuesKontoFuer, setNeuesKontoFuer] = useState<BankKontenGruppe | null>(null)
   const [fehler, setFehler] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -509,6 +511,10 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
                           value={gruppenUeberspringen[g.quell_konto] ? 'skip' : (gruppenKonto[g.quell_konto] ?? '')}
                           onChange={e => {
                             const wert = e.target.value
+                            if (wert === 'neu') {
+                              setNeuesKontoFuer(g)
+                              return
+                            }
                             setGruppenUeberspringen(prev => ({ ...prev, [g.quell_konto]: wert === 'skip' }))
                             setGruppenKonto(prev => {
                               const next = { ...prev }
@@ -521,6 +527,7 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
                         >
                           <option value="">– Konto wählen –</option>
                           <option value="skip">– nicht übernehmen (z. B. privat) –</option>
+                          <option value="neu">＋ Fehlendes Konto anlegen …</option>
                           {geschaeftskonten.map(k => (
                             <option key={k.id} value={k.id}>
                               {k.name} ({k.anbieter}){k.iban ? ` · ${ibanFmt(k.iban)}` : k.kennung ? ` · ${k.kennung}` : ''}
@@ -551,13 +558,6 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
                       </div>
                     )
                   })}
-                  <button
-                    type="button"
-                    onClick={() => { navigate('/konten'); onClose() }}
-                    className="text-xs font-medium text-blue-600 dark:text-blue-400 underline hover:no-underline"
-                  >
-                    Fehlendes Konto anlegen
-                  </button>
                   {vorschau && (
                     <p className="text-xs text-slate-500 dark:text-slate-400">
                       {txAuswahl.length} Transaktionen
@@ -804,6 +804,19 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
             </button>
           )}
         </div>
+
+        {/* Konto anlegen liegt über dem Import-Dialog; nach dem Speichern ist die Gruppe zugeordnet */}
+        {neuesKontoFuer && (
+          <KontoModal
+            konto={null}
+            zIndex="z-[60]"
+            initialIban={neuesKontoFuer.art === 'iban' ? neuesKontoFuer.quell_konto : undefined}
+            initialKennung={neuesKontoFuer.art === 'iban' ? undefined : neuesKontoFuer.quell_konto}
+            initialName={neuesKontoFuer.quell_konto_name ?? ''}
+            onGespeichert={konto => setGruppenKonto(prev => ({ ...prev, [neuesKontoFuer.quell_konto]: konto.id! }))}
+            onClose={() => setNeuesKontoFuer(null)}
+          />
+        )}
       </div>
     </div>
   )
