@@ -7,11 +7,15 @@ import { PageContainer, PageHeader } from '@/components/page/page'
 import { Alert, AlertDescription, AlertTitle } from '@/components/alert/components/alert'
 import { LeerZustand } from '@/components/leer-zustand'
 import { Calendar03Icon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { Badge } from '@/components/status-badge/components/ui/badge'
+import { cn } from 'cn'
 
-const TYP_STYLE: Record<string, string> = {
-  UStVA:     'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300',
-  'ESt-VZ':  'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
-  'GewSt-VZ':'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300',
+// Art der Frist als Badge; die Farbe der Karte zeigt die Dringlichkeit
+const TYP_BADGE: Record<string, 'info' | 'secondary' | 'merged'> = {
+  UStVA: 'info',
+  'ESt-VZ': 'secondary',
+  'GewSt-VZ': 'merged',
 }
 
 function datumDE(iso: string): string {
@@ -26,22 +30,17 @@ function tageNoch(iso: string): number {
   return Math.round((frist.getTime() - heute.getTime()) / 86_400_000)
 }
 
-function DringlichkeitBadge({ tage }: { tage: number }) {
-  if (tage < 0) return (
-    <span className="text-xs text-red-600 dark:text-red-400 font-semibold">abgelaufen</span>
-  )
-  if (tage === 0) return (
-    <span className="text-xs text-red-600 dark:text-red-400 font-bold">heute!</span>
-  )
-  if (tage <= 7) return (
-    <span className="text-xs text-red-500 dark:text-red-400 font-semibold">in {tage} {tage === 1 ? 'Tag' : 'Tagen'}</span>
-  )
-  if (tage <= 30) return (
-    <span className="text-xs text-amber-600 dark:text-amber-400 font-medium">in {tage} Tagen</span>
-  )
-  return (
-    <span className="text-xs text-slate-400">in {tage} Tagen</span>
-  )
+function dringlichkeitText(tage: number): string {
+  if (tage < 0) return 'abgelaufen'
+  if (tage === 0) return 'heute!'
+  return `in ${tage} ${tage === 1 ? 'Tag' : 'Tagen'}`
+}
+
+/** Variante der Notra-Alert-Karte nach Dringlichkeit */
+function dringlichkeitVariante(tage: number): 'destructive' | 'warning' | 'default' {
+  if (tage <= 7) return 'destructive'
+  if (tage <= 30) return 'warning'
+  return 'default'
 }
 
 const MONATE_OPTIONS = [
@@ -116,51 +115,38 @@ export function FristenPage() {
       )}
 
       {data && !isLoading && data.fristen.length > 0 && (
-        <div className="space-y-3">
+        <div className="space-y-3" role="list" aria-label="Fristen">
           {data.fristen.map((f, i) => {
             const tage = tageNoch(f.faellig)
             const verschoben = f.faellig !== f.faellig_original
-            const abgelaufen = tage < 0
+            const variante = dringlichkeitVariante(tage)
             return (
-              <div
+              <Alert
                 key={i}
-                className={`rounded-xl border p-4 transition-colors ${
-                  abgelaufen
-                    ? 'border-red-200 bg-red-50/50 dark:border-red-800 dark:bg-red-900/10'
-                    : tage <= 7
-                    ? 'border-red-200 bg-red-50/30 dark:border-red-800 dark:bg-red-900/10'
-                    : tage <= 30
-                    ? 'border-amber-200 bg-amber-50/30 dark:border-amber-800 dark:bg-amber-900/10'
-                    : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800'
-                }`}
+                // Listeneintrag statt role="alert": sonst liest der Screenreader jede Frist als Warnung vor
+                role="listitem"
+                variant={variante}
+                icon={variante === 'default' ? <HugeiconsIcon icon={Calendar03Icon} strokeWidth={2} /> : undefined}
+                action={
+                  <div className="text-right">
+                    <div className="text-foreground text-sm font-semibold tabular-nums">{datumDE(f.faellig)}</div>
+                    <div className={cn('text-xs', variante === 'default' ? 'text-muted-foreground' : 'font-semibold text-(--alert-tone)')}>
+                      {dringlichkeitText(tage)}
+                    </div>
+                  </div>
+                }
               >
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className={`inline-block text-xs font-semibold px-2 py-0.5 rounded-full ${TYP_STYLE[f.typ] ?? ''}`}>
-                        {f.typ}
-                      </span>
-                      <span className="text-sm font-medium text-slate-800 dark:text-slate-100 truncate">
-                        {f.bezeichnung}
-                      </span>
-                    </div>
-                    {f.hinweis && (
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{f.hinweis}</p>
-                    )}
-                    {verschoben && (
-                      <p className="text-xs text-slate-400 mt-0.5">
-                        Ursprünglich {datumDE(f.faellig_original)} – auf nächsten Werktag verschoben
-                      </p>
-                    )}
-                  </div>
-                  <div className="text-right shrink-0">
-                    <div className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-                      {datumDE(f.faellig)}
-                    </div>
-                    <DringlichkeitBadge tage={tage} />
-                  </div>
-                </div>
-              </div>
+                <AlertTitle className="flex min-w-0 items-center gap-2">
+                  <Badge shape="rounded" variant={TYP_BADGE[f.typ] ?? 'outline'}>{f.typ}</Badge>
+                  <span className="truncate">{f.bezeichnung}</span>
+                </AlertTitle>
+                {(f.hinweis || verschoben) && (
+                  <AlertDescription>
+                    {f.hinweis && <p>{f.hinweis}</p>}
+                    {verschoben && <p>Ursprünglich {datumDE(f.faellig_original)} – auf nächsten Werktag verschoben</p>}
+                  </AlertDescription>
+                )}
+              </Alert>
             )
           })}
         </div>
