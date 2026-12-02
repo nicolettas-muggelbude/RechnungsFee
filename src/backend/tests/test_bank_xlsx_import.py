@@ -286,6 +286,43 @@ def test_zuordnung_wird_am_konto_hinterlegt(db_mit_vorlagen):
     assert zweite["f171f908-9bdd"].erkannt_ueber == "kennung"
 
 
+def test_mehrere_kennungen_komma_getrennt(db_mit_vorlagen):
+    db = db_mit_vorlagen
+    paypal = Konto(
+        name="PayPal",
+        anbieter="PayPal",
+        kontoart="zahlungsdienstleister",
+        kennung="ich@example.com, 3ea87ccf-9b5f",
+    )
+    db.add(paypal)
+    db.commit()
+    raw = _xlsx_bauen([
+        KOPFZEILE,
+        [46357, "ich@example.com", "PayPal", -1.5, 10, "EUR", "A", "", "x", "R1"],
+        [46357, "3ea87ccf-9b5f", "PayPal", -2.5, 20, "EUR", "B", "", "y", "R2"],
+        [46357, "f171f908-9bdd", "Unbekannt", -3.5, 30, "EUR", "C", "", "z", "R3"],
+    ])
+
+    gruppen = {g.quell_konto: g for g in _vorschau_fuer_bytes(raw, None, None, db).konten}
+
+    assert gruppen["ich@example.com"].erkannt_ueber == "kennung"
+    assert gruppen["3ea87ccf-9b5f"].erkannt_ueber == "kennung"
+    assert gruppen["f171f908-9bdd"].konto_id is None
+
+    vorschau = _vorschau_fuer_bytes(raw, None, None, db)
+    for tx in vorschau.transaktionen:
+        tx.konto_id = paypal.id
+    importieren(ImportiereRequest(
+        template_id="multi-konto-export",
+        dateiname="export.xlsx",
+        transaktionen=vorschau.transaktionen,
+        zuordnungen_speichern=[{"quell_konto": "f171f908-9bdd", "konto_id": paypal.id}],
+    ), db)
+
+    db.refresh(paypal)
+    assert paypal.kennung == "ich@example.com, 3ea87ccf-9b5f, f171f908-9bdd"
+
+
 def test_vorhandene_iban_wird_nicht_ueberschrieben(db_mit_vorlagen):
     db = db_mit_vorlagen
     konto = Konto(name="Giro", anbieter="Bank", iban="DE02120300000000202051")

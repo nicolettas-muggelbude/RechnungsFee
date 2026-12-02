@@ -267,10 +267,14 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
   function speicherStatus(g: BankKontenGruppe): 'neu' | 'schon' | 'konflikt' | null {
     const konto = geschaeftskonten.find(k => k.id === gruppenKonto[g.quell_konto])
     if (!konto) return null
-    const vorhanden = g.art === 'iban' ? konto.iban : konto.kennung
     const norm = (s: string) => s.replace(/\s/g, '').toUpperCase()
-    if (!vorhanden) return 'neu'
-    return norm(vorhanden) === norm(g.quell_konto) ? 'schon' : 'konflikt'
+    if (g.art !== 'iban') {
+      // Kennung ist eine Liste (Komma/Semikolon): ein bereits enthaltener Wert gilt als hinterlegt
+      const teile = (konto.kennung ?? '').split(/[,;]/).map(t => t.trim()).filter(Boolean)
+      return teile.some(t => norm(t) === norm(g.quell_konto)) ? 'schon' : 'neu'
+    }
+    if (!konto.iban) return 'neu'
+    return norm(konto.iban) === norm(g.quell_konto) ? 'schon' : 'konflikt'
   }
 
   const zuordnungenSpeichern = gruppen
@@ -536,12 +540,12 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
                               checked={gruppenSpeichern[g.quell_konto] !== false}
                               onChange={e => setGruppenSpeichern(prev => ({ ...prev, [g.quell_konto]: e.target.checked }))}
                             />
-                            {artText} am Konto hinterlegen (nächster Import erkennt das Konto automatisch)
+                            {g.art === 'iban' ? 'IBAN am Konto hinterlegen' : 'Kennung am Konto ergänzen'} (nächster Import erkennt das Konto automatisch)
                           </label>
                         )}
                         {status === 'konflikt' && (
                           <p className="text-xs text-amber-700 dark:text-amber-300">
-                            Am gewählten Konto ist bereits eine andere {artText === 'IBAN' ? 'IBAN' : 'Kennung'} hinterlegt – die Zuordnung gilt nur für diesen Import.
+                            Am gewählten Konto ist bereits eine andere IBAN hinterlegt – die Zuordnung gilt nur für diesen Import.
                           </p>
                         )}
                       </div>

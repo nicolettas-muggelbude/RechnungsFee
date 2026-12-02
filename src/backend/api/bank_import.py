@@ -247,6 +247,12 @@ def _quell_art(quell_konto: str) -> str:
     return "id"
 
 
+def _kennung_teile(kennung: Optional[str]) -> list[str]:
+    """Kennung darf mehrere Werte enthalten, getrennt durch Komma oder Semikolon
+    (z. B. PayPal-E-Mail und Konto-ID aus einem früheren Import)."""
+    return [t.strip() for t in re.split(r"[,;]", kennung or "") if t.strip()]
+
+
 def _konto_fuer_quelle(db: Session, quell_konto: str, quell_name: Optional[str]) -> tuple[Optional[Konto], Optional[str]]:
     """Sucht das Konto im System zum Herkunftskonto der Datei.
 
@@ -264,7 +270,7 @@ def _konto_fuer_quelle(db: Session, quell_konto: str, quell_name: Optional[str])
             if konto.iban and _norm(konto.iban) == ziel:
                 return konto, "iban"
         for konto in konten:
-            if konto.kennung and _norm(konto.kennung) == ziel:
+            if any(_norm(teil) == ziel for teil in _kennung_teile(konto.kennung)):
                 return konto, "kennung"
     name = _norm(quell_name or "")
     if name:
@@ -327,16 +333,20 @@ def _konten_gruppen(db: Session, transaktionen: list[TransaktionVorschau]) -> li
 
 def _zuordnung_am_konto_speichern(db: Session, konto: Konto, quell_konto: str) -> bool:
     """Hinterlegt IBAN bzw. E-Mail/Konto-ID am Konto, damit der nächste Import es direkt erkennt.
-    Überschreibt keine vorhandene, abweichende IBAN/Kennung."""
+    Eine IBAN wird nie überschrieben; Kennungen werden als Liste (Komma getrennt) ergänzt."""
     if _quell_art(quell_konto) == "iban":
         iban = quell_konto.replace(" ", "").upper()
         if konto.iban:
             return _norm(konto.iban) == _norm(iban)
         konto.iban = iban
         return True
-    if konto.kennung:
-        return _norm(konto.kennung) == _norm(quell_konto)
-    konto.kennung = quell_konto[:200]
+    teile = _kennung_teile(konto.kennung)
+    if any(_norm(teil) == _norm(quell_konto) for teil in teile):
+        return True
+    neu = ", ".join([*teile, quell_konto.strip()])
+    if len(neu) > 200:
+        return False
+    konto.kennung = neu
     return True
 
 
@@ -962,7 +972,7 @@ def _konten_mit_kennung(db: Session, email: str) -> list[int]:
         .order_by(Konto.id)
         .all()
     )
-    return [k.id for k in konten if (k.kennung or "").strip().lower() == ziel]
+    return [k.id for k in konten if any(t.lower() == ziel for t in _kennung_teile(k.kennung))]
 
 
 def _vorschau_fuer_bytes(

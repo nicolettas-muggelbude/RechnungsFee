@@ -299,7 +299,8 @@ function KontoModal({ konto, initialIban, onClose }: { konto: Konto | null; init
               <label className="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">
                 Kennung (E-Mail, Account-ID o.ä.)
               </label>
-              <input {...register('kennung')} placeholder="z.B. meine@email.de" className={inp} />
+              <input {...register('kennung')} placeholder="z.B. meine@email.de, 3ea87ccf-9b5f-…" className={inp} />
+              <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">Mehrere Kennungen mit Komma trennen</p>
               {err((errors as any).kennung?.message)}
             </div>
           )}
