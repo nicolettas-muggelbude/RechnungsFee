@@ -26,6 +26,7 @@ export const CHANGELOG: ChangelogVersion[] = [
     version: 'v0.7.16',
     datum: 'in Arbeit',
     eintraege: [
+      { typ: 'verbesserung', text: 'Eingangsrechnungen: Der Knopf „Erfassungsblatt“ steht jetzt immer in der Detailansicht, auch wenn das Original des Lieferanten angehängt ist, z. B. für die Ablage. Das Original öffnest du wie gehabt beim Beleg über „Ansehen / Drucken“. Der doppelte Knopf „Original öffnen“ entfällt dafür. Danke an Markus (Issue #610).' },
       { typ: 'neu', text: 'Kunden: Eigenes Zahlungsziel je Kunde, z. B. 14 Tage für Privatkunden und 90 Tage für Firmenkunden. Ist eins eingetragen, gilt es statt des Standards aus den Unternehmensdaten, für neue Rechnungen ebenso wie für Rechnungen aus Angebot, Auftrag, Abschlag oder wiederkehrenden Vorlagen. Bei Zahlungsziel und Skonto zeigt das Kundenformular den Standard grau an, solange du ihn nicht überschreibst. Danke an ZeroIchiro (Issue #633).' },
       { typ: 'neu', text: 'Linux: Unter Einstellungen → Ansicht → „PDFs öffnen“ kannst du einstellen, dass Rechnungen, Berichte und Belege in deinem eigenen PDF-Programm (z. B. Atril, Evince, Okular) aufgehen statt im Fenster von RechnungsFee. Hilfreich auf Rechnern, auf denen das PDF-Fenster weiß bleibt oder hängt. Danke an Marcel (Issue #618).' },
       { typ: 'verbesserung', text: 'Kontenübersicht: Ein Klick auf eine Kategorie klappt ihre Buchungen im gewählten Zeitraum auf, wie in der Detailansicht der EÜR mit Link zur Rechnung und zum Zahlungsbeleg. So findest du zum Beispiel alle Skonti direkt. Danke an Markus (Issue #628).' },
