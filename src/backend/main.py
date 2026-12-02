@@ -42,7 +42,7 @@ from database.seed import (
 )
 from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf
 
-SCHEMA_VERSION = 211
+SCHEMA_VERSION = 212
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -4763,6 +4763,69 @@ def _run_migrations() -> None:
             conn.execute(text("PRAGMA user_version = 211"))
             conn.commit()
             print("[Migration] Schema auf Version 211 (Issue #630: Webseite bei Kunden und Lieferanten)")
+
+    if version < 212:
+        with engine.connect() as conn:
+            anzahl = _repariere_vorlagen_positionen_634(conn)
+            conn.execute(text("PRAGMA user_version = 212"))
+            conn.commit()
+            print(f"[Migration] Schema auf Version 212 (Issue #634: Positionssummen aus Vorlagen, {anzahl} Rechnungen)")
+
+
+def _repariere_vorlagen_positionen_634(conn) -> int:
+    """Issue #634: Der Generator für wiederkehrende Rechnungen speicherte ust_betrag/brutto der
+    Positionen als Stückpreis statt als Positionssumme (#332). Rechnungssummen stimmten, die
+    E-Rechnung (und alles, was Positionssummen liest) rechnete aber mit dem Stückpreis.
+
+    Erkennung je Rechnung mit vorlage_id: Summe der Positions-Brutto passt nicht zum Rechnungsbetrag,
+    Summe Brutto × Menge dagegen schon (± 1 Cent). Dann ust_betrag und brutto je Position × Menge.
+    Die Rechnungssummen bleiben unverändert (genau so hat sie der Generator gebildet), jede geänderte
+    Position wird protokolliert. Gibt die Zahl der reparierten Rechnungen zurück."""
+    from decimal import Decimal, ROUND_HALF_UP
+    from utils.aenderungsprotokoll import protokolliere_aenderung
+
+    def _spalten(tabelle: str) -> set[str]:
+        return {r[1] for r in conn.execute(text(f"PRAGMA table_info({tabelle})")).fetchall()}
+
+    if not ({"vorlage_id", "brutto_gesamt"} <= _spalten("rechnungen")
+            and {"menge", "ust_betrag", "brutto", "abschlag_rechnung_id"} <= _spalten("rechnungspositionen")):
+        return 0  # Schema ohne Vorlagen/Positionssummen - nichts zu reparieren
+    Q = Decimal("0.01")
+    rechnungen = conn.execute(text(
+        "SELECT id, brutto_gesamt FROM rechnungen WHERE vorlage_id IS NOT NULL"
+    )).fetchall()
+    repariert = 0
+    for r_id, brutto_gesamt in rechnungen:
+        positionen = conn.execute(text(
+            "SELECT id, menge, ust_betrag, brutto FROM rechnungspositionen "
+            "WHERE rechnung_id = :rid AND abschlag_rechnung_id IS NULL"
+        ), {"rid": r_id}).fetchall()
+        if not positionen:
+            continue
+        gesamt = Decimal(str(brutto_gesamt or 0))
+        neu = [
+            (p_id, Decimal(str(ust or 0)), Decimal(str(brutto or 0)),
+             (Decimal(str(ust or 0)) * Decimal(str(menge or 0))).quantize(Q, ROUND_HALF_UP),
+             (Decimal(str(brutto or 0)) * Decimal(str(menge or 0))).quantize(Q, ROUND_HALF_UP))
+            for p_id, menge, ust, brutto in positionen
+        ]
+        summe_alt = sum(n[2] for n in neu)
+        summe_neu = sum(n[4] for n in neu)
+        if abs(summe_alt - gesamt) <= Q or abs(summe_neu - gesamt) > Q:
+            continue
+        for p_id, ust_alt, brutto_alt, ust_neu, brutto_neu in neu:
+            for feld, alt, wert in (("ust_betrag", ust_alt, ust_neu), ("brutto", brutto_alt, brutto_neu)):
+                if alt == wert:
+                    continue
+                conn.execute(text(f"UPDATE rechnungspositionen SET {feld} = :w WHERE id = :id"),
+                             {"w": str(wert), "id": p_id})
+                protokolliere_aenderung(
+                    conn, tabelle="rechnungspositionen", datensatz_id=p_id, feld=feld,
+                    alter_wert=str(alt), neuer_wert=str(wert), migration_version=212,
+                    grund="Issue #634: Positionssumme statt Stückpreis (wiederkehrende Rechnung)",
+                )
+        repariert += 1
+    return repariert
 
 
 def _benenne_fahrtkosten_pkw_627(conn) -> None:
