@@ -3100,6 +3100,7 @@ export type KontenuebersichtZeile = {
   kontonummer: string | null
   anzahl: number
   summe: string
+  buchungen: EUERKatBuchung[]  // Issue #628: Einzelbuchungen zum Aufklappen
 }
 
 export type KontenuebersichtErgebnis = {
