@@ -354,9 +354,34 @@ fn oeffne_pdf_extern(app: tauri::AppHandle, dateiname: String, data: Vec<u8>) ->
     }
     let pfad = std::env::temp_dir().join(name);
     std::fs::write(&pfad, &data).map_err(|e| format!("PDF konnte nicht gespeichert werden: {e}"))?;
-    app.shell()
-        .open(pfad.to_string_lossy().into_owned(), None)
-        .map_err(|e| format!("Kein PDF-Programm gefunden: {e}"))
+    // shell().open() lässt ohne eigene Scope-Konfiguration nur http(s)/mailto/tel zu, keine
+    // Dateipfade - deshalb xdg-open direkt mit genau dieser Datei (Einstellung gibt es nur unter Linux)
+    #[cfg(target_os = "linux")]
+    {
+        let _ = &app;
+        // Umgebung des AppImage nicht an das PDF-Programm vererben (EGL-Shim per LD_PRELOAD,
+        // gebündelte Bibliotheken, GTK-Modulpfade) - sonst startet z. B. Atril mit fremden Libs
+        let mut befehl = std::process::Command::new("xdg-open");
+        for var in [
+            "LD_PRELOAD", "LD_LIBRARY_PATH", "GTK_PATH", "GTK_EXE_PREFIX", "GTK_DATA_PREFIX",
+            "GTK_IM_MODULE_FILE", "GIO_MODULE_DIR", "GDK_PIXBUF_MODULE_FILE", "GDK_PIXBUF_MODULEDIR",
+            "GDK_BACKEND", "WEBKIT_DISABLE_DMABUF_RENDERER", "WEBKIT_DISABLE_COMPOSITING_MODE",
+        ] {
+            befehl.env_remove(var);
+        }
+        let mut kind = befehl
+            .arg(&pfad)
+            .spawn()
+            .map_err(|e| format!("Kein PDF-Programm gefunden (xdg-open): {e}"))?;
+        std::thread::spawn(move || { let _ = kind.wait(); });  // kein Zombie-Prozess
+        Ok(())
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        app.shell()
+            .open(pfad.to_string_lossy().into_owned(), None)
+            .map_err(|e| format!("Kein PDF-Programm gefunden: {e}"))
+    }
 }
 
 #[cfg(test)]
