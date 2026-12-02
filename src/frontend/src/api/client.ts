@@ -3713,7 +3713,7 @@ export type MahnwesenEinstellungen = {
   automation_modus: 'manuell' | 'halb' | 'voll'
   versand_mail: boolean
   versand_pdf: boolean
-  konsolidiert_ab_stufe: number
+  konsolidiert_ab_stufe: number  // 0 = nie zusammenfassen (Issue #635)
   kundensperrung_aktiv: boolean
   kundensperrung_warnung_ab_stufe: number | null
   kundensperrung_sperrung_ab_stufe: number | null
@@ -3792,6 +3792,8 @@ export type MahnwesenRechnungMini = {
   mahnstufe_aktuell: number
   zahlungserinnerung_faellig: boolean
   letzter_mahnung_status: 'entwurf' | 'versendet' | null
+  /** Issue #635: Stufe, die für diese Rechnung allein ansteht (bei „nie zusammenfassen“ auch > 1) */
+  faellige_stufe?: number | null
 }
 
 export type MahnwesenKundeUebersicht = {

@@ -265,6 +265,7 @@ def erstelle_mahnung_pdf(
     verzugszinsen,
     gebuehr_vorperioden=None,
     zahlungen_bis: str | None = None,
+    weitere_offene: list[dict] | None = None,
 ) -> bytes:
     empfaenger_zeilen = _adresszeilen(kunde)
     rechnungsnummern = ", ".join(p["rechnungsnummer"] for p in positionen if p.get("rechnungsnummer"))
@@ -342,6 +343,21 @@ def erstelle_mahnung_pdf(
         pdf.set_font("DejaVu", "", 8)
         pdf.cell(0, 5, f"Zahlungseingänge bis zum {_fmt_datum(zahlungen_bis)} sind berücksichtigt.",
                  new_x="LMARGIN", new_y="NEXT")
+
+    # Issue #635: Hinweis auf weitere, bereits angemahnte offene Rechnungen (nicht in der Summe)
+    if weitere_offene:
+        pdf.ln(3)
+        pdf.set_font("DejaVu", "", 9)
+        teile = [
+            f"{w.get('rechnungsnummer') or ''} über {_fmt_euro(w.get('offener_betrag'))} "
+            f"({w.get('bezeichnung') or 'Mahnung'} vom {_fmt_datum(w.get('gemahnt_am'))})"
+            for w in weitere_offene
+        ]
+        pdf.multi_cell(
+            0, 5,
+            "Außerdem sind noch folgende bereits angemahnte Rechnungen offen: " + "; ".join(teile) + ".",
+            new_x="LMARGIN", new_y="NEXT", align="L",
+        )
 
     # Bankdaten + Giro-Code (Betrag = Gesamtforderung). Verwendungszweck bewusst die
     # Rechnungsnummer(n) statt der internen Mahnnummer - das ist die Referenz, die der

@@ -204,8 +204,11 @@ function KundeDetail({
   const stufeBezeichnung = (stufe: number): string =>
     einst?.mahnstufen.find((s) => s.stufe === stufe)?.bezeichnung ?? `Stufe ${stufe}`
 
+  // Issue #635: Stufe dieser Rechnung (bei „nie zusammenfassen“ auch höhere Stufen je Rechnung)
+  const stufeFuer = (rechnungId: number): number =>
+    kunde.rechnungen.find((r) => r.rechnung_id === rechnungId)?.faellige_stufe ?? 1
   const zeVorschauMut = useMutation({
-    mutationFn: (rechnungId: number) => mahnungVorschau([rechnungId], 1),
+    mutationFn: (rechnungId: number) => mahnungVorschau([rechnungId], stufeFuer(rechnungId)),
     onSuccess: (v) => setZeVorschau(v),
   })
   const vorschauMut = useMutation({
@@ -462,7 +465,7 @@ function KundeDetail({
                         </div>
                         <button
                           type="button"
-                          onClick={() => erstellenMut.mutate({ rechnungId: rm.rechnung_id, stufe: 1 })}
+                          onClick={() => erstellenMut.mutate({ rechnungId: rm.rechnung_id, stufe: stufeFuer(rm.rechnung_id) })}
                           disabled={erstellenMut.isPending}
                           className="w-full px-3 py-1.5 bg-blue-600 text-white text-xs font-medium rounded-lg hover:bg-blue-700 disabled:opacity-50"
                         >

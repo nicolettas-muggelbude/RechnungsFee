@@ -999,7 +999,7 @@ class MahnwesenEinstellungenBase(BaseModel):
     automation_modus: str = "halb"           # manuell | halb | voll
     versand_mail: bool = True
     versand_pdf: bool = False
-    konsolidiert_ab_stufe: int = 2
+    konsolidiert_ab_stufe: int = 2  # Issue #635: 0 = nie zusammenfassen, jede Rechnung einzeln
     kundensperrung_aktiv: bool = False
     # Zweistufig statt eine Schwelle + ein Modus: Warnung ab einer (niedrigeren) Stufe, harte
     # Sperre erst ab einer weiteren (höheren) Stufe - beide unabhängig voneinander optional.
@@ -1137,6 +1137,9 @@ class MahnwesenRechnungMini(BaseModel):
     mahnstufe_aktuell: int
     zahlungserinnerung_faellig: bool  # Stufe 1 (immer 1:1 zur Rechnung) ist jetzt fällig
     letzter_mahnung_status: Optional[str] = None  # entwurf | versendet | None (nie gemahnt)
+    # Issue #635: Stufe, die für diese Rechnung allein jetzt ansteht (bei „nie zusammenfassen“
+    # auch Stufen > 1 – dann ist zahlungserinnerung_faellig für jede fällige Stufe gesetzt)
+    faellige_stufe: Optional[int] = None
 
 
 class MahnwesenKundeUebersicht(BaseModel):

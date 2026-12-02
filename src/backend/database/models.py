@@ -1418,6 +1418,10 @@ class Mahnung(Base):
     uebertragen_in_mahnung_id: Mapped[int | None] = mapped_column(ForeignKey("mahnungen.id", ondelete="SET NULL"))
     uebernommene_gebuehr_vorperioden: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0, nullable=False)
     offener_betrag_gesamt: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    # Issue #635: weitere bereits angemahnte, offene Rechnungen des Kunden beim Anlegen (JSON-Liste
+    # je rechnungsnummer/offener_betrag/bezeichnung/gemahnt_am) - Hinweis im PDF, festgehalten,
+    # damit eine versendete Mahnung beim erneuten Öffnen unverändert bleibt
+    weitere_offene: Mapped[str | None] = mapped_column(Text)
     journal_id: Mapped[int | None] = mapped_column(ForeignKey("journal.id", ondelete="SET NULL"))
     pdf_pfad: Mapped[str | None] = mapped_column(String(500))
     status: Mapped[str] = mapped_column(String(20), default="entwurf", nullable=False)  # entwurf|versendet|storniert
