@@ -9,6 +9,9 @@ import { TitleCard } from '@/components/card/components/title-card'
 import { TableCell, TableRow } from '@/components/table/components/table'
 import { ZeilenTabelle, Zeile, SummenZeile, ErgebnisZeile } from '@/components/zeilen-tabelle'
 import { PageContainer, PageHeader } from '@/components/page/page'
+import { Toggle } from '@/components/ui/toggle'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { Search01Icon } from '@hugeicons/core-free-icons'
 
 function euroFmt(v: string | number): string {
   const n = typeof v === 'string' ? parseFloat(v) : v
@@ -64,15 +67,15 @@ export function GUVPage() {
         {isLoading && <span className="text-sm text-slate-500 dark:text-slate-400">Berechne…</span>}
         {ergebnis && !isLoading && (
           <div className="ml-auto">
-            <button
-              onClick={() => setDetailansicht(v => !v)}
-              className={`px-3 py-1.5 text-xs font-medium border rounded-lg transition-colors ${
-                detailansicht
-                  ? 'bg-blue-600 border-blue-600 text-white hover:bg-blue-700'
-                  : 'border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
-              }`}>
-              🔍 Aufschlüsselung
-            </button>
+            <Toggle
+              variant="outline"
+              size="sm"
+              pressed={detailansicht}
+              onPressedChange={() => setDetailansicht(v => !v)}
+            >
+              <HugeiconsIcon icon={Search01Icon} />
+              Aufschlüsselung
+            </Toggle>
           </div>
         )}
       </TitleCard>

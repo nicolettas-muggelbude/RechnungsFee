@@ -6,6 +6,7 @@ import { PageContainer, PageHeader } from '@/components/page/page'
 import { Kennzahl, KennzahlenZweispaltig, MetricPanel } from '@/components/kennzahl'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
 import { TabelleLeer } from '@/components/tabelle-leer'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Invoice01Icon } from '@hugeicons/core-free-icons'
 
 function formatEuro(val: number): string {
@@ -89,27 +90,24 @@ export function VerbindlichkeitenPage() {
         </KennzahlenZweispaltig>
       </MetricPanel>
 
-      <div className="flex flex-wrap gap-2">
+      <ToggleGroup
+        type="single"
+        variant="outline"
+        spacing={0}
+        value={filter}
+        onValueChange={(v) => { if (v) setFilter(v as Filter) }}
+        aria-label="Verbindlichkeiten filtern"
+        className="flex-wrap"
+      >
         {([
           ['alle', 'Alle'],
           ['ueberfaellig', 'Überfällig'],
           ['diese_woche', 'Diese Woche fällig'],
           ['skonto', 'Skonto noch möglich'],
         ] as [Filter, string][]).map(([f, label]) => (
-          <button
-            key={f}
-            type="button"
-            onClick={() => setFilter(f)}
-            className={`px-3 py-1.5 text-xs rounded-lg border transition-colors ${
-              filter === f
-                ? 'bg-blue-600 border-blue-600 text-white'
-                : 'border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
-            }`}
-          >
-            {label}
-          </button>
+          <ToggleGroupItem key={f} value={f}>{label}</ToggleGroupItem>
         ))}
-      </div>
+      </ToggleGroup>
 
       <Table>
         <TableHeader>

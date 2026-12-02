@@ -14,7 +14,8 @@ import { TitleCard } from '@/components/card/components/title-card'
 import { TableCell, TableRow } from '@/components/table/components/table'
 import { ZeilenTabelle, Zeile, SummenZeile, ErgebnisZeile } from '@/components/zeilen-tabelle'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { ArrowUpRight01Icon, CreditCardIcon, Invoice01Icon } from '@hugeicons/core-free-icons'
+import { ArrowUpRight01Icon, CreditCardIcon, Invoice01Icon, Search01Icon } from '@hugeicons/core-free-icons'
+import { Toggle } from '@/components/ui/toggle'
 
 const ABSCHNITT_LABEL: Record<string, string> = {
   A: 'A – Betriebseinnahmen',
@@ -193,15 +194,15 @@ export function EUERPage() {
         {isLoading && <span className="text-sm text-slate-500 dark:text-slate-400">Berechne…</span>}
         {ergebnis && (
           <div className="flex items-center gap-2 ml-auto">
-            <button
-              onClick={() => setDetailansicht(v => !v)}
-              className={`px-3 py-1.5 text-xs font-medium border rounded-lg transition-colors ${
-                detailansicht
-                  ? 'bg-blue-600 border-blue-600 text-white hover:bg-blue-700'
-                  : 'border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
-              }`}>
-              🔍 Aufschlüsselung
-            </button>
+            <Toggle
+              variant="outline"
+              size="sm"
+              pressed={detailansicht}
+              onPressedChange={() => setDetailansicht(v => !v)}
+            >
+              <HugeiconsIcon icon={Search01Icon} />
+              Aufschlüsselung
+            </Toggle>
             {detailansicht && (
               <label className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 cursor-pointer select-none">
                 <input

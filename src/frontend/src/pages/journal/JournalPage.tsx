@@ -17,9 +17,14 @@ import { betragPasst, jahresAuswahl } from '../../utils/betragssuche'
 import { Input } from '@/components/ui/input'
 import { SelectFeld } from '@/components/SelectFeld'
 import { SegmentTabs } from '@/components/SegmentTabs'
-import { Calendar03Icon, Calendar01Icon, CalendarAdd01Icon, Calendar04Icon, ArrowRight01Icon, ArrowUp01Icon, ArrowDown01Icon, Invoice03Icon, Link01Icon, LinkSquare02Icon } from '@hugeicons/core-free-icons'
+import { Toggle } from '@/components/ui/toggle'
+import { Calendar03Icon, Calendar01Icon, CalendarAdd01Icon, Calendar04Icon, ArrowRight01Icon, ArrowUp01Icon, ArrowDown01Icon, Invoice03Icon, Link01Icon, LinkSquare02Icon, Cancel01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { Button } from '@/components/button/components/button'
+import { Badge } from '@/components/status-badge/components/ui/badge'
+import { SeitenPanel } from '@/components/seiten-panel'
+import { useDetailBreite } from '../../hooks/useDetailBreite'
+import { cn } from 'cn'
 
 function formatEuro(val: string | number): string {
   const n = typeof val === 'string' ? parseFloat(val) : val
@@ -94,6 +99,7 @@ export function JournalPage() {
   const [showAbschluss, setShowAbschluss] = useState(false)
   const [bearbeitenEintrag, setBearbeitenEintrag] = useState<JournalEintrag | null>(null)
   const [aktiverEintragId, setAktiverEintragId] = useState<number | null>(null)
+  const detailBreite = useDetailBreite('journal')
   const [csvErfolg, setCsvErfolg] = useState<string | null>(null)
 
   const aktivesJahr = jahr
@@ -235,6 +241,7 @@ export function JournalPage() {
     stornosAusblenden && gruppeIdFilter === null && (!!e.storniert || !!e.ist_storno)
   const eintraegeSichtbar = eintraegeGefiltert?.filter((e) => !stornoAusgeblendet(e))
   const anzahlAusgeblendet = (eintraegeGefiltert?.length ?? 0) - (eintraegeSichtbar?.length ?? 0)
+  const aktiverEintrag = eintraegeSichtbar?.find((e) => e.id === aktiverEintragId) ?? null
 
   const gruppenWurzeln = new Set(
     (eintraege ?? []).map(e => e.gruppe_id).filter((g): g is number => g != null)
@@ -367,17 +374,15 @@ export function JournalPage() {
               <option key={k.id} value={k.id}>{k.name}</option>
             ))}
           </SelectFeld>
-          <button
-            onClick={() => { setNurBebuchte(!nurBebuchte); setKategorieId('') }}
+          <Toggle
+            variant="outline"
+            pressed={nurBebuchte}
+            onPressedChange={() => { setNurBebuchte(!nurBebuchte); setKategorieId('') }}
             title="Nur Kategorien anzeigen, die mindestens eine Buchung haben"
-            className={`rounded-r-lg px-3 py-1.5 text-sm border transition-colors whitespace-nowrap ${
-              nurBebuchte
-                ? 'bg-blue-600 text-white border-blue-600'
-                : 'border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
-            }`}
+            className="h-auto rounded-l-none"
           >
             Nur bebuchte
-          </button>
+          </Toggle>
         </div>
 
         {/* Zahlungsart */}
@@ -391,18 +396,14 @@ export function JournalPage() {
         </SelectFeld>
 
         {/* Issue #602: stornierte Buchungen ausblenden (nur Ansicht) */}
-        <button
-          onClick={() => setStornosAusblenden(!stornosAusblenden)}
-          aria-pressed={stornosAusblenden}
+        <Toggle
+          variant="outline"
+          pressed={stornosAusblenden}
+          onPressedChange={() => setStornosAusblenden(!stornosAusblenden)}
           title="Stornierte Buchungen und ihre Stornos ausblenden. Summen, Exporte und die Korrektur-Kette bleiben vollständig."
-          className={`rounded-lg px-3 py-1.5 text-sm border transition-colors whitespace-nowrap ${
-            stornosAusblenden
-              ? 'bg-blue-600 text-white border-blue-600'
-              : 'border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
-          }`}
         >
           Stornierte ausblenden
-        </button>
+        </Toggle>
 
         {/* Reset */}
         {hatAktiveFilter && (
@@ -532,7 +533,7 @@ export function JournalPage() {
                       <TableCell className="text-muted-foreground">{formatDatum(e.datum)}</TableCell>
                       <TableCell className="text-muted-foreground">{e.rechnung_datum ? formatDatum(e.rechnung_datum) : '–'}</TableCell>
                       <TableCell className="text-muted-foreground font-mono text-xs">
-                        <HugeiconsIcon icon={ArrowRight01Icon} size={14} aria-hidden="true" className={`mr-1 inline align-[-2px] opacity-60 transition-transform ${istAktiv ? 'rotate-90' : ''}`} />
+                        <HugeiconsIcon icon={ArrowRight01Icon} size={14} aria-hidden="true" className="mr-1 inline align-[-2px] opacity-60" />
                         {e.belegnr}
                       </TableCell>
                       <TableCell>
@@ -601,25 +602,61 @@ export function JournalPage() {
                         </TableCell>
                       </TableRow>
                     )}
-                    {istAktiv && (
-                      <BuchungDetail
-                        key={`detail-${e.id}`}
-                        eintrag={e}
-                        bereitsStorniert={bereitsStorniert}
-                        onClose={() => setAktiverEintragId(null)}
-                        onBearbeiten={(eintrag) => {
-                          setAktiverEintragId(null)
-                          setBearbeitenEintrag(eintrag)
-                          setShowBuchung(true)
-                        }}
-                      />
-                    )}
                   </>
                 )
               })}
         </TableBody>
       </Table>
       </div>{/* Ende Tabellen-Wrapper */}
+
+      {/* Buchungsdetails als eigene Karte rechts neben dem Seitenbereich */}
+      {aktiverEintrag && (
+        <SeitenPanel breite={detailBreite} className="shrink-0">
+          <div className="min-h-0 flex-1 overflow-auto">
+            <div className="flex shrink-0 flex-col px-5 pt-3 pb-4">
+              <div className="flex justify-end">
+                <Button onClick={() => setAktiverEintragId(null)} variant="ghost" size="icon" aria-label="Schließen" className="-mr-2">
+                  <HugeiconsIcon icon={Cancel01Icon} size={18} />
+                </Button>
+              </div>
+              <h2 className="text-foreground text-2xl font-normal tracking-tight">{aktiverEintrag.beschreibung}</h2>
+              <p className="text-muted-foreground mt-0.5 text-xs tabular-nums">
+                {formatDatum(aktiverEintrag.datum)} · <span className="font-mono">{aktiverEintrag.belegnr}</span>
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                <Badge shape="rounded" variant={aktiverEintrag.art === 'Einnahme' ? 'success' : 'destructive'}>
+                  {aktiverEintrag.art}
+                </Badge>
+                {aktiverEintrag.storniert && <Badge shape="rounded" variant="secondary">storniert</Badge>}
+                {aktiverEintrag.ist_storno && <Badge shape="rounded" variant="destructive">Storno</Badge>}
+              </div>
+              <p className={cn(
+                'mt-4 text-3xl leading-none font-semibold tracking-tight tabular-nums',
+                aktiverEintrag.art === 'Einnahme' ? 'text-success' : 'text-destructive',
+              )}>
+                {formatEuro(aktiverEintrag.brutto_betrag)}
+              </p>
+            </div>
+            {/* BuchungDetail rendert eine Tabellenzeile – hier in eine eigene Tabelle gesetzt und
+                auf das Panel-Layout umgestellt (untereinander statt nebeneinander, ohne Zeilenrahmen) */}
+            <table className="w-full text-sm [&_.gap-6]:flex-col [&_.gap-6]:gap-4 [&_.w-52]:w-full [&_td]:border-0 [&_td]:bg-transparent! [&_td]:px-5 [&_td]:pt-0 [&_td]:pb-5">
+              <tbody>
+                <BuchungDetail
+                  key={aktiverEintrag.id}
+                  eintrag={aktiverEintrag}
+                  bereitsStorniert={!!aktiverEintrag.storniert}
+                  onClose={() => setAktiverEintragId(null)}
+                  onBearbeiten={(eintrag) => {
+                    setAktiverEintragId(null)
+                    setBearbeitenEintrag(eintrag)
+                    setShowBuchung(true)
+                  }}
+                />
+              </tbody>
+            </table>
+          </div>
+        </SeitenPanel>
+      )}
 
       {showBuchung && (
         <BuchungForm

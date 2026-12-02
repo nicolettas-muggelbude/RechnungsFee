@@ -1,9 +1,7 @@
 import { Fragment, useState, useEffect } from 'react'
 import { ImportDialog } from '../../components/ImportDialog'
-import { useAnsicht } from '../../hooks/useAnsicht'
-import { useSplitterBreite } from '../../hooks/useSplitterBreite'
 import { useDetailBreite } from '../../hooks/useDetailBreite'
-import { DetailTrennlinie } from '../../components/DetailTrennlinie'
+import { SeitenPanel } from '@/components/seiten-panel'
 import { DsgvoMailButton } from '../../components/DsgvoMailButton'
 import { PartnerVerlauf } from '../../components/DokumentVerlauf'
 import { leitwegIdFehler } from '../../utils/leitwegId'
@@ -36,7 +34,8 @@ import { Button } from '@/components/button/components/button'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
 import { TabelleLeer } from '@/components/tabelle-leer'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { Alert02Icon, ArrowDown01Icon, ArrowRight01Icon, Invoice01Icon, PauseIcon, SquareLock02Icon, UserGroupIcon } from '@hugeicons/core-free-icons'
+import { Agreement01Icon, Alert02Icon, ArrowDown01Icon, ArrowRight01Icon, Cancel01Icon, Exchange01Icon, Folder01Icon, HistoryIcon, Invoice01Icon, PauseIcon, SquareLock02Icon, UserGroupIcon } from '@hugeicons/core-free-icons'
+import { SegmentTabs } from '@/components/SegmentTabs'
 
 function formatEuro(val: string | number): string {
   const n = typeof val === 'string' ? parseFloat(val) : val
@@ -698,32 +697,20 @@ function KundeRechnungen({ kunde, initialTab }: { kunde: Kunde; initialTab?: 'ko
   return (
     <div className="h-full flex flex-col">
       <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-700 shrink-0 space-y-2">
-        {/* Tabs */}
-        <div className="flex gap-1">
-          <button onClick={() => setTab('rechnungen')}
-            className={`flex-1 text-xs py-1 rounded border transition-colors ${tab === 'rechnungen' ? 'bg-blue-600 text-white border-blue-600' : 'border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700'}`}>
-            Rechnungen ({rechnungen?.length ?? '…'})
-          </button>
-          {angeboteAktiv && (
-            <button onClick={() => setTab('angebote')}
-              className={`flex-1 text-xs py-1 rounded border transition-colors ${tab === 'angebote' ? 'bg-blue-600 text-white border-blue-600' : 'border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700'}`}>
-              Angebote ({angebote?.length ?? '…'})
-            </button>
-          )}
-          <button onClick={() => setTab('dokumente')}
-            className={`flex-1 text-xs py-1 rounded border transition-colors ${tab === 'dokumente' ? 'bg-blue-600 text-white border-blue-600' : 'border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700'}`}>
-            Dokumente
-          </button>
-          <button onClick={() => setTab('kontokorrent')}
-            className={`flex-1 text-xs py-1 rounded border transition-colors ${tab === 'kontokorrent' ? 'bg-blue-600 text-white border-blue-600' : 'border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700'}`}>
-            Kontokorrent
-          </button>
-          {/* Issue #596: was wann gedruckt, gemailt oder gemahnt wurde */}
-          <button onClick={() => setTab('verlauf')}
-            className={`flex-1 text-xs py-1 rounded border transition-colors ${tab === 'verlauf' ? 'bg-blue-600 text-white border-blue-600' : 'border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700'}`}>
-            Verlauf
-          </button>
-        </div>
+        {/* Tabs – Issue #596: Verlauf zeigt, was wann gedruckt, gemailt oder gemahnt wurde */}
+        <SegmentTabs
+          value={tab}
+          onChange={setTab}
+          breit
+          aria-label="Kundendetails"
+          tabs={[
+            { value: 'rechnungen', label: `Rechnungen (${rechnungen?.length ?? '…'})`, icon: Invoice01Icon },
+            ...(angeboteAktiv ? [{ value: 'angebote' as const, label: `Angebote (${angebote?.length ?? '…'})`, icon: Agreement01Icon }] : []),
+            { value: 'dokumente', label: 'Dokumente', icon: Folder01Icon },
+            { value: 'kontokorrent', label: 'Kontokorrent', icon: Exchange01Icon },
+            { value: 'verlauf', label: 'Verlauf', icon: HistoryIcon },
+          ]}
+        />
         {/* Aktions-Buttons – nur bei Rechnungen/Angebote-Tab */}
         {tab !== 'dokumente' && tab !== 'kontokorrent' && tab !== 'verlauf' && (
           <div className="flex flex-wrap gap-1">
@@ -924,10 +911,8 @@ export function KundenPage() {
   const qc = useQueryClient()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
-  const { einstellungen } = useAnsicht()
-  const manuell = einstellungen.splitter === 'manuell'
-  const [splitterBreite, startSplitterDrag] = useSplitterBreite('kunden', 33)
   const detailBreite = useDetailBreite('kunden')
+  const formularBreite = useDetailBreite('kunden-formular', 576, 'w-[36rem] shrink-0')
   const [selected, setSelected] = useState<Kunde | null>(null)
   const [initialDetailTab, setInitialDetailTab] = useState<'kontokorrent' | undefined>(undefined)
   const [suche, setSuche] = useState('')
@@ -1088,11 +1073,8 @@ export function KundenPage() {
   return (
     <div className="flex h-full">
 
-      {/* ── Linke Spalte (breit) ─────────────────────────────────────── */}
-      <div
-        className={`${showForm ? (manuell ? 'shrink-0' : 'w-1/3 min-w-[260px] shrink-0') : 'flex-1'} flex flex-col border-e border-slate-200 dark:border-slate-700 min-w-0 transition-all`}
-        style={showForm && manuell ? { width: splitterBreite, minWidth: '220px' } : undefined}
-      >
+      {/* Seitenbereich; Formular und Detail erscheinen als eigene Karte daneben (SeitenPanel) */}
+      <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
         <PageContainer className="min-h-0 flex-1">
 
         {/* Header */}
@@ -1316,32 +1298,21 @@ export function KundenPage() {
         </PageContainer>
       </div>
 
-      {showForm && manuell && (
-        <div
-          className="w-1 shrink-0 bg-slate-200 dark:bg-slate-700 hover:bg-indigo-400 dark:hover:bg-indigo-500 cursor-col-resize transition-colors select-none"
-          onMouseDown={startSplitterDrag}
-        />
-      )}
-
-      {/* ── Rechte Spalte (Rechnungen oder Formular) ─────────────────── */}
-      {!showForm && <DetailTrennlinie detail={detailBreite} />}
-      {!showForm && (
-        <div style={detailBreite.style} className={`${detailBreite.breiteKlasse} shrink-0`}>
-          {selected ? (
+      {/* Detail-Panel nur bei Auswahl, als eigene Karte rechts neben dem Seitenbereich */}
+      {!showForm && selected && (
+        <SeitenPanel breite={detailBreite} className="shrink-0">
+          <div className="min-h-0 flex-1 overflow-hidden">
             <KundeRechnungen key={selected.id} kunde={selected} initialTab={initialDetailTab} />
-          ) : (
-            <div className="flex items-center justify-center h-full text-slate-400 dark:text-slate-500 text-sm">
-              Kunden auswählen
-            </div>
-          )}
-        </div>
+          </div>
+        </SeitenPanel>
       )}
 
-      {/* ── Formular-Panel ───────────────────────────────────────────── */}
+      {/* Formular als eigene Karte rechts neben dem Seitenbereich */}
       {showForm && (
-        <div className="flex-1 border-l border-slate-200 dark:border-slate-700 overflow-y-auto">
-          <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between shrink-0">
-            <h3 className="font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+        <SeitenPanel breite={formularBreite}>
+        <div className="min-h-0 flex-1 overflow-auto">
+          <div className="flex items-center justify-between gap-4 px-6 pt-6 pb-2">
+            <h2 className="text-foreground flex items-center gap-2 text-2xl font-normal tracking-tight">
               {editKunde ? 'Kunde bearbeiten' : 'Neuer Kunde'}
               {editKunde?.mahnung_gesperrt && (
                 <span
@@ -1369,8 +1340,10 @@ export function KundenPage() {
                   Entsperren
                 </Button>
               )}
-            </h3>
-            <Button aria-label="Schließen" variant="ghost" size="icon-sm" onClick={closeForm}>×</Button>
+            </h2>
+            <Button aria-label="Schließen" variant="ghost" size="icon" onClick={closeForm}>
+              <HugeiconsIcon icon={Cancel01Icon} size={18} />
+            </Button>
           </div>
           <div className="p-6 max-w-lg">
             {deleteFehlgeschlagen && (
@@ -1622,6 +1595,7 @@ export function KundenPage() {
             </form>
           </div>
         </div>
+        </SeitenPanel>
       )}
       {importOffen && <ImportDialog typ="kunden" onClose={() => setImportOffen(false)} />}
     </div>

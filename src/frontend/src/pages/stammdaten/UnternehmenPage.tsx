@@ -20,6 +20,7 @@ import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
 import { TitleCard } from '@/components/card/components/title-card'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
 
 // ---------------------------------------------------------------------------
@@ -1477,14 +1478,18 @@ function MailVorlageSektion({ data }: { data: Unternehmen }) {
 
   return (
     <div className="space-y-5">
-      <div className="flex gap-1">
+      <ToggleGroup
+        type="single"
+        variant="outline"
+        spacing={0}
+        value={aktTyp}
+        onValueChange={(v) => { if (v) ladeTyp(v as VorlagenTyp) }}
+        aria-label="Vorlage für Dokumenttyp"
+      >
         {typen.map(t => (
-          <button key={t} onClick={() => ladeTyp(t)}
-            className={`px-3 py-1.5 text-xs rounded-lg border transition-colors ${aktTyp === t ? 'bg-blue-600 text-white border-blue-600' : 'border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'}`}>
-            {t}
-          </button>
+          <ToggleGroupItem key={t} value={t}>{t}</ToggleGroupItem>
         ))}
-      </div>
+      </ToggleGroup>
 
       <div className="bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-800 rounded-xl p-4">
         <p className="text-sm font-medium text-blue-800 dark:text-blue-200 mb-2">Verfügbare Platzhalter</p>

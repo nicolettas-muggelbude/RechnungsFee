@@ -7,6 +7,7 @@ import { Kennzahl, KennzahlenZweispaltig, MetricPanel } from '@/components/kennz
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
 import { TabelleLeer } from '@/components/tabelle-leer'
 import { UserMultipleIcon } from '@hugeicons/core-free-icons'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 
 function formatEuro(val: number): string {
   return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(val)
@@ -49,36 +50,31 @@ export function KontokorrentUebersichtPage() {
         </KennzahlenZweispaltig>
       </MetricPanel>
 
-      <div className="flex flex-wrap items-center gap-2">
-        {(['alle', 'offen', 'guthaben'] as Filter[]).map(f => (
-          <button
-            key={f}
-            type="button"
-            onClick={() => setFilter(f)}
-            className={`px-3 py-1.5 text-xs rounded-lg border transition-colors ${
-              filter === f
-                ? 'bg-blue-600 border-blue-600 text-white'
-                : 'border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
-            }`}
-          >
-            {f === 'alle' ? 'Alle' : f === 'offen' ? 'Offen' : 'Guthaben'}
-          </button>
-        ))}
-        <span className="w-px h-4 bg-slate-200 dark:bg-slate-600 mx-1" />
-        {(['alle', 'kunde', 'lieferant'] as TypFilter[]).map(t => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => setTypFilter(t)}
-            className={`px-3 py-1.5 text-xs rounded-lg border transition-colors ${
-              typFilter === t
-                ? 'bg-blue-600 border-blue-600 text-white'
-                : 'border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
-            }`}
-          >
-            {t === 'alle' ? 'Alle Typen' : t === 'kunde' ? 'Kunden' : 'Lieferanten'}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center gap-3">
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          spacing={0}
+          value={filter}
+          onValueChange={(v) => { if (v) setFilter(v as Filter) }}
+          aria-label="Nach Saldo filtern"
+        >
+          <ToggleGroupItem value="alle">Alle</ToggleGroupItem>
+          <ToggleGroupItem value="offen">Offen</ToggleGroupItem>
+          <ToggleGroupItem value="guthaben">Guthaben</ToggleGroupItem>
+        </ToggleGroup>
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          spacing={0}
+          value={typFilter}
+          onValueChange={(v) => { if (v) setTypFilter(v as TypFilter) }}
+          aria-label="Nach Partnertyp filtern"
+        >
+          <ToggleGroupItem value="alle">Alle Typen</ToggleGroupItem>
+          <ToggleGroupItem value="kunde">Kunden</ToggleGroupItem>
+          <ToggleGroupItem value="lieferant">Lieferanten</ToggleGroupItem>
+        </ToggleGroup>
       </div>
 
       <Table>

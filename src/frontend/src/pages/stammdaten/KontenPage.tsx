@@ -13,6 +13,9 @@ import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
 import { TitleCard } from '@/components/card/components/title-card'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { BankIcon, CreditCardIcon } from '@hugeicons/core-free-icons'
 
 const KONTOARTEN: Record<Konto['kontoart'], { label: string; cls: string }> = {
   bank:                  { label: 'Bankkonto',             cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300' },
@@ -187,21 +190,26 @@ function KontoModal({ konto, initialIban, onClose }: { konto: Konto | null; init
 
           {/* Kontoart */}
           <div>
-            <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">Kontoart</label>
-            <div className="flex gap-2">
-              {(['bank', 'zahlungsdienstleister'] as const).map(art => (
-                <label key={art} className="flex-1 cursor-pointer">
-                  <input type="radio" value={art} {...register('kontoart')} className="sr-only" />
-                  <span className={`block text-center text-sm py-2 rounded-lg border transition-colors ${
-                    kontoart === art
-                      ? 'bg-blue-600 text-white border-blue-600'
-                      : 'border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
-                  }`}>
-                    {art === 'bank' ? '🏦 Bankkonto' : '💳 Zahlungsdienstleister'}
-                  </span>
-                </label>
-              ))}
-            </div>
+            <label id="konto-modal-kontoart" className="block text-xs text-slate-500 dark:text-slate-400 mb-1">Kontoart</label>
+            <input type="hidden" {...register('kontoart')} />
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              spacing={0}
+              value={kontoart}
+              onValueChange={(v) => { if (v) setValue('kontoart', v as Konto['kontoart'], { shouldDirty: true }) }}
+              aria-labelledby="konto-modal-kontoart"
+              className="w-full"
+            >
+              <ToggleGroupItem value="bank" className="flex-1">
+                <HugeiconsIcon icon={BankIcon} />
+                Bankkonto
+              </ToggleGroupItem>
+              <ToggleGroupItem value="zahlungsdienstleister" className="flex-1">
+                <HugeiconsIcon icon={CreditCardIcon} />
+                Zahlungsdienstleister
+              </ToggleGroupItem>
+            </ToggleGroup>
           </div>
 
           {/* Name */}

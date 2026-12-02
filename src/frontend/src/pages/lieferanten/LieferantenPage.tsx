@@ -2,10 +2,8 @@ import { useState, useEffect } from 'react'
 import { PartnerVerlauf } from '../../components/DokumentVerlauf'
 import { useSearchParams } from 'react-router-dom'
 import { ImportDialog } from '../../components/ImportDialog'
-import { useAnsicht } from '../../hooks/useAnsicht'
-import { useSplitterBreite } from '../../hooks/useSplitterBreite'
 import { useDetailBreite } from '../../hooks/useDetailBreite'
-import { DetailTrennlinie } from '../../components/DetailTrennlinie'
+import { SeitenPanel } from '@/components/seiten-panel'
 import { UstIdnrPruefung } from '../../components/UstIdnrPruefung'
 import { LandCombobox } from '../../components/LandCombobox'
 import { DsgvoMailButton } from '../../components/DsgvoMailButton'
@@ -29,7 +27,9 @@ import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
 import { TabelleLeer } from '@/components/tabelle-leer'
-import { DeliveryTruck01Icon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { Cancel01Icon, DeliveryTruck01Icon, Exchange01Icon, HistoryIcon, InformationCircleIcon, Money01Icon } from '@hugeicons/core-free-icons'
+import { SegmentTabs } from '@/components/SegmentTabs'
 
 const schema = z.object({
   firmenname: z.string().min(1, 'Firmenname erforderlich'),
@@ -187,24 +187,19 @@ function LieferantDetail({ lieferant, initialTab }: { lieferant: Lieferant; init
           <p className="text-xs text-slate-400 dark:text-slate-500 font-mono mt-0.5">{lieferant.lieferantennummer}</p>
         )}
         {/* Tabs */}
-        <div className="flex gap-1 mt-3">
-          <button onClick={() => setTab('details')}
-            className={`flex-1 text-xs py-1 rounded border transition-colors ${tab === 'details' ? 'bg-blue-600 text-white border-blue-600' : 'border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700'}`}>
-            Details
-          </button>
-          <button onClick={() => setTab('kontokorrent')}
-            className={`flex-1 text-xs py-1 rounded border transition-colors ${tab === 'kontokorrent' ? 'bg-blue-600 text-white border-blue-600' : 'border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700'}`}>
-            Kontokorrent
-          </button>
-          <button onClick={() => setTab('ausgaben')}
-            className={`flex-1 text-xs py-1 rounded border transition-colors ${tab === 'ausgaben' ? 'bg-blue-600 text-white border-blue-600' : 'border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700'}`}>
-            Ausgaben
-          </button>
-          <button onClick={() => setTab('verlauf')}
-            className={`flex-1 text-xs py-1 rounded border transition-colors ${tab === 'verlauf' ? 'bg-blue-600 text-white border-blue-600' : 'border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700'}`}>
-            Verlauf
-          </button>
-        </div>
+        <SegmentTabs
+          value={tab}
+          onChange={setTab}
+          breit
+          className="mt-3"
+          aria-label="Lieferantendetails"
+          tabs={[
+            { value: 'details', label: 'Details', icon: InformationCircleIcon },
+            { value: 'kontokorrent', label: 'Kontokorrent', icon: Exchange01Icon },
+            { value: 'ausgaben', label: 'Ausgaben', icon: Money01Icon },
+            { value: 'verlauf', label: 'Verlauf', icon: HistoryIcon },
+          ]}
+        />
       </div>
 
       {/* Scrollbarer Content */}
@@ -525,10 +520,8 @@ function LieferantDetail({ lieferant, initialTab }: { lieferant: Lieferant; init
 export function LieferantenPage() {
   const qc = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
-  const { einstellungen } = useAnsicht()
-  const manuell = einstellungen.splitter === 'manuell'
-  const [splitterBreite, startSplitterDrag] = useSplitterBreite('lieferanten', 33)
   const detailBreite = useDetailBreite('lieferanten')
+  const formularBreite = useDetailBreite('lieferanten-formular', 576, 'w-[36rem] shrink-0')
   const [selected, setSelected] = useState<Lieferant | null>(null)
   const [initialDetailTab, setInitialDetailTab] = useState<'kontokorrent' | undefined>(undefined)
   const [suche, setSuche] = useState('')
@@ -652,11 +645,8 @@ export function LieferantenPage() {
   return (
     <div className="flex h-full">
 
-      {/* ── Linke Spalte ─────────────────────────────────────────────── */}
-      <div
-        className={`${showForm ? (manuell ? 'shrink-0' : 'w-1/3 min-w-[260px] shrink-0') : 'flex-1'} flex flex-col border-e border-slate-200 dark:border-slate-700 min-w-0 transition-all`}
-        style={showForm && manuell ? { width: splitterBreite, minWidth: '220px' } : undefined}
-      >
+      {/* Seitenbereich; Formular und Detail erscheinen als eigene Karte daneben (SeitenPanel) */}
+      <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
         <PageContainer className="min-h-0 flex-1">
 
         {/* Header */}
@@ -758,35 +748,26 @@ export function LieferantenPage() {
         </PageContainer>
       </div>
 
-      {showForm && manuell && (
-        <div
-          className="w-1 shrink-0 bg-slate-200 dark:bg-slate-700 hover:bg-indigo-400 dark:hover:bg-indigo-500 cursor-col-resize transition-colors select-none"
-          onMouseDown={startSplitterDrag}
-        />
-      )}
-
-      {/* ── Rechte Spalte (Detail oder Formular) ─────────────────────── */}
-      {!showForm && <DetailTrennlinie detail={detailBreite} />}
-      {!showForm && (
-        <div style={detailBreite.style} className={`${detailBreite.breiteKlasse} shrink-0`}>
-          {selected ? (
+      {/* Detail-Panel nur bei Auswahl, als eigene Karte rechts neben dem Seitenbereich */}
+      {!showForm && selected && (
+        <SeitenPanel breite={detailBreite} className="shrink-0">
+          <div className="min-h-0 flex-1 overflow-hidden">
             <LieferantDetail key={selected.id} lieferant={selected} initialTab={initialDetailTab} />
-          ) : (
-            <div className="flex items-center justify-center h-full text-slate-400 dark:text-slate-500 text-sm">
-              Lieferant auswählen
-            </div>
-          )}
-        </div>
+          </div>
+        </SeitenPanel>
       )}
 
-      {/* ── Formular-Panel ───────────────────────────────────────────── */}
+      {/* Formular als eigene Karte rechts neben dem Seitenbereich */}
       {showForm && (
-        <div className="flex-1 border-l border-slate-200 dark:border-slate-700 overflow-y-auto">
-          <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between shrink-0">
-            <h3 className="font-semibold text-slate-800 dark:text-slate-100">
+        <SeitenPanel breite={formularBreite}>
+        <div className="min-h-0 flex-1 overflow-auto">
+          <div className="flex items-center justify-between gap-4 px-6 pt-6 pb-2">
+            <h2 className="text-foreground text-2xl font-normal tracking-tight">
               {editLieferant ? 'Lieferant bearbeiten' : 'Neuer Lieferant'}
-            </h3>
-            <Button aria-label="Schließen" variant="ghost" size="icon-sm" onClick={closeForm}>×</Button>
+            </h2>
+            <Button aria-label="Schließen" variant="ghost" size="icon" onClick={closeForm}>
+              <HugeiconsIcon icon={Cancel01Icon} size={18} />
+            </Button>
           </div>
           <div className="p-6 max-w-lg">
             {deleteFehlgeschlagen && (
@@ -960,6 +941,7 @@ export function LieferantenPage() {
             </form>
           </div>
         </div>
+        </SeitenPanel>
       )}
       {importOffen && <ImportDialog typ="lieferanten" onClose={() => setImportOffen(false)} />}
     </div>

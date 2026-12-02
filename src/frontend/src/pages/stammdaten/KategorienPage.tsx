@@ -15,6 +15,7 @@ import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
 import { PageContainer, PageHeader } from '@/components/page/page'
 import { Button } from '@/components/button/components/button'
 import { TitleCard } from '@/components/card/components/title-card'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
 import { LeerZustand } from '@/components/leer-zustand'
 import { HugeiconsIcon } from '@hugeicons/react'
@@ -456,17 +457,18 @@ export function KategorienPage() {
           placeholder={`Name, SKR-Konto${hatEks ? ', EKS' : ''} oder Beschreibung suchen …`}
           className="max-w-sm"
         />
-        <button
-          type="button"
-          onClick={() => setNurAktive(v => !v)}
-          className={`shrink-0 text-sm px-3 py-2 rounded-lg border transition-colors ${
-            nurAktive
-              ? 'bg-blue-600 text-white border-blue-600'
-              : 'border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
-          }`}
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          spacing={0}
+          value={nurAktive ? 'aktive' : 'alle'}
+          onValueChange={(v) => { if (v) setNurAktive(v === 'aktive') }}
+          aria-label="Kategorien filtern"
+          className="shrink-0"
         >
-          {nurAktive ? 'Nur aktive' : 'Alle'}
-        </button>
+          <ToggleGroupItem value="alle">Alle</ToggleGroupItem>
+          <ToggleGroupItem value="aktive">Nur aktive</ToggleGroupItem>
+        </ToggleGroup>
         <div className="ml-auto flex items-center gap-2">
           <Button variant="outline" size="lg"
             type="button"
