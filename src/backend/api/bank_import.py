@@ -514,6 +514,7 @@ def _buche_pfad_a(
     gruppen_marge: dict[tuple[int, bool], Decimal] = {}
     gruppen_brutto_mixed: dict[tuple[int, bool], Decimal] = {}
     ust_satz_dom = Decimal("0")
+    eingang_kategorie_gruppen = False
 
     if art == "Einnahme":
         # Ausgangsrechnung: dieselbe Kategorie-/Margen-Ermittlung wie beim manuellen
@@ -534,11 +535,32 @@ def _buche_pfad_a(
         # in einen einzigen 0%-Topf ohne Kategorie fallen statt die echten Rechnungspositionen
         # zu spiegeln.
         gruppen_brutto: dict[int, Decimal] = {}
+        kat_satz_brutto: dict[tuple, Decimal] = {}
         for pos in rechnung.positionen:
             s = int(pos.ust_satz_25a if pos.differenzbesteuerung and pos.ust_satz_25a else pos.ust_satz)
             gruppen_brutto[s] = gruppen_brutto.get(s, Decimal("0")) + pos.brutto
+            k = (s, False, pos.kategorie_id or rechnung.kategorie_id or kategorie_id)
+            kat_satz_brutto[k] = kat_satz_brutto.get(k, Decimal("0")) + pos.brutto
         gesamt_pos_brutto = sum(gruppen_brutto.values())
         satz_ratios = [(s, gruppen_brutto[s] / gesamt_pos_brutto) for s in sorted(gruppen_brutto)]
+
+        # Issue #636: Positionen mit verschiedenen Kategorien je Kategorie buchen wie die
+        # manuelle Zahlung (Split je Position), nicht alles auf die größte Kategorie. Nur wenn
+        # jede Position eine Kategorie hat; Gruppen ohne Betrag fallen weg.
+        kat_satz_brutto = {k: v for k, v in kat_satz_brutto.items() if v != 0}
+        if (
+            len({k[2] for k in kat_satz_brutto}) > 1
+            and all(k[2] is not None for k in kat_satz_brutto)
+            and all(v > 0 for v in kat_satz_brutto.values())
+        ):
+            eingang_kategorie_gruppen = True
+            hat_gemischte_25a = True  # Gruppen mit eigener Kategorie (wie #305/#567)
+            gruppen_keys = sorted(kat_satz_brutto, key=lambda k: (k[0], k[2]))
+            gesamt_kat = sum(kat_satz_brutto.values())
+            satz_ratios = [(k[0], kat_satz_brutto[k] / gesamt_kat) for k in gruppen_keys]
+            gruppen_brutto_mixed = dict(kat_satz_brutto)
+            for k in gruppen_keys:
+                gruppen_kategorie[k] = (k[2], db.query(Kategorie).filter(Kategorie.id == k[2]).first())
 
     if art == "Ausgabe":
         kat_id = _eingangs_kategorie_id(rechnung)
@@ -687,7 +709,8 @@ def _buche_pfad_a(
         if skonto_ziel is not None and abs(skonto_ziel - betrag_zu_buchen) <= Decimal("0.02"):
             skonto_betrag = differenz.quantize(Decimal("0.01"), ROUND_HALF_UP)
             skonto_ratios = (  # Issue #567: Kategorie-Gruppen gleichen Satzes zusammenfassen
-                _satz_ratios_je_satz(satz_ratios) if ausgangs_positionskategorien_aktiv(rechnung) else satz_ratios
+                _satz_ratios_je_satz(satz_ratios)
+                if ausgangs_positionskategorien_aktiv(rechnung) or eingang_kategorie_gruppen else satz_ratios
             )
             skonto_gruppen = _verteile_nach_satz(skonto_betrag, skonto_ratios, art)
             _erstelle_skonto_eintrag(db, rechnung, rechnung.id, tx.datum, skonto_gruppen,
