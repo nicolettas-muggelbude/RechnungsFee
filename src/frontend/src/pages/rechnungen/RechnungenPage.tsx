@@ -1,8 +1,6 @@
 import { useState, useEffect, useRef, Fragment } from 'react'
-import { useAnsicht } from '../../hooks/useAnsicht'
-import { useSplitterBreite } from '../../hooks/useSplitterBreite'
 import { useDetailBreite } from '../../hooks/useDetailBreite'
-import { DetailTrennlinie } from '../../components/DetailTrennlinie'
+import { SeitenPanel } from '@/components/seiten-panel'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { listen } from '@tauri-apps/api/event'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -5481,10 +5479,9 @@ type FilterModus = 'monat' | 'datum' | 'zeitraum' | 'jahr' | 'alle'
 
 export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' | 'lieferscheine' | 'abschlag' } = {}) {
   const qc = useQueryClient()
-  const { einstellungen } = useAnsicht()
-  const manuell = einstellungen.splitter === 'manuell'
-  const [splitterBreite, startSplitterDrag] = useSplitterBreite('rechnungen', 33)
-  const detailBreite = useDetailBreite('rechnungen')
+  const detailBreite = useDetailBreite('rechnungen', 512, 'w-[32rem]')
+  // Formular-Panel: ohne manuelle Breite doppelt so breit wie die Liste
+  const formularBreite = useDetailBreite('rechnungen-formular', 720, 'flex-[2]')
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const [typ, setTyp] = useState<'eingang' | 'ausgang'>('ausgang')
@@ -5909,11 +5906,8 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
           }}
         />
       )}
-      {/* Linke Spalte */}
-      <div
-        className={`${formModus ? (manuell ? 'shrink-0' : 'w-1/3 min-w-[260px] shrink-0') : 'flex-1'} flex flex-col border-e border-slate-200 dark:border-slate-700 min-w-0 min-h-0 transition-all`}
-        style={formModus && manuell ? { width: splitterBreite, minWidth: '220px' } : undefined}
-      >
+      {/* Seitenbereich; Formular und Detail erscheinen als eigene Karte daneben (SeitenPanel) */}
+      <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
         <PageContainer className="min-h-0 flex-1">
         <PageHeader
           title={lieferscheinModus ? 'Lieferscheine' : istAbschlagSeite ? 'Abschlagsrechnungen' : 'Rechnungen'}
@@ -6287,18 +6281,12 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
         </PageContainer>
       </div>
 
-      {formModus && manuell && (
-        <div
-          className="w-1 shrink-0 bg-slate-200 dark:bg-slate-700 hover:bg-indigo-400 dark:hover:bg-indigo-500 cursor-col-resize transition-colors select-none"
-          onMouseDown={startSplitterDrag}
-        />
-      )}
-
-      {/* Rechte Spalte: Detail oder Formular */}
+      {/* Formular als eigene Karte rechts neben dem Seitenbereich */}
       {formModus && (
-        <div className="flex-1 border-l border-slate-200 dark:border-slate-700 overflow-auto">
-          <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between">
-            <h3 className="font-semibold text-slate-800 dark:text-slate-100">
+        <SeitenPanel breite={formularBreite}>
+        <div className="min-h-0 flex-1 overflow-auto">
+          <div className="flex items-center justify-between gap-4 px-6 pt-6 pb-2">
+            <h2 className="text-foreground text-2xl font-normal tracking-tight">
               {formModus === 'neu'
                 ? lieferscheinModus
                   ? 'Neuer Lieferschein'
@@ -6308,8 +6296,10 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
                   : selectedRechnung?.dokument_typ === 'Lieferschein'
                     ? 'Lieferschein bearbeiten'
                     : 'Rechnung bearbeiten'}
-            </h3>
-            <Button aria-label="Schließen" variant="ghost" size="icon-sm" onClick={() => setFormModus(null)}>×</Button>
+            </h2>
+            <Button aria-label="Schließen" variant="ghost" size="icon" onClick={() => setFormModus(null)}>
+              <HugeiconsIcon icon={Cancel01Icon} size={18} />
+            </Button>
           </div>
           <div className="p-6">
             <RechnungForm
@@ -6335,12 +6325,13 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
             />
           </div>
         </div>
+        </SeitenPanel>
       )}
 
-      {/* Detail-Panel nur bei Auswahl, sonst Liste durchgehend (wie die übrigen Listen) */}
-      {!formModus && selectedRechnung && <DetailTrennlinie detail={detailBreite} />}
+      {/* Detail-Panel nur bei Auswahl, als eigene Karte rechts neben dem Seitenbereich */}
       {!formModus && selectedRechnung && (
-        <div className={`${detailBreite.breiteKlasse} shrink-0 h-full overflow-hidden`} style={detailBreite.style}>
+        <SeitenPanel breite={detailBreite} className="shrink-0">
+        <div className="min-h-0 flex-1 overflow-hidden">
             <RechnungDetail
               key={`${selectedId ?? 0}-${detailVersion}`}
               rechnung={selectedRechnung}
@@ -6382,6 +6373,7 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
               onLieferscheinAusRechnung={lieferscheinAktiv ? (id) => lieferscheinAusRechnungMutation.mutate(id) : undefined}
             />
         </div>
+        </SeitenPanel>
       )}
 
       {/* Sammelrechnung-Dialog – fixed, daher position innerhalb des flex-Containers kein Problem */}

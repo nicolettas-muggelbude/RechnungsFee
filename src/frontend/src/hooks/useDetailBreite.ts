@@ -10,6 +10,7 @@ const DETAIL_MIN_PX = 320
 const LISTE_MIN_PX = 300
 
 function begrenze(px: number, containerBreite: number): number {
+  // containerBreite enthält ggf. die Seitenleiste nicht mit - Liste behält mindestens LISTE_MIN_PX
   const max = Math.max(DETAIL_MIN_PX, containerBreite - LISTE_MIN_PX)
   return Math.round(Math.max(DETAIL_MIN_PX, Math.min(max, px)))
 }
@@ -25,7 +26,13 @@ export interface DetailBreite {
   zuruecksetzen: () => void
 }
 
-export function useDetailBreite(seite: string): DetailBreite {
+export function useDetailBreite(
+  seite: string,
+  /** Breite im manuellen Modus, solange nichts gespeichert ist */
+  standardPx: number = DETAIL_STANDARD_PX,
+  /** Klassen außerhalb des manuellen Modus */
+  festeKlasse: string = 'w-[28rem]',
+): DetailBreite {
   const { einstellungen } = useAnsicht()
   const manuell = einstellungen.splitter === 'manuell'
   const storageKey = `detailbreite_${seite}`
@@ -33,9 +40,9 @@ export function useDetailBreite(seite: string): DetailBreite {
   const [breite, setBreite] = useState<number>(() => {
     try {
       const wert = Number(localStorage.getItem(storageKey))
-      return Number.isFinite(wert) && wert >= DETAIL_MIN_PX ? wert : DETAIL_STANDARD_PX
+      return Number.isFinite(wert) && wert >= DETAIL_MIN_PX ? wert : standardPx
     } catch {
-      return DETAIL_STANDARD_PX
+      return standardPx
     }
   })
 
@@ -46,12 +53,16 @@ export function useDetailBreite(seite: string): DetailBreite {
 
   const startDrag = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     e.preventDefault()
+    // Panel außerhalb des Seitenbereichs (SeitenPanel): am Panel selbst messen, begrenzt durch den Seitenbereich
+    const ausserhalb = e.currentTarget.dataset.container === 'layout'
     const container = e.currentTarget.parentElement
     if (!container) return
     const rect = container.getBoundingClientRect()
+    const seite = ausserhalb ? document.querySelector<HTMLElement>('[data-slot=sidebar-inset]') : null
+    const verfuegbar = seite ? seite.getBoundingClientRect().width + rect.width : rect.width
 
     const onMouseMove = (me: MouseEvent) => {
-      speichern(begrenze(rect.right - me.clientX, rect.width))
+      speichern(begrenze(rect.right - me.clientX, verfuegbar))
     }
     const onMouseUp = () => {
       document.removeEventListener('mousemove', onMouseMove)
@@ -66,14 +77,14 @@ export function useDetailBreite(seite: string): DetailBreite {
   }, [speichern])
 
   const zuruecksetzen = useCallback(() => {
-    setBreite(DETAIL_STANDARD_PX)
+    setBreite(standardPx)
     try { localStorage.removeItem(storageKey) } catch {}
-  }, [storageKey])
+  }, [storageKey, standardPx])
 
   return {
     manuell,
     style: manuell ? { width: breite } : undefined,
-    breiteKlasse: manuell ? '' : 'w-[28rem]',
+    breiteKlasse: manuell ? 'shrink-0' : festeKlasse,
     startDrag,
     zuruecksetzen,
   }
