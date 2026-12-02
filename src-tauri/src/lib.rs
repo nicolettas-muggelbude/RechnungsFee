@@ -257,8 +257,8 @@ fn kill_backend(
 /// eingeschleustes Skript kann damit keine beliebigen Dateien von der Platte holen.
 struct GedropptePfade(Mutex<Vec<std::path::PathBuf>>);
 
-/// Dateiendungen, die ein Drop-Import verarbeitet (Rechnungsimport: pdf/xml, Bank-Import: csv/txt/xml/zip).
-const DROP_ENDUNGEN: [&str; 5] = ["pdf", "xml", "csv", "txt", "zip"];
+/// Dateiendungen, die ein Drop-Import verarbeitet (Rechnungsimport: pdf/xml, Bank-Import: csv/txt/xml/zip/xlsx).
+const DROP_ENDUNGEN: [&str; 6] = ["pdf", "xml", "csv", "txt", "zip", "xlsx"];
 /// Wie MAX_UPLOAD im Backend (utils/sicherheit_middleware.py).
 const DROP_MAX_BYTES: u64 = 500 * 1024 * 1024;
 

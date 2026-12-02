@@ -185,7 +185,7 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
       const payload = event.payload
       const paths = Array.isArray(payload) ? payload : (payload?.paths ?? [])
       const erlaubte = (Array.isArray(paths) ? paths : [])
-        .filter((p: string) => /\.(csv|txt|xml|zip)$/i.test(p))
+        .filter((p: string) => /\.(csv|txt|xml|zip|xlsx)$/i.test(p))
       if (erlaubte.length === 0) return
       neueDateiZuruecksetzen()
       try {
@@ -284,7 +284,7 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-700">
           <div className="flex items-center gap-3">
-            <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100">CSV-Import</h2>
+            <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100">CSV-/Excel-Import</h2>
             <div className="flex gap-1">
               {([1, 2, 3] as Schritt[]).map(s => (
                 <div key={s} className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold border-2 transition-colors ${
@@ -328,11 +328,11 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
                     <p className="text-xs text-slate-400 dark:text-slate-500">Klicken oder Datei ablegen zum Wechseln</p>
                   </div>
                 ) : (
-                  <p className="text-sm text-slate-500 dark:text-slate-400">CSV-, XML- oder ZIP-Datei hier ablegen oder klicken</p>
+                  <p className="text-sm text-slate-500 dark:text-slate-400">CSV-, Excel-, XML- oder ZIP-Datei hier ablegen oder klicken</p>
                 )}
                 <input
                   ref={inputRef}
-                  type="file" accept=".csv,.txt,.xml,.zip" className="hidden"
+                  type="file" accept=".csv,.txt,.xml,.zip,.xlsx" className="hidden"
                   onChange={e => {
                     setDatei(e.target.files?.[0] ?? null)
                     neueDateiZuruecksetzen()
@@ -1705,7 +1705,7 @@ export function BankImportPage() {
     <div className={`max-w-5xl ${mxAuto} px-6 py-8`}>
       <div className="flex items-start justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-1">Bank CSV-Import</h1>
+          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-1">Bank-Import</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">Kontoauszüge importieren und als Journal-Buchungen übernehmen.</p>
         </div>
         <button

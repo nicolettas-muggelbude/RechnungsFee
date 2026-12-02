@@ -31,10 +31,12 @@ from utils.bank_csv_parser import (
     extract_xml_from_zip,
     find_best_template,
     is_camt,
+    is_xlsx,
     is_zip,
     parse_camt,
     parse_camt_from_zip,
     parse_csv_mit_template,
+    xlsx_zu_csv_text,
 )
 from utils.signatur import signatur_journaleintrag
 from utils.mahngebuehr_verrechnung import verrechne_mahngebuehren
@@ -834,6 +836,16 @@ def _vorschau_fuer_bytes(
     """Vorschau-Logik für hochgeladene Bytes (Upload über /vorschau)."""
 
     # -----------------------------------------------------------------------
+    # XLSX: erstes Arbeitsblatt in CSV-Text umwandeln, danach läuft derselbe
+    # Template-/CSV-Pfad wie bei einer CSV-Datei. Muss vor is_zip() stehen,
+    # weil eine XLSX-Datei ebenfalls ein ZIP ist.
+    # -----------------------------------------------------------------------
+    excel_raw = raw
+    ist_excel = is_xlsx(raw)
+    if ist_excel:
+        raw = xlsx_zu_csv_text(raw).encode("utf-8")
+
+    # -----------------------------------------------------------------------
     # ZIP-Extraktion: CAMT-Export der Sparkasse kommt als ZIP mit mehreren XMLs
     # parse_camt_from_zip liest alle XMLs (eine pro Monat) und gibt alle Buchungen zurück.
     # -----------------------------------------------------------------------
@@ -949,6 +961,11 @@ def _vorschau_fuer_bytes(
             status_code=422,
             detail="Kein passendes Template gefunden. Bitte Template manuell auswählen.",
         )
+
+    # Zahlen mit dem Dezimaltrennzeichen der Vorlage ausgeben (z. B. "1.234,56" vs. "1,234.56"),
+    # damit parse_betrag() sie unabhängig von der Vorlage richtig liest.
+    if ist_excel:
+        raw = xlsx_zu_csv_text(excel_raw, template.decimal_separator).encode("utf-8")
 
     # IBAN aus CSV-Header extrahieren und Konto im System suchen.
     # Fehlt die IBAN (PayPal), gilt die eigene E-Mail gegen die Kennung der Zahlungsdienstleister.
