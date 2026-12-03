@@ -1,9 +1,9 @@
 """
-Migration 208: notiz-Spalte an bank_transaktionen.
+Migration 215: notiz-Spalte an bank_transaktionen.
 
-Eine Bestandsdatenbank kann bereits auf einer höheren Version stehen (206/207 sind im
-Multi-Bank-Branch belegt). Die Migration muss die Spalte trotzdem ergänzen und darf sie bei
-einem zweiten Lauf nicht erneut anlegen.
+Eine Bestandsdatenbank kann bereits auf einer höheren Version stehen (206–214 sind auf anderen
+Branches belegt). Die Migration muss die Spalte trotzdem ergänzen und darf sie bei einem zweiten
+Lauf nicht erneut anlegen.
 """
 import sqlite3
 
@@ -40,7 +40,7 @@ def _version(pfad: str) -> int:
         con.close()
 
 
-def test_migration_208_ergaenzt_notiz_bei_hoeherer_version(tmp_path, monkeypatch):
+def test_migration_215_ergaenzt_notiz_bei_hoeherer_version(tmp_path, monkeypatch):
     pfad = str(tmp_path / "bestand.db")
     _db_ohne_notiz(pfad)
     assert "notiz" not in _spalten(pfad)
@@ -49,10 +49,10 @@ def test_migration_208_ergaenzt_notiz_bei_hoeherer_version(tmp_path, monkeypatch
     main._run_migrations()
 
     assert "notiz" in _spalten(pfad)
-    assert _version(pfad) == 208
+    assert _version(pfad) == 215
 
 
-def test_migration_208_ist_wiederholbar(tmp_path, monkeypatch):
+def test_migration_215_ist_wiederholbar(tmp_path, monkeypatch):
     pfad = str(tmp_path / "bestand.db")
     _db_ohne_notiz(pfad)
     monkeypatch.setattr(main, "engine", create_engine(f"sqlite:///{pfad}"))
@@ -61,4 +61,4 @@ def test_migration_208_ist_wiederholbar(tmp_path, monkeypatch):
     main._run_migrations()
 
     assert "notiz" in _spalten(pfad)
-    assert _version(pfad) == 208
+    assert _version(pfad) == 215

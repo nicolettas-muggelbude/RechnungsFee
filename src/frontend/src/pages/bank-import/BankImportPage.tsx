@@ -677,11 +677,25 @@ interface KlassifizierungAktionenProps {
   tx: BankTransaktion
   onSetzen: (tx: BankTransaktion, patch: { ist_geschaeftlich: boolean; ignoriert: boolean }) => void
   onUmbuchung: (tx: BankTransaktion) => void
+  onNotiz: (tx: BankTransaktion) => void
   pending: boolean
 }
 
-function KlassifizierungAktionen({ tx, onSetzen, onUmbuchung, pending }: KlassifizierungAktionenProps) {
-  if (tx.journal_id || tx.ist_privatentnahme || tx.ist_einlage || tx.ist_rueckerstattung) return null
+function KlassifizierungAktionen({ tx, onSetzen, onUmbuchung, onNotiz, pending }: KlassifizierungAktionenProps) {
+  const notizKnopf = (
+    <button
+      onClick={() => onNotiz(tx)}
+      disabled={pending}
+      title="Freie Notiz zu diesem Posten"
+      className="text-[11px] text-slate-500 dark:text-slate-400 hover:underline disabled:opacity-40"
+    >
+      Notiz
+    </button>
+  )
+
+  if (tx.journal_id || tx.ist_privatentnahme || tx.ist_einlage || tx.ist_rueckerstattung) {
+    return <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1">{notizKnopf}</div>
+  }
 
   const umbuchungKnopf = (
     <button
@@ -706,6 +720,7 @@ function KlassifizierungAktionen({ tx, onSetzen, onUmbuchung, pending }: Klassif
         </button>
         {/* Bisher wurden Umbuchungen ignoriert - so lassen sie sich nachträglich buchen */}
         {tx.ignoriert && umbuchungKnopf}
+        {notizKnopf}
       </div>
     )
   }
@@ -727,6 +742,7 @@ function KlassifizierungAktionen({ tx, onSetzen, onUmbuchung, pending }: Klassif
       >
         Ignorieren
       </button>
+      {notizKnopf}
     </div>
   )
 }
@@ -1134,8 +1150,11 @@ function BuchungsCelle({ tx, ladendeTxId, buchePending, onBuchen }: BuchungsCell
 // Notiz-Zelle
 // ---------------------------------------------------------------------------
 
-function NotizZelle({ tx, onSpeichern, pending }: {
+function NotizZelle({ tx, bearbeiten, onBearbeiten, onFertig, onSpeichern, pending }: {
   tx: BankTransaktion
+  bearbeiten: boolean
+  onBearbeiten: () => void
+  onFertig: () => void
   onSpeichern: (tx: BankTransaktion, notiz: string) => void
   pending: boolean
 }) {
@@ -1143,8 +1162,22 @@ function NotizZelle({ tx, onSpeichern, pending }: {
   // beim Tippen nichts überschrieben wird.
   const [wert, setWert] = useState(tx.notiz ?? '')
 
+  if (!bearbeiten) {
+    if (!tx.notiz) return null
+    return (
+      <button
+        onClick={onBearbeiten}
+        title="Notiz bearbeiten"
+        className="block w-full min-w-0 text-left text-xs italic text-slate-400 dark:text-slate-500 truncate hover:text-slate-600 dark:hover:text-slate-300"
+      >
+        {tx.notiz}
+      </button>
+    )
+  }
+
   const speichern = () => {
     const neu = wert.trim()
+    onFertig()
     if (neu === (tx.notiz ?? '').trim()) return
     onSpeichern(tx, neu)
   }
@@ -1152,13 +1185,14 @@ function NotizZelle({ tx, onSpeichern, pending }: {
   return (
     <input
       value={wert}
+      autoFocus
       onChange={e => setWert(e.target.value)}
       onBlur={speichern}
       onKeyDown={e => {
         if (e.key === 'Enter') e.currentTarget.blur()
         if (e.key === 'Escape') { setWert(tx.notiz ?? ''); e.currentTarget.blur() }
       }}
-      placeholder="Notiz …"
+      placeholder="Notiz ..."
       disabled={pending}
       aria-label={`Notiz zu ${tx.partner_name ?? 'Buchung'} vom ${datumFmt(tx.datum)}`}
       className="w-full min-w-0 bg-transparent border border-transparent hover:border-slate-300 dark:hover:border-slate-600 focus:border-blue-400 dark:focus:border-blue-500 focus:bg-white dark:focus:bg-slate-800 rounded px-2 py-1 text-xs text-slate-700 dark:text-slate-200 placeholder:text-slate-300 dark:placeholder:text-slate-600 outline-none transition-colors disabled:opacity-50"
@@ -1347,19 +1381,16 @@ function Transaktionsliste({ konto }: { konto: Konto }) {
 
   const notizMut = useMutation({
     mutationFn: ({ tx, notiz }: { tx: BankTransaktion; notiz: string }) =>
-      klassifiziereBankTransaktion(tx.id, {
-        ist_geschaeftlich: tx.ist_geschaeftlich,
-        ist_privatentnahme: tx.ist_privatentnahme,
-        ist_einlage: tx.ist_einlage,
-        ignoriert: tx.ignoriert,
-        kategorie_id: tx.kategorie_id,
-        notiz,
-      }),
+      // Nur die Notiz schicken: sonst setzt der Server user_ueberschrieben und die Transaktion
+      // gilt als von Hand klassifiziert, obwohl sich an der Klassifizierung nichts geändert hat.
+      klassifiziereBankTransaktion(tx.id, { notiz }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['bank-transaktionen', konto.id] })
     },
     onError: (e: Error) => zeigToast(e.message || 'Notiz konnte nicht gespeichert werden.', false),
   })
+
+  const [notizEditId, setNotizEditId] = useState<number | null>(null)
 
   const [umbuchungTx, setUmbuchungTx] = useState<BankTransaktion | null>(null)
   const umbuchungMut = useMutation({
@@ -1644,6 +1675,9 @@ function Transaktionsliste({ konto }: { konto: Konto }) {
                   <NotizZelle
                     key={`${tx.id}:${tx.notiz ?? ''}`}
                     tx={tx}
+                    bearbeiten={notizEditId === tx.id}
+                    onBearbeiten={() => setNotizEditId(tx.id)}
+                    onFertig={() => setNotizEditId(null)}
                     pending={notizMut.isPending && notizMut.variables?.tx.id === tx.id}
                     onSpeichern={(t, notiz) => notizMut.mutate({ tx: t, notiz })}
                   />
@@ -1655,6 +1689,7 @@ function Transaktionsliste({ konto }: { konto: Konto }) {
                     pending={klassifiziereMut.isPending || umbuchungMut.isPending}
                     onSetzen={(t, patch) => klassifiziereMut.mutate({ tx: t, patch })}
                     onUmbuchung={setUmbuchungTx}
+                    onNotiz={t => setNotizEditId(t.id)}
                   />
                 </td>
                 <td className="px-4 py-2.5">

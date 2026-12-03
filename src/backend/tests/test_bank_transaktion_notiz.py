@@ -87,3 +87,38 @@ def test_klassifizierung_ohne_notiz_laesst_notiz_stehen(client):
     assert r.status_code == 200
     assert r.json()["notiz"] == "bleibt"
     assert r.json()["ignoriert"] is True
+
+
+def test_reine_notiz_aendert_klassifizierung_nicht(client):
+    """Nur notiz schicken: die Klassifizierung bleibt unangetastet und die Transaktion gilt
+    nicht als von Hand überschrieben (sonst würde der Auto-Vorschlag sie nicht mehr anfassen)."""
+    c, db, tx_id = client
+    tx = db.get(BankTransaktion, tx_id)
+    tx.ist_geschaeftlich = False
+    tx.ignoriert = True
+    tx.user_ueberschrieben = False
+    db.commit()
+
+    r = c.patch(f"/api/bank-import/transaktion/{tx_id}", json={"notiz": "nur eine Notiz"})
+
+    assert r.status_code == 200, r.text
+    assert r.json()["notiz"] == "nur eine Notiz"
+    assert r.json()["ist_geschaeftlich"] is False
+    assert r.json()["ignoriert"] is True
+    db.expire_all()
+    gespeichert = db.get(BankTransaktion, tx_id)
+    assert gespeichert.ist_geschaeftlich is False
+    assert gespeichert.ignoriert is True
+    assert gespeichert.user_ueberschrieben is False
+
+
+def test_klassifizierung_setzt_user_ueberschrieben(client):
+    c, db, tx_id = client
+    db.get(BankTransaktion, tx_id).user_ueberschrieben = False
+    db.commit()
+
+    r = c.patch(f"/api/bank-import/transaktion/{tx_id}", json={"ignoriert": True})
+
+    assert r.status_code == 200
+    db.expire_all()
+    assert db.get(BankTransaktion, tx_id).user_ueberschrieben is True
