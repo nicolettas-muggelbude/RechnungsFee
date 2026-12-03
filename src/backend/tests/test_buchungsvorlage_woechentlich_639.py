@@ -55,5 +55,5 @@ def test_erledigt_im_beleg_modus(db):
 
 def test_unbekanntes_intervall_abgelehnt(db):
     with pytest.raises(HTTPException) as fehler:
-        _anlegen(db, intervall="taeglich")
+        _anlegen(db, intervall="stuendlich")
     assert fehler.value.status_code == 422
