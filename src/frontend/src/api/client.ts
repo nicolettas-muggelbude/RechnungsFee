@@ -2327,6 +2327,7 @@ export type ArtikelVerlaufEintrag = {
   herkunft?: string | null
   herkunft_id?: number | null
   kommentar?: string | null
+  storniert: boolean
 }
 
 export type ArtikelVerlauf = {
@@ -2337,6 +2338,8 @@ export type ArtikelVerlauf = {
   anfangsbestand: string
   zugang: string
   abgang: string
+  storno_zugang: string
+  storno_abgang: string
   endbestand: string
   bestand_aktuell: string
   eintraege: ArtikelVerlaufEintrag[]

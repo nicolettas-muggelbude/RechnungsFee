@@ -119,16 +119,19 @@ export function ArtikelVerlauf({ artikel }: { artikel: Artikel }) {
       {data && (
         <div className="grid grid-cols-4 gap-1.5 mb-2">
           {[
-            ['Anfang', data.anfangsbestand],
-            ['Zugang', data.zugang],
-            ['Abgang', data.abgang],
-            ['Ende', data.endbestand],
-          ].map(([label, wert]) => (
+            ['Anfang', data.anfangsbestand, ''],
+            ['Zugang', data.zugang, zahl(data.storno_zugang) > 0 ? `${mengeFmt(data.storno_zugang)} storniert` : ''],
+            ['Abgang', data.abgang, zahl(data.storno_abgang) > 0 ? `${mengeFmt(data.storno_abgang)} storniert` : ''],
+            ['Ende', data.endbestand, ''],
+          ].map(([label, wert, hinweis]) => (
             <div key={label} className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1.5">
               <p className="text-[10px] text-slate-500 dark:text-slate-400">{label}</p>
               <p className="text-xs font-semibold tabular-nums text-slate-800 dark:text-slate-100">
                 {mengeFmt(wert)}
               </p>
+              {hinweis && (
+                <p className="text-[10px] text-amber-600 dark:text-amber-400 leading-tight">{hinweis}</p>
+              )}
             </div>
           ))}
         </div>
@@ -155,17 +158,28 @@ export function ArtikelVerlauf({ artikel }: { artikel: Artikel }) {
             </thead>
             <tbody>
               {data.eintraege.map(e => (
-                <tr key={e.id} className="border-t border-slate-100 dark:border-slate-700/60 align-top">
+                <tr key={e.id} className={`border-t border-slate-100 dark:border-slate-700/60 align-top ${
+                  e.storniert ? 'opacity-60' : ''
+                }`}>
                   <td className="px-2 py-1.5 tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
                     {datumFmt(e.datum)}
                   </td>
                   <td className="px-2 py-1.5">
-                    <div className="text-slate-700 dark:text-slate-200">{e.art_label}</div>
+                    <div className={`text-slate-700 dark:text-slate-200 ${e.storniert ? 'line-through' : ''}`}>
+                      {e.art_label}
+                    </div>
+                    {e.storniert && (
+                      <div className="text-[10px] text-amber-600 dark:text-amber-400">storniert</div>
+                    )}
                     {e.herkunft && <div className="text-[10px] text-slate-400">{e.herkunft}</div>}
                     {e.kommentar && <div className="text-[10px] text-slate-400 italic">{e.kommentar}</div>}
                   </td>
                   <td className={`px-2 py-1.5 text-right tabular-nums font-medium ${
-                    zahl(e.menge) > 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-600 dark:text-red-400'
+                    e.storniert
+                      ? 'text-slate-400 dark:text-slate-500 line-through'
+                      : zahl(e.menge) > 0
+                        ? 'text-emerald-700 dark:text-emerald-300'
+                        : 'text-red-600 dark:text-red-400'
                   }`}>
                     {zahl(e.menge) > 0 ? '+' : ''}{mengeFmt(e.menge)}
                   </td>
