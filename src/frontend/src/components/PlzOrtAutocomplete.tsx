@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { sucheOrte, sucheStrassen, openPlzZusatz, strasseZusatz, type OpenPlzOrt, type OpenPlzStrasse } from '../utils/openplz'
+import { sucheOrte, sucheStrassen, openPlzZusatz, strasseZusatz, ortPasstZurPlz, type OpenPlzOrt, type OpenPlzStrasse } from '../utils/openplz'
 
 interface Props {
   strasse: string
@@ -95,6 +95,21 @@ export function PlzOrtAutocomplete({
     staleTime: 1000 * 60 * 10,
     retry: false,
   })
+
+  // Widerspruchsprüfung: passt der Ort zu den Orten dieser PLZ? Nur bei vollständiger PLZ und
+  // mindestens drei Ortszeichen, damit beim Tippen nicht dauernd gewarnt wird.
+  const plzFuenfstellig = /^\d{5}$/.test(plz.trim())
+  const ortPruefbar = verfuegbar && plzFuenfstellig && ort.trim().length >= 3
+  const { data: orteZurPlz } = useQuery({
+    queryKey: ['openplz-plz-orte', plz.trim()],
+    queryFn: () => sucheOrte(plz.trim(), 'plz'),
+    enabled: ortPruefbar,
+    staleTime: 1000 * 60 * 10,
+    retry: false,
+  })
+  const widerspruch = ortPruefbar && orteZurPlz?.length && !ortPasstZurPlz(orteZurPlz, ort)
+    ? `Zur PLZ ${plz.trim()} gehört ${orteZurPlz[0].name}${orteZurPlz.length > 1 ? ' (u. a.)' : ''} – bitte PLZ oder Ort prüfen.`
+    : null
 
   // Außerhalb-Klick schließt die Liste.
   useEffect(() => {
@@ -209,8 +224,11 @@ export function PlzOrtAutocomplete({
         onBlur={() => setTimeout(() => setOffen(false), 150)}
         onKeyDown={handleKeyDown}
         placeholder={ortPlaceholder}
-        className={ortClassName}
+        className={`${ortClassName ?? ''} ${widerspruch ? 'ring-2 ring-amber-400 dark:ring-amber-500' : ''}`}
       />
+      {widerspruch && !zeigeDropdown && (
+        <p className={`${dropdownClassName} text-amber-600 dark:text-amber-400 text-xs`}>{widerspruch}</p>
+      )}
       {(zeigeDropdown || zeigePlzHinweis) && (
         <div
           ref={dropdownRef}

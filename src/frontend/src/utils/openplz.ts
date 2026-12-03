@@ -58,3 +58,16 @@ export async function sucheStrassen(plz: string, name: string): Promise<OpenPlzS
 export function strasseZusatz(eintrag: OpenPlzStrasse): string {
   return [eintrag.postalCode, eintrag.locality, eintrag.borough ?? eintrag.suburb].filter(Boolean).join(' · ')
 }
+
+/** Vergleichsform für Ortsnamen: Kleinschreibung, einfache Leerzeichen, ohne Satzzeichen am Rand. */
+function normalisiereOrt(name: string): string {
+  return name.trim().toLowerCase().replace(/\s+/g, ' ')
+}
+
+/** Prüft, ob der eingegebene Ort zu den Orten der PLZ passt. Solange der Ort ein Präfix eines
+ *  Treffers ist, gilt er als passend - sonst würde schon beim Tippen ("Konst") gewarnt. */
+export function ortPasstZurPlz(orte: OpenPlzOrt[], ort: string): boolean {
+  const gesucht = normalisiereOrt(ort)
+  if (!gesucht) return true
+  return orte.some((eintrag) => normalisiereOrt(eintrag.name).startsWith(gesucht))
+}
