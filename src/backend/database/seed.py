@@ -674,6 +674,26 @@ SYSTEM_BANK_TEMPLATES = [
         },
         "erkennungs_spalten": ["Buchungstag", "Name Referenzkonto", "Betrag", "Kontostand", "Waehrung", "Verwendungszweck"],
     },
+    {
+        # Finom-Kontoauszug als CSV ("Finom_statement_….csv"): nur vier Spalten, Datum mit
+        # Uhrzeit, Dezimalpunkt, "N/A" bei leerem Verwendungszweck
+        "id": "finom-kontoauszug",
+        "name": "Finom (Kontoauszug)",
+        "bank": "Finom",
+        "format": "Kontoauszug",
+        "delimiter": ",",
+        "encoding": "UTF-8",
+        "decimal_separator": ".",
+        "date_format": "%d.%m.%Y %H:%M:%S",
+        "skip_rows": 0,
+        "column_mapping": {
+            "Buchungsdatum":          "datum",
+            "Auftraggeber/Empfänger": "partner_name",
+            "Verwendungszweck":       "verwendungszweck",
+            "Betrag":                 "betrag",
+        },
+        "erkennungs_spalten": ["Buchungsdatum", "Auftraggeber/Empfänger", "Verwendungszweck", "Betrag"],
+    },
 ]
 
 
