@@ -17,6 +17,7 @@ import {
 import { artikelNrAnzeige } from '../../utils/artikelnummer'
 import { EinheitAuswahl } from '../../components/EinheitAuswahl'
 import { stepFuerEinheit } from '../../utils/einheiten'
+import { AbzugDialog } from '../wareneingang/AbzugDialog'
 
 // ---------------------------------------------------------------------------
 // Typen-Config
@@ -770,6 +771,7 @@ function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => vo
   const { data: unt } = useQuery({ queryKey: ['unternehmen'], queryFn: getUnternehmen })
 
   const [aktionFehler, setAktionFehler] = useState('')
+  const [abzugOffen, setAbzugOffen] = useState(false)
   const archiviereMut = useMutation({
     mutationFn: () => archiviereArtikel(artikel.id),
     onSuccess: () => { setAktionFehler(''); qc.refetchQueries({ queryKey: ['artikel'] }) },
@@ -1055,6 +1057,14 @@ function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => vo
         {aktionFehler && (
           <p className="text-xs text-red-600 dark:text-red-400 mb-2">{aktionFehler}</p>
         )}
+        {artikel.lager_aktiv && artikel.aktiv && (
+          <button
+            onClick={() => setAbzugOffen(true)}
+            className="text-xs text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 me-4"
+          >
+            Abzug buchen
+          </button>
+        )}
         {!artikel.aktiv ? (
           <button
             onClick={() => aktiviereMut.mutate()}
@@ -1100,6 +1110,10 @@ function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => vo
           </button>
         )}
       </div>
+
+      {abzugOffen && (
+        <AbzugDialog artikel={artikel} onClose={() => setAbzugOffen(false)} />
+      )}
     </div>
   )
 }

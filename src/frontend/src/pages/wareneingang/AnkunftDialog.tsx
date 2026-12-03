@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   erfasseAnlieferung, type AnlieferungPositionEingabe, type WareneingangLieferschein,
-  type WareneingangQualitaet,
 } from '../../api/client'
 import { DateInput } from '../../components/DateInput'
 import { mengeFmt, zahl } from './mengen'
@@ -15,9 +14,6 @@ interface Props {
 type Zeile = {
   position_id: number
   menge: string
-  charge: string
-  qualitaet: WareneingangQualitaet
-  qualitaetsvermerk: string
   bemerkung: string
 }
 
@@ -38,9 +34,6 @@ export function AnkunftDialog({ lieferschein, onClose }: Props) {
     lieferschein.positionen.map(p => ({
       position_id: p.id,
       menge: zahl(p.offen) > 0 ? String(zahl(p.offen)) : '',
-      charge: '',
-      qualitaet: 'ok' as WareneingangQualitaet,
-      qualitaetsvermerk: '',
       bemerkung: '',
     })),
   )
@@ -78,9 +71,6 @@ export function AnkunftDialog({ lieferschein, onClose }: Props) {
         .map(z => ({
           wareneingang_position_id: z.position_id,
           menge: zahl(z.menge),
-          charge: z.charge.trim() || null,
-          qualitaet: z.qualitaet,
-          qualitaetsvermerk: z.qualitaetsvermerk.trim() || null,
           bemerkung: z.bemerkung.trim() || null,
         }))
       if (eintraege.length === 0) throw new Error('Bitte mindestens eine Menge größer als 0 erfassen.')
@@ -162,8 +152,7 @@ export function AnkunftDialog({ lieferschein, onClose }: Props) {
                   <th className="text-right px-3 py-2">Geliefert</th>
                   <th className="text-right px-3 py-2">Offen</th>
                   <th className="text-right px-3 py-2">Jetzt</th>
-                  <th className="text-left px-3 py-2">Charge / SN</th>
-                  <th className="text-left px-3 py-2">Qualität</th>
+                  <th className="text-left px-3 py-2">Bemerkung</th>
                 </tr>
               </thead>
               <tbody>
@@ -214,34 +203,11 @@ export function AnkunftDialog({ lieferschein, onClose }: Props) {
                       </td>
                       <td className="px-3 py-2">
                         <input
-                          value={z.charge}
-                          onChange={e => setZeile(z.position_id, 'charge', e.target.value)}
-                          placeholder={p.charge_pflicht ? 'Charge (Pflicht)' : 'Charge'}
-                          className={`w-28 border rounded-lg px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 ${
-                            p.charge_pflicht && !z.charge.trim()
-                              ? 'border-amber-400 dark:border-amber-500'
-                              : 'border-slate-300 dark:border-slate-600'
-                          }`}
+                          value={z.bemerkung}
+                          onChange={e => setZeile(z.position_id, 'bemerkung', e.target.value)}
+                          placeholder="Bemerkung"
+                          className="w-40 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
                         />
-                      </td>
-                      <td className="px-3 py-2">
-                        <select
-                          value={z.qualitaet}
-                          onChange={e => setZeile(z.position_id, 'qualitaet', e.target.value)}
-                          className="border border-slate-300 rounded-lg px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
-                        >
-                          <option value="ok">einwandfrei</option>
-                          <option value="mangel">Mangel</option>
-                          <option value="gesperrt">gesperrt</option>
-                        </select>
-                        {z.qualitaet !== 'ok' && (
-                          <input
-                            value={z.qualitaetsvermerk}
-                            onChange={e => setZeile(z.position_id, 'qualitaetsvermerk', e.target.value)}
-                            placeholder="Vermerk"
-                            className="w-32 mt-1 border border-slate-300 rounded-lg px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
-                          />
-                        )}
                       </td>
                     </tr>
                   )

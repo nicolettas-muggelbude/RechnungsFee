@@ -151,49 +151,27 @@ def test_bewegungen_protokollieren_zugang_und_storno(db):
     assert all(b.wareneingang_anlieferung_position_id for b in bewegungen)
 
 
-def test_charge_pflicht_erzwingt_charge(db):
-    artikel = _artikel(db)
-    artikel.charge_pflicht = True
-    db.commit()
+def test_bemerkung_pro_anlieferungsposition(db):
     ls = _lieferschein(db, "10")
-    with pytest.raises(HTTPException) as fehler:
-        _ankunft(db, ls, "4")
-    assert fehler.value.status_code == 422
-    assert "Charge" in fehler.value.detail
-    assert _artikel(db).bestand_aktuell == Decimal("0")
-
-    ls = _ankunft(db, ls, "4", charge="CH-2026-01")
-    assert ls.positionen[0].geliefert == Decimal("4")
-    assert ls.anlieferungen[0].positionen[0].charge == "CH-2026-01"
-
-
-def test_qualitaet_mangel_mit_vermerk(db):
-    ls = _lieferschein(db, "10")
-    ls = _ankunft(db, ls, "4", qualitaet="mangel", qualitaetsvermerk="Kratzer an 2 Stück")
+    ls = _ankunft(db, ls, "4", bemerkung="Palette beschädigt")
     position = ls.anlieferungen[0].positionen[0]
-    assert position.qualitaet == "mangel"
-    assert position.qualitaetsvermerk == "Kratzer an 2 Stück"
+    assert position.bemerkung == "Palette beschädigt"
     assert _artikel(db).bestand_aktuell == Decimal("4")
 
 
-def test_unbekannte_qualitaet_abgelehnt():
-    with pytest.raises(ValueError):
-        AnlieferungPositionCreate(wareneingang_position_id=1, menge=Decimal("1"), qualitaet="kaputt")
-
-
-def test_zwei_chargen_in_einer_anlieferung(db):
+def test_zwei_teilpositionen_in_einer_anlieferung(db):
     ls = _lieferschein(db, "10")
     ls = erfasse_anlieferung(ls.id, AnlieferungCreate(
         ankunftsdatum=HEUTE,
         positionen=[
             AnlieferungPositionCreate(wareneingang_position_id=ls.positionen[0].id,
-                                      menge=Decimal("4"), charge="CH-A"),
+                                      menge=Decimal("4"), bemerkung="Kiste A"),
             AnlieferungPositionCreate(wareneingang_position_id=ls.positionen[0].id,
-                                      menge=Decimal("2"), charge="CH-B"),
+                                      menge=Decimal("2"), bemerkung="Kiste B"),
         ],
     ), db)
     assert ls.positionen[0].geliefert == Decimal("6")
-    assert [p.charge for p in ls.anlieferungen[0].positionen] == ["CH-A", "CH-B"]
+    assert [p.bemerkung for p in ls.anlieferungen[0].positionen] == ["Kiste A", "Kiste B"]
     assert _artikel(db).bestand_aktuell == Decimal("6")
 
 

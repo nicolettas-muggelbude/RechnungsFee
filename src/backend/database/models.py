@@ -734,7 +734,6 @@ class Artikel(Base):
     bestand_aktuell: Mapped[Decimal] = mapped_column(Numeric(10, 3), default=0, server_default="0", nullable=False)
     mindestbestand: Mapped[Decimal] = mapped_column(Numeric(10, 3), default=0, server_default="0", nullable=False)
     minusbestand_erlaubt: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
-    charge_pflicht: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     aktiv: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1", nullable=False)
     erstellt_am: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     aktualisiert_am: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
@@ -757,12 +756,13 @@ class Lagerbewegung(Base):
     wareneingang_anlieferung_position_id: Mapped[int | None] = mapped_column(
         ForeignKey("wareneingang_anlieferung_positionen.id", ondelete="CASCADE"))
     menge: Mapped[Decimal] = mapped_column(Numeric(10, 3), nullable=False)  # < 0 = Abgang, > 0 = Zugang
-    art: Mapped[str] = mapped_column(String(20), nullable=False)            # abgang | storno | zugang | zugang_storno
+    art: Mapped[str] = mapped_column(String(20), nullable=False)            # abgang | storno | zugang | zugang_storno | abzug_manuell
+    kommentar: Mapped[str | None] = mapped_column(Text)                     # Pflicht bei abzug_manuell
     erstellt_am: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
     __table_args__ = (
         CheckConstraint(
-            "(rechnung_id IS NOT NULL) + (wareneingang_anlieferung_position_id IS NOT NULL) = 1",
+            "(rechnung_id IS NOT NULL) + (wareneingang_anlieferung_position_id IS NOT NULL) <= 1",
             name="ck_lagerbewegungen_eine_herkunft",
         ),
     )
@@ -846,7 +846,7 @@ class WareneingangAnlieferung(Base):
 
 
 class WareneingangAnlieferungPosition(Base):
-    """Istmenge je Sollposition für eine Ankunft, mit Charge, Qualität und Vermerk."""
+    """Istmenge je Sollposition für eine Ankunft."""
     __tablename__ = "wareneingang_anlieferung_positionen"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -855,9 +855,6 @@ class WareneingangAnlieferungPosition(Base):
     wareneingang_position_id: Mapped[int] = mapped_column(
         ForeignKey("wareneingang_positionen.id", ondelete="CASCADE"), nullable=False)
     menge: Mapped[Decimal] = mapped_column(Numeric(10, 3), nullable=False)
-    charge: Mapped[str | None] = mapped_column(String(100))
-    qualitaet: Mapped[str] = mapped_column(String(20), default="ok", server_default="ok", nullable=False)  # ok|mangel|gesperrt
-    qualitaetsvermerk: Mapped[str | None] = mapped_column(Text)
     bemerkung: Mapped[str | None] = mapped_column(Text)
 
     anlieferung: Mapped["WareneingangAnlieferung"] = relationship(back_populates="positionen")

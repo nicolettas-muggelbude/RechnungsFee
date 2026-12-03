@@ -298,15 +298,11 @@ export function WareneingangPage() {
                       </button>
                     )}
                   </div>
-                  {a.positionen.some(p => p.charge || p.qualitaet !== 'ok') && (
+                  {a.positionen.some(p => p.bemerkung) && (
                     <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                       {a.positionen
-                        .filter(p => p.charge || p.qualitaet !== 'ok')
-                        .map(p => [
-                          p.charge ? `Charge ${p.charge}` : null,
-                          p.qualitaet !== 'ok' ? `Qualität: ${p.qualitaet}` : null,
-                          p.qualitaetsvermerk,
-                        ].filter(Boolean).join(' · '))
+                        .filter(p => p.bemerkung)
+                        .map(p => `Pos. ${p.position_nr}: ${p.bemerkung}`)
                         .join(' | ')}
                     </div>
                   )}

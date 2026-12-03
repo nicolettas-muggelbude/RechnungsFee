@@ -3883,7 +3883,6 @@ export async function downloadMahnungPdfForMail(mahnungId: number): Promise<void
 
 // --- Wareneingang (Eingangslieferschein des Lieferanten mit Teillieferungen) ---
 export type WareneingangStatus = 'offen' | 'teilgeliefert' | 'vollstaendig'
-export type WareneingangQualitaet = 'ok' | 'mangel' | 'gesperrt'
 
 export interface WareneingangPosition {
   id: number
@@ -3896,7 +3895,6 @@ export interface WareneingangPosition {
   geliefert: string
   offen: string
   notizen?: string | null
-  charge_pflicht: boolean
 }
 
 export interface WareneingangAnlieferungPosition {
@@ -3904,9 +3902,6 @@ export interface WareneingangAnlieferungPosition {
   wareneingang_position_id: number
   position_nr: number
   menge: string
-  charge?: string | null
-  qualitaet: WareneingangQualitaet
-  qualitaetsvermerk?: string | null
   bemerkung?: string | null
 }
 
@@ -3962,9 +3957,6 @@ export interface WareneingangLieferscheinEingabe {
 export interface AnlieferungPositionEingabe {
   wareneingang_position_id: number
   menge: number
-  charge?: string | null
-  qualitaet?: WareneingangQualitaet
-  qualitaetsvermerk?: string | null
   bemerkung?: string | null
 }
 
@@ -4065,3 +4057,7 @@ export const getWareneingangRechnungen = (filter?: { lieferant_id?: number; q?: 
 }
 export const getRechnungPositionenFuerWareneingang = (rechnungId: number) =>
   request<RechnungPositionUebernahme[]>(`/wareneingang/rechnungen/${rechnungId}/positionen`)
+
+// --- Manueller Lagerabzug mit Kommentar (Artikelverwaltung) ---
+export const abzugArtikel = (id: number, data: { menge: number; kommentar: string }) =>
+  request<Artikel>(`/artikel/${id}/abzug`, { method: 'POST', body: JSON.stringify(data) })

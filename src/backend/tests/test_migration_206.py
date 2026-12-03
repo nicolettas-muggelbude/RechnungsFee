@@ -47,7 +47,6 @@ def _alte_db(tmp_path, monkeypatch):
     with engine.begin() as conn:
         for tabelle in reversed(WAREINGANG_TABELLEN):
             conn.execute(text(f"DROP TABLE {tabelle}"))
-        conn.execute(text("ALTER TABLE artikel DROP COLUMN charge_pflicht"))
         conn.execute(text("ALTER TABLE unternehmen DROP COLUMN wareneingang_aktiv"))
         conn.execute(text("DELETE FROM nummernkreise WHERE typ = 'wareneingang'"))
         conn.execute(text("DROP TABLE lagerbewegungen"))
@@ -80,9 +79,9 @@ def test_migration_206_frische_db(tmp_path, monkeypatch):
         tabellen = _tabellen(conn)
         artikel_spalten = _spalten(conn, "artikel")
         unternehmen_spalten = _spalten(conn, "unternehmen")
-    assert version == main.SCHEMA_VERSION == 207
+    assert version == main.SCHEMA_VERSION == 208
     assert set(WAREINGANG_TABELLEN) <= tabellen
-    assert "charge_pflicht" in artikel_spalten
+    assert "charge_pflicht" not in artikel_spalten
     assert "wareneingang_aktiv" in unternehmen_spalten
 
 
@@ -109,7 +108,7 @@ def test_migration_206_rebuild_erhaelt_bewegungen(tmp_path, monkeypatch):
             "FROM lagerbewegungen ORDER BY id"
         )).fetchall()
         version = conn.execute(text("PRAGMA user_version")).scalar()
-    assert version == 207
+    assert version == 208
     assert {"rechnung_id", "wareneingang_anlieferung_position_id"} <= spalten
     assert zeilen == [
         (1, 1, 7, None, -3, "abgang"),
@@ -150,18 +149,31 @@ def test_migration_206_zugang_ohne_rechnung(tmp_path, monkeypatch):
 
 
 def test_migration_206_genau_eine_herkunft(tmp_path, monkeypatch):
-    """Die CHECK-Bedingung lässt weder zwei Herkünfte noch gar keine zu."""
+    """Seit 208 darf eine Bewegung ohne Herkunft existieren (manueller Abzug), zwei Herkünfte
+    bleiben aber verboten."""
     engine = _alte_db(tmp_path, monkeypatch)
     main._run_migrations()
     with engine.begin() as conn:
+        conn.execute(text(
+            "INSERT INTO lagerbewegungen (artikel_id, rechnung_id, menge, art, kommentar) "
+            "VALUES (1, NULL, -1, 'abzug_manuell', 'Schwund')"
+        ))
+        anzahl = conn.execute(text(
+            "SELECT COUNT(*) FROM lagerbewegungen WHERE art = 'abzug_manuell'"
+        )).scalar()
+    assert anzahl == 1
+
+    with engine.begin() as conn:
         try:
             conn.execute(text(
-                "INSERT INTO lagerbewegungen (artikel_id, rechnung_id, menge, art) VALUES (1, NULL, 1, 'zugang')"
+                "INSERT INTO lagerbewegungen "
+                "(artikel_id, rechnung_id, wareneingang_anlieferung_position_id, menge, art) "
+                "VALUES (1, 7, 1, 1, 'zugang')"
             ))
         except Exception as fehler:  # noqa: BLE001 - SQLite meldet IntegrityError
             assert "ck_lagerbewegungen_eine_herkunft" in str(fehler) or "CHECK" in str(fehler).upper()
         else:
-            raise AssertionError("Bewegung ohne Herkunft wurde angenommen")
+            raise AssertionError("Bewegung mit zwei Herkünften wurde angenommen")
 
 
 def test_migration_206_repariert_db_mit_hoeherer_version(tmp_path, monkeypatch):
@@ -177,7 +189,7 @@ def test_migration_206_repariert_db_mit_hoeherer_version(tmp_path, monkeypatch):
     with engine.connect() as conn:
         assert conn.execute(text("PRAGMA user_version")).scalar() == 215  # nicht heruntergesetzt
         assert "wareneingang_aktiv" in _spalten(conn, "unternehmen")
-        assert "charge_pflicht" in _spalten(conn, "artikel")
+        assert "charge_pflicht" not in _spalten(conn, "artikel")
         assert "wareneingang_anlieferung_position_id" in _spalten(conn, "lagerbewegungen")
         assert set(WAREINGANG_TABELLEN) <= _tabellen(conn)
 

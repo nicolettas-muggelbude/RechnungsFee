@@ -39,7 +39,7 @@ from database.seed import (
 )
 from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf, wareneingang
 
-SCHEMA_VERSION = 207
+SCHEMA_VERSION = 208
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -769,6 +769,63 @@ def _migration_207(conn) -> None:
             conn.execute(text(f"ALTER TABLE {tabelle} DROP COLUMN {spalte}"))
 
 
+def _migration_208(conn) -> None:
+    """Artikelverwaltung einfach halten: Chargen und Qualität entfallen, dafür ein manueller
+    Abzug mit Kommentar.
+
+    - artikel.charge_pflicht, wareneingang_anlieferung_positionen.charge/qualitaet/
+      qualitaetsvermerk fallen weg.
+    - lagerbewegungen bekommt kommentar und eine gelockerte Herkunftsprüfung: ein manueller
+      Abzug hat weder Rechnung noch Anlieferungsposition, also dürfen beide leer sein.
+    Idempotent und wie 206/207 vor dem Fast-Path aufgerufen.
+    """
+    for tabelle, spalten in (
+        ("artikel", ("charge_pflicht",)),
+        ("wareneingang_anlieferung_positionen", ("charge", "qualitaet", "qualitaetsvermerk")),
+    ):
+        vorhanden = {r[1] for r in conn.execute(text(f"PRAGMA table_info({tabelle})")).fetchall()}
+        for spalte in spalten:
+            if vorhanden and spalte in vorhanden:
+                conn.execute(text(f"ALTER TABLE {tabelle} DROP COLUMN {spalte}"))
+
+    _l208 = {r[1] for r in conn.execute(text("PRAGMA table_info(lagerbewegungen)")).fetchall()}
+    if _l208 and "kommentar" not in _l208:
+        conn.execute(text("ALTER TABLE lagerbewegungen ADD COLUMN kommentar TEXT"))
+
+    # Die alte CHECK-Bedingung verlangte genau eine Herkunft und würde einen manuellen Abzug
+    # (beide leer) ablehnen. SQLite kann Constraints nicht ändern, also Tabelle neu aufbauen.
+    _sql = conn.execute(text(
+        "SELECT sql FROM sqlite_master WHERE type='table' AND name='lagerbewegungen'"
+    )).scalar() or ""
+    if "= 1" in _sql and "ck_lagerbewegungen_eine_herkunft" in _sql:
+        conn.execute(text("""
+            CREATE TABLE lagerbewegungen_neu (
+                id INTEGER NOT NULL PRIMARY KEY,
+                artikel_id INTEGER NOT NULL REFERENCES artikel(id) ON DELETE CASCADE,
+                rechnung_id INTEGER REFERENCES rechnungen(id) ON DELETE CASCADE,
+                wareneingang_anlieferung_position_id INTEGER
+                    REFERENCES wareneingang_anlieferung_positionen(id) ON DELETE CASCADE,
+                menge NUMERIC(10, 3) NOT NULL,
+                art VARCHAR(20) NOT NULL,
+                kommentar TEXT,
+                erstellt_am DATETIME DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT ck_lagerbewegungen_eine_herkunft CHECK (
+                    (rechnung_id IS NOT NULL) + (wareneingang_anlieferung_position_id IS NOT NULL) <= 1)
+            )
+        """))
+        conn.execute(text("""
+            INSERT INTO lagerbewegungen_neu
+                (id, artikel_id, rechnung_id, wareneingang_anlieferung_position_id, menge, art, kommentar, erstellt_am)
+            SELECT id, artikel_id, rechnung_id, wareneingang_anlieferung_position_id, menge, art, kommentar, erstellt_am
+            FROM lagerbewegungen
+        """))
+        conn.execute(text("DROP TABLE lagerbewegungen"))
+        conn.execute(text("ALTER TABLE lagerbewegungen_neu RENAME TO lagerbewegungen"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_lagerbewegungen_artikel ON lagerbewegungen (artikel_id, erstellt_am)"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_lagerbewegungen_rechnung ON lagerbewegungen (rechnung_id)"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_lagerbewegungen_we_pos ON lagerbewegungen (wareneingang_anlieferung_position_id)"))
+
+
 def _run_migrations() -> None:
     """Versionierte DB-Migrationen für SQLite (ohne Alembic)."""
     with engine.connect() as conn:
@@ -782,6 +839,7 @@ def _run_migrations() -> None:
     with engine.connect() as conn:
         _migration_206(conn)
         _migration_207(conn)
+        _migration_208(conn)
         conn.commit()
 
     if version >= SCHEMA_VERSION:
@@ -4807,6 +4865,13 @@ def _run_migrations() -> None:
             conn.execute(text("PRAGMA user_version = 207"))
             conn.commit()
             print("[Migration] Schema auf Version 207 (Seriennummernverfolgung entfernt)")
+
+    if version < 208:
+        with engine.connect() as conn:
+            _migration_208(conn)
+            conn.execute(text("PRAGMA user_version = 208"))
+            conn.commit()
+            print("[Migration] Schema auf Version 208 (Chargen/Qualität entfernt, manueller Abzug)")
 
 
 _ABSCHLAG_ZEILE_606 = "Abzgl. Abschlagsrechnung "

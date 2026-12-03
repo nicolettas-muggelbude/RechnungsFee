@@ -175,3 +175,23 @@ class ArtikelRechnungKurz(BaseModel):
     kunde_id: Optional[int]
     kunde_name: Optional[str]
     model_config = {"from_attributes": True}
+
+
+class AbzugCreate(BaseModel):
+    """Manueller Lagerabzug mit Pflichtkommentar (Schwund, Bruch, Eigenverbrauch)."""
+    menge: Decimal
+    kommentar: str
+
+    @field_validator("menge")
+    @classmethod
+    def check_menge(cls, v: Decimal) -> Decimal:
+        if v <= 0:
+            raise ValueError("menge muss größer als 0 sein")
+        return v
+
+    @field_validator("kommentar")
+    @classmethod
+    def check_kommentar(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("Ein Abzug braucht einen Kommentar")
+        return v.strip()

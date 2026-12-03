@@ -6,8 +6,6 @@ from typing import Optional
 
 from pydantic import BaseModel, field_validator, model_validator
 
-QUALITAETEN = {"ok", "mangel", "gesperrt"}
-
 
 class WareneingangPositionCreate(BaseModel):
     position_nr: Optional[int] = None
@@ -69,15 +67,11 @@ class WareneingangPositionResponse(BaseModel):
     geliefert: Decimal
     offen: Decimal
     notizen: Optional[str] = None
-    charge_pflicht: bool = False
 
 
 class AnlieferungPositionCreate(BaseModel):
     wareneingang_position_id: int
     menge: Decimal
-    charge: Optional[str] = None
-    qualitaet: str = "ok"
-    qualitaetsvermerk: Optional[str] = None
     bemerkung: Optional[str] = None
 
     @field_validator("menge")
@@ -85,13 +79,6 @@ class AnlieferungPositionCreate(BaseModel):
     def check_menge(cls, v: Decimal) -> Decimal:
         if v <= 0:
             raise ValueError("menge muss größer als 0 sein")
-        return v
-
-    @field_validator("qualitaet")
-    @classmethod
-    def check_qualitaet(cls, v: str) -> str:
-        if v not in QUALITAETEN:
-            raise ValueError(f"qualitaet muss einer von {sorted(QUALITAETEN)} sein")
         return v
 
 
@@ -131,9 +118,6 @@ class AnlieferungPositionResponse(BaseModel):
     wareneingang_position_id: int
     position_nr: int
     menge: Decimal
-    charge: Optional[str] = None
-    qualitaet: str
-    qualitaetsvermerk: Optional[str] = None
     bemerkung: Optional[str] = None
 
 

@@ -7,8 +7,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from database.connection import get_db
-from database.models import Artikel, Lieferant, Nummernkreis, Rechnung, Rechnungsposition, Kunde, UstSatz, Unternehmen
-from .schemas_artikel import ArtikelCreate, ArtikelUpdate, ArtikelResponse, ArtikelSucheResponse, ArtikelRechnungKurz
+from database.models import Artikel, Lagerbewegung, Lieferant, Nummernkreis, Rechnung, Rechnungsposition, Kunde, UstSatz, Unternehmen
+from utils.lager import bestand_aendern
+from .schemas_artikel import (
+    AbzugCreate, ArtikelCreate, ArtikelResponse, ArtikelRechnungKurz, ArtikelSucheResponse,
+    ArtikelUpdate,
+)
 
 router = APIRouter(prefix="/api/artikel", tags=["Artikel"])
 
@@ -327,3 +331,32 @@ def get_lagerwarnung(db: Session = Depends(get_db)):
         .order_by(Artikel.bezeichnung)
         .all()
     )
+
+
+@router.post("/{artikel_id}/abzug", response_model=ArtikelResponse)
+def manueller_abzug(artikel_id: int, data: "AbzugCreate", db: Session = Depends(get_db)):
+    """Bestand manuell verringern – mit Pflichtkommentar (Schwund, Bruch, Eigenverbrauch).
+
+    Bewusst ohne Charge, Qualität oder Seriennummer: die Artikelverwaltung bleibt einfach.
+    Jeder Abzug landet als Lagerbewegung mit Kommentar und ist damit nachvollziehbar.
+    """
+    artikel = db.query(Artikel).filter(Artikel.id == artikel_id).first()
+    if not artikel:
+        raise HTTPException(status_code=404, detail="Artikel nicht gefunden.")
+    if not artikel.lager_aktiv:
+        raise HTTPException(
+            status_code=409,
+            detail=f'Für Artikel "{artikel.bezeichnung}" ist die Lagerführung nicht aktiv.',
+        )
+    bestand_aendern(artikel, -data.menge, data.menge)
+    db.add(Lagerbewegung(
+        artikel_id=artikel.id,
+        rechnung_id=None,
+        wareneingang_anlieferung_position_id=None,
+        menge=-data.menge,
+        art="abzug_manuell",
+        kommentar=data.kommentar.strip(),
+    ))
+    db.commit()
+    db.refresh(artikel)
+    return artikel
