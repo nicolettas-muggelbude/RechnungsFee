@@ -115,7 +115,6 @@ def _antwort(lieferschein: WareneingangLieferschein, db: Session,
             offen=offen,
             notizen=pos.notizen,
             charge_pflicht=bool(pos.artikel and pos.artikel.charge_pflicht),
-            seriennummer_pflicht=bool(pos.artikel and pos.artikel.seriennummer_pflicht),
         ))
     anlieferungen = []
     if mit_anlieferungen:
@@ -136,7 +135,6 @@ def _antwort(lieferschein: WareneingangLieferschein, db: Session,
                         position_nr=ap.position.position_nr,
                         menge=ap.menge,
                         charge=ap.charge,
-                        seriennummer=ap.seriennummer,
                         qualitaet=ap.qualitaet,
                         qualitaetsvermerk=ap.qualitaetsvermerk,
                         bemerkung=ap.bemerkung,
@@ -436,11 +434,6 @@ def erfasse_anlieferung(lieferschein_id: int, data: AnlieferungCreate,
                 status_code=422,
                 detail=f'Für Artikel "{artikel.bezeichnung}" ist eine Charge Pflicht.',
             )
-        if artikel and artikel.seriennummer_pflicht and not (eintrag.seriennummer or "").strip():
-            raise HTTPException(
-                status_code=422,
-                detail=f'Für Artikel "{artikel.bezeichnung}" ist eine Seriennummer Pflicht.',
-            )
 
     anlieferung = WareneingangAnlieferung(
         lieferschein_id=lieferschein.id,
@@ -460,7 +453,6 @@ def erfasse_anlieferung(lieferschein_id: int, data: AnlieferungCreate,
             wareneingang_position_id=position.id,
             menge=eintrag.menge,
             charge=(eintrag.charge or "").strip() or None,
-            seriennummer=(eintrag.seriennummer or "").strip() or None,
             qualitaet=eintrag.qualitaet,
             qualitaetsvermerk=eintrag.qualitaetsvermerk,
             bemerkung=eintrag.bemerkung,

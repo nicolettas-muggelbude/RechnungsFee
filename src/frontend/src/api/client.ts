@@ -3897,7 +3897,6 @@ export interface WareneingangPosition {
   offen: string
   notizen?: string | null
   charge_pflicht: boolean
-  seriennummer_pflicht: boolean
 }
 
 export interface WareneingangAnlieferungPosition {
@@ -3906,7 +3905,6 @@ export interface WareneingangAnlieferungPosition {
   position_nr: number
   menge: string
   charge?: string | null
-  seriennummer?: string | null
   qualitaet: WareneingangQualitaet
   qualitaetsvermerk?: string | null
   bemerkung?: string | null
@@ -3965,7 +3963,6 @@ export interface AnlieferungPositionEingabe {
   wareneingang_position_id: number
   menge: number
   charge?: string | null
-  seriennummer?: string | null
   qualitaet?: WareneingangQualitaet
   qualitaetsvermerk?: string | null
   bemerkung?: string | null

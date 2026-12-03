@@ -16,7 +16,6 @@ type Zeile = {
   position_id: number
   menge: string
   charge: string
-  seriennummer: string
   qualitaet: WareneingangQualitaet
   qualitaetsvermerk: string
   bemerkung: string
@@ -40,7 +39,6 @@ export function AnkunftDialog({ lieferschein, onClose }: Props) {
       position_id: p.id,
       menge: zahl(p.offen) > 0 ? String(zahl(p.offen)) : '',
       charge: '',
-      seriennummer: '',
       qualitaet: 'ok' as WareneingangQualitaet,
       qualitaetsvermerk: '',
       bemerkung: '',
@@ -81,7 +79,6 @@ export function AnkunftDialog({ lieferschein, onClose }: Props) {
           wareneingang_position_id: z.position_id,
           menge: zahl(z.menge),
           charge: z.charge.trim() || null,
-          seriennummer: z.seriennummer.trim() || null,
           qualitaet: z.qualitaet,
           qualitaetsvermerk: z.qualitaetsvermerk.trim() || null,
           bemerkung: z.bemerkung.trim() || null,
@@ -222,16 +219,6 @@ export function AnkunftDialog({ lieferschein, onClose }: Props) {
                           placeholder={p.charge_pflicht ? 'Charge (Pflicht)' : 'Charge'}
                           className={`w-28 border rounded-lg px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 ${
                             p.charge_pflicht && !z.charge.trim()
-                              ? 'border-amber-400 dark:border-amber-500'
-                              : 'border-slate-300 dark:border-slate-600'
-                          }`}
-                        />
-                        <input
-                          value={z.seriennummer}
-                          onChange={e => setZeile(z.position_id, 'seriennummer', e.target.value)}
-                          placeholder={p.seriennummer_pflicht ? 'SN (Pflicht)' : 'SN'}
-                          className={`w-28 mt-1 border rounded-lg px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 ${
-                            p.seriennummer_pflicht && !z.seriennummer.trim()
                               ? 'border-amber-400 dark:border-amber-500'
                               : 'border-slate-300 dark:border-slate-600'
                           }`}

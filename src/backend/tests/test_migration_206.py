@@ -48,7 +48,6 @@ def _alte_db(tmp_path, monkeypatch):
         for tabelle in reversed(WAREINGANG_TABELLEN):
             conn.execute(text(f"DROP TABLE {tabelle}"))
         conn.execute(text("ALTER TABLE artikel DROP COLUMN charge_pflicht"))
-        conn.execute(text("ALTER TABLE artikel DROP COLUMN seriennummer_pflicht"))
         conn.execute(text("ALTER TABLE unternehmen DROP COLUMN wareneingang_aktiv"))
         conn.execute(text("DELETE FROM nummernkreise WHERE typ = 'wareneingang'"))
         conn.execute(text("DROP TABLE lagerbewegungen"))
@@ -81,9 +80,9 @@ def test_migration_206_frische_db(tmp_path, monkeypatch):
         tabellen = _tabellen(conn)
         artikel_spalten = _spalten(conn, "artikel")
         unternehmen_spalten = _spalten(conn, "unternehmen")
-    assert version == main.SCHEMA_VERSION == 206
+    assert version == main.SCHEMA_VERSION == 207
     assert set(WAREINGANG_TABELLEN) <= tabellen
-    assert {"charge_pflicht", "seriennummer_pflicht"} <= artikel_spalten
+    assert "charge_pflicht" in artikel_spalten
     assert "wareneingang_aktiv" in unternehmen_spalten
 
 
@@ -110,7 +109,7 @@ def test_migration_206_rebuild_erhaelt_bewegungen(tmp_path, monkeypatch):
             "FROM lagerbewegungen ORDER BY id"
         )).fetchall()
         version = conn.execute(text("PRAGMA user_version")).scalar()
-    assert version == 206
+    assert version == 207
     assert {"rechnung_id", "wareneingang_anlieferung_position_id"} <= spalten
     assert zeilen == [
         (1, 1, 7, None, -3, "abgang"),
@@ -178,7 +177,7 @@ def test_migration_206_repariert_db_mit_hoeherer_version(tmp_path, monkeypatch):
     with engine.connect() as conn:
         assert conn.execute(text("PRAGMA user_version")).scalar() == 215  # nicht heruntergesetzt
         assert "wareneingang_aktiv" in _spalten(conn, "unternehmen")
-        assert {"charge_pflicht", "seriennummer_pflicht"} <= _spalten(conn, "artikel")
+        assert "charge_pflicht" in _spalten(conn, "artikel")
         assert "wareneingang_anlieferung_position_id" in _spalten(conn, "lagerbewegungen")
         assert set(WAREINGANG_TABELLEN) <= _tabellen(conn)
 

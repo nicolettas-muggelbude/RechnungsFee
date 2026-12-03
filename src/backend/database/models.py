@@ -735,7 +735,6 @@ class Artikel(Base):
     mindestbestand: Mapped[Decimal] = mapped_column(Numeric(10, 3), default=0, server_default="0", nullable=False)
     minusbestand_erlaubt: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     charge_pflicht: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
-    seriennummer_pflicht: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     aktiv: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1", nullable=False)
     erstellt_am: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     aktualisiert_am: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
@@ -857,7 +856,6 @@ class WareneingangAnlieferungPosition(Base):
         ForeignKey("wareneingang_positionen.id", ondelete="CASCADE"), nullable=False)
     menge: Mapped[Decimal] = mapped_column(Numeric(10, 3), nullable=False)
     charge: Mapped[str | None] = mapped_column(String(100))
-    seriennummer: Mapped[str | None] = mapped_column(String(200))
     qualitaet: Mapped[str] = mapped_column(String(20), default="ok", server_default="ok", nullable=False)  # ok|mangel|gesperrt
     qualitaetsvermerk: Mapped[str | None] = mapped_column(Text)
     bemerkung: Mapped[str | None] = mapped_column(Text)

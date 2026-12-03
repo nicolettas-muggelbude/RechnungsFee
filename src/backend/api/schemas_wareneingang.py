@@ -70,14 +70,12 @@ class WareneingangPositionResponse(BaseModel):
     offen: Decimal
     notizen: Optional[str] = None
     charge_pflicht: bool = False
-    seriennummer_pflicht: bool = False
 
 
 class AnlieferungPositionCreate(BaseModel):
     wareneingang_position_id: int
     menge: Decimal
     charge: Optional[str] = None
-    seriennummer: Optional[str] = None
     qualitaet: str = "ok"
     qualitaetsvermerk: Optional[str] = None
     bemerkung: Optional[str] = None
@@ -134,7 +132,6 @@ class AnlieferungPositionResponse(BaseModel):
     position_nr: int
     menge: Decimal
     charge: Optional[str] = None
-    seriennummer: Optional[str] = None
     qualitaet: str
     qualitaetsvermerk: Optional[str] = None
     bemerkung: Optional[str] = None

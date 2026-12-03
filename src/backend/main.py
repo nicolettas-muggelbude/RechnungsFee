@@ -39,7 +39,7 @@ from database.seed import (
 )
 from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf, wareneingang
 
-SCHEMA_VERSION = 206
+SCHEMA_VERSION = 207
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -708,12 +708,8 @@ def _migration_206(conn) -> None:
         modell.__table__.create(conn, checkfirst=True)
 
     _a206 = {r[1] for r in conn.execute(text("PRAGMA table_info(artikel)")).fetchall()}
-    for name, typ in [
-        ("charge_pflicht", "BOOLEAN NOT NULL DEFAULT 0"),
-        ("seriennummer_pflicht", "BOOLEAN NOT NULL DEFAULT 0"),
-    ]:
-        if _a206 and name not in _a206:
-            conn.execute(text(f"ALTER TABLE artikel ADD COLUMN {name} {typ}"))
+    if _a206 and "charge_pflicht" not in _a206:
+        conn.execute(text("ALTER TABLE artikel ADD COLUMN charge_pflicht BOOLEAN NOT NULL DEFAULT 0"))
 
     _u206 = {r[1] for r in conn.execute(text("PRAGMA table_info(unternehmen)")).fetchall()}
     if _u206 and "wareneingang_aktiv" not in _u206:
@@ -757,6 +753,22 @@ def _migration_206(conn) -> None:
             ))
 
 
+def _migration_207(conn) -> None:
+    """Seriennummernverfolgung wieder entfernt (zu wartungsaufwendig, geringer Nutzen).
+
+    Die Spalten wurden mit 206 angelegt; hier fallen sie wieder weg. Idempotent und wie 206
+    vor dem Fast-Path aufgerufen, weil eine DB aus einem neueren Release user_version > 207
+    tragen kann und die Spalten trotzdem noch hat.
+    """
+    for tabelle, spalte in (
+        ("artikel", "seriennummer_pflicht"),
+        ("wareneingang_anlieferung_positionen", "seriennummer"),
+    ):
+        vorhanden = {r[1] for r in conn.execute(text(f"PRAGMA table_info({tabelle})")).fetchall()}
+        if vorhanden and spalte in vorhanden:
+            conn.execute(text(f"ALTER TABLE {tabelle} DROP COLUMN {spalte}"))
+
+
 def _run_migrations() -> None:
     """Versionierte DB-Migrationen für SQLite (ohne Alembic)."""
     with engine.connect() as conn:
@@ -769,6 +781,7 @@ def _run_migrations() -> None:
     # /api/setup/status). Die Funktion prüft selbst, ob noch etwas fehlt.
     with engine.connect() as conn:
         _migration_206(conn)
+        _migration_207(conn)
         conn.commit()
 
     if version >= SCHEMA_VERSION:
@@ -4787,6 +4800,13 @@ def _run_migrations() -> None:
             conn.execute(text("PRAGMA user_version = 206"))
             conn.commit()
             print("[Migration] Schema auf Version 206 (Wareneingang: Eingangslieferscheine, Anlieferungen, Lagerzugang)")
+
+    if version < 207:
+        with engine.connect() as conn:
+            _migration_207(conn)
+            conn.execute(text("PRAGMA user_version = 207"))
+            conn.commit()
+            print("[Migration] Schema auf Version 207 (Seriennummernverfolgung entfernt)")
 
 
 _ABSCHLAG_ZEILE_606 = "Abzgl. Abschlagsrechnung "
