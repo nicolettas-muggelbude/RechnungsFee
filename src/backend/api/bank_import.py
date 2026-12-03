@@ -140,6 +140,7 @@ class BankTransaktionResponse(BaseModel):
     journal_id: Optional[int] = None
     forderung_id: Optional[int] = None
     dedupe_hash: Optional[str] = None
+    notiz: Optional[str] = None
     rechnung_info: Optional[RechnungKurzinfo] = None
     hinweis: Optional[str] = None  # nur in der Antwort auf das Buchen (Issue #497)
 
@@ -185,6 +186,7 @@ class TransaktionKlassifizierung(BaseModel):
     ist_einlage: bool = False
     ignoriert: bool = False
     kategorie_id: Optional[int] = None
+    notiz: Optional[str] = None
 
 
 class AutoBuchenResult(BaseModel):
@@ -1247,7 +1249,11 @@ def klassifiziere_transaktion(
     tx.ist_einlage = data.ist_einlage
     tx.ignoriert = data.ignoriert
     tx.kategorie_id = data.kategorie_id
-    tx.user_ueberschrieben = True
+    # Notiz nur anfassen, wenn sie mitgeschickt wurde – sonst würde jede Klassifizierung sie leeren
+    if "notiz" in data.model_fields_set:
+        tx.notiz = (data.notiz or "").strip() or None
+    if data.model_fields_set & {"ist_geschaeftlich", "ist_privatentnahme", "ist_einlage", "ignoriert", "kategorie_id"}:
+        tx.user_ueberschrieben = True
     db.commit()
     db.refresh(tx)
     return _enriche_tx(tx, {}, {})

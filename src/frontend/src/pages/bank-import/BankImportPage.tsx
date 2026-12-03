@@ -696,7 +696,7 @@ function KlassifizierungAktionen({ tx, onSetzen, onUmbuchung, pending }: Klassif
 
   if (!tx.ist_geschaeftlich || tx.ignoriert) {
     return (
-      <div className="flex items-center gap-2 mt-1">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1">
         <button
           onClick={() => onSetzen(tx, { ist_geschaeftlich: true, ignoriert: false })}
           disabled={pending}
@@ -711,7 +711,7 @@ function KlassifizierungAktionen({ tx, onSetzen, onUmbuchung, pending }: Klassif
   }
 
   return (
-    <div className="flex items-center gap-2 mt-1">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1">
       <button
         onClick={() => onSetzen(tx, { ist_geschaeftlich: false, ignoriert: false })}
         disabled={pending}
@@ -1112,8 +1112,8 @@ function BuchungsCelle({ tx, ladendeTxId, buchePending, onBuchen }: BuchungsCell
 
   if (tx.ist_geschaeftlich && !tx.ist_privatentnahme && !tx.ist_einlage && !tx.ignoriert) {
     return (
-      <div className="flex items-center gap-2">
-        <span className="text-xs bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 rounded px-1.5 py-0.5 shrink-0">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 rounded px-1.5 py-0.5">
           Zuordnung nötig
         </span>
         <button
@@ -1128,6 +1128,42 @@ function BuchungsCelle({ tx, ladendeTxId, buchePending, onBuchen }: BuchungsCell
   }
 
   return null
+}
+
+// ---------------------------------------------------------------------------
+// Notiz-Zelle
+// ---------------------------------------------------------------------------
+
+function NotizZelle({ tx, onSpeichern, pending }: {
+  tx: BankTransaktion
+  onSpeichern: (tx: BankTransaktion, notiz: string) => void
+  pending: boolean
+}) {
+  // Der Serverwert kommt über den key der Zelle (siehe Aufruf) – kein Effect nötig, damit
+  // beim Tippen nichts überschrieben wird.
+  const [wert, setWert] = useState(tx.notiz ?? '')
+
+  const speichern = () => {
+    const neu = wert.trim()
+    if (neu === (tx.notiz ?? '').trim()) return
+    onSpeichern(tx, neu)
+  }
+
+  return (
+    <input
+      value={wert}
+      onChange={e => setWert(e.target.value)}
+      onBlur={speichern}
+      onKeyDown={e => {
+        if (e.key === 'Enter') e.currentTarget.blur()
+        if (e.key === 'Escape') { setWert(tx.notiz ?? ''); e.currentTarget.blur() }
+      }}
+      placeholder="Notiz …"
+      disabled={pending}
+      aria-label={`Notiz zu ${tx.partner_name ?? 'Buchung'} vom ${datumFmt(tx.datum)}`}
+      className="w-full min-w-0 bg-transparent border border-transparent hover:border-slate-300 dark:hover:border-slate-600 focus:border-blue-400 dark:focus:border-blue-500 focus:bg-white dark:focus:bg-slate-800 rounded px-2 py-1 text-xs text-slate-700 dark:text-slate-200 placeholder:text-slate-300 dark:placeholder:text-slate-600 outline-none transition-colors disabled:opacity-50"
+    />
+  )
 }
 
 // ---------------------------------------------------------------------------
@@ -1309,6 +1345,22 @@ function Transaktionsliste({ konto }: { konto: Konto }) {
     onError: (e: Error) => zeigToast(e.message || 'Fehler beim Klassifizieren.', false),
   })
 
+  const notizMut = useMutation({
+    mutationFn: ({ tx, notiz }: { tx: BankTransaktion; notiz: string }) =>
+      klassifiziereBankTransaktion(tx.id, {
+        ist_geschaeftlich: tx.ist_geschaeftlich,
+        ist_privatentnahme: tx.ist_privatentnahme,
+        ist_einlage: tx.ist_einlage,
+        ignoriert: tx.ignoriert,
+        kategorie_id: tx.kategorie_id,
+        notiz,
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['bank-transaktionen', konto.id] })
+    },
+    onError: (e: Error) => zeigToast(e.message || 'Notiz konnte nicht gespeichert werden.', false),
+  })
+
   const [umbuchungTx, setUmbuchungTx] = useState<BankTransaktion | null>(null)
   const umbuchungMut = useMutation({
     mutationFn: ({ tx, wahl }: { tx: BankTransaktion; wahl: UmbuchungWahl }) =>
@@ -1381,6 +1433,7 @@ function Transaktionsliste({ konto }: { konto: Konto }) {
       if (!((tx.partner_name ?? '').toLowerCase().includes(s) ||
             (tx.verwendungszweck ?? '').toLowerCase().includes(s) ||
             (tx.buchungstext ?? '').toLowerCase().includes(s) ||
+            (tx.notiz ?? '').toLowerCase().includes(s) ||
             betragPasst(s, tx.betrag))) return false
     }
     return true
@@ -1567,15 +1620,15 @@ function Transaktionsliste({ konto }: { konto: Konto }) {
       )}
 
       {!isLoading && txs.length > 0 && (
-      <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
-        <table className="w-full text-sm">
+      <div className="rounded-xl border border-slate-200 dark:border-slate-700">
+        <table className="w-full table-fixed text-sm">
           <thead>
             <tr className="bg-slate-50 dark:bg-slate-700/50 text-slate-500 dark:text-slate-400 text-xs">
-              <th className="px-4 py-2.5 text-left">Datum</th>
-              <th className="px-4 py-2.5 text-right">Bankbetrag</th>
+              <th className="w-[88px] px-4 py-2.5 text-left">Datum</th>
+              <th className="w-[112px] px-4 py-2.5 text-right">Bankbetrag</th>
               <th className="px-4 py-2.5 text-left">Partner / Verwendungszweck</th>
-              <th className="px-4 py-2.5 text-left">Art</th>
-              <th className="px-4 py-2.5 text-left">Buchung / Zuordnung</th>
+              <th className="w-[186px] px-4 py-2.5 text-left">Art</th>
+              <th className="w-[200px] px-4 py-2.5 text-left">Buchung / Zuordnung</th>
             </tr>
           </thead>
           <tbody>
@@ -1585,9 +1638,15 @@ function Transaktionsliste({ konto }: { konto: Konto }) {
                 <td className={`px-4 py-2.5 text-right font-mono font-medium whitespace-nowrap text-sm ${
                   parseFloat(tx.betrag) >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'
                 }`}>{euroFmt(tx.betrag)}</td>
-                <td className="px-4 py-2.5 max-w-[240px]">
+                <td className="px-4 py-2.5">
                   <p className="text-slate-700 dark:text-slate-200 truncate">{tx.partner_name ?? '–'}</p>
                   <p className="text-xs text-slate-400 dark:text-slate-500 truncate">{tx.verwendungszweck ?? ''}</p>
+                  <NotizZelle
+                    key={`${tx.id}:${tx.notiz ?? ''}`}
+                    tx={tx}
+                    pending={notizMut.isPending && notizMut.variables?.tx.id === tx.id}
+                    onSpeichern={(t, notiz) => notizMut.mutate({ tx: t, notiz })}
+                  />
                 </td>
                 <td className="px-4 py-2.5">
                   <KlassifizierungBadge tx={tx} />

@@ -3234,6 +3234,7 @@ export type BankTransaktion = {
   journal_id?: number | null
   forderung_id?: number | null
   dedupe_hash?: string | null
+  notiz?: string | null
   rechnung_info?: RechnungKurzinfo | null
   hinweis?: string | null  // Issue #497, nur in der Antwort aufs Buchen
 }
@@ -3322,7 +3323,7 @@ export const autoBuchen = (kontoId: number, importId?: number) =>
 
 export const klassifiziereBankTransaktion = (
   txId: number,
-  data: { ist_geschaeftlich: boolean; ist_privatentnahme: boolean; ist_einlage: boolean; ignoriert?: boolean; kategorie_id?: number | null },
+  data: { ist_geschaeftlich: boolean; ist_privatentnahme: boolean; ist_einlage: boolean; ignoriert?: boolean; kategorie_id?: number | null; notiz?: string | null },
 ) => request<BankTransaktion>(`/bank-import/transaktion/${txId}`, { method: 'PATCH', body: JSON.stringify(data) })
 
 export const loescheBankImport = (importId: number) =>

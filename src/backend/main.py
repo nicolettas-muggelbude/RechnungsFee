@@ -39,7 +39,7 @@ from database.seed import (
 )
 from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf
 
-SCHEMA_VERSION = 205
+SCHEMA_VERSION = 208
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -4699,6 +4699,18 @@ def _run_migrations() -> None:
             conn.execute(text("PRAGMA user_version = 205"))
             conn.commit()
             print("[Migration] Schema auf Version 205 (Issue #607: Anlagegut ↔ Buchung)")
+
+
+    if version < 208:
+        with engine.connect() as conn:
+            # Freie Notiz am Bank-Posten (Posten-Liste im Bank-Import). Die Spalte wird geprüft,
+            # weil 206/207 im Multi-Bank-Branch bereits belegt sind.
+            _b208 = {r[1] for r in conn.execute(text("PRAGMA table_info(bank_transaktionen)")).fetchall()}
+            if _b208 and "notiz" not in _b208:
+                conn.execute(text("ALTER TABLE bank_transaktionen ADD COLUMN notiz TEXT"))
+            conn.execute(text("PRAGMA user_version = 208"))
+            conn.commit()
+            print("[Migration] Schema auf Version 208 (bank_transaktionen: notiz)")
 
 
 _ABSCHLAG_ZEILE_606 = "Abzgl. Abschlagsrechnung "
