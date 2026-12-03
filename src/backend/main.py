@@ -39,7 +39,7 @@ from database.seed import (
 )
 from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf
 
-SCHEMA_VERSION = 205
+SCHEMA_VERSION = 206
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -4699,6 +4699,65 @@ def _run_migrations() -> None:
             conn.execute(text("PRAGMA user_version = 205"))
             conn.commit()
             print("[Migration] Schema auf Version 205 (Issue #607: Anlagegut ↔ Buchung)")
+
+    if version < 206:
+        with engine.connect() as conn:
+            # Wareneingang: Eingangslieferschein des Lieferanten mit Teillieferungen. Reihenfolge
+            # ist wichtig – erst die neuen Tabellen (FK-Ziel), dann der Rebuild von lagerbewegungen,
+            # weil SQLite NOT NULL nicht per ALTER lockern kann.
+            from database.models import (
+                WareneingangLieferschein, WareneingangPosition,
+                WareneingangAnlieferung, WareneingangAnlieferungPosition,
+            )
+            for modell in (WareneingangLieferschein, WareneingangPosition,
+                           WareneingangAnlieferung, WareneingangAnlieferungPosition):
+                modell.__table__.create(conn, checkfirst=True)
+
+            _a206 = {r[1] for r in conn.execute(text("PRAGMA table_info(artikel)")).fetchall()}
+            for name, typ in [
+                ("charge_pflicht", "BOOLEAN NOT NULL DEFAULT 0"),
+                ("seriennummer_pflicht", "BOOLEAN NOT NULL DEFAULT 0"),
+            ]:
+                if _a206 and name not in _a206:
+                    conn.execute(text(f"ALTER TABLE artikel ADD COLUMN {name} {typ}"))
+
+            _u206 = {r[1] for r in conn.execute(text("PRAGMA table_info(unternehmen)")).fetchall()}
+            if _u206 and "wareneingang_aktiv" not in _u206:
+                conn.execute(text("ALTER TABLE unternehmen ADD COLUMN wareneingang_aktiv BOOLEAN NOT NULL DEFAULT 0"))
+
+            _l206 = {r[1] for r in conn.execute(text("PRAGMA table_info(lagerbewegungen)")).fetchall()}
+            if _l206 and "wareneingang_anlieferung_position_id" not in _l206:
+                conn.execute(text("""
+                    CREATE TABLE lagerbewegungen_neu (
+                        id INTEGER NOT NULL PRIMARY KEY,
+                        artikel_id INTEGER NOT NULL REFERENCES artikel(id) ON DELETE CASCADE,
+                        rechnung_id INTEGER REFERENCES rechnungen(id) ON DELETE CASCADE,
+                        wareneingang_anlieferung_position_id INTEGER
+                            REFERENCES wareneingang_anlieferung_positionen(id) ON DELETE CASCADE,
+                        menge NUMERIC(10, 3) NOT NULL,
+                        art VARCHAR(20) NOT NULL,
+                        erstellt_am DATETIME DEFAULT CURRENT_TIMESTAMP,
+                        CONSTRAINT ck_lagerbewegungen_eine_herkunft CHECK (
+                            (rechnung_id IS NOT NULL) + (wareneingang_anlieferung_position_id IS NOT NULL) = 1)
+                    )
+                """))
+                conn.execute(text("""
+                    INSERT INTO lagerbewegungen_neu (id, artikel_id, rechnung_id, menge, art, erstellt_am)
+                    SELECT id, artikel_id, rechnung_id, menge, art, erstellt_am FROM lagerbewegungen
+                """))
+                conn.execute(text("DROP TABLE lagerbewegungen"))
+                conn.execute(text("ALTER TABLE lagerbewegungen_neu RENAME TO lagerbewegungen"))
+                conn.execute(text("CREATE INDEX IF NOT EXISTS ix_lagerbewegungen_artikel ON lagerbewegungen (artikel_id, erstellt_am)"))
+                conn.execute(text("CREATE INDEX IF NOT EXISTS ix_lagerbewegungen_rechnung ON lagerbewegungen (rechnung_id)"))
+                conn.execute(text("CREATE INDEX IF NOT EXISTS ix_lagerbewegungen_we_pos ON lagerbewegungen (wareneingang_anlieferung_position_id)"))
+
+            conn.execute(text(
+                "INSERT OR IGNORE INTO nummernkreise (bezeichnung, typ, format, naechste_nr, reset_jaehrlich, aktiv) "
+                "VALUES ('Wareneingänge', 'wareneingang', 'WE-YY####', 1, 1, 1)"
+            ))
+            conn.execute(text("PRAGMA user_version = 206"))
+            conn.commit()
+            print("[Migration] Schema auf Version 206 (Wareneingang: Eingangslieferscheine, Anlieferungen, Lagerzugang)")
 
 
 _ABSCHLAG_ZEILE_606 = "Abzgl. Abschlagsrechnung "

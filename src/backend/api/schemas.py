@@ -139,6 +139,7 @@ class UnternehmenBase(BaseModel):
     standard_skonto_prozent: Optional[Decimal] = None
     standard_skonto_tage: Optional[int] = None
     lieferschein_aktiv: bool = False
+    wareneingang_aktiv: bool = False
     angebote_aktiv: bool = False
     proforma_aktiv: bool = False
     auftraege_aktiv: bool = False

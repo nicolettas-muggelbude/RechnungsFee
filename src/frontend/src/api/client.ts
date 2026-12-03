@@ -401,6 +401,7 @@ export type Unternehmen = {
   standard_skonto_prozent?: number | null
   standard_skonto_tage?: number | null
   lieferschein_aktiv?: boolean
+  wareneingang_aktiv?: boolean
   angebote_aktiv?: boolean
   proforma_aktiv?: boolean
   auftraege_aktiv?: boolean
