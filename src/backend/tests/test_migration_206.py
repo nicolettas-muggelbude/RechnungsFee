@@ -165,6 +165,38 @@ def test_migration_206_genau_eine_herkunft(tmp_path, monkeypatch):
             raise AssertionError("Bewegung ohne Herkunft wurde angenommen")
 
 
+def test_migration_206_repariert_db_mit_hoeherer_version(tmp_path, monkeypatch):
+    """Regression: Eine DB aus einem neueren Release trägt user_version 215 und kennt die
+    Wareneingang-Spalten nicht. Der Fast-Path darf die Reparatur nicht überspringen –
+    sonst scheitert /api/setup/status mit "no such column: unternehmen.wareneingang_aktiv"."""
+    engine = _alte_db(tmp_path, monkeypatch)
+    with engine.begin() as conn:
+        conn.execute(text("PRAGMA user_version = 215"))
+
+    main._run_migrations()
+
+    with engine.connect() as conn:
+        assert conn.execute(text("PRAGMA user_version")).scalar() == 215  # nicht heruntergesetzt
+        assert "wareneingang_aktiv" in _spalten(conn, "unternehmen")
+        assert {"charge_pflicht", "seriennummer_pflicht"} <= _spalten(conn, "artikel")
+        assert "wareneingang_anlieferung_position_id" in _spalten(conn, "lagerbewegungen")
+        assert set(WAREINGANG_TABELLEN) <= _tabellen(conn)
+
+
+def test_migration_206_repariert_setup_status(tmp_path, monkeypatch):
+    """Der gemeldete 500er: get_setup_status() muss nach der Reparatur wieder laufen."""
+    from api.setup import get_setup_status
+
+    engine = _alte_db(tmp_path, monkeypatch)
+    with engine.begin() as conn:
+        conn.execute(text("PRAGMA user_version = 215"))
+    main._run_migrations()
+
+    with sessionmaker(bind=engine)() as session:
+        status = get_setup_status(db=session)
+    assert status.hat_unternehmen is True
+
+
 def test_migration_206_nummernkreis_nur_einmal(tmp_path, monkeypatch):
     engine = _alte_db(tmp_path, monkeypatch)
     main._run_migrations()
