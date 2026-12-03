@@ -37,7 +37,7 @@ logging.root.addHandler(_log_handler)
 from database.seed import (
     run_all_seeds, DURCHLAUFENDE_POSTEN_BESCHREIBUNG, GELDTRANSIT_NAME, GELDTRANSIT_BESCHREIBUNG,
 )
-from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf
+from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf, wareneingang
 
 SCHEMA_VERSION = 206
 
@@ -108,6 +108,7 @@ app.include_router(profile.router)
 app.include_router(kontokorrent.router)
 app.include_router(artikel.router)
 app.include_router(artikel_gruppen.router)
+app.include_router(wareneingang.router)
 app.include_router(ust_saetze.router)
 app.include_router(pdf_vorlagen.router)
 app.include_router(eks.router)
@@ -4702,6 +4703,9 @@ def _run_migrations() -> None:
 
     if version < 206:
         with engine.connect() as conn:
+            _tabellen = {r[0] for r in conn.execute(text(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            )).fetchall()}
             # Wareneingang: Eingangslieferschein des Lieferanten mit Teillieferungen. Reihenfolge
             # ist wichtig – erst die neuen Tabellen (FK-Ziel), dann der Rebuild von lagerbewegungen,
             # weil SQLite NOT NULL nicht per ALTER lockern kann.
@@ -4751,10 +4755,13 @@ def _run_migrations() -> None:
                 conn.execute(text("CREATE INDEX IF NOT EXISTS ix_lagerbewegungen_rechnung ON lagerbewegungen (rechnung_id)"))
                 conn.execute(text("CREATE INDEX IF NOT EXISTS ix_lagerbewegungen_we_pos ON lagerbewegungen (wareneingang_anlieferung_position_id)"))
 
-            conn.execute(text(
-                "INSERT OR IGNORE INTO nummernkreise (bezeichnung, typ, format, naechste_nr, reset_jaehrlich, aktiv) "
-                "VALUES ('Wareneingänge', 'wareneingang', 'WE-YY####', 1, 1, 1)"
-            ))
+            # Minimal-Datenbanken in Migrationstests führen nicht jede Tabelle – der Nummernkreis
+            # darf daran nicht scheitern (seed_nummernkreise() legt ihn sonst beim Start an).
+            if "nummernkreise" in _tabellen:
+                conn.execute(text(
+                    "INSERT OR IGNORE INTO nummernkreise (bezeichnung, typ, format, naechste_nr, reset_jaehrlich, aktiv) "
+                    "VALUES ('Wareneingänge', 'wareneingang', 'WE-YY####', 1, 1, 1)"
+                ))
             conn.execute(text("PRAGMA user_version = 206"))
             conn.commit()
             print("[Migration] Schema auf Version 206 (Wareneingang: Eingangslieferscheine, Anlieferungen, Lagerzugang)")
