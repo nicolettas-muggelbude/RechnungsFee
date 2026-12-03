@@ -532,6 +532,22 @@ das Konto, der DATEV-Export nutzt dann dessen Nummer als Gegenkonto.
 
 ---
 
+## 📦 Nach 1.0 – Wareneingang und Bestellwesen (Issue #646, PR #644 macer-projects)
+
+Großes Opt-in (Einstellungen → Unternehmen → Funktionen), nur zusammen mit der Lagerführung.
+Heute senkt nur das Finalisieren von Ausgangsrechnung/Lieferschein den Bestand (#505), Zugänge
+werden beim Artikel von Hand nachgetragen – zeitaufwendig und fehleranfällig bei vielen Positionen.
+
+- [ ] Aus der Eingangsrechnung einen Eingangslieferschein anlegen; fehlende Artikel vorher anlegen
+- [ ] Lieferscheinnummer des Lieferanten + eigene Nummer (Nummernkreis)
+- [ ] Ankunft ganz oder teilweise erfassen (Datum, Mengen, Zustand/Notiz), Status offen/teilgeliefert/vollständig
+- [ ] Jede Ankunft bucht das Lager hoch, Storno mit Begründung bucht zurück
+- [ ] Anhang je Lieferung (Foto/Datei, z. B. für Reklamationen)
+- [ ] Artikel-Verlauf (laufender Bestand, Filter, CSV) – kann als eigener kleiner PR vorgezogen werden
+- [ ] Darauf aufbauend: Bestellwesen
+
+---
+
 ## 🌿 Release-Strategie nach 1.0 – Stable/Beta-Trennung
 
 **Anlass:** Nach dem 1.0-Release soll die Weiterentwicklung (Beta/2.x) strikt von der stabilen 1.x-Linie getrennt werden. In der Vergangenheit gab es Testversionen (Branches `testing/backend-shutdown`, `testing/qr-code-debug`), bei denen Änderungen versehentlich im `main` landeten – das darf mit dem 1.x-Stable-Branch nicht mehr passieren, reine Disziplin/Worktree-Trennung reicht nicht (siehe auch die frühere `web`-Branch-Worktree-Verwechslung).
