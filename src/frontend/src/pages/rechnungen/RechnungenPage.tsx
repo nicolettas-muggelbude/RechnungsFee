@@ -5107,6 +5107,20 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
         </div>
       )}
 
+      {/* Issue #617: direkt unter den Positionen, vor den Notizen */}
+      {zeigePrivatanteil && (
+        <AufteilungFeld
+          id="privatanteil"
+          prozent={privatanteil}
+          setProzent={setPrivatanteil}
+          ziel={aufteilungZiel}
+          setZiel={setAufteilungZiel}
+          kategorien={kategorien}
+          quelleId={kategorieId}
+          ist13b={hat13b}
+        />
+      )}
+
       <div>
         <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Notizen</label>
         <textarea
@@ -5134,19 +5148,6 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
             />
           </div>
         </div>
-      )}
-
-      {zeigePrivatanteil && (
-        <AufteilungFeld
-          id="privatanteil"
-          prozent={privatanteil}
-          setProzent={setPrivatanteil}
-          ziel={aufteilungZiel}
-          setZiel={setAufteilungZiel}
-          kategorien={kategorien}
-          quelleId={kategorieId}
-          ist13b={hat13b}
-        />
       )}
 
       {typ === 'ausgang' && (
