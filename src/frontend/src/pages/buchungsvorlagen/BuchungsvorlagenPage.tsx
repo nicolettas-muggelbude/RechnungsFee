@@ -24,12 +24,14 @@ import { BuchungsHinweisDialog } from '../../components/BuchungsHinweisDialog'
 // ---------------------------------------------------------------------------
 
 const INTERVALL_LABEL: Record<string, string> = {
+  woechentlich: 'Wöchentlich',
   monatlich: 'Monatlich',
   quartalsweise: 'Quartalsweise',
   jaehrlich: 'Jährlich',
 }
 
 const INTERVALL_ICON: Record<string, string> = {
+  woechentlich: '🔁',
   monatlich: '📅',
   quartalsweise: '🗓️',
   jaehrlich: '📆',
@@ -62,7 +64,7 @@ type FormData = {
   betrag: string
   ist_brutto: boolean
   ust_satz: string
-  intervall: 'monatlich' | 'quartalsweise' | 'jaehrlich'
+  intervall: 'woechentlich' | 'monatlich' | 'quartalsweise' | 'jaehrlich'
   naechstes_datum: string
   aktiv: boolean
   modus: 'direkt' | 'beleg'
@@ -224,7 +226,8 @@ function VorlageFormular({
         </div>
         <div>
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Intervall *</label>
-          <select value={form.intervall} onChange={e => set('intervall', e.target.value as 'monatlich' | 'quartalsweise' | 'jaehrlich')} className={selectCls}>
+          <select value={form.intervall} onChange={e => set('intervall', e.target.value as 'woechentlich' | 'monatlich' | 'quartalsweise' | 'jaehrlich')} className={selectCls}>
+            <option value="woechentlich">Wöchentlich</option>
             <option value="monatlich">Monatlich</option>
             <option value="quartalsweise">Quartalsweise</option>
             <option value="jaehrlich">Jährlich</option>
