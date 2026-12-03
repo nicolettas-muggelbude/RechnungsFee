@@ -1,17 +1,13 @@
 """
 Buchungsvorlagen: Intervalle „Täglich", „Alle 4 Wochen" und „Wöchentlich".
-
-Migration 209 stellt die kurzzeitig verwendete Bezeichnung „alle7tage" auf
-„alle4wochen" um (gemeint waren immer vier Wochen, nicht sieben Tage).
 """
 from datetime import date
 from decimal import Decimal
 
 import pytest
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-import main
 from api.buchungsvorlagen import (
     INTERVALLE, BuchungsvorlageCreate, _vorruecken, buche_vorlage, erstelle_vorlage,
 )
@@ -58,21 +54,3 @@ def test_alle4wochen_buchen_rueckt_um_28_tage_vor(db):
     gespeichert = db.get(Buchungsvorlage, v.id)
     assert gespeichert.naechstes_datum == date(2027, 1, 25)
     assert db.query(Journaleintrag).filter(Journaleintrag.buchungsvorlage_id == v.id).count() == 1
-
-
-def test_migration_209_stellt_alle7tage_um(tmp_path, monkeypatch):
-    engine = create_engine(f"sqlite:///{tmp_path / 'alt.db'}")
-    Base.metadata.create_all(engine)
-    with engine.begin() as conn:
-        conn.execute(text("PRAGMA user_version = 208"))
-        conn.execute(text(
-            "INSERT INTO buchungsvorlagen (bezeichnung, betrag, ist_brutto, ust_satz, intervall,"
-            " naechstes_datum, aktiv, modus, art, erstellte_buchungen, erstellt_am)"
-            " VALUES ('Alt', 10, 1, 0, 'alle7tage', '2026-11-01', 1, 'direkt', 'Ausgabe', 0,"
-            " '2026-11-01 00:00:00')"))
-    monkeypatch.setattr(main, "engine", engine)
-    main._run_migrations()
-    with engine.begin() as conn:
-        assert conn.execute(text("PRAGMA user_version")).scalar() == main.SCHEMA_VERSION
-        assert conn.execute(text("SELECT intervall FROM buchungsvorlagen")).scalar() == "alle4wochen"
-    main._run_migrations()  # zweiter Lauf ändert nichts

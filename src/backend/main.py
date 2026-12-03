@@ -39,7 +39,7 @@ from database.seed import (
 )
 from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf
 
-SCHEMA_VERSION = 209
+SCHEMA_VERSION = 205
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -4699,19 +4699,6 @@ def _run_migrations() -> None:
             conn.execute(text("PRAGMA user_version = 205"))
             conn.commit()
             print("[Migration] Schema auf Version 205 (Issue #607: Anlagegut ↔ Buchung)")
-
-    if version < 209:
-        with engine.connect() as conn:
-            # Intervall "Alle 7 Tage" hieß nur kurzzeitig so und war inhaltlich "Alle 4 Wochen" gemeint
-            _b209 = {r[1] for r in conn.execute(text("PRAGMA table_info(buchungsvorlagen)")).fetchall()}
-            anzahl = 0
-            if "intervall" in _b209:
-                anzahl = conn.execute(text(
-                    "UPDATE buchungsvorlagen SET intervall = 'alle4wochen' WHERE intervall = 'alle7tage'"
-                )).rowcount
-            conn.execute(text("PRAGMA user_version = 209"))
-            conn.commit()
-            print(f"[Migration] Schema auf Version 209 ({anzahl} Vorlage(n) auf Intervall 'alle4wochen' umgestellt)")
 
 
 _ABSCHLAG_ZEILE_606 = "Abzgl. Abschlagsrechnung "
