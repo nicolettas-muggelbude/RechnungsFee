@@ -24,7 +24,7 @@ export type ChangelogVersion = {
 export const CHANGELOG: ChangelogVersion[] = [
   {
     version: 'v0.7.16',
-    datum: 'in Arbeit',
+    datum: 'Dezember 2026',
     eintraege: [
       { typ: 'neu', text: 'Ausgaben aufteilen: Einen Anteil jeder Buchung kannst du jetzt automatisch auf eine zweite Kategorie buchen, z. B. einen Bewirtungsbeleg zu 30 % auf „Bewirtungskosten (nicht abzugsfähig)“ oder die Telefonrechnung zu 20 % als Privatentnahme. Das gilt für alle Positionen und Steuersätze des Belegs, Rundungsreste bleiben im Hauptteil, die Summe passt immer zum Beleg. Bei der Privatentnahme entfällt die Vorsteuer auf diesen Teil, sonst gilt die Vorsteuer der gewählten Kategorie. Die Aufteilung lässt sich je Kategorie voreinstellen (Stammdaten → Kategorien → Bearbeiten → 💬 bei der Kategorie), dann ist sie bei Eingangsrechnung und Journalbuchung schon ausgefüllt. Das Feld „Aufteilen“ erscheint nur bei einer Kategorie mit Voreinstellung oder bei §13b. Beide Teile werden nur gemeinsam storniert oder korrigiert. Danke an wonsen für den ausführlichen Wunsch mit Beispiel (Issue #617).' },
       { typ: 'fix', text: 'EÜR: Nicht abzugsfähige Bewirtungskosten (30 %) minderten bisher den Gewinn, weil sie mit in Zeile 63 gezählt wurden. Im Vordruck gehört dieser Teil in das Feld „nicht abziehbar“ (Kz 165) und nicht in die Summe. Die EÜR zeigt ihn jetzt als graue Zeile unter Zeile 63, Zeile 63 selbst enthält nur noch den abziehbaren Teil. Das gilt auch für frühere Jahre. Außerdem ist „Bewirtungskosten“ ab Werk auf 30 % „nicht abzugsfähig“ voreingestellt (bei Bewirtung eigener Mitarbeiter im Beleg auf 0 setzen). Gefunden bei Issue #617.' },
