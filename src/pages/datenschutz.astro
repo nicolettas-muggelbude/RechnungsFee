@@ -56,6 +56,20 @@ import Layout from '../layouts/Layout.astro'
           RechnungsFee ist eine lokale Desktop-Anwendung –
           es werden <strong class="font-medium text-slate-700">keine Nutzungsdaten an Server übertragen</strong>.
         </p>
+        <p class="mt-3">
+          Einige Komfortfunktionen der App fragen auf ausdrücklichen Wunsch einen Dienst im Internet ab.
+          Dabei werden nur die für die Abfrage nötigen Angaben übertragen, zusammen mit der IP-Adresse deines Rechners:
+        </p>
+        <ul class="list-disc pl-5 mt-2 space-y-1">
+          <li>
+            <strong class="font-medium text-slate-700">Bankname und BIC aus der IBAN</strong> (Schaltfläche im Kontoformular):
+            die IBAN an openiban.com.
+          </li>
+          <li>
+            <strong class="font-medium text-slate-700">Adressvorschläge</strong> (unter Einstellungen → Funktionen einschaltbar, standardmäßig aus):
+            PLZ, Ort und Straße, keine Namen, an die OpenPLZ API (openplzapi.org) der STÜBER SYSTEMS GmbH, Berlin.
+          </li>
+        </ul>
       </section>
 
       <section class="border-t border-slate-100 pt-6">
