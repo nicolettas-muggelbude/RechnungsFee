@@ -304,6 +304,75 @@ def test_jahresbuchung_nach_storno_der_korrektur_wieder_moeglich(db):
     assert r["betrag"] == "60.00"
 
 
+# ---------------------------------------------------------------------------
+# Rechtsform: welche Pauschalen überhaupt abziehbar sind
+# ---------------------------------------------------------------------------
+
+def _rechtsform(db, wert: str):
+    unt = db.query(Unternehmen).one()
+    unt.rechtsform = wert
+    db.commit()
+
+
+def test_homeoffice_bei_einzelunternehmer_sichtbar(db):
+    _rechtsform(db, "Einzelunternehmer")
+    e = _berechne(2026, db)
+    assert _pos(e, "homeoffice")["moeglich"] == "1260.00"
+    assert e["ausgeblendet"] == []
+
+
+def test_homeoffice_bei_gmbh_ausgeblendet(db):
+    _rechtsform(db, "GmbH")
+    e = _berechne(2026, db)
+    assert all(p["id"] != "homeoffice" for p in e["positionen"])
+    assert [a["id"] for a in e["ausgeblendet"]] == ["homeoffice"]
+    assert "Einkommensteuererklärung" in e["ausgeblendet"][0]["grund"]
+    # Der Deckel von 1.260 € darf die Summe nicht mehr erhöhen
+    assert Decimal(e["summen"]["moeglich"]) == Decimal("0.00")
+
+
+def test_homeoffice_bei_verein_ausgeblendet(db):
+    _rechtsform(db, "Eingetragener Verein (e.V.)")
+    e = _berechne(2026, db)
+    assert all(p["id"] != "homeoffice" for p in e["positionen"])
+
+
+def test_jahresbuchung_homeoffice_bei_gmbh_abgelehnt(db):
+    from fastapi import HTTPException
+
+    _rechtsform(db, "UG (haftungsbeschränkt)")
+    with pytest.raises(HTTPException) as exc:
+        _buchen(db, "homeoffice", "100")
+    assert exc.value.status_code == 422
+    assert "Einkommensteuererklärung" in exc.value.detail
+    assert db.query(Journaleintrag).count() == 0
+
+
+def test_jahresbuchung_verpflegung_bei_gmbh_erlaubt(db):
+    _rechtsform(db, "GmbH")
+    r = _buchen(db, "verpflegung", "10")
+    assert r["betrag"] == "140.00"
+
+
+def test_rechtsformwechsel_im_jahr_zeigt_gebuchte_homeoffice_tage(db):
+    """Wechsel zur GmbH mitten im Jahr: gebuchte Beträge bleiben sichtbar, Buchen ist gesperrt."""
+    _buche(db, "Homeoffice-Tagespauschale", "600.00")
+    _rechtsform(db, "GmbH")
+
+    e = _berechne(2026, db)
+    home = _pos(e, "homeoffice")
+    assert home["genutzt"] == "600.00"
+    assert home["buchen_erlaubt"] is False
+    assert "Einkommensteuererklärung" in home["rechtsform_hinweis"]
+    assert e["ausgeblendet"] == []
+    assert Decimal(e["summen"]["genutzt"]) == Decimal("600.00")
+
+
+def test_verpflegung_bleibt_bei_gmbh_buchbar(db):
+    _rechtsform(db, "GmbH")
+    assert _pos(_berechne(2026, db), "verpflegung")["buchen_erlaubt"] is True
+
+
 def test_jahresbuchung_nur_menge_basierte_pauschalen(db):
     from fastapi import HTTPException
 

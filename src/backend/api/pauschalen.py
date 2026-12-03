@@ -56,6 +56,11 @@ PAUSCHALEN: list[dict] = [
         "rechtsgrundlage": "§ 4 Abs. 5 Nr. 6c EStG",
         "hinweis": "6 € für jeden Kalendertag mit ausschließlich häuslicher Tätigkeit, höchstens "
                    "1.260 € im Jahr (210 Tage). Kein Zahlungsfluss – als Buchung ohne Beleg erfassen.",
+        "nur_natuerliche_person": True,
+        "grund_rechtsform": "Die Homeoffice-Tagespauschale gilt nur für Einzelunternehmen und "
+                            "Personengesellschaften. Bei GmbH, UG, AG oder Verein zieht sie die "
+                            "natürliche Person in ihrer Einkommensteuererklärung ab "
+                            "(§ 9 Abs. 5 EStG), nicht die Gesellschaft.",
     },
     {
         "id": "verpflegung",
@@ -320,6 +325,22 @@ PAUSCHALEN: list[dict] = [
 # Kategorien, deren Betrag in die km-Summe einfließt (journal.km_anzahl)
 _KM_KATEGORIEN = {"Fahrtkosten Privat-PKW (0,10 €/km)", "Fahrtkosten (km-Pauschale)"}
 
+# Rechtsformen ohne natürliche Person als Inhaber. Eine Kapitalgesellschaft oder ein Verein
+# kann die Homeoffice-Tagespauschale nicht als eigene Betriebsausgabe abziehen.
+_KAPITALGESELLSCHAFTEN = ("gmbh", "ug", "ag", "se", "kgaa", "eg", "verein", "e.v.")
+
+
+def _ist_natuerliche_person(rechtsform: Optional[str]) -> bool:
+    rf = (rechtsform or "").lower()
+    return not any(k in rf for k in _KAPITALGESELLSCHAFTEN)
+
+
+def _gilt_fuer(p: dict, rechtsform: Optional[str]) -> bool:
+    """Ob eine Pauschale für die Rechtsform des Unternehmens überhaupt in Frage kommt."""
+    if p.get("nur_natuerliche_person") and not _ist_natuerliche_person(rechtsform):
+        return False
+    return True
+
 
 def _r(v: Decimal) -> Decimal:
     return v.quantize(Q2, ROUND_HALF_UP)
@@ -398,6 +419,13 @@ def _berechne(jahr: int, db: Session) -> dict:
     summe_moeglich = ZERO
     summe_potenzial = ZERO
 
+    # Die Rechtsform entscheidet, welche Pauschalen überhaupt abziehbar sind: eine GmbH oder
+    # ein Verein hat keine natürliche Person, die im Homeoffice sitzt. Wechselt die Rechtsform
+    # im laufenden Jahr, bleiben bereits gebuchte Beträge sichtbar – sie sind entstanden, bevor
+    # die Pauschale wegfiel, und dürfen aus der Auswertung nicht verschwinden.
+    rechtsform = unt.rechtsform if unt else None
+    ausgeblendet: list[dict] = []
+
     for p in PAUSCHALEN:
         genutzt = ZERO
         anzahl = 0
@@ -411,6 +439,15 @@ def _berechne(jahr: int, db: Session) -> dict:
             monate |= w["monate"]
         genutzt = _r(genutzt)
         km = _r(km)
+
+        # Ohne Buchung im Jahr verschwindet die Position ganz; mit Buchung bleibt sie stehen,
+        # damit ein Rechtsformwechsel mitten im Jahr die gebuchten Beträge nicht versteckt.
+        gilt = _gilt_fuer(p, rechtsform)
+        if not gilt and genutzt <= ZERO:
+            ausgeblendet.append(
+                {"id": p["id"], "name": p["name"], "grund": p.get("grund_rechtsform", "")}
+            )
+            continue
 
         moeglich: Optional[Decimal] = None
         menge: Optional[Decimal] = None
@@ -472,6 +509,8 @@ def _berechne(jahr: int, db: Session) -> dict:
             "menge": str(menge) if menge is not None else None,
             "menge_einheit": menge_einheit,
             "zusatz": zusatz,
+            "buchen_erlaubt": gilt,
+            "rechtsform_hinweis": None if gilt else p.get("grund_rechtsform", ""),
             "status": _status(genutzt, moeglich),
         })
 
@@ -479,7 +518,9 @@ def _berechne(jahr: int, db: Session) -> dict:
         "jahr": jahr,
         "von": von.isoformat(),
         "bis": bis.isoformat(),
+        "rechtsform": rechtsform or "",
         "positionen": positionen,
+        "ausgeblendet": ausgeblendet,
         "summen": {
             "genutzt": str(_r(summe_genutzt)),
             "moeglich": str(_r(summe_moeglich)),
@@ -585,6 +626,9 @@ def buche_pauschale(data: PauschaleBuchen, db: Session = Depends(get_db)):
     von, bis = wirtschaftsjahr_zeitraum(unt, data.jahr) if unt else (
         date(data.jahr, 1, 1), date(data.jahr, 12, 31)
     )
+
+    if not _gilt_fuer(p, unt.rechtsform if unt else None):
+        raise HTTPException(status_code=422, detail=p.get("grund_rechtsform", ""))
 
     kat = (
         db.query(Kategorie)

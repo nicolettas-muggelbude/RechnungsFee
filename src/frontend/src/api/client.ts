@@ -3106,6 +3106,9 @@ export type PauschalePosition = {
   menge: string | null
   menge_einheit: string | null
   zusatz: string | null
+  /** false, wenn die Pauschale für die Rechtsform nicht (mehr) abziehbar ist. */
+  buchen_erlaubt: boolean
+  rechtsform_hinweis: string | null
   status: 'ungenutzt' | 'gebucht' | 'teilweise' | 'ausgeschoepft' | 'ueber'
 }
 
@@ -3113,7 +3116,10 @@ export type PauschalenErgebnis = {
   jahr: number
   von: string
   bis: string
+  rechtsform: string
   positionen: PauschalePosition[]
+  /** Positionen, die für die Rechtsform des Unternehmens nicht abziehbar sind. */
+  ausgeblendet: { id: string; name: string; grund: string }[]
   summen: { genutzt: string; moeglich: string; potenzial: string }
 }
 

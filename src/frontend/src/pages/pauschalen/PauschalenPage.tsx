@@ -234,6 +234,25 @@ export function PauschalenPage() {
         </div>
       )}
 
+      {ergebnis && ergebnis.ausgeblendet.length > 0 && (
+        <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl p-4 mb-6 text-sm text-slate-600 dark:text-slate-300">
+          <p className="font-medium text-slate-700 dark:text-slate-200">
+            Für die Rechtsform „{ergebnis.rechtsform}" nicht abziehbar
+          </p>
+          <ul className="mt-1 space-y-1">
+            {ergebnis.ausgeblendet.map(a => (
+              <li key={a.id}>
+                <span className="font-medium text-slate-700 dark:text-slate-200">{a.name}</span> – {a.grund}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+            Wechselt die Rechtsform im laufenden Jahr, bleiben bereits gebuchte Beträge sichtbar –
+            die Position ist dann nur für neue Buchungen gesperrt.
+          </p>
+        </div>
+      )}
+
       {ergebnis && (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
@@ -298,7 +317,7 @@ export function PauschalenPage() {
                         <StatusBadge status={p.status} />
                       </td>
                       <td className="px-4 py-3">
-                        {felder ? (
+                        {felder && p.buchen_erlaubt ? (
                           <div className="flex flex-col gap-1.5 min-w-[210px]">
                             {felder.map(f => {
                               const wert = mengen[`${p.id}.${f.key}`] ?? ''
@@ -337,6 +356,10 @@ export function PauschalenPage() {
                               </button>
                             </div>
                           </div>
+                        ) : p.rechtsform_hinweis ? (
+                          <span className="text-xs text-amber-700 dark:text-amber-300">
+                            {p.rechtsform_hinweis}
+                          </span>
                         ) : (
                           <span className="text-xs text-slate-400 dark:text-slate-500">
                             {p.art === 'pruefung' ? 'keine Pauschale – Betrag aus dem Journal' : 'ergibt sich aus den Kosten'}
