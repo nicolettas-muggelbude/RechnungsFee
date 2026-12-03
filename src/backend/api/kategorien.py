@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from database.connection import get_db
 from database.models import Kategorie, Journaleintrag, Rechnungsposition, Rechnung, BankTransaktion, AutoFilterRegel
 from fastapi.responses import FileResponse
-from .schemas import KategorieResponse, KategorieKontoUpdate, KategorieCreate, KategorieUpdate, KategorieBeschreibungUpdate
+from .schemas import KategorieResponse, KategorieKontoUpdate, KategorieCreate, KategorieUpdate, KategorieBeschreibungUpdate, KategorieAufteilungUpdate
 
 router = APIRouter(prefix="/api/kategorien", tags=["Stammdaten"])
 
@@ -136,6 +136,28 @@ def update_beschreibung(kategorie_id: int, data: KategorieBeschreibungUpdate, db
     return kat
 
 
+@router.patch("/{kategorie_id}/aufteilung", response_model=KategorieResponse)
+def update_aufteilung(kategorie_id: int, data: KategorieAufteilungUpdate, db: Session = Depends(get_db)):
+    """Issue #617: Voreinstellung der Aufteilung speichern (auch für Systemkategorien), z. B.
+    Bewirtungskosten → 30 % auf „Bewirtungskosten (nicht abzugsfähig)“. Eingangsrechnung und
+    Journal füllen sie beim Wählen der Kategorie vor; gebucht wird nur, was dort steht."""
+    from utils.aufteilung import aufteilung_normalisieren, aufteilung_ziel_pruefen
+    kat = db.query(Kategorie).filter(Kategorie.id == kategorie_id).first()
+    if not kat:
+        raise HTTPException(status_code=404, detail="Kategorie nicht gefunden.")
+    prozent = aufteilung_normalisieren("Ausgabe", data.aufteilung_prozent)
+    if prozent and kat.kontenart not in ("Aufwand", "Anlage"):
+        raise HTTPException(status_code=422, detail="Eine Aufteilung gibt es nur bei Ausgaben- und Anlagekategorien.")
+    ziel_id = aufteilung_ziel_pruefen(db, data.aufteilung_kategorie_id) if prozent else None
+    if ziel_id == kat.id:
+        raise HTTPException(status_code=422, detail="Die Kategorie kann nicht auf sich selbst aufgeteilt werden.")
+    kat.aufteilung_prozent = prozent
+    kat.aufteilung_kategorie_id = ziel_id
+    db.commit()
+    db.refresh(kat)
+    return kat
+
+
 @router.patch("/{kategorie_id}/aktiv", response_model=KategorieResponse)
 def toggle_aktiv(kategorie_id: int, db: Session = Depends(get_db)):
     kat = db.query(Kategorie).filter(Kategorie.id == kategorie_id).first()
@@ -209,10 +231,15 @@ def delete_kategorie(kategorie_id: int, db: Session = Depends(get_db)):
         db.query(Journaleintrag).filter(Journaleintrag.kategorie_id == kategorie_id).first() or
         db.query(Rechnungsposition).filter(Rechnungsposition.kategorie_id == kategorie_id).first() or
         db.query(Rechnung).filter(Rechnung.kategorie_id == kategorie_id).first() or
+        # Issue #617: Ziel einer Aufteilung - ohne Kategorie fiele der Anteil sonst auf Privatentnahme
+        db.query(Rechnung).filter(Rechnung.aufteilung_kategorie_id == kategorie_id).first() or
         db.query(BankTransaktion).filter(BankTransaktion.kategorie_id == kategorie_id).first() or
         db.query(AutoFilterRegel).filter(AutoFilterRegel.kategorie_id == kategorie_id).first()
     )
     if in_use:
         raise HTTPException(status_code=409, detail="Kategorie wird in Buchungen verwendet und kann nicht gelöscht werden.")
+    # Voreinstellungen anderer Kategorien, die hierhin aufteilen, entfallen mit (kein Datenmüll)
+    db.query(Kategorie).filter(Kategorie.aufteilung_kategorie_id == kategorie_id).update(
+        {"aufteilung_prozent": None, "aufteilung_kategorie_id": None}, synchronize_session=False)
     db.delete(kat)
     db.commit()

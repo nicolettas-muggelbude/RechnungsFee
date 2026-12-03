@@ -395,12 +395,21 @@ class KategorieResponse(BaseModel):
     steuerfrei_paragraf: Optional[str] = None  # Issue #567: 3_26 | 3_26a | None
     ust_sonderfall: Optional[str] = None  # ig_erwerb | 13b_abs1 | 13b_abs2 | einfuhr_ust (Issue #503: nur lesend)
     vorsteuer_prozent: Decimal
+    # Issue #617: Voreinstellung der Aufteilung (Ziel leer = Privatentnahme)
+    aufteilung_prozent: Optional[Decimal] = None
+    aufteilung_kategorie_id: Optional[int] = None
     ust_satz_standard: int
     ist_system: bool
     aktiv: bool
     beschreibung: Optional[str] = None
 
     model_config = {"from_attributes": True}
+
+
+class KategorieAufteilungUpdate(BaseModel):
+    """Issue #617: Voreinstellung der Aufteilung, auch für Systemkategorien. 0/leer = keine."""
+    aufteilung_prozent: Optional[Decimal] = None
+    aufteilung_kategorie_id: Optional[int] = None
 
 
 class KategorieKontoUpdate(BaseModel):
@@ -460,7 +469,8 @@ class JournalEintragCreate(BaseModel):
     ist_ig_erwerb: bool = False  # veraltet – wird zu ust_sonderfall='ig_erwerb' migriert
     ust_sonderfall: Optional[str] = None  # ig_erwerb | 13b_abs1 | 13b_abs2 | None
     # Issue #503: privater Anteil (%) bei §13b - nur beim Anlegen, teilt in zwei Buchungen
-    privatanteil_prozent: Optional[Decimal] = None
+    aufteilung_prozent: Optional[Decimal] = None  # Issue #503/#617
+    aufteilung_kategorie_id: Optional[int] = None  # leer = Privatentnahme
 
     @field_validator("zahlungsart")
     @classmethod

@@ -557,6 +557,8 @@ export type Kategorie = {
   steuerfrei_paragraf?: SteuerfreiParagraf | null  // Issue #567
   ust_sonderfall?: string | null  // ig_erwerb | 13b_abs1 | 13b_abs2 | einfuhr_ust
   vorsteuer_prozent: string
+  aufteilung_prozent?: string | null  // Issue #617: Voreinstellung der Aufteilung
+  aufteilung_kategorie_id?: number | null  // leer = Privatentnahme
   ust_satz_standard: number
   ist_system: boolean
   aktiv: boolean
@@ -589,6 +591,9 @@ export const updateKategorieKonten = (id: number, data: { konto_skr03?: string; 
   request<Kategorie>(`/kategorien/${id}/konten`, { method: 'PATCH', body: JSON.stringify(data) })
 export const resetKategorieKonten = (id: number) =>
   request<Kategorie>(`/kategorien/${id}/konten/reset`, { method: 'POST' })
+// Issue #617: Voreinstellung der Aufteilung (auch Systemkategorien), 0 = keine
+export const updateKategorieAufteilung = (id: number, aufteilung_prozent: number, aufteilung_kategorie_id: number | null) =>
+  request<Kategorie>(`/kategorien/${id}/aufteilung`, { method: 'PATCH', body: JSON.stringify({ aufteilung_prozent, aufteilung_kategorie_id }) })
 export const updateKategorieBeschreibung = (id: number, beschreibung: string | null) =>
   request<Kategorie>(`/kategorien/${id}/beschreibung`, { method: 'PATCH', body: JSON.stringify({ beschreibung }) })
 export const createKategorie = (data: KategorieCreate) =>
@@ -666,7 +671,8 @@ export type JournalEintragCreate = {
   km_anzahl?: number | null
   ist_ig_erwerb?: boolean
   ust_sonderfall?: string | null
-  privatanteil_prozent?: number | null  // Issue #503: nur bei §13b-Ausgaben
+  aufteilung_prozent?: number | null  // Issue #503/#617: Anteil auf eine zweite Kategorie
+  aufteilung_kategorie_id?: number | null  // leer = Privatentnahme
 }
 
 export type MonatsUebersicht = {
@@ -1772,7 +1778,8 @@ export type Rechnung = {
   ist_drittland_leistung: boolean
   ist_ausfuhrlieferung: boolean
   steuerfrei_4?: boolean  // Issue #492
-  privatanteil_prozent?: string | null  // Issue #503
+  aufteilung_prozent?: string | null  // Issue #503/#617
+  aufteilung_kategorie_id?: number | null
 }
 
 export type RechnungCreate = {
@@ -1812,7 +1819,8 @@ export type RechnungCreate = {
   ist_drittland_leistung?: boolean
   ist_ausfuhrlieferung?: boolean
   steuerfrei_4?: boolean  // Issue #492
-  privatanteil_prozent?: number  // Issue #503: nur Eingang mit §13b-Kategorie, 0 = keiner
+  aufteilung_prozent?: number  // Issue #503/#617: nur Eingang, 0 = keine
+  aufteilung_kategorie_id?: number | null  // leer = Privatentnahme
   positionen: RechnungspositionCreate[]
   rabatt_prozent?: number
   rabatt_betrag?: number

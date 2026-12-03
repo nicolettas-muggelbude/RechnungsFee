@@ -309,6 +309,11 @@ class Kategorie(Base):
     # Wirkt auf EÜR Zeile 78 (Abzug vom Gewinn) und Anlage S Zeile 57.
     steuerfrei_paragraf: Mapped[str | None] = mapped_column(String(10))
     vorsteuer_prozent: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=100, nullable=False)
+    # Issue #617: Voreinstellung für die Aufteilung von Ausgaben dieser Kategorie (z. B. Bewirtung:
+    # 30 % auf „Bewirtungskosten (nicht abzugsfähig)“) - Eingangsrechnung und Journal füllen sie
+    # vor. Zielkategorie NULL = Privatentnahme; ohne ForeignKey wie Rechnung.aufteilung_kategorie_id.
+    aufteilung_prozent: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    aufteilung_kategorie_id: Mapped[int | None] = mapped_column(Integer)
     ust_satz_standard: Mapped[int] = mapped_column(Integer, default=0, nullable=False)  # 0|7|19
     ist_system: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     aktiv: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
@@ -904,9 +909,13 @@ class Rechnung(Base):
     # Issue #492: steuerfreie Leistung nach § 4 UStG (Grund aus unternehmen.steuerbefreiung_4,
     # im absender_snapshot eingefroren) - Positionen 0 %, Pflichthinweis, ZUGFeRD-Kategorie E
     steuerfrei_4: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
-    # Issue #503: privater Anteil (%) einer Eingangsrechnung mit §13b-Kategorie - Steuer voll,
-    # Vorsteuer und Betriebsausgabe nur für den betrieblichen Teil
-    privatanteil_prozent: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    # Issue #617 (vorher #503 „privatanteil_prozent“): Aufteilung einer Eingangsrechnung - beim
+    # Bezahlen geht dieser Anteil jeder Buchung auf aufteilung_kategorie_id (NULL = Privatentnahme),
+    # Steuersätze bleiben, Vorsteuer des Teils nach der Zielkategorie (Privat: keine; §13b: Steuer voll)
+    aufteilung_prozent: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    # Bewusst ohne ForeignKey: ein zweiter Pfad nach kategorien machte Rechnung.kategorie mehrdeutig;
+    # eine gelöschte Zielkategorie fällt beim Buchen auf Privatentnahme zurück.
+    aufteilung_kategorie_id: Mapped[int | None] = mapped_column(Integer)
     leistung_von: Mapped[date | None] = mapped_column(Date)
     leistung_bis: Mapped[date | None] = mapped_column(Date)
     # Einleitungstext (überschreibt globalen Text aus unternehmen.einleitungstext/-typspezifisch)

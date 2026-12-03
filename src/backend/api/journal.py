@@ -26,7 +26,7 @@ from database.models import (
     BankTransaktion, Beleg, Journaleintrag, JournalAnhang, Kategorie, Tagesabschluss, Unternehmen, Nummernkreis,
 )
 from utils.signatur import signatur_journaleintrag
-from utils.privatanteil_13b import partner_buchung, privatanteil_abspalten, privatanteil_normalisieren
+from utils.aufteilung import aufteilung_abspalten, aufteilung_normalisieren, aufteilung_ziel_pruefen, partner_buchung
 from utils.konten import ist_ig_lieferung_konto
 from utils.zm_meldezeitraum import hinweis_freie_ig_buchung
 from utils.pdfa_konverter import konvertiere_zu_pdfa
@@ -444,8 +444,10 @@ def create_eintrag(data: JournalEintragCreate, db: Session = Depends(get_db)):
     journaleintrag = Journaleintrag(belegnr=belegnr, immutable=False, **felder)
     journaleintrag.signatur = signatur_journaleintrag(journaleintrag)
     db.add(journaleintrag)
-    # Issue #503: privater Anteil bei §13b - zweite Buchung „Privatentnahme“ mit voller Steuer
-    privatanteil_abspalten(db, journaleintrag, privatanteil_normalisieren(data.art, data.privatanteil_prozent))
+    # Issue #503/#617: Aufteilung - zweite Buchung auf der Zielkategorie (leer = Privatentnahme)
+    prozent = aufteilung_normalisieren(data.art, data.aufteilung_prozent)
+    if prozent:
+        aufteilung_abspalten(db, journaleintrag, prozent, aufteilung_ziel_pruefen(db, data.aufteilung_kategorie_id))
     db.commit()
     db.refresh(journaleintrag)
     return _mit_hinweis(JournalEintragResponse.from_orm_with_kunde(journaleintrag), journaleintrag)

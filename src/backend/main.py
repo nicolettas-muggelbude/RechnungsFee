@@ -42,7 +42,7 @@ from database.seed import (
 )
 from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf
 
-SCHEMA_VERSION = 214
+SCHEMA_VERSION = 215
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -4790,6 +4790,27 @@ def _run_migrations() -> None:
             conn.execute(text("PRAGMA user_version = 214"))
             conn.commit()
             print("[Migration] Schema auf Version 214 (Issue #633: Zahlungsziel je Kunde)")
+
+    if version < 215:
+        with engine.connect() as conn:
+            # Issue #617: der private Anteil bei §13b (#503, Migration 207) wird zur allgemeinen
+            # Aufteilung mit Zielkategorie (NULL = Privatentnahme, also wie bisher); dazu eine
+            # Voreinstellung je Kategorie
+            _r = {r[1] for r in conn.execute(text("PRAGMA table_info(rechnungen)")).fetchall()}
+            if _r:
+                if "privatanteil_prozent" in _r and "aufteilung_prozent" not in _r:
+                    conn.execute(text("ALTER TABLE rechnungen RENAME COLUMN privatanteil_prozent TO aufteilung_prozent"))
+                elif "aufteilung_prozent" not in _r:
+                    conn.execute(text("ALTER TABLE rechnungen ADD COLUMN aufteilung_prozent NUMERIC(5,2)"))
+                if "aufteilung_kategorie_id" not in _r:
+                    conn.execute(text("ALTER TABLE rechnungen ADD COLUMN aufteilung_kategorie_id INTEGER"))
+            _k = {r[1] for r in conn.execute(text("PRAGMA table_info(kategorien)")).fetchall()}
+            for name, typ in [("aufteilung_prozent", "NUMERIC(5,2)"), ("aufteilung_kategorie_id", "INTEGER")]:
+                if _k and name not in _k:
+                    conn.execute(text(f"ALTER TABLE kategorien ADD COLUMN {name} {typ}"))
+            conn.execute(text("PRAGMA user_version = 215"))
+            conn.commit()
+            print("[Migration] Schema auf Version 215 (Issue #617: Aufteilung auf eine zweite Kategorie)")
 
 
 def _repariere_vorlagen_positionen_634(conn) -> int:

@@ -111,7 +111,7 @@ def _fmt(betrag: Decimal) -> str:
 
 def _bu(j: Journaleintrag, skr: str, konto: Optional[str], db: Optional[Session] = None) -> str:
     sf = j.ust_sonderfall
-    from utils.privatanteil_13b import ist_privater_13b_teil
+    from utils.aufteilung import ist_privater_13b_teil
     if ist_privater_13b_teil(j):
         # Issue #503: privater Teil einer §13b-Buchung - BU 95 = „Konto ohne Vorsteuerabzug“
         # (DATEV-Kontenrahmen 2026, Fußnote 21, Vorschlag Peter1061): DATEV bucht die geschuldete
@@ -477,7 +477,7 @@ def datev_buchungsstapel(
     vk_altbestand = altbestand_verrechnungen(db)
     nachbuchen: list[str] = []
     # Issue #503: privater Teil einer §13b-Buchung mit 7 % - kein BU-Schlüssel, Steuer nicht im Export
-    from utils.privatanteil_13b import ist_privater_13b_teil
+    from utils.aufteilung import ist_privater_13b_teil
     privat_13b: list[str] = []
 
     for j in eintraege:

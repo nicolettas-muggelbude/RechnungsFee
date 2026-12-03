@@ -34,9 +34,9 @@ from utils.signatur import signatur_journaleintrag, signatur_vorsteueranspruch
 from utils.vorsteuer_soll import CUTOVER_DATUM as CUTOVER_DATUM_VORSTEUER
 from utils.mahngebuehr_verrechnung import offene_mahngebuehr_summe, verrechne_mahngebuehren
 from utils import verrechnungskonto
-from utils.privatanteil_13b import (
-    SONDERFAELLE_13B, partner_buchung, privat_teil, privatanteil_abspalten,
-    privatanteil_normalisieren,
+from utils.aufteilung import (
+    aufteilung_abspalten, aufteilung_normalisieren, aufteilung_ziel_pruefen, partner_buchung,
+    vorsteuer_nach_aufteilung,
 )
 from utils.dokument_adressen import EMPFAENGER_DOKUMENTE, LIEFERADRESSE_DOKUMENTE
 from utils.pdf_rechnung import generate_rechnung_pdf
@@ -481,9 +481,12 @@ def _erzeuge_vorsteuer_ansprueche(rechnung: "Rechnung", db: Session) -> None:
         # Lieferanten ausgewiesenen Betrag, begruendet aber keinen eigenen Abzug.
         vst_abzug = (satz > 0 or sonderfall == "einfuhr_ust") and not ist_kleinunternehmer
         vorsteuer = _berechne_vorsteuer(ust_betrag, vst_abzug, kat, bool(sonderfall))
-        if rechnung.privatanteil_prozent and sonderfall in SONDERFAELLE_13B:
-            # Issue #503: Steuer voll (§ 13b Abs. 5 UStG), Vorsteuer nur betrieblicher Teil
-            vorsteuer -= privat_teil(vorsteuer, rechnung.privatanteil_prozent)
+        # Issue #503/#617: Aufteilung - Steuer bleibt voll (bei §13b nach § 13b Abs. 5 UStG),
+        # Vorsteuer für den abgespaltenen Teil nach der Zielkategorie (Privat: keine)
+        vorsteuer = vorsteuer_nach_aufteilung(
+            db, vorsteuer, ust_betrag, vst_abzug, kat, sonderfall,
+            rechnung.aufteilung_prozent, rechnung.aufteilung_kategorie_id,
+        )
         va = VorsteuerAnspruch(
             rechnung_id=rechnung.id,
             datum=rechnung.datum,
@@ -1681,7 +1684,12 @@ def _create_rechnung(data: RechnungCreate, db: Session, import_quelle: str | Non
         schlusstext=data.schlusstext,
         externe_belegnr=data.externe_belegnr,
         import_quelle=import_quelle,
-        privatanteil_prozent=privatanteil_normalisieren(data.typ, data.privatanteil_prozent),  # Issue #503
+        # Issue #503/#617: Aufteilung auf eine zweite Kategorie (leer = Privatentnahme)
+        aufteilung_prozent=aufteilung_normalisieren(data.typ, data.aufteilung_prozent),
+        aufteilung_kategorie_id=(
+            aufteilung_ziel_pruefen(db, data.aufteilung_kategorie_id)
+            if aufteilung_normalisieren(data.typ, data.aufteilung_prozent) else None
+        ),
         kunden_bestellnummer=data.kunden_bestellnummer,
         bemerkung_erechnung=(data.bemerkung_erechnung or "").strip() or None,
         ist_entwurf=data.ist_entwurf,
@@ -1848,8 +1856,11 @@ def update_rechnung(rechnung_id: int, data: RechnungUpdate, db: Session = Depend
         val = getattr(data, field, None)
         if val is not None:
             setattr(rechnung, field, val)
-    if data.privatanteil_prozent is not None:  # Issue #503 (0 = entfernen)
-        rechnung.privatanteil_prozent = privatanteil_normalisieren(rechnung.typ, data.privatanteil_prozent)
+    if data.aufteilung_prozent is not None:  # Issue #503/#617 (0 = entfernen)
+        rechnung.aufteilung_prozent = aufteilung_normalisieren(rechnung.typ, data.aufteilung_prozent)
+        rechnung.aufteilung_kategorie_id = (
+            aufteilung_ziel_pruefen(db, data.aufteilung_kategorie_id) if rechnung.aufteilung_prozent else None
+        )
 
     # Issue #495: Lieferadresse am Lieferschein-Entwurf ändern - fehlte bisher in der Feldliste
     # oben, eine im Formular gewählte Adresse ging beim Speichern verloren. Über model_fields_set,
@@ -4226,8 +4237,8 @@ def zahlung_bar_erstellen(rechnung_id: int, data: BarZahlungCreate, db: Session 
             e = _erstelle_eintrag(sp.kategorie_id, sp_kat, sp.betrag, sp.beschreibung,
                                   sp_satz, sp_ust03, sp_ust04, marge_25a=split_marge_25a)
             db.add(e)
-            if rechnung.typ == "eingang":  # Issue #503: privater Anteil bei §13b
-                privatanteil_abspalten(db, e, rechnung.privatanteil_prozent)
+            if rechnung.typ == "eingang":  # Issue #503/#617: Aufteilung auf eine zweite Kategorie
+                aufteilung_abspalten(db, e, rechnung.aufteilung_prozent, rechnung.aufteilung_kategorie_id)
             if i == 0:
                 erster_eintrag = e
                 # Erste Split-Kategorie an Rechnung zurückschreiben
@@ -4304,8 +4315,8 @@ def zahlung_bar_erstellen(rechnung_id: int, data: BarZahlungCreate, db: Session 
             e = _erstelle_eintrag(g_kat_id, g_kat_obj, g_betrag, beschreibung, g_satz, g_ust_skr03, g_ust_skr04,
                                   marge_25a=g_marge_anteil)
             db.add(e)
-            if rechnung.typ == "eingang":  # Issue #503: privater Anteil bei §13b
-                privatanteil_abspalten(db, e, rechnung.privatanteil_prozent)
+            if rechnung.typ == "eingang":  # Issue #503/#617: Aufteilung auf eine zweite Kategorie
+                aufteilung_abspalten(db, e, rechnung.aufteilung_prozent, rechnung.aufteilung_kategorie_id)
             if erster_eintrag is None:
                 erster_eintrag = e
     eintrag = erster_eintrag
@@ -4389,7 +4400,7 @@ def _zahlung_korrigieren_paar(
     neue_zahlungsart = betr.zahlungsart if nur_storno else (data.neue_zahlungsart or betr.zahlungsart)
     if neue_zahlungsart != betr.zahlungsart:
         if neue_zahlungsart == "Privat":
-            raise HTTPException(status_code=422, detail="Bei einer Zahlung mit privatem Anteil gibt es „Privat bezahlt“ nicht.")
+            raise HTTPException(status_code=422, detail="Bei einer aufgeteilten Zahlung gibt es „Privat bezahlt“ nicht.")
         if db.query(BankTransaktion).filter(BankTransaktion.journal_id.in_((betr.id, priv.id))).first():
             raise HTTPException(
                 status_code=409,
@@ -4432,7 +4443,14 @@ def _zahlung_korrigieren_paar(
             {"journal_id": None}, synchronize_session=False)
     else:
         satz = betr.ust_satz or Decimal("0")
-        ust_neu = (gesamt_neu * satz / 100).quantize(q2, ROUND_HALF_UP)
+        if betr.ust_sonderfall in _ADDITIVE_SONDERFAELLE:
+            # Reverse Charge: Zahlbetrag = Netto, Steuer additiv
+            netto_neu = gesamt_neu
+            ust_neu = (gesamt_neu * satz / 100).quantize(q2, ROUND_HALF_UP)
+        else:
+            # Issue #617: normale Ausgabe - Steuer im Zahlbetrag enthalten
+            ust_neu = (gesamt_neu * satz / (100 + satz)).quantize(q2, ROUND_HALF_UP)
+            netto_neu = gesamt_neu - ust_neu
         neu = Journaleintrag(
             datum=data.neues_datum,
             belegnr=_naechste_belegnr_journal(db, data.neues_datum),
@@ -4441,8 +4459,8 @@ def _zahlung_korrigieren_paar(
             konto_skr03=betr.konto_skr03, konto_skr04=betr.konto_skr04,
             konto_ust_skr03=betr.konto_ust_skr03, konto_ust_skr04=betr.konto_ust_skr04,
             zahlungsart=neue_zahlungsart, art=betr.art,
-            netto_betrag=gesamt_neu, ust_satz=satz, ust_betrag=ust_neu,
-            vorsteuer_betrag=_berechne_vorsteuer(ust_neu, betr.vorsteuerabzug, betr.kategorie, True),
+            netto_betrag=netto_neu, ust_satz=satz, ust_betrag=ust_neu,
+            vorsteuer_betrag=_berechne_vorsteuer(ust_neu, betr.vorsteuerabzug, betr.kategorie, bool(betr.ust_sonderfall)),
             brutto_betrag=gesamt_neu,
             vorsteuerabzug=betr.vorsteuerabzug,
             steuerbefreiung_grund=betr.steuerbefreiung_grund,
@@ -4455,10 +4473,11 @@ def _zahlung_korrigieren_paar(
         db.add(neu)
         # Anteil aus der bisherigen Aufteilung - bleibt auch dann gleich, wenn die Rechnung inzwischen
         # einen anderen Prozentsatz trägt
-        anteil = rechnung.privatanteil_prozent or (
+        anteil = rechnung.aufteilung_prozent or (
             (priv.netto_betrag * 100 / (betr.netto_betrag + priv.netto_betrag)).quantize(q2, ROUND_HALF_UP)
         )
-        privatanteil_abspalten(db, neu, anteil)
+        # Zielkategorie wie bei der bisherigen Aufteilung (Issue #617)
+        aufteilung_abspalten(db, neu, anteil, priv.kategorie_id)
         db.query(BankTransaktion).filter(BankTransaktion.journal_id.in_((betr.id, priv.id))).update(
             {"journal_id": neu.id}, synchronize_session=False)
 

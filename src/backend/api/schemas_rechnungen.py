@@ -134,7 +134,8 @@ class RechnungCreate(BaseModel):
     ist_ausfuhrlieferung: bool = False
     steuerfrei_4: bool = False  # Issue #492: steuerfreie Leistung nach § 4 UStG
     # Issue #503: privater Anteil (%) einer Eingangsrechnung mit §13b-Kategorie (0/None = keiner)
-    privatanteil_prozent: Optional[Decimal] = None
+    aufteilung_prozent: Optional[Decimal] = None  # Issue #503/#617
+    aufteilung_kategorie_id: Optional[int] = None  # leer = Privatentnahme
     eingabemodus: str = "netto"  # netto|brutto - siehe Rechnung.eingabemodus (Issue #332)
     positionen: List[RechnungspositionCreate]
 
@@ -244,7 +245,8 @@ class RechnungUpdate(BaseModel):
     ist_drittland_leistung: Optional[bool] = None
     ist_ausfuhrlieferung: Optional[bool] = None
     steuerfrei_4: Optional[bool] = None  # Issue #492
-    privatanteil_prozent: Optional[Decimal] = None  # Issue #503 (0 = entfernen)
+    aufteilung_prozent: Optional[Decimal] = None  # Issue #503/#617 (0 = entfernen)
+    aufteilung_kategorie_id: Optional[int] = None  # Issue #617: leer = Privatentnahme
     eingabemodus: Optional[str] = None  # netto|brutto - siehe Rechnung.eingabemodus (Issue #332)
     rabatt_prozent: Optional[Decimal] = None
     rabatt_betrag: Optional[Decimal] = None
@@ -418,7 +420,8 @@ class RechnungResponse(BaseModel):
     ist_drittland_leistung: bool = False
     ist_ausfuhrlieferung: bool = False
     steuerfrei_4: bool = False  # Issue #492
-    privatanteil_prozent: Optional[Decimal] = None  # Issue #503
+    aufteilung_prozent: Optional[Decimal] = None  # Issue #503/#617
+    aufteilung_kategorie_id: Optional[int] = None
     ausgegeben: bool
     ausgegeben_am: Optional[datetime] = None
     # Issue #596: Druck-/Versandverlauf und letzter Versand (Spalte „Versand“ in der Liste)

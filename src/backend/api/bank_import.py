@@ -41,7 +41,7 @@ from utils.bank_csv_parser import (
 from utils.signatur import signatur_journaleintrag
 from utils.mahngebuehr_verrechnung import verrechne_mahngebuehren
 from utils.verrechnungskonto import buche_rueckzahlung, guthaben_anlegen
-from utils.privatanteil_13b import privatanteil_abspalten
+from utils.aufteilung import aufteilung_abspalten
 from utils.zm_meldezeitraum import hinweis_freie_ig_buchung
 from .journal import _felder_aus_data, _naechste_belegnr
 from .rechnungen import (
@@ -850,8 +850,8 @@ def _buche_pfad_a(
         )
         e.signatur = signatur_journaleintrag(e)
         db.add(e)
-        if rechnung.typ == "eingang":  # Issue #503: privater Anteil bei §13b
-            privatanteil_abspalten(db, e, rechnung.privatanteil_prozent)
+        if rechnung.typ == "eingang":  # Issue #503/#617: Aufteilung auf eine zweite Kategorie
+            aufteilung_abspalten(db, e, rechnung.aufteilung_prozent, rechnung.aufteilung_kategorie_id)
         if eintrag is None:
             eintrag = e
     db.flush()

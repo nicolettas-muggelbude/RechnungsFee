@@ -28,6 +28,7 @@ import {
   dokumentPdfUrl, oeffnePaketVorschau, getDokumentenPakete, meldeVerlauf,
 } from '../../api/client'
 import { useRechnungVorschau } from '../../hooks/useRechnungVorschau'
+import { AufteilungFeld, kategorieMitVorgabe, useAufteilungVorgabe } from '../../components/AufteilungFeld'
 import { InfoTooltip } from '../../components/InfoTooltip'
 import { KategorieErstellenModal } from '../../components/KategorieErstellenModal'
 import { LieferantErstellenModal } from '../../components/LieferantErstellenModal'
@@ -3226,9 +3227,12 @@ function RechnungForm({
   const [einleitungstext, setEinleitungstext] = useState(initial?.einleitungstext ?? '')
   const [schlusstext, setSchlusstext] = useState(initial?.schlusstext ?? '')
   const [externeBelegnr, setExterneBelegnr] = useState(pf?.externe_belegnr ?? initial?.externe_belegnr ?? '')
-  // Issue #503: privater Anteil bei §13b (Steuer voll, Vorsteuer/Betriebsausgabe anteilig)
+  // Issue #503/#617: Aufteilung auf eine zweite Kategorie (leer = Privatentnahme)
   const [privatanteil, setPrivatanteil] = useState<string>(
-    initial?.privatanteil_prozent ? String(parseFloat(initial.privatanteil_prozent)) : '',
+    initial?.aufteilung_prozent ? String(parseFloat(initial.aufteilung_prozent)) : '',
+  )
+  const [aufteilungZiel, setAufteilungZiel] = useState<string>(
+    initial?.aufteilung_kategorie_id ? String(initial.aufteilung_kategorie_id) : '',
   )
   const [kundenBestellnummer, setKundenBestellnummer] = useState(initial?.kunden_bestellnummer ?? '')
   const [bemerkungErechnung, setBemerkungErechnung] = useState(initial?.bemerkung_erechnung ?? '')
@@ -3560,12 +3564,18 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
   const lieferantEuLand = !!(lieferantLand && lieferantLand !== 'DE' && istEuLand(lieferantLand))
   const lieferantUstIdnr = partnerId ? lieferant?.ust_idnr?.trim() : undefined
   const zeigeEuHinweis = typ === 'eingang' && lieferantEuLand && positionenMitUnspezifischerKat
-  // Issue #503: Feld „privater Anteil“ nur bei einer §13b-Kategorie (Haupt- oder Positionskategorie)
+  // Issue #503/#617: Feld „Aufteilen“ nur bei einer §13b-Kategorie, bei einer Kategorie mit
+  // Voreinstellung oder wenn schon ein Wert eingetragen ist (Haupt- oder Positionskategorie)
   const ist13bKat = (id?: string) => {
     const kat = id ? (kategorien ?? []).find((k) => String(k.id) === id) : undefined
     return kat?.ust_sonderfall === '13b_abs1' || kat?.ust_sonderfall === '13b_abs2'
   }
-  const zeigePrivatanteil = typ === 'eingang' && (ist13bKat(kategorieId) || positionen.some((p) => ist13bKat(p.kategorie_id)))
+  const hat13b = ist13bKat(kategorieId) || positionen.some((p) => ist13bKat(p.kategorie_id))
+  const aufteilungVorgabe = typ === 'eingang'
+    ? kategorieMitVorgabe(kategorien, [kategorieId, ...positionen.map((p) => p.kategorie_id)])
+    : undefined
+  useAufteilungVorgabe(aufteilungVorgabe, setPrivatanteil, setAufteilungZiel, !initial)
+  const zeigePrivatanteil = typ === 'eingang' && (hat13b || !!aufteilungVorgabe || !!initial?.aufteilung_prozent)
   const privatanteilNum = zeigePrivatanteil ? (parseFloat(privatanteil.replace(',', '.')) || 0) : 0
   // Warnung: Zoll/Einfuhrumsatzsteuer-Position gemeinsam mit einer andersartigen Position
   // auf derselben Rechnung. Die Zahlungsbuchung gruppiert Positionen nur nach USt-Satz, nicht
@@ -3915,7 +3925,9 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
       einleitungstext: einleitungstext || null,
       schlusstext: schlusstext || null,
       externe_belegnr: typ === 'eingang' ? (externeBelegnr || undefined) : undefined,
-      privatanteil_prozent: typ === 'eingang' ? privatanteilNum : undefined,  // 0 = kein/entfernt (Issue #503)
+      // Issue #503/#617: 0 = keine/entfernt, Ziel leer = Privatentnahme
+      aufteilung_prozent: typ === 'eingang' ? privatanteilNum : undefined,
+      aufteilung_kategorie_id: typ === 'eingang' && privatanteilNum && aufteilungZiel ? Number(aufteilungZiel) : null,
       kunden_bestellnummer: typ === 'ausgang' ? (kundenBestellnummer || undefined) : undefined,
       bemerkung_erechnung: typ === 'ausgang' ? (bemerkungErechnung.trim() || null) : undefined,
       extern_erstellt: !initial && typ === 'ausgang' && externErstellt ? true : undefined,
@@ -5125,30 +5137,16 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
       )}
 
       {zeigePrivatanteil && (
-        <div>
-          <label htmlFor="privatanteil" className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
-            Privater Anteil (%)
-            <span className="text-slate-400 dark:text-slate-500 font-normal ml-1">(optional)</span>
-          </label>
-          <input
-            id="privatanteil"
-            type="number"
-            min="0"
-            max="99.99"
-            step="0.01"
-            inputMode="decimal"
-            value={privatanteil}
-            onChange={(e) => setPrivatanteil(e.target.value)}
-            aria-describedby="privatanteil-hilfe"
-            className="w-32 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
-            placeholder="z. B. 50"
-          />
-          <p id="privatanteil-hilfe" className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Nutzt du die Leistung teilweise privat, schuldest du die Umsatzsteuer trotzdem voll (§ 13b Abs. 5 UStG).
-            Vorsteuer und Betriebsausgabe gibt es nur für den betrieblichen Teil, der private Teil wird beim Bezahlen
-            als Privatentnahme gebucht.
-          </p>
-        </div>
+        <AufteilungFeld
+          id="privatanteil"
+          prozent={privatanteil}
+          setProzent={setPrivatanteil}
+          ziel={aufteilungZiel}
+          setZiel={setAufteilungZiel}
+          kategorien={kategorien}
+          quelleId={kategorieId}
+          ist13b={hat13b}
+        />
       )}
 
       {typ === 'ausgang' && (

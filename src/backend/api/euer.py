@@ -29,7 +29,7 @@ from database.connection import get_db
 from database.models import Anlagegut, Journaleintrag, Kategorie, Unternehmen
 from api.journal import _storno_infos
 from utils.wirtschaftsjahr import wirtschaftsjahr_zeitraum
-from utils.privatanteil_13b import ist_privater_13b_teil
+from utils.aufteilung import ist_privater_13b_teil
 
 router = APIRouter(prefix="/api/euer", tags=["EÜR"])
 
