@@ -1652,7 +1652,7 @@ function Transaktionsliste({ konto }: { konto: Konto }) {
 
       {!isLoading && txs.length > 0 && (
       <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-x-auto">
-        <table className="w-full min-w-[1040px] table-fixed text-sm">
+        <table className="w-full min-w-[906px] table-fixed text-sm">
           <thead>
             <tr className="bg-slate-50 dark:bg-slate-700/50 text-slate-500 dark:text-slate-400 text-xs">
               <th className="w-[88px] px-4 py-2.5 text-left">Datum</th>
