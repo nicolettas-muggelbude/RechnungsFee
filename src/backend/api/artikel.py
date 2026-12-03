@@ -1,20 +1,32 @@
 """Artikelstamm-API."""
 
+from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
-from typing import Optional
+from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from database.connection import get_db
-from database.models import Artikel, Lagerbewegung, Lieferant, Nummernkreis, Rechnung, Rechnungsposition, Kunde, UstSatz, Unternehmen
+from database.models import (
+    Artikel, Lagerbewegung, Lieferant, Nummernkreis, Rechnung, Rechnungsposition, Kunde, UstSatz,
+    Unternehmen, WareneingangAnlieferung, WareneingangAnlieferungPosition, WareneingangLieferschein,
+)
 from utils.lager import bestand_aendern
 from .schemas_artikel import (
-    AbzugCreate, ArtikelCreate, ArtikelResponse, ArtikelRechnungKurz, ArtikelSucheResponse,
-    ArtikelUpdate,
+    AbzugCreate, ArtikelCreate, ArtikelUpdate, ArtikelResponse, ArtikelSucheResponse,
+    ArtikelRechnungKurz, ArtikelVerlaufEintrag, ArtikelVerlaufResponse,
 )
 
 router = APIRouter(prefix="/api/artikel", tags=["Artikel"])
+
+ART_LABELS = {
+    "zugang": "Wareneingang",
+    "zugang_storno": "Wareneingang storniert",
+    "abgang": "Verkauf",
+    "storno": "Verkauf storniert",
+    "abzug_manuell": "Manueller Abzug",
+}
 
 
 def _berechne_preise(
@@ -288,6 +300,122 @@ def get_artikel_rechnungen(artikel_id: int, db: Session = Depends(get_db)):
     return result
 
 
+@router.get("/{artikel_id}/verlauf", response_model=ArtikelVerlaufResponse)
+def get_artikel_verlauf(
+    artikel_id: int,
+    von: Optional[date] = None,
+    bis: Optional[date] = None,
+    art: Annotated[Optional[str], Query(description="kommagetrennte Bewegungsarten")] = None,
+    db: Session = Depends(get_db),
+):
+    """Bestandsverlauf eines Artikels mit laufendem Bestand.
+
+    Grundlage sind die Lagerbewegungen. Der Anfangsbestand wird aus bestand_aktuell
+    zurückgerechnet, damit der letzte Eintrag exakt auf den geführten Bestand läuft – auch
+    wenn der Bestand zwischendurch manuell korrigiert wurde (das erzeugt keine Bewegung).
+    """
+    artikel = db.query(Artikel).filter(Artikel.id == artikel_id).first()
+    if not artikel:
+        raise HTTPException(status_code=404, detail="Artikel nicht gefunden.")
+
+    arten: Optional[set[str]] = None
+    if art:
+        arten = {a.strip() for a in art.split(",") if a.strip()}
+        unbekannt = arten - set(ART_LABELS)
+        if unbekannt:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Unbekannte Bewegungsart: {', '.join(sorted(unbekannt))}",
+            )
+
+    alle = (
+        db.query(Lagerbewegung)
+        .filter(Lagerbewegung.artikel_id == artikel_id)
+        .order_by(Lagerbewegung.erstellt_am, Lagerbewegung.id)
+        .all()
+    )
+
+    bestand_aktuell = Decimal(artikel.bestand_aktuell or 0)
+    basis = bestand_aktuell - sum((b.menge for b in alle), Decimal("0"))
+
+    anfangsbestand = basis
+    for b in alle:
+        if von and b.erstellt_am.date() < von:
+            anfangsbestand += b.menge
+
+    im_zeitraum = [
+        b for b in alle
+        if (not von or b.erstellt_am.date() >= von)
+        and (not bis or b.erstellt_am.date() <= bis)
+        and (arten is None or b.art in arten)
+    ]
+
+    # Herkünfte sammeln, damit die Schleife keine Abfrage pro Zeile auslöst.
+    rechnung_ids = {b.rechnung_id for b in im_zeitraum if b.rechnung_id}
+    position_ids = {b.wareneingang_anlieferung_position_id
+                    for b in im_zeitraum if b.wareneingang_anlieferung_position_id}
+    rechnungsnummern = dict(
+        db.query(Rechnung.id, Rechnung.rechnungsnummer)
+        .filter(Rechnung.id.in_(rechnung_ids or [0])).all()
+    )
+    lieferscheine = dict(
+        db.query(WareneingangAnlieferungPosition.id, WareneingangLieferschein)
+        .join(WareneingangAnlieferung,
+              WareneingangAnlieferung.id == WareneingangAnlieferungPosition.anlieferung_id)
+        .join(WareneingangLieferschein,
+              WareneingangLieferschein.id == WareneingangAnlieferung.lieferschein_id)
+        .filter(WareneingangAnlieferungPosition.id.in_(position_ids or [0])).all()
+    )
+
+    laufend = anfangsbestand
+    zugang = Decimal("0")
+    abgang = Decimal("0")
+    eintraege = []
+    for b in im_zeitraum:
+        laufend += b.menge
+        if b.menge > 0:
+            zugang += b.menge
+        else:
+            abgang += b.menge
+
+        herkunft = None
+        herkunft_id = None
+        if b.rechnung_id:
+            herkunft_id = b.rechnung_id
+            nummer = rechnungsnummern.get(b.rechnung_id)
+            herkunft = f"Rechnung {nummer}" if nummer else f"Rechnung #{b.rechnung_id}"
+        elif b.wareneingang_anlieferung_position_id:
+            ls = lieferscheine.get(b.wareneingang_anlieferung_position_id)
+            if ls:
+                herkunft_id = ls.id
+                herkunft = f"Wareneingang {ls.eigene_nummer or ls.lieferscheinnummer}"
+
+        eintraege.append(ArtikelVerlaufEintrag(
+            id=b.id,
+            datum=b.erstellt_am,
+            art=b.art,
+            art_label=ART_LABELS.get(b.art, b.art),
+            menge=b.menge,
+            bestand_danach=laufend,
+            herkunft=herkunft,
+            herkunft_id=herkunft_id,
+            kommentar=b.kommentar,
+        ))
+
+    return ArtikelVerlaufResponse(
+        artikel_id=artikel.id,
+        einheit=artikel.einheit,
+        von=von,
+        bis=bis,
+        anfangsbestand=anfangsbestand,
+        zugang=zugang,
+        abgang=abgang,
+        endbestand=laufend,
+        bestand_aktuell=bestand_aktuell,
+        eintraege=eintraege,
+    )
+
+
 @router.delete("/{artikel_id}", status_code=204)
 def delete_artikel(artikel_id: int, db: Session = Depends(get_db)):
     artikel = db.query(Artikel).filter(Artikel.id == artikel_id).first()
@@ -334,7 +462,7 @@ def get_lagerwarnung(db: Session = Depends(get_db)):
 
 
 @router.post("/{artikel_id}/abzug", response_model=ArtikelResponse)
-def manueller_abzug(artikel_id: int, data: "AbzugCreate", db: Session = Depends(get_db)):
+def manueller_abzug(artikel_id: int, data: AbzugCreate, db: Session = Depends(get_db)):
     """Bestand manuell verringern – mit Pflichtkommentar (Schwund, Bruch, Eigenverbrauch).
 
     Bewusst ohne Charge, Qualität oder Seriennummer: die Artikelverwaltung bleibt einfach.

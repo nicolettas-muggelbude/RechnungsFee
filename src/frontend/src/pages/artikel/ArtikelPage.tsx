@@ -18,6 +18,7 @@ import { artikelNrAnzeige } from '../../utils/artikelnummer'
 import { EinheitAuswahl } from '../../components/EinheitAuswahl'
 import { stepFuerEinheit } from '../../utils/einheiten'
 import { AbzugDialog } from '../wareneingang/AbzugDialog'
+import { ArtikelVerlauf } from './ArtikelVerlauf'
 
 // ---------------------------------------------------------------------------
 // Typen-Config
@@ -1050,6 +1051,9 @@ function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => vo
             <p className="text-xs text-slate-400 dark:text-slate-500">Noch in keiner Rechnung verwendet.</p>
           )}
         </div>
+
+        {/* Bestandsverlauf – nur bei aktiver Lagerführung */}
+        {artikel.lager_aktiv && <ArtikelVerlauf artikel={artikel} />}
       </div>
 
       {/* Footer */}
