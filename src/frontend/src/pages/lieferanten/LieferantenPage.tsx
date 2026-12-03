@@ -8,6 +8,7 @@ import { useDetailBreite } from '../../hooks/useDetailBreite'
 import { DetailTrennlinie } from '../../components/DetailTrennlinie'
 import { WebseiteLink } from '../../components/WebseiteLink'
 import { UstIdnrPruefung } from '../../components/UstIdnrPruefung'
+import { TelefonQrCode } from '../../components/TelefonQrCode'
 import { LandCombobox } from '../../components/LandCombobox'
 import { DsgvoMailButton } from '../../components/DsgvoMailButton'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -479,7 +480,10 @@ function LieferantDetail({ lieferant, initialTab }: { lieferant: Lieferant; init
                   {lieferant.telefon && (
                     <div>
                       <p className="text-xs text-slate-400 dark:text-slate-500">Telefon</p>
-                      <p className="text-sm text-slate-700 dark:text-slate-200">{lieferant.telefon}</p>
+                      <div className="flex items-center gap-2">
+                        <a href={`tel:${lieferant.telefon}`} className="text-sm text-blue-600 dark:text-blue-400 hover:underline">{lieferant.telefon}</a>
+                        <TelefonQrCode telefon={lieferant.telefon} groesse={56} />
+                      </div>
                     </div>
                   )}
                   {lieferant.mobil && (
@@ -592,6 +596,7 @@ export function LieferantenPage() {
     defaultValues: EMPTY,
   })
   const watchLand = useWatch({ control, name: 'land' })
+  const watchTelefon = useWatch({ control, name: 'telefon' })
   const watchUstIdnr = useWatch({ control, name: 'ust_idnr' })
   const watchUstIdnrValidiert = useWatch({ control, name: 'ust_idnr_validiert' })
   const watchUstIdnrValidierungDatum = useWatch({ control, name: 'ust_idnr_validierung_datum' })
@@ -749,7 +754,13 @@ export function LieferantenPage() {
             </div>
             <div className="grid grid-cols-4 gap-2 text-xs">
               {selected.telefon && (
-                <div><span className="text-slate-400 dark:text-slate-500 block">Telefon</span><span className="text-slate-700 dark:text-slate-200">{selected.telefon}</span></div>
+                <div>
+                  <span className="text-slate-400 dark:text-slate-500 block">Telefon</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-slate-700 dark:text-slate-200">{selected.telefon}</span>
+                    <TelefonQrCode telefon={selected.telefon} groesse={40} />
+                  </div>
+                </div>
               )}
               {selected.ust_idnr && (
                 <div><span className="text-slate-400 dark:text-slate-500 block">USt-IdNr.</span><span className="text-slate-700 dark:text-slate-200 font-mono">{selected.ust_idnr}</span></div>
@@ -840,7 +851,10 @@ export function LieferantenPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Telefon</label>
-                  <input type="text" {...register('telefon')} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                  <div className="flex items-center gap-2">
+                    <input type="text" {...register('telefon')} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                    <TelefonQrCode telefon={watchTelefon ?? ''} groesse={40} />
+                  </div>
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Mobil</label>
