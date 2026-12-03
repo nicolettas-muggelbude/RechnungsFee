@@ -747,11 +747,14 @@ def _migration_206(conn) -> None:
 
     # Minimal-Datenbanken in Migrationstests führen nicht jede Tabelle – der Nummernkreis
     # darf daran nicht scheitern (seed_nummernkreise() legt ihn sonst beim Start an).
+    # Auch die Spalten prüfen: eine alte DB (user_version 0) hat nummernkreise ohne "aktiv".
     if "nummernkreise" in _tabellen:
-        conn.execute(text(
-            "INSERT OR IGNORE INTO nummernkreise (bezeichnung, typ, format, naechste_nr, reset_jaehrlich, aktiv) "
-            "VALUES ('Wareneingänge', 'wareneingang', 'WE-YY####', 1, 1, 1)"
-        ))
+        _n206 = {r[1] for r in conn.execute(text("PRAGMA table_info(nummernkreise)")).fetchall()}
+        if {"bezeichnung", "typ", "format", "naechste_nr", "reset_jaehrlich", "aktiv"} <= _n206:
+            conn.execute(text(
+                "INSERT OR IGNORE INTO nummernkreise (bezeichnung, typ, format, naechste_nr, reset_jaehrlich, aktiv) "
+                "VALUES ('Wareneingänge', 'wareneingang', 'WE-YY####', 1, 1, 1)"
+            ))
 
 
 def _run_migrations() -> None:

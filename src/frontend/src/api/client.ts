@@ -4037,3 +4037,34 @@ export const storniereAnlieferung = (anlieferungId: number, grund: string) =>
   })
 export const getOffeneWareneingaenge = () =>
   request<OffeneWareneingangPosition[]>('/wareneingang/offene')
+
+// --- Positionen aus Eingangsrechnungen übernehmen ---
+export interface EingangsrechnungKurz {
+  id: number
+  rechnungsnummer?: string | null
+  externe_belegnr?: string | null
+  datum: string
+  lieferant_id?: number | null
+  lieferant_name?: string | null
+  netto_gesamt: string
+  brutto_gesamt: string
+  positionen_anzahl: number
+}
+
+export interface RechnungPositionUebernahme {
+  artikel_id?: number | null
+  artikelnummer?: string | null
+  beschreibung: string
+  menge: string
+  einheit: string
+}
+
+export const getWareneingangRechnungen = (filter?: { lieferant_id?: number; q?: string }) => {
+  const p = new URLSearchParams()
+  if (filter?.lieferant_id) p.set('lieferant_id', String(filter.lieferant_id))
+  if (filter?.q) p.set('q', filter.q)
+  const qs = p.toString()
+  return request<EingangsrechnungKurz[]>(`/wareneingang/rechnungen${qs ? `?${qs}` : ''}`)
+}
+export const getRechnungPositionenFuerWareneingang = (rechnungId: number) =>
+  request<RechnungPositionUebernahme[]>(`/wareneingang/rechnungen/${rechnungId}/positionen`)

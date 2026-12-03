@@ -17,14 +17,15 @@ from sqlalchemy.orm import Session
 
 from database.connection import get_db
 from database.models import (
-    Artikel, Lagerbewegung, Lieferant, WareneingangAnlieferung,
+    Artikel, Lagerbewegung, Lieferant, Rechnung, Rechnungsposition, WareneingangAnlieferung,
     WareneingangAnlieferungPosition, WareneingangLieferschein, WareneingangPosition,
 )
 from utils.lager import bestand_aendern
 from .nummernkreise import naechste_nummer
 from .schemas_wareneingang import (
-    AnlieferungCreate, AnlieferungPositionResponse, AnlieferungResponse, OffenePositionResponse,
-    StornoCreate, WareneingangLieferscheinCreate, WareneingangLieferscheinResponse,
+    AnlieferungCreate, AnlieferungPositionResponse, AnlieferungResponse, EingangsrechnungKurz,
+    OffenePositionResponse, RechnungPositionUebernahme, StornoCreate,
+    WareneingangLieferscheinCreate, WareneingangLieferscheinResponse,
     WareneingangLieferscheinUpdate, WareneingangPositionResponse,
 )
 
@@ -282,6 +283,81 @@ def offene_positionen(db: Session = Depends(get_db)):
                 offen=offen,
             ))
     return ergebnis
+
+
+@router.get("/rechnungen", response_model=list[EingangsrechnungKurz])
+def eingangsrechnungen(
+    lieferant_id: Annotated[Optional[int], Query(description="nur Rechnungen dieses Lieferanten")] = None,
+    q: Annotated[Optional[str], Query(description="Rechnungsnummer oder Lieferantenname")] = None,
+    db: Session = Depends(get_db),
+):
+    """Eingangsrechnungen als Quelle für die Positionsübernahme.
+
+    lieferant_id ist bewusst optional: in Bestandsdaten ist der Lieferant oft nicht gesetzt,
+    dann soll die Rechnung trotzdem wählbar bleiben.
+    """
+    query = (
+        db.query(Rechnung)
+        .filter(
+            Rechnung.typ == "eingang",
+            Rechnung.storniert == False,  # noqa: E712 - SQLAlchemy-Vergleich
+            Rechnung.ist_entwurf == False,  # noqa: E712
+        )
+    )
+    if lieferant_id:
+        query = query.filter(Rechnung.lieferant_id == lieferant_id)
+    if q:
+        like = f"%{q}%"
+        query = query.outerjoin(Lieferant, Lieferant.id == Rechnung.lieferant_id).filter(
+            (Rechnung.rechnungsnummer.ilike(like))
+            | (Rechnung.externe_belegnr.ilike(like))
+            | (Lieferant.firmenname.ilike(like))
+        )
+    rechnungen = query.order_by(Rechnung.datum.desc(), Rechnung.id.desc()).all()
+    anzahl = dict(
+        db.query(Rechnungsposition.rechnung_id, func.count(Rechnungsposition.id))
+        .filter(Rechnungsposition.rechnung_id.in_([r.id for r in rechnungen] or [0]))
+        .group_by(Rechnungsposition.rechnung_id)
+        .all()
+    )
+    return [
+        EingangsrechnungKurz(
+            id=r.id,
+            rechnungsnummer=r.rechnungsnummer,
+            externe_belegnr=r.externe_belegnr,
+            datum=r.datum,
+            lieferant_id=r.lieferant_id,
+            lieferant_name=r.lieferant.firmenname if r.lieferant else None,
+            netto_gesamt=r.netto_gesamt,
+            brutto_gesamt=r.brutto_gesamt,
+            positionen_anzahl=anzahl.get(r.id, 0),
+        )
+        for r in rechnungen
+    ]
+
+
+@router.get("/rechnungen/{rechnung_id}/positionen",
+            response_model=list[RechnungPositionUebernahme])
+def rechnung_positionen(rechnung_id: int, db: Session = Depends(get_db)):
+    """Positionen einer Eingangsrechnung, abgebildet auf Wareneingangspositionen."""
+    rechnung = db.query(Rechnung).filter(Rechnung.id == rechnung_id).first()
+    if not rechnung:
+        raise HTTPException(status_code=404, detail="Rechnung nicht gefunden")
+    if rechnung.typ != "eingang":
+        raise HTTPException(
+            status_code=422,
+            detail="Nur Eingangsrechnungen können in den Wareneingang übernommen werden.",
+        )
+    return [
+        RechnungPositionUebernahme(
+            artikel_id=pos.artikel_id,
+            artikelnummer=pos.artikel.artikelnummer if pos.artikel else None,
+            beschreibung=pos.beschreibung,
+            menge=pos.menge,
+            einheit=pos.einheit,
+        )
+        for pos in sorted(rechnung.positionen, key=lambda p: p.position_nr)
+    ]
 
 
 @router.get("/lieferscheine/{lieferschein_id}", response_model=WareneingangLieferscheinResponse)

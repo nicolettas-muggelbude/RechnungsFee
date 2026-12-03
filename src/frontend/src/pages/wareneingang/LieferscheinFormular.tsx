@@ -1,11 +1,14 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  createWareneingangLieferschein, getLieferanten, updateWareneingangLieferschein,
+  createWareneingangLieferschein, getLieferanten, getRechnungPositionenFuerWareneingang,
+  getWareneingangRechnungen, updateWareneingangLieferschein,
   type WareneingangLieferschein, type WareneingangPositionEingabe,
 } from '../../api/client'
 import { ArtikelAutocomplete } from '../../components/ArtikelAutocomplete'
 import { DateInput } from '../../components/DateInput'
+import { EinheitAuswahl } from '../../components/EinheitAuswahl'
+import { datumFmt, mengeFmt, zahl } from './mengen'
 
 interface Props {
   lieferschein?: WareneingangLieferschein | null
@@ -29,11 +32,6 @@ function heute(): string {
   return new Date().toISOString().slice(0, 10)
 }
 
-function zahl(text: string): number {
-  const n = parseFloat(text.replace(',', '.'))
-  return Number.isFinite(n) ? n : 0
-}
-
 /** Eingangslieferschein anlegen oder ändern – Kopf und Sollpositionen. */
 export function LieferscheinFormular({ lieferschein, onClose }: Props) {
   const qc = useQueryClient()
@@ -51,13 +49,47 @@ export function LieferscheinFormular({ lieferschein, onClose }: Props) {
           key: naechsterKey++,
           artikel_id: p.artikel_id ?? null,
           beschreibung: p.beschreibung,
-          menge_soll: String(p.menge_soll),
+          menge_soll: String(zahl(p.menge_soll)),
           einheit: p.einheit,
         }))
       : [neueZeile()],
   )
 
+  // Positionsübernahme aus einer Eingangsrechnung
+  const [rechnungenOffen, setRechnungenOffen] = useState(false)
+  const [alleLieferanten, setAlleLieferanten] = useState(false)
+  const [rechnungId, setRechnungId] = useState<string>('')
+
   const { data: lieferanten } = useQuery({ queryKey: ['lieferanten'], queryFn: getLieferanten })
+
+  const { data: rechnungen, isLoading: rechnungenLaden } = useQuery({
+    queryKey: ['wareneingang-rechnungen', lieferantId, alleLieferanten],
+    queryFn: () => getWareneingangRechnungen(
+      !alleLieferanten && lieferantId ? { lieferant_id: Number(lieferantId) } : undefined,
+    ),
+    enabled: rechnungenOffen,
+  })
+
+  const uebernehmen = useMutation({
+    mutationFn: (id: number) => getRechnungPositionenFuerWareneingang(id),
+    onSuccess: (positionen) => {
+      if (positionen.length === 0) {
+        setFehler('Diese Rechnung hat keine Positionen.')
+        return
+      }
+      setZeilen(positionen.map(p => ({
+        key: naechsterKey++,
+        artikel_id: p.artikel_id ?? null,
+        beschreibung: p.beschreibung,
+        menge_soll: String(zahl(p.menge)),
+        einheit: p.einheit,
+      })))
+      setFehler(null)
+      setRechnungenOffen(false)
+      setRechnungId('')
+    },
+    onError: (e: Error) => setFehler(e.message),
+  })
 
   function setZeile(key: number, feld: keyof Zeile, wert: string | number | null) {
     setZeilen(vorher => vorher.map(z => (z.key === key ? { ...z, [feld]: wert } : z)))
@@ -152,16 +184,75 @@ export function LieferscheinFormular({ lieferschein, onClose }: Props) {
           </div>
 
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm font-medium text-slate-700 dark:text-slate-200">Positionen</span>
-              <button
-                type="button"
-                onClick={() => setZeilen(v => [...v, neueZeile()])}
-                className="text-sm text-blue-600 hover:underline"
-              >
-                + Position
-              </button>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setRechnungenOffen(v => !v)}
+                  className="text-sm text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400"
+                >
+                  {rechnungenOffen ? 'Rechnungsauswahl schließen' : 'Positionen aus Rechnung übernehmen'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setZeilen(v => [...v, neueZeile()])}
+                  className="text-sm text-blue-600 hover:underline"
+                >
+                  + Position
+                </button>
+              </div>
             </div>
+
+            {rechnungenOffen && (
+              <div className="border border-slate-200 dark:border-slate-700 rounded-lg p-3 bg-slate-50 dark:bg-slate-700/30 space-y-2">
+                <div className="flex flex-wrap items-center gap-3">
+                  <select
+                    value={rechnungId}
+                    onChange={e => setRechnungId(e.target.value)}
+                    className="flex-1 min-w-[16rem] border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
+                  >
+                    <option value="">
+                      {rechnungenLaden ? 'Lade Rechnungen…' : '– Eingangsrechnung wählen –'}
+                    </option>
+                    {(rechnungen ?? []).map(r => (
+                      <option key={r.id} value={r.id}>
+                        {datumFmt(r.datum)} · {r.externe_belegnr || r.rechnungsnummer || `#${r.id}`}
+                        {r.lieferant_name ? ` · ${r.lieferant_name}` : ''}
+                        {` · ${r.positionen_anzahl} Pos. · ${mengeFmt(r.brutto_gesamt)} €`}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={!rechnungId || uebernehmen.isPending}
+                    onClick={() => { setFehler(null); uebernehmen.mutate(Number(rechnungId)) }}
+                    className="px-3 py-1.5 text-sm rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
+                  >
+                    {uebernehmen.isPending ? 'Übernehme…' : 'Übernehmen'}
+                  </button>
+                </div>
+                <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={alleLieferanten}
+                    onChange={e => setAlleLieferanten(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded border-slate-300 text-blue-600"
+                  />
+                  alle Lieferanten zeigen
+                  {!alleLieferanten && !lieferantId && (
+                    <span className="text-amber-600 dark:text-amber-400">
+                      – ohne gewählten Lieferanten nur über „alle Lieferanten" sichtbar
+                    </span>
+                  )}
+                </label>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Die übernommenen Positionen ersetzen die aktuellen Zeilen. Mengen und Einheiten
+                  kommen aus der Rechnung und bleiben änderbar.
+                </p>
+              </div>
+            )}
+
             {zeilen.map(z => (
               <div key={z.key} className="flex flex-wrap items-start gap-2">
                 <div className="flex-1 min-w-[14rem]">
@@ -184,10 +275,12 @@ export function LieferscheinFormular({ lieferschein, onClose }: Props) {
                   placeholder="Soll"
                   className="w-24 text-right border border-slate-300 rounded-lg px-2 py-1.5 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
                 />
-                <input
+                <EinheitAuswahl
                   value={z.einheit}
-                  onChange={e => setZeile(z.key, 'einheit', e.target.value)}
-                  className="w-24 border border-slate-300 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
+                  onChange={v => setZeile(z.key, 'einheit', v)}
+                  kompakt
+                  nurLieferbare
+                  className="w-28"
                 />
                 <button
                   type="button"

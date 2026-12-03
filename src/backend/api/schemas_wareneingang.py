@@ -186,3 +186,25 @@ class OffenePositionResponse(BaseModel):
     menge_soll: Decimal
     geliefert: Decimal
     offen: Decimal
+
+
+class EingangsrechnungKurz(BaseModel):
+    """Eingangsrechnung als Quelle für die Positionsübernahme in einen Eingangslieferschein."""
+    id: int
+    rechnungsnummer: Optional[str] = None
+    externe_belegnr: Optional[str] = None
+    datum: date
+    lieferant_id: Optional[int] = None
+    lieferant_name: Optional[str] = None
+    netto_gesamt: Decimal
+    brutto_gesamt: Decimal
+    positionen_anzahl: int
+
+
+class RechnungPositionUebernahme(BaseModel):
+    """Rechnungsposition, bereits auf die Felder einer Wareneingangsposition abgebildet."""
+    artikel_id: Optional[int] = None
+    artikelnummer: Optional[str] = None
+    beschreibung: str
+    menge: Decimal
+    einheit: str
