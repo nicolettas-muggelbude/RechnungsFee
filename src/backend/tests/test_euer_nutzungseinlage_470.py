@@ -103,8 +103,8 @@ def test_standardkategorien_fahrt_und_reisekosten():
     assert konten("Reisekosten – ÖPNV") == ("4673", "6673")
     assert konten("Verpflegungsmehraufwand") == ("4674", "6674")
     # "Kosten für betrieblich genutzte, zum Privatvermögen gehörende Fahrzeuge"
-    assert konten("Fahrtkosten Privat-PKW (0,10 €/km)") == ("4590", "6590")
-    assert kat["Fahrtkosten Privat-PKW (0,10 €/km)"]["euer_zeile"] == 71
+    assert konten("Fahrtkosten Privat-PKW (km-Pauschale)") == ("4590", "6590")  # Issue #627: Name
+    assert kat["Fahrtkosten Privat-PKW (km-Pauschale)"]["euer_zeile"] == 71
     neu = kat["Fahrtkosten nicht betriebliche Fahrzeuge (Nutzungseinlage)"]
     assert (neu["konto_skr03"], neu["konto_skr04"], neu["euer_zeile"]) == ("4590", "6590", 71)
     # § 35 UStDV: Fahrausweise berechtigen zum Vorsteuerabzug

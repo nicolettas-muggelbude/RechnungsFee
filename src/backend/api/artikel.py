@@ -1,5 +1,6 @@
 """Artikelstamm-API."""
 
+from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Optional
 
@@ -8,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from database.connection import get_db
 from database.models import Artikel, Lieferant, Nummernkreis, Rechnung, Rechnungsposition, Kunde, UstSatz, Unternehmen
+from utils.belegnummer import belegnr_aus_format
 from .schemas_artikel import ArtikelCreate, ArtikelUpdate, ArtikelResponse, ArtikelSucheResponse, ArtikelRechnungKurz
 
 router = APIRouter(prefix="/api/artikel", tags=["Artikel"])
@@ -79,13 +81,9 @@ def _naechste_artikelnummer(db: Session) -> str:
         return f"ART-{count + 1:04d}"
     nr = nk.naechste_nr
     nk.naechste_nr += 1
-    # Format: ART-#### → einfaches Replace der #
-    result = nk.format
-    result = result.replace("####", f"{nr:04d}")
-    result = result.replace("###", f"{nr:03d}")
-    result = result.replace("##", f"{nr:02d}")
-    result = result.replace("#", str(nr))
-    return result
+    # Issue #626: dieselbe Formatierung wie die Vorschau unter Nummernkreise - vorher wurden nur
+    # die # ersetzt, aus „ART-YYYY-####“ wurde „ART-YYYY-0004“
+    return belegnr_aus_format(nk.format, date.today(), nr)
 
 
 @router.get("/suche", response_model=list[ArtikelSucheResponse])

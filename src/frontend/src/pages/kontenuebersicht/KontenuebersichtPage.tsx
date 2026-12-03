@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { KatBuchungen } from '../../components/KatBuchungen'
 import { berechneKontenuebersicht, getKontenuebersichtExportUrl, openUrl, type KontenuebersichtErgebnis } from '../../api/client'
 import { useMxAuto } from '../../hooks/useAnsicht'
 import { DateInput } from '../../components/DateInput'
@@ -45,6 +46,16 @@ export function KontenuebersichtPage() {
 
   const gesamtsumme = ergebnis?.zeilen.reduce((s, z) => s + parseFloat(z.summe), 0) ?? 0
 
+  const [aufgeklappt, setAufgeklappt] = useState<Set<number>>(new Set())
+  function umschalten(kategorieId: number) {
+    setAufgeklappt(prev => {
+      const neu = new Set(prev)
+      if (neu.has(kategorieId)) neu.delete(kategorieId)
+      else neu.add(kategorieId)
+      return neu
+    })
+  }
+
   async function handleExport(format: 'pdf' | 'csv') {
     const url = await getKontenuebersichtExportUrl(von, bis, format)
     await openUrl(url)
@@ -57,7 +68,7 @@ export function KontenuebersichtPage() {
       </h1>
       <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
         Alle im Zeitraum gebuchten Kategorien mit {ergebnis?.kontenrahmen ?? 'SKR'}-Kontonummer, Anzahl Buchungen und Summe.
-        Für das Kontenblatt zu einem einzelnen Konto nutze den Journal-Filter.
+        Ein Klick auf eine Kategorie zeigt ihre Buchungen.
       </p>
 
       <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 mb-6">
@@ -147,14 +158,40 @@ export function KontenuebersichtPage() {
                   </td>
                 </tr>
               )}
-              {ergebnis.zeilen.map(z => (
-                <tr key={z.kategorie_id} className="border-b border-slate-100 dark:border-slate-700 text-slate-700 dark:text-slate-300">
-                  <td className="px-4 py-2">{z.kategorie_name}</td>
-                  <td className="px-4 py-2 tabular-nums text-slate-500 dark:text-slate-400">{z.kontonummer ?? '–'}</td>
-                  <td className="px-4 py-2 text-right tabular-nums">{z.anzahl}</td>
-                  <td className="px-4 py-2 text-right tabular-nums">{euroFmt(z.summe)}</td>
-                </tr>
-              ))}
+              {ergebnis.zeilen.map(z => {
+                const offen = aufgeklappt.has(z.kategorie_id)
+                return (
+                  <Fragment key={z.kategorie_id}>
+                    {/* Issue #628: Klick klappt die Buchungen der Kategorie auf (wie in der EÜR) */}
+                    <tr
+                      onClick={() => umschalten(z.kategorie_id)}
+                      aria-expanded={offen}
+                      className="border-b border-slate-100 dark:border-slate-700 text-slate-700 dark:text-slate-300 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700/40"
+                    >
+                      <td className="px-4 py-2">
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); umschalten(z.kategorie_id) }}
+                          className="text-left"
+                        >
+                          <span className="inline-block w-3 text-slate-400 dark:text-slate-500">{offen ? '▾' : '▸'}</span>
+                          {z.kategorie_name}
+                        </button>
+                      </td>
+                      <td className="px-4 py-2 tabular-nums text-slate-500 dark:text-slate-400">{z.kontonummer ?? '–'}</td>
+                      <td className="px-4 py-2 text-right tabular-nums">{z.anzahl}</td>
+                      <td className="px-4 py-2 text-right tabular-nums">{euroFmt(z.summe)}</td>
+                    </tr>
+                    {offen && (
+                      <tr className="border-b border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/40">
+                        <td colSpan={4} className="pt-1">
+                          <KatBuchungen buchungen={z.buchungen} />
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                )
+              })}
             </tbody>
             {ergebnis.zeilen.length > 0 && (
               <tfoot>

@@ -33,6 +33,11 @@ from database.models import (
 from utils.signatur import signatur_journaleintrag, signatur_vorsteueranspruch
 from utils.vorsteuer_soll import CUTOVER_DATUM as CUTOVER_DATUM_VORSTEUER
 from utils.mahngebuehr_verrechnung import offene_mahngebuehr_summe, verrechne_mahngebuehren
+from utils import verrechnungskonto
+from utils.aufteilung import (
+    aufteilung_abspalten, aufteilung_normalisieren, aufteilung_ziel_pruefen, partner_buchung,
+    vorsteuer_nach_aufteilung,
+)
 from utils.dokument_adressen import EMPFAENGER_DOKUMENTE, LIEFERADRESSE_DOKUMENTE
 from utils.pdf_rechnung import generate_rechnung_pdf
 from utils.pdf_rechnung_vorlage1 import generate_rechnung_pdf_vorlage1
@@ -44,6 +49,7 @@ from .schemas_rechnungen import (
     BelegResponse, LieferantVorschlag, RechnungCreate, RechnungUpdate, RechnungResponse,
     BarZahlungCreate, BarZahlungResult, ZahlungKompakt, AnalyseResponse, ZahlungSplitPosition,
     RechnungVorschauRequest, RechnungVorschauResponse, RechnungVorschauPosition, RechnungspositionCreate,
+    ZahlungsGruppe,
 )
 from .schemas import StornoRequest
 from .nummernkreise import naechste_nummer
@@ -51,6 +57,7 @@ from .nummernkreise import naechste_nummer
 BELEG_DIR = APP_DATA_DIR / "uploads" / "belege"
 TEMP_DIR = APP_DATA_DIR / "uploads" / "tmp"
 ERLAUBTE_MIME_TYPES = {"application/pdf", "image/jpeg", "image/png", "image/tiff"}
+XML_MIME_TYPES = {"application/xml", "text/xml"}  # nur als Beleg einer E-Rechnung (Issue #610)
 # Dokumenttypen, die als E-Rechnung (ZUGFeRD/XRechnung) ausgegeben werden
 XRECHNUNG_DOKUMENTTYPEN = ("Rechnung", "Abschlagsrechnung")
 
@@ -473,6 +480,13 @@ def _erzeuge_vorsteuer_ansprueche(rechnung: "Rechnung", db: Session) -> None:
         # Issue #397) USt-Satz der Position - der Satz spiegelt nur den tatsaechlich vom
         # Lieferanten ausgewiesenen Betrag, begruendet aber keinen eigenen Abzug.
         vst_abzug = (satz > 0 or sonderfall == "einfuhr_ust") and not ist_kleinunternehmer
+        vorsteuer = _berechne_vorsteuer(ust_betrag, vst_abzug, kat, bool(sonderfall))
+        # Issue #503/#617: Aufteilung - Steuer bleibt voll (bei §13b nach § 13b Abs. 5 UStG),
+        # Vorsteuer für den abgespaltenen Teil nach der Zielkategorie (Privat: keine)
+        vorsteuer = vorsteuer_nach_aufteilung(
+            db, vorsteuer, ust_betrag, vst_abzug, kat, sonderfall,
+            rechnung.aufteilung_prozent, rechnung.aufteilung_kategorie_id,
+        )
         va = VorsteuerAnspruch(
             rechnung_id=rechnung.id,
             datum=rechnung.datum,
@@ -484,7 +498,7 @@ def _erzeuge_vorsteuer_ansprueche(rechnung: "Rechnung", db: Session) -> None:
             netto_betrag=netto_betrag,
             ust_satz=satz_d,
             ust_betrag=ust_betrag,
-            vorsteuer_betrag=_berechne_vorsteuer(ust_betrag, vst_abzug, kat, bool(sonderfall)),
+            vorsteuer_betrag=vorsteuer,
             ust_sonderfall=sonderfall,
             typ="anspruch",
             immutable=True,
@@ -1645,7 +1659,9 @@ def _create_rechnung(data: RechnungCreate, db: Session, import_quelle: str | Non
         _unt = db.query(Unternehmen).first()
         if _unt:
             from datetime import timedelta as _td
-            _zt = int(getattr(_unt, "standard_zahlungsziel", 14) or 14)
+            _zt = kunden_zahlungsziel(db, data.kunde_id)  # Issue #633
+            if _zt is None:
+                _zt = int(getattr(_unt, "standard_zahlungsziel", 14) or 14)
             proforma_faellig_am = data.datum + _td(days=_zt)
 
     rechnung = Rechnung(
@@ -1668,6 +1684,12 @@ def _create_rechnung(data: RechnungCreate, db: Session, import_quelle: str | Non
         schlusstext=data.schlusstext,
         externe_belegnr=data.externe_belegnr,
         import_quelle=import_quelle,
+        # Issue #503/#617: Aufteilung auf eine zweite Kategorie (leer = Privatentnahme)
+        aufteilung_prozent=aufteilung_normalisieren(data.typ, data.aufteilung_prozent),
+        aufteilung_kategorie_id=(
+            aufteilung_ziel_pruefen(db, data.aufteilung_kategorie_id)
+            if aufteilung_normalisieren(data.typ, data.aufteilung_prozent) else None
+        ),
         kunden_bestellnummer=data.kunden_bestellnummer,
         bemerkung_erechnung=(data.bemerkung_erechnung or "").strip() or None,
         ist_entwurf=data.ist_entwurf,
@@ -1797,6 +1819,7 @@ def _create_rechnung(data: RechnungCreate, db: Session, import_quelle: str | Non
         _lager_finalisieren(rechnung, db)
         rechnung.absender_snapshot = _absender_snapshot(db)
         _pruefe_und_erzeuge_vorsteuer_soll(rechnung, db)
+        _abschlag_ueberschuss_buchen(rechnung, db)
 
     db.commit()
     db.refresh(rechnung)
@@ -1833,6 +1856,11 @@ def update_rechnung(rechnung_id: int, data: RechnungUpdate, db: Session = Depend
         val = getattr(data, field, None)
         if val is not None:
             setattr(rechnung, field, val)
+    if data.aufteilung_prozent is not None:  # Issue #503/#617 (0 = entfernen)
+        rechnung.aufteilung_prozent = aufteilung_normalisieren(rechnung.typ, data.aufteilung_prozent)
+        rechnung.aufteilung_kategorie_id = (
+            aufteilung_ziel_pruefen(db, data.aufteilung_kategorie_id) if rechnung.aufteilung_prozent else None
+        )
 
     # Issue #495: Lieferadresse am Lieferschein-Entwurf ändern - fehlte bisher in der Feldliste
     # oben, eine im Formular gewählte Adresse ging beim Speichern verloren. Über model_fields_set,
@@ -1998,6 +2026,7 @@ def update_rechnung(rechnung_id: int, data: RechnungUpdate, db: Session = Depend
             _lager_finalisieren(rechnung, db)
             rechnung.absender_snapshot = _absender_snapshot(db)
             _pruefe_und_erzeuge_vorsteuer_soll(rechnung, db)
+            _abschlag_ueberschuss_buchen(rechnung, db)
 
     db.commit()
     db.refresh(rechnung)
@@ -2090,6 +2119,118 @@ def _synchronisiere_abschlagsverrechnung(
         ).update({"status": "ausgeglichen"})
 
 
+def _abschlag_ueberschuss_buchen(rechnung: "Rechnung", db: Session) -> None:
+    """Nebenfund Issue #502: Überzahlung einer Abschlagsrechnung beim Finalisieren der
+    Schlussrechnung als Einnahme buchen.
+
+    Die Schlussrechnung zieht den tatsächlich gezahlten Abschlag ab, also auch den Überschuss -
+    der stand bisher nur als Kundenguthaben da und erschien nie als Einnahme (Abschlag 1.000 €,
+    gezahlt 1.200 €: in der EÜR fehlten 200 €). Jetzt: vom Verrechnungskonto auf die Erlöse,
+    USt anteilig nach den Sätzen der Abschlagsrechnung. Bewusst ohne rechnung_id (sonst zählte die
+    Buchung als Zahlung auf die Schlussrechnung). Nur für Guthaben, die beim Entstehen aufs
+    Verrechnungskonto gebucht wurden; Altbestand bleibt wie bisher."""
+    from database.models import ForderungBuchung
+    abschlaege = db.query(Rechnung).filter(Rechnung.verrechnet_in_rechnung_id == rechnung.id).all()
+    if not abschlaege:
+        return
+    unternehmen = db.query(Unternehmen).first()
+    ist_ku = bool(unternehmen and unternehmen.ist_kleinunternehmer)
+    heute = date.today()
+    for abschlag in abschlaege:
+        guthaben = db.query(Forderung).filter(
+            Forderung.typ == "kundenguthaben",
+            Forderung.rechnung_id == abschlag.id,
+            Forderung.status == "ausgeglichen",
+            Forderung.ausgleich_journal_id.is_(None),
+        ).all()
+        for f in guthaben:
+            if not verrechnungskonto.ueber_verrechnungskonto(db, f):
+                continue
+            satz_ratios, _, _, _, _, _, _ = _ausgangs_buchungsgruppen(db, abschlag, ist_ku)
+            if ausgangs_positionskategorien_aktiv(abschlag):
+                satz_ratios = _satz_ratios_je_satz(satz_ratios)
+            kat_id, kat = _erloes_kategorie(db, abschlag)
+            erster = None
+            for satz, betrag, ust03, ust04 in _verteile_nach_satz(f.betrag, satz_ratios, "Einnahme"):
+                if betrag == 0:
+                    continue
+                if satz > 0:
+                    netto = (betrag * 100 / (100 + satz)).quantize(Decimal("0.01"), ROUND_HALF_UP)
+                    ust = (betrag - netto).quantize(Decimal("0.01"), ROUND_HALF_UP)
+                else:
+                    netto, ust = betrag, Decimal("0.00")
+                e = Journaleintrag(
+                    datum=heute,
+                    belegnr=_naechste_belegnr_journal(db, heute),
+                    beschreibung=(
+                        f"Überzahlung Abschlagsrechnung {abschlag.rechnungsnummer} "
+                        f"in Schlussrechnung {rechnung.rechnungsnummer}: {_partner_name(abschlag)}"
+                    )[:255],
+                    kategorie_id=kat_id,
+                    konto_skr03=kat.konto_skr03 if kat else None,
+                    konto_skr04=kat.konto_skr04 if kat else None,
+                    konto_ust_skr03=ust03, konto_ust_skr04=ust04,
+                    zahlungsart="Verrechnung", art="Einnahme",
+                    netto_betrag=netto, ust_satz=satz, ust_betrag=ust,
+                    vorsteuer_betrag=Decimal("0"), brutto_betrag=betrag, vorsteuerabzug=False,
+                    steuerbefreiung_grund="§19 UStG" if ist_ku else None,
+                    immutable=True,
+                )
+                e.signatur = signatur_journaleintrag(e)
+                db.add(e)
+                db.flush()
+                db.add(ForderungBuchung(forderung_id=f.id, journal_id=e.id, art="abschlag", betrag=betrag))
+                erster = erster or e
+            if erster:
+                f.ausgleich_journal_id = erster.id
+    db.flush()
+
+
+def _abschlag_ueberschuss_stornieren(rechnung: "Rechnung", db: Session, grund: str) -> None:
+    """Gegenstück zu _abschlag_ueberschuss_buchen() beim Storno der Schlussrechnung: Einnahme
+    zurückbuchen und das Guthaben wieder öffnen (der Aufrufer öffnet Guthaben mit
+    ausgleich_journal_id IS NULL)."""
+    from database.models import ForderungBuchung
+    abschlag_ids = [a.id for a in db.query(Rechnung).filter(Rechnung.verrechnet_in_rechnung_id == rechnung.id).all()]
+    if not abschlag_ids:
+        return
+    heute = date.today()
+    guthaben = db.query(Forderung).filter(
+        Forderung.typ == "kundenguthaben",
+        Forderung.rechnung_id.in_(abschlag_ids),
+        Forderung.status == "ausgeglichen",
+    ).all()
+    for f in guthaben:
+        buchungen = db.query(ForderungBuchung).filter(
+            ForderungBuchung.forderung_id == f.id, ForderungBuchung.art == "abschlag",
+        ).all()
+        if not buchungen or f.ausgleich_journal_id not in {b.journal_id for b in buchungen}:
+            continue
+        for b in buchungen:
+            o = db.query(Journaleintrag).filter(Journaleintrag.id == b.journal_id).first()
+            # nur die Einnahmen dieser Verrechnung (ab ausgleich_journal_id), nicht die einer
+            # früheren, bereits stornierten Schlussrechnung und nicht deren Stornos
+            if not o or o.art != "Einnahme" or o.id < f.ausgleich_journal_id:
+                continue
+            gb = Journaleintrag(
+                datum=heute,
+                belegnr=_naechste_belegnr_journal(db, heute),
+                beschreibung=f"STORNO {o.belegnr}: {rechnung.rechnungsnummer} – {grund.strip()}"[:255],
+                kategorie_id=o.kategorie_id, konto_skr03=o.konto_skr03, konto_skr04=o.konto_skr04,
+                konto_ust_skr03=o.konto_ust_skr03, konto_ust_skr04=o.konto_ust_skr04,
+                zahlungsart="Verrechnung", art="Ausgabe",
+                netto_betrag=o.netto_betrag, ust_satz=o.ust_satz, ust_betrag=o.ust_betrag,
+                vorsteuer_betrag=Decimal("0"), brutto_betrag=o.brutto_betrag, vorsteuerabzug=False,
+                steuerbefreiung_grund=None, gruppe_id=o.gruppe_id or o.id, immutable=True,
+            )
+            gb.signatur = signatur_journaleintrag(gb)
+            db.add(gb)
+            db.flush()
+            db.add(ForderungBuchung(forderung_id=f.id, journal_id=gb.id, art="abschlag", betrag=-o.brutto_betrag))
+        f.ausgleich_journal_id = None
+    db.flush()
+
+
 @router.post("/{rechnung_id}/finalisieren", response_model=RechnungResponse)
 def finalisiere_rechnung(
     rechnung_id: int,
@@ -2179,6 +2320,7 @@ def finalisiere_rechnung(
     # jetzt beim Finalisieren ab, die spätere Rechnung nur noch den Rest (vorher #495-Ausnahme)
     _lager_finalisieren(rechnung, db)
     _pruefe_und_erzeuge_vorsteuer_soll(rechnung, db)
+    _abschlag_ueberschuss_buchen(rechnung, db)
 
     db.commit()
     db.refresh(rechnung)
@@ -3514,7 +3656,32 @@ def _ausgangs_buchungsgruppen(
     ust_satz = Decimal(str(dom_satz))
     gesamt_pos_brutto = sum(gruppen_brutto.values())
     satz_ratios = [(s, gruppen_brutto[s] / gesamt_pos_brutto) for s in sorted(gruppen_brutto)]
+    # Issue #622: wie #567 eine weitere Teilzahlung nach dem noch OFFENEN Betrag je Satz verteilen -
+    # nach einer selbst gewählten Aufteilung bekäme ein bereits bezahlter Satz sonst erneut einen
+    # Anteil. Bei rein automatisch gebuchten Zahlungen ist das (bis auf Rundungscent) dasselbe.
+    if (nach_offenem and rechnung.typ == "ausgang" and len(gruppen_brutto) > 1
+            and not hat_25a and all(v > 0 for v in gruppen_brutto.values())):
+        gebucht = _gebucht_je_satz(db, rechnung)
+        offen = {s: max(v - gebucht.get(s, Decimal("0")), Decimal("0")) for s, v in gruppen_brutto.items()}
+        if sum(offen.values()) > 0:
+            gesamt_offen = sum(offen.values())
+            satz_ratios = [(s, offen[s] / gesamt_offen) for s in sorted(gruppen_brutto)]
     return satz_ratios, ust_satz, False, gruppen_keys, gruppen_kategorie, gruppen_marge, gruppen_brutto_mixed
+
+
+def _gebucht_je_satz(db: Session, rechnung: "Rechnung") -> dict[int, Decimal]:
+    """Issue #622: bereits gebuchte Zahlungen einer Ausgangsrechnung je USt-Satz auf ihrer
+    Erlös-Kategorie (Skonto und Mahngebühren laufen auf eigenen Kategorien und zählen nicht mit,
+    Stornos heben sich über dieselbe rechnung_id auf)."""
+    std_id, _ = _erloes_kategorie(db, rechnung)
+    gebucht: dict[int, Decimal] = {}
+    for e in db.query(Journaleintrag).filter(
+        Journaleintrag.rechnung_id == rechnung.id, Journaleintrag.art == "Einnahme",
+        Journaleintrag.kategorie_id == std_id,
+    ):
+        s = int(e.ust_satz or 0)
+        gebucht[s] = gebucht.get(s, Decimal("0")) + (e.brutto_betrag or Decimal("0"))
+    return gebucht
 
 
 def _bezahlte_betraege_je_satz(db: Session, abschlag: "Rechnung") -> list[tuple[Decimal, Decimal]]:
@@ -3543,6 +3710,115 @@ def _bezahlte_betraege_je_satz(db: Session, abschlag: "Rechnung") -> list[tuple[
         satz_ratios = _satz_ratios_je_satz(satz_ratios)
     verteilung = _verteile_nach_satz(gesamt_gezahlt, satz_ratios, "Einnahme")
     return [(satz, betrag) for satz, betrag, _ust03, _ust04 in verteilung if betrag != 0]
+
+
+def _zahlungsgruppen(
+    db: Session, rechnung: "Rechnung", betrag: Decimal,
+) -> Optional[list[tuple[ZahlungsGruppe, tuple[Decimal, Decimal, str | None, str | None]]]]:
+    """Issue #622: Buchungsgruppen einer Ausgangsrechnung für die eigene Aufteilung einer Zahlung,
+    in derselben Reihenfolge wie die automatische Verteilung in zahlung_bar_erstellen() (dort
+    ust_gruppen). Je Gruppe: offener Betrag und Vorschlag (= automatische Verteilung von betrag).
+
+    None, wenn es nichts aufzuteilen gibt oder die Aufteilung bewusst automatisch bleibt: nur eine
+    Gruppe, Erstattung/Gutschrift, §25a gemischt mit regulären Positionen (Marge je Gruppe) oder
+    Gruppen mit Minusbetrag (z. B. verrechnete Abschläge)."""
+    if rechnung.typ != "ausgang" or rechnung.dokument_typ == "Gutschrift" or rechnung.brutto_gesamt <= 0:
+        return None
+    unternehmen = db.query(Unternehmen).first()
+    ist_ku = bool(unternehmen and unternehmen.ist_kleinunternehmer)
+    satz_ratios, _, ist_gemischt, gruppen_keys, gruppen_kategorie, _, gruppen_brutto = (
+        _ausgangs_buchungsgruppen(db, rechnung, ist_ku, nach_offenem=True)
+    )
+    if len(satz_ratios) < 2:
+        return None
+    pos_kat = ausgangs_positionskategorien_aktiv(rechnung)
+    if (ist_gemischt and not pos_kat) or any(p.differenzbesteuerung for p in rechnung.positionen):
+        return None  # §25a: Marge je Gruppe, bleibt automatisch
+    verteilung = _verteile_nach_satz(betrag, satz_ratios, "Einnahme")
+
+    if pos_kat:
+        if any(v <= 0 for v in gruppen_brutto.values()):
+            return None
+        gebucht = _gebucht_je_kategorie_gruppe(db, rechnung, ist_ku)
+        ergebnis = []
+        for key, g in zip(gruppen_keys, verteilung):
+            kat = gruppen_kategorie.get(key, (None, None))[1]
+            name = kat.name if kat else "Ohne Kategorie"
+            brutto = gruppen_brutto[key]
+            ergebnis.append((ZahlungsGruppe(
+                schluessel=f"{key[0]}|{key[2] or ''}", bezeichnung=f"{name} ({key[0]} %)", ust_satz=key[0],
+                brutto=brutto, offen=max(brutto - gebucht.get(key, Decimal("0")), Decimal("0")),
+                vorschlag=g[1],
+            ), g))
+        return ergebnis
+
+    # Nur USt-Sätze (eine Erlös-Kategorie)
+    brutto_je_satz: dict[int, Decimal] = {}
+    for pos in rechnung.positionen:
+        s = int(pos.ust_satz)
+        brutto_je_satz[s] = brutto_je_satz.get(s, Decimal("0")) + (pos.brutto or Decimal("0"))
+    if any(v <= 0 for v in brutto_je_satz.values()):
+        return None
+    gebucht_je_satz = _gebucht_je_satz(db, rechnung)
+    ergebnis = []
+    for g in verteilung:
+        s = int(g[0])
+        brutto = brutto_je_satz.get(s, Decimal("0"))
+        ergebnis.append((ZahlungsGruppe(
+            schluessel=f"{s}|", bezeichnung=f"{s} % USt", ust_satz=s, brutto=brutto,
+            offen=max(brutto - gebucht_je_satz.get(s, Decimal("0")), Decimal("0")), vorschlag=g[1],
+        ), g))
+    return ergebnis
+
+
+def _eigene_aufteilung(
+    db: Session, rechnung: "Rechnung", betrag: Decimal, aufteilung: list,
+) -> list[tuple[Decimal, Decimal, str | None, str | None]]:
+    """Issue #622: ust_gruppen aus der im Dialog gewählten Aufteilung - gleiche Reihenfolge und
+    Konten wie die automatische Verteilung, nur die Beträge kommen vom Nutzer. Je Gruppe höchstens
+    ihr offener Betrag, Summe = Zahlungsbetrag (bei Überzahlung der auf den Restbetrag gekappte)."""
+    gruppen = _zahlungsgruppen(db, rechnung, betrag)
+    if not gruppen:
+        raise HTTPException(status_code=422, detail="Für diese Rechnung lässt sich die Zahlung nicht selbst aufteilen.")
+    wunsch: dict[str, Decimal] = {}
+    for a in aufteilung:
+        wunsch[a.schluessel] = wunsch.get(a.schluessel, Decimal("0")) + a.betrag.quantize(Decimal("0.01"), ROUND_HALF_UP)
+    bekannt = {g.schluessel for g, _ in gruppen}
+    unbekannt = set(wunsch) - bekannt
+    if unbekannt:
+        raise HTTPException(status_code=422, detail="Die Aufteilung passt nicht mehr zur Rechnung. Bitte öffne den Dialog neu.")
+    summe = sum(wunsch.values(), Decimal("0"))
+    if summe != betrag.quantize(Decimal("0.01"), ROUND_HALF_UP):
+        raise HTTPException(
+            status_code=422,
+            detail=f"Die Aufteilung ({summe:.2f} €) ergibt nicht den Zahlungsbetrag ({betrag:.2f} €).",
+        )
+    ergebnis = []
+    for g, (satz, _vorschlag, ust03, ust04) in gruppen:
+        b = wunsch.get(g.schluessel, Decimal("0"))
+        if b > g.offen + Decimal("0.005"):
+            raise HTTPException(
+                status_code=422,
+                detail=f"{g.bezeichnung}: {b:.2f} € ist mehr als dort noch offen ist ({g.offen:.2f} €).",
+            )
+        ergebnis.append((satz, b, ust03, ust04))
+    return ergebnis
+
+
+@router.get("/{rechnung_id}/zahlung-aufteilung", response_model=list[ZahlungsGruppe])
+def zahlung_aufteilung(rechnung_id: int, betrag: Optional[Decimal] = None, db: Session = Depends(get_db)):
+    """Issue #622: Gruppen und Vorschlag für die Aufteilung einer Zahlung im Dialog „Zahlung
+    kassieren“. Leere Liste = keine eigene Aufteilung möglich (der Dialog blendet sie dann aus)."""
+    rechnung = db.query(Rechnung).filter(Rechnung.id == rechnung_id).first()
+    if not rechnung:
+        raise HTTPException(status_code=404, detail="Rechnung nicht gefunden.")
+    restbetrag = rechnung.brutto_gesamt - rechnung.bezahlt_betrag
+    if betrag is None or betrag > restbetrag:
+        betrag = restbetrag
+    if betrag <= 0:
+        return []
+    gruppen = _zahlungsgruppen(db, rechnung, betrag.quantize(Decimal("0.01"), ROUND_HALF_UP))
+    return [g for g, _ in gruppen] if gruppen else []
 
 
 @router.post("/{rechnung_id}/zahlung-bar", response_model=BarZahlungResult, status_code=201)
@@ -3682,6 +3958,8 @@ def zahlung_bar_erstellen(rechnung_id: int, data: BarZahlungCreate, db: Session 
         ) = _ausgangs_buchungsgruppen(db, rechnung, ist_ku, nach_offenem=True)
 
         ust_gruppen = _verteile_nach_satz(betrag, satz_ratios, art)
+        if data.aufteilung:
+            ust_gruppen = _eigene_aufteilung(db, rechnung, betrag, data.aufteilung)
         if data.skonto_betrag and data.skonto_betrag > 0:
             skonto_ratios = (
                 _satz_ratios_je_satz(satz_ratios) if ausgangs_positionskategorien_aktiv(rechnung) else satz_ratios
@@ -3959,6 +4237,8 @@ def zahlung_bar_erstellen(rechnung_id: int, data: BarZahlungCreate, db: Session 
             e = _erstelle_eintrag(sp.kategorie_id, sp_kat, sp.betrag, sp.beschreibung,
                                   sp_satz, sp_ust03, sp_ust04, marge_25a=split_marge_25a)
             db.add(e)
+            if rechnung.typ == "eingang":  # Issue #503/#617: Aufteilung auf eine zweite Kategorie
+                aufteilung_abspalten(db, e, rechnung.aufteilung_prozent, rechnung.aufteilung_kategorie_id)
             if i == 0:
                 erster_eintrag = e
                 # Erste Split-Kategorie an Rechnung zurückschreiben
@@ -3973,11 +4253,13 @@ def zahlung_bar_erstellen(rechnung_id: int, data: BarZahlungCreate, db: Session 
                 _naechste_belegnr_journal,
             )
         if kundenguthaben_ueberschuss > 0:
-            db.add(Forderung(
-                typ="kundenguthaben", betrag=kundenguthaben_ueberschuss, partner_typ="kunde",
-                partner_id=rechnung.kunde_id, rechnung_id=rechnung.id, journal_id=erster_eintrag.id,
+            verrechnungskonto.guthaben_anlegen(
+                db, typ="kundenguthaben", betrag=kundenguthaben_ueberschuss, partner_typ="kunde",
+                partner_id=rechnung.kunde_id, partner_name=partner, rechnung_id=rechnung.id,
+                journal_id=erster_eintrag.id,
                 notiz=f"Überzahlung: {partner} · {kundenguthaben_ueberschuss:.2f} €",
-            ))
+                datum=data.datum, zahlungsart=data.zahlungsart,
+            )
 
         db.commit()
         db.refresh(rechnung)
@@ -4033,6 +4315,8 @@ def zahlung_bar_erstellen(rechnung_id: int, data: BarZahlungCreate, db: Session 
             e = _erstelle_eintrag(g_kat_id, g_kat_obj, g_betrag, beschreibung, g_satz, g_ust_skr03, g_ust_skr04,
                                   marge_25a=g_marge_anteil)
             db.add(e)
+            if rechnung.typ == "eingang":  # Issue #503/#617: Aufteilung auf eine zweite Kategorie
+                aufteilung_abspalten(db, e, rechnung.aufteilung_prozent, rechnung.aufteilung_kategorie_id)
             if erster_eintrag is None:
                 erster_eintrag = e
     eintrag = erster_eintrag
@@ -4051,12 +4335,13 @@ def zahlung_bar_erstellen(rechnung_id: int, data: BarZahlungCreate, db: Session 
             _naechste_belegnr_journal,
         )
     if kundenguthaben_ueberschuss > 0:
-        db.add(Forderung(
-            typ="kundenguthaben", betrag=kundenguthaben_ueberschuss, partner_typ="kunde",
-            partner_id=rechnung.kunde_id, rechnung_id=rechnung.id,
+        verrechnungskonto.guthaben_anlegen(
+            db, typ="kundenguthaben", betrag=kundenguthaben_ueberschuss, partner_typ="kunde",
+            partner_id=rechnung.kunde_id, partner_name=partner, rechnung_id=rechnung.id,
             journal_id=eintrag.id if eintrag else (mahngebuehr_journal_ids[0] if mahngebuehr_journal_ids else None),
             notiz=f"Überzahlung: {partner} · {kundenguthaben_ueberschuss:.2f} €",
-        ))
+            datum=data.datum, zahlungsart=data.zahlungsart,
+        )
 
     # War der Rechnungsanteil 0 (reine Mahngebühr-Nachzahlung), gibt es keinen "eintrag" -
     # dann die erste Mahngebühr-Buchung als Referenz für die Antwort verwenden.
@@ -4082,6 +4367,126 @@ class ZahlungKorrigieren(BaseModel):
     neuer_betrag: Decimal | None = None  # None = Betrag unverändert
     # Issue #576: None = Zahlungsart unverändert
     neue_zahlungsart: Literal["Bar", "Karte", "Bank", "PayPal", "Privat"] | None = None  # Privat: Issue #470
+
+
+def _zahlung_korrigieren_paar(
+    rechnung: "Rechnung", e: Journaleintrag, partner: Journaleintrag, data: "ZahlungKorrigieren", db: Session,
+):
+    """Issue #503: betrieblicher und privater Teil einer §13b-Zahlung werden nur gemeinsam
+    korrigiert. Beide werden storniert; ohne „zurücknehmen“ (Betrag 0) wird die Zahlung als
+    Ganzes neu gebucht und wieder nach dem privaten Anteil der Rechnung aufgeteilt. Ein neuer
+    Betrag gilt für die ausgewählte Buchung, die Gesamtzahlung ändert sich im selben Verhältnis."""
+    betr, priv = (partner, e) if e.privatanteil_zu_id else (e, partner)
+    for teil in (betr, priv):
+        if db.query(Journaleintrag).filter(Journaleintrag.beschreibung.like(f"STORNO {teil.belegnr}:%")).first():
+            raise HTTPException(status_code=409, detail=f"Buchung {teil.belegnr} wurde bereits korrigiert/storniert.")
+
+    q2 = Decimal("0.01")
+    nur_storno = data.neuer_betrag is not None and data.neuer_betrag.quantize(q2, ROUND_HALF_UP) == 0
+    gesamt_alt = betr.brutto_betrag + priv.brutto_betrag
+    gesamt_neu = gesamt_alt
+    if not nur_storno and data.neuer_betrag is not None and data.neuer_betrag != abs(e.brutto_betrag):
+        neu_abs = data.neuer_betrag.quantize(q2, ROUND_HALF_UP)
+        if neu_abs < 0:
+            raise HTTPException(status_code=422, detail="Betrag darf nicht negativ sein.")
+        gesamt_neu = (gesamt_alt * neu_abs / e.brutto_betrag).quantize(q2, ROUND_HALF_UP) if e.brutto_betrag else neu_abs
+        rest = abs(rechnung.brutto_gesamt) - (abs(rechnung.bezahlt_betrag) - gesamt_alt)
+        if gesamt_neu > rest + q2:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Die Zahlung ({gesamt_neu} € gesamt) übersteigt den verfügbaren Restbetrag ({rest:.2f} €).",
+            )
+
+    neue_zahlungsart = betr.zahlungsart if nur_storno else (data.neue_zahlungsart or betr.zahlungsart)
+    if neue_zahlungsart != betr.zahlungsart:
+        if neue_zahlungsart == "Privat":
+            raise HTTPException(status_code=422, detail="Bei einer aufgeteilten Zahlung gibt es „Privat bezahlt“ nicht.")
+        if db.query(BankTransaktion).filter(BankTransaktion.journal_id.in_((betr.id, priv.id))).first():
+            raise HTTPException(
+                status_code=409,
+                detail="Diese Zahlung stammt aus dem Bank-Import – die Zahlungsart lässt sich hier nicht ändern. "
+                       "Hebe die Verknüpfung im Bank-Import auf, wenn die Zuordnung falsch war.",
+            )
+    if neue_zahlungsart == "Bar":
+        benoetigt = gesamt_neu - (gesamt_alt if betr.zahlungsart == "Bar" else Decimal("0"))
+        if benoetigt > 0:
+            einnahmen = db.query(func.sum(Journaleintrag.brutto_betrag)).filter(
+                Journaleintrag.art == "Einnahme", Journaleintrag.zahlungsart == "Bar").scalar() or Decimal("0")
+            ausgaben = db.query(func.sum(Journaleintrag.brutto_betrag)).filter(
+                Journaleintrag.art == "Ausgabe", Journaleintrag.zahlungsart == "Bar").scalar() or Decimal("0")
+            kassenstand = Decimal(str(einnahmen)) - Decimal(str(ausgaben))
+            if benoetigt > kassenstand:
+                raise HTTPException(status_code=409,
+                    detail=f"Kassenstand nicht ausreichend. Aktueller Kassenstand: {kassenstand:.2f} €, zusätzlich benötigt: {benoetigt:.2f} €.")
+
+    for teil in (betr, priv):
+        st = Journaleintrag(
+            datum=teil.datum,
+            belegnr=_naechste_belegnr_journal(db, teil.datum),
+            beschreibung=f"STORNO {teil.belegnr}: " + ("Zahlung zurückgenommen" if nur_storno else "Korrektur"),
+            kategorie_id=teil.kategorie_id,
+            konto_skr03=teil.konto_skr03, konto_skr04=teil.konto_skr04,
+            konto_ust_skr03=teil.konto_ust_skr03, konto_ust_skr04=teil.konto_ust_skr04,
+            zahlungsart=teil.zahlungsart, art=teil.art,
+            netto_betrag=-teil.netto_betrag, ust_satz=teil.ust_satz, ust_betrag=-teil.ust_betrag,
+            vorsteuer_betrag=-teil.vorsteuer_betrag, brutto_betrag=-teil.brutto_betrag,
+            vorsteuerabzug=teil.vorsteuerabzug,
+            ist_ig_erwerb=teil.ist_ig_erwerb, ust_sonderfall=teil.ust_sonderfall,
+            rechnung_id=rechnung.id, gruppe_id=teil.gruppe_id or teil.id, immutable=True,
+        )
+        st.signatur = signatur_journaleintrag(st)
+        db.add(st)
+        db.flush()
+
+    if nur_storno:
+        db.query(BankTransaktion).filter(BankTransaktion.journal_id.in_((betr.id, priv.id))).update(
+            {"journal_id": None}, synchronize_session=False)
+    else:
+        satz = betr.ust_satz or Decimal("0")
+        if betr.ust_sonderfall in _ADDITIVE_SONDERFAELLE:
+            # Reverse Charge: Zahlbetrag = Netto, Steuer additiv
+            netto_neu = gesamt_neu
+            ust_neu = (gesamt_neu * satz / 100).quantize(q2, ROUND_HALF_UP)
+        else:
+            # Issue #617: normale Ausgabe - Steuer im Zahlbetrag enthalten
+            ust_neu = (gesamt_neu * satz / (100 + satz)).quantize(q2, ROUND_HALF_UP)
+            netto_neu = gesamt_neu - ust_neu
+        neu = Journaleintrag(
+            datum=data.neues_datum,
+            belegnr=_naechste_belegnr_journal(db, data.neues_datum),
+            beschreibung=betr.beschreibung,
+            kategorie_id=betr.kategorie_id,
+            konto_skr03=betr.konto_skr03, konto_skr04=betr.konto_skr04,
+            konto_ust_skr03=betr.konto_ust_skr03, konto_ust_skr04=betr.konto_ust_skr04,
+            zahlungsart=neue_zahlungsart, art=betr.art,
+            netto_betrag=netto_neu, ust_satz=satz, ust_betrag=ust_neu,
+            vorsteuer_betrag=_berechne_vorsteuer(ust_neu, betr.vorsteuerabzug, betr.kategorie, bool(betr.ust_sonderfall)),
+            brutto_betrag=gesamt_neu,
+            vorsteuerabzug=betr.vorsteuerabzug,
+            steuerbefreiung_grund=betr.steuerbefreiung_grund,
+            ist_ig_erwerb=betr.ist_ig_erwerb, ust_sonderfall=betr.ust_sonderfall,
+            rechnung_id=rechnung.id, gruppe_id=betr.gruppe_id or betr.id, immutable=True,
+            kunde_id=betr.kunde_id, lieferant_id=betr.lieferant_id,
+            konto_id=betr.konto_id if neue_zahlungsart == betr.zahlungsart else None,
+        )
+        neu.signatur = signatur_journaleintrag(neu)
+        db.add(neu)
+        # Anteil aus der bisherigen Aufteilung - bleibt auch dann gleich, wenn die Rechnung inzwischen
+        # einen anderen Prozentsatz trägt
+        anteil = rechnung.aufteilung_prozent or (
+            (priv.netto_betrag * 100 / (betr.netto_betrag + priv.netto_betrag)).quantize(q2, ROUND_HALF_UP)
+        )
+        # Zielkategorie wie bei der bisherigen Aufteilung (Issue #617)
+        aufteilung_abspalten(db, neu, anteil, priv.kategorie_id)
+        db.query(BankTransaktion).filter(BankTransaktion.journal_id.in_((betr.id, priv.id))).update(
+            {"journal_id": neu.id}, synchronize_session=False)
+
+    db.flush()
+    db.expire(rechnung, ["journaleintraege"])
+    _aktualisiere_zahlungsstatus(rechnung)
+    db.commit()
+    db.refresh(rechnung)
+    return RechnungResponse.from_orm_extended(rechnung)
 
 
 @router.put("/{rechnung_id}/zahlung/{journal_id}/korrigieren", response_model=RechnungResponse)
@@ -4126,6 +4531,9 @@ def zahlung_korrigieren(
             status_code=409,
             detail="§25a-Differenzbesteuerungs-Buchungen können hier nicht korrigiert werden – bitte stornieren und neu buchen.",
         )
+    partner = partner_buchung(db, e)
+    if partner is not None:
+        return _zahlung_korrigieren_paar(rechnung, e, partner, data, db)
 
     # Betrag 0 = Zahlung zurücknehmen: nur das Storno, keine Neubuchung (Issue #567-Folgefund -
     # eine falsch erfasste Zahlung ließ sich bisher gar nicht zurücknehmen)
@@ -4170,7 +4578,16 @@ def zahlung_korrigieren(
                         ),
                     )
         neuer_brutto = neuer_brutto_abs if e.brutto_betrag >= 0 else -neuer_brutto_abs
-        if e.ust_satz > 0:
+        if e.ust_sonderfall in ("ig_erwerb", "13b_abs1", "13b_abs2") and e.ust_satz > 0:
+            # Nebenfund Issue #503: bei Reverse Charge ist der Zahlbetrag der Nettobetrag, die
+            # Steuer kommt obendrauf (wie beim Buchen) - bisher wurde sie herausgerechnet
+            neuer_netto = neuer_brutto
+            neuer_ust = (neuer_brutto_abs * e.ust_satz / 100).quantize(Decimal("0.01"), ROUND_HALF_UP)
+            if e.brutto_betrag < 0:
+                neuer_ust = -neuer_ust
+        elif e.ust_sonderfall == "einfuhr_ust":
+            neuer_netto, neuer_ust = Decimal("0.00"), neuer_brutto
+        elif e.ust_satz > 0:
             neuer_netto = (neuer_brutto_abs * 100 / (100 + e.ust_satz)).quantize(Decimal("0.01"), ROUND_HALF_UP)
             neuer_ust = (neuer_brutto_abs - neuer_netto).quantize(Decimal("0.01"), ROUND_HALF_UP)
             if e.brutto_betrag < 0:
@@ -4300,6 +4717,8 @@ def storno_rechnung(rechnung_id: int, data: StornoRequest, db: Session = Depends
 
     # Issue #419 Phase 2: Wird eine Schlussrechnung storniert, die Abschlagsrechnungen
     # verrechnet hat, werden diese wieder freigegeben (für eine neue Schlussrechnung wählbar).
+    # Nebenfund Issue #502: als Einnahme gebuchte Abschlags-Überzahlung zurückbuchen
+    _abschlag_ueberschuss_stornieren(rechnung, db, data.grund)
     verrechnete_abschlaege = db.query(Rechnung).filter(Rechnung.verrechnet_in_rechnung_id == rechnung.id).all()
     for abschlag in verrechnete_abschlaege:
         abschlag.verrechnet_in_rechnung_id = None
@@ -4482,7 +4901,7 @@ def rechnung_duplizieren(rechnung_id: int, mit_positionen: bool = True, db: Sess
     return create_rechnung(RechnungCreate(
         typ="ausgang", dokument_typ="Rechnung", ist_entwurf=True,
         datum=heute, leistung_von=heute,
-        faellig_am=_faelligkeit_vorgabe(db, heute),
+        faellig_am=_faelligkeit_vorgabe(db, heute, quelle.kunde_id),
         kunde_id=quelle.kunde_id,
         partner_freitext=quelle.partner_freitext, partner_strasse=quelle.partner_strasse,
         partner_hausnummer=quelle.partner_hausnummer, partner_plz=quelle.partner_plz,
@@ -4523,7 +4942,9 @@ def ersatzrechnung_erstellen(rechnung_id: int, db: Session = Depends(get_db)):
     heute = date.today()
     rechnungsnummer = None  # Issue #465/#551: Nummer erst beim Finalisieren
     unternehmen = db.query(Unternehmen).first()
-    zahlungsziel = getattr(unternehmen, "standard_zahlungsziel", 14) or 14
+    zahlungsziel = kunden_zahlungsziel(db, original.kunde_id)  # Issue #633
+    if zahlungsziel is None:
+        zahlungsziel = getattr(unternehmen, "standard_zahlungsziel", 14) or 14
     from datetime import timedelta
     faellig_am = heute + timedelta(days=int(zahlungsziel))
 
@@ -4936,7 +5357,10 @@ def gutschrift_verrechnen(gutschrift_id: int, data: GutschriftVerrechnenRequest,
         gs_ust = (-betrag - gs_netto).quantize(Decimal("0.01"), ROUND_HALF_UP)
     else:
         gs_netto, gs_ust = -betrag, Decimal("0.00")
-    gs_vst_abzug = gs_art == "Ausgabe" and gs_satz > 0
+    # Issue #613: Kleinunternehmer §19 UStG nie mit Vorsteuerabzug (wie die normale Zahlung)
+    _unt613 = db.query(Unternehmen).first()
+    ist_ku = bool(_unt613 and _unt613.ist_kleinunternehmer)
+    gs_vst_abzug = gs_art == "Ausgabe" and gs_satz > 0 and not ist_ku
     gs_eintrag = Journaleintrag(
         datum=heute, belegnr=_naechste_belegnr_journal(db, heute),
         beschreibung=f"Verrechnung Gutschrift {beleg_gs} mit Rechnung {beleg_re}",
@@ -4948,6 +5372,7 @@ def gutschrift_verrechnen(gutschrift_id: int, data: GutschriftVerrechnenRequest,
         netto_betrag=gs_netto, ust_satz=gs_satz, ust_betrag=gs_ust,
         vorsteuer_betrag=_berechne_vorsteuer(gs_ust, gs_vst_abzug, gs_kat),
         brutto_betrag=-betrag, vorsteuerabzug=gs_vst_abzug,
+        steuerbefreiung_grund="§19 UStG" if ist_ku else None,
         rechnung_id=gutschrift.id, immutable=True,
     )
     gs_eintrag.signatur = signatur_journaleintrag(gs_eintrag)
@@ -4960,7 +5385,7 @@ def gutschrift_verrechnen(gutschrift_id: int, data: GutschriftVerrechnenRequest,
         re_ust = (betrag - re_netto).quantize(Decimal("0.01"), ROUND_HALF_UP)
     else:
         re_netto, re_ust = betrag, Decimal("0.00")
-    re_vst_abzug = re_art == "Ausgabe" and re_satz > 0
+    re_vst_abzug = re_art == "Ausgabe" and re_satz > 0 and not ist_ku
     re_eintrag = Journaleintrag(
         datum=heute, belegnr=_naechste_belegnr_journal(db, heute),
         beschreibung=f"Verrechnung Rechnung {beleg_re} mit Gutschrift {beleg_gs}",
@@ -4972,6 +5397,7 @@ def gutschrift_verrechnen(gutschrift_id: int, data: GutschriftVerrechnenRequest,
         netto_betrag=re_netto, ust_satz=re_satz, ust_betrag=re_ust,
         vorsteuer_betrag=_berechne_vorsteuer(re_ust, re_vst_abzug, re_kat),
         brutto_betrag=betrag, vorsteuerabzug=re_vst_abzug,
+        steuerbefreiung_grund="§19 UStG" if ist_ku else None,
         rechnung_id=rechnung.id, immutable=True,
     )
     re_eintrag.signatur = signatur_journaleintrag(re_eintrag)
@@ -5040,10 +5466,19 @@ async def upload_beleg(rechnung_id: int, datei: UploadFile = File(...), db: Sess
     _pruefe_beleg_aenderbar(rechnung, "ersetzt")
 
     mime = datei.content_type or ""
-    if mime not in ERLAUBTE_MIME_TYPES:
-        raise HTTPException(status_code=422, detail=f"Dateityp '{mime}' nicht erlaubt. Erlaubt: PDF, JPEG, PNG, TIFF.")
-
     inhalt = await datei.read()
+    # Issue #610: importierte XRechnung/ZUGFeRD-XML ist selbst das Original des Lieferanten -
+    # nur annehmen, wenn sie als E-Rechnung erkannt wird (Typ je nach Quelle unterschiedlich)
+    ist_xml = mime in XML_MIME_TYPES or (
+        mime in ("", "application/octet-stream") and (datei.filename or "").lower().endswith(".xml")
+    )
+    if ist_xml:
+        if analysiere_datei("beleg.xml", inhalt).format not in ("xrechnung", "zugferd"):
+            raise HTTPException(status_code=422, detail="Die XML-Datei ist keine E-Rechnung (XRechnung oder ZUGFeRD).")
+        mime = "application/xml"
+    elif mime not in ERLAUBTE_MIME_TYPES:
+        raise HTTPException(status_code=422, detail=f"Dateityp '{mime}' nicht erlaubt. Erlaubt: PDF, JPEG, PNG, TIFF, E-Rechnung (XML).")
+
     sha256 = hashlib.sha256(inhalt).hexdigest()
 
     jetzt = datetime.now()
@@ -5052,7 +5487,7 @@ async def upload_beleg(rechnung_id: int, datei: UploadFile = File(...), db: Sess
 
     original = Path(datei.filename or "beleg")
     stem = original.stem[:50]
-    suffix = original.suffix.lower() or ".bin"
+    suffix = ".xml" if ist_xml else (original.suffix.lower() or ".bin")
     dateiname_lokal = f"{stem}_{uuid.uuid4().hex[:8]}{suffix}"
     rel_pfad = f"belege/{jetzt.year}/{jetzt.strftime('%m')}/{dateiname_lokal}"
 
@@ -5093,8 +5528,9 @@ async def upload_beleg(rechnung_id: int, datei: UploadFile = File(...), db: Sess
     _dateien_entfernen(alte_dateien)
     db.refresh(beleg)
 
-    # Konvertierung zu PDF/A (asynchron im Hintergrundthread, blockiert Antwort nicht)
-    if pdfa_pfad_rel is None:
+    # Konvertierung zu PDF/A (asynchron im Hintergrundthread, blockiert Antwort nicht);
+    # eine XML-E-Rechnung bleibt unverändert das Original (Issue #610)
+    if pdfa_pfad_rel is None and not ist_xml:
         import threading
         beleg_id = beleg.id
         src_pfad = ziel_dir / dateiname_lokal
@@ -5198,8 +5634,22 @@ def _skonto_vorgabe(db: Session, kunde_id: Optional[int]) -> tuple[Optional[Deci
     return None, None
 
 
-def _faelligkeit_vorgabe(db: Session, datum: date) -> Optional[date]:
-    """Issue #563: Fälligkeit aus dem Standard-Zahlungsziel (0 = keine Vorgabe, wie Issue #411)."""
+def kunden_zahlungsziel(db: Session, kunde_id: Optional[int]) -> Optional[int]:
+    """Issue #633: eigenes Zahlungsziel des Kunden in Tagen (0 = sofort fällig), None = es gilt
+    das Unternehmens-Standard-Zahlungsziel."""
+    if not kunde_id:
+        return None
+    kunde = db.get(Kunde, kunde_id)
+    return kunde.zahlungsziel_tage if kunde is not None else None
+
+
+def _faelligkeit_vorgabe(db: Session, datum: date, kunde_id: Optional[int] = None) -> Optional[date]:
+    """Issue #563: Fälligkeit aus dem Standard-Zahlungsziel (0 = keine Vorgabe, wie Issue #411).
+    Issue #633: ein Zahlungsziel beim Kunden hat Vorrang (dort 0 = sofort fällig)."""
+    eigenes = kunden_zahlungsziel(db, kunde_id)
+    if eigenes is not None:
+        from datetime import timedelta
+        return datum + timedelta(days=eigenes)
     unt = db.query(Unternehmen).first()
     tage = 14 if unt is None or unt.standard_zahlungsziel is None else int(unt.standard_zahlungsziel)
     if tage == 0:
@@ -5262,7 +5712,7 @@ def _lieferschein_zu_rechnung_konvertieren(
     )
     # Issue #563: Lieferscheine kennen weder Fälligkeit noch Skonto - Vorgaben wie im Formular
     if rechnung.faellig_am is None:
-        rechnung.faellig_am = _faelligkeit_vorgabe(db, datum)
+        rechnung.faellig_am = _faelligkeit_vorgabe(db, datum, rechnung.kunde_id)
     _setze_skonto_vorgabe(rechnung, db)
     db.add(rechnung)
     db.flush()
@@ -5746,7 +6196,9 @@ def abschlag_aus_dokument(dok_id: int, data: AbschlagAusDokumentRequest, db: Ses
         else f"Abschlag auf {art} {nr_text}"
     )
     heute = date.today()
-    zahlungsziel = getattr(unternehmen, "standard_zahlungsziel", 14) or 14
+    zahlungsziel = kunden_zahlungsziel(db, dok.kunde_id)  # Issue #633
+    if zahlungsziel is None:
+        zahlungsziel = getattr(unternehmen, "standard_zahlungsziel", 14) or 14
     abschlag = Rechnung(
         typ="ausgang", rechnungsnummer=None, datum=heute,
         faellig_am=heute + timedelta(days=int(zahlungsziel)),
@@ -5803,7 +6255,9 @@ def rechnung_aus_angebot(angebot_id: int, db: Session = Depends(get_db)):
     heute = date.today()
     rechnungsnummer = None  # Issue #465/#551: Nummer erst beim Finalisieren
     unternehmen = db.query(Unternehmen).first()
-    zahlungsziel = getattr(unternehmen, "standard_zahlungsziel", 14) or 14
+    zahlungsziel = kunden_zahlungsziel(db, angebot.kunde_id)  # Issue #633
+    if zahlungsziel is None:
+        zahlungsziel = getattr(unternehmen, "standard_zahlungsziel", 14) or 14
     from datetime import timedelta
     faellig_am = heute + timedelta(days=int(zahlungsziel))
 
@@ -5872,7 +6326,9 @@ def proforma_aus_angebot(angebot_id: int, db: Session = Depends(get_db)):
     proforma_nr = _naechste_proformanummer(heute, db)
 
     _unt = db.query(Unternehmen).first()
-    _zt = int(getattr(_unt, "standard_zahlungsziel", 14) or 14) if _unt else 14
+    _zt = kunden_zahlungsziel(db, angebot.kunde_id)  # Issue #633
+    if _zt is None:
+        _zt = int(getattr(_unt, "standard_zahlungsziel", 14) or 14) if _unt else 14
     from datetime import timedelta as _td
     _faellig = heute + _td(days=_zt)
 
@@ -6208,7 +6664,9 @@ def rechnung_aus_auftrag(auftrag_id: int, db: Session = Depends(get_db)):
     heute = date.today()
     rechnungsnummer = None  # Issue #465/#551: Nummer erst beim Finalisieren
     unternehmen = db.query(Unternehmen).first()
-    zahlungsziel = getattr(unternehmen, "standard_zahlungsziel", 14) or 14
+    zahlungsziel = kunden_zahlungsziel(db, auftrag.kunde_id)  # Issue #633
+    if zahlungsziel is None:
+        zahlungsziel = getattr(unternehmen, "standard_zahlungsziel", 14) or 14
     from datetime import timedelta
     faellig_am = heute + timedelta(days=int(zahlungsziel))
 

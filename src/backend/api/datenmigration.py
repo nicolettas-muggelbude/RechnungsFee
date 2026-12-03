@@ -8,7 +8,7 @@ mit manueller Feldzuordnung und optionalen gespeicherten Mappings.
 import csv
 import io
 import json
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Optional
 
@@ -28,6 +28,7 @@ from api.schemas import (
     ImportMappingVorlageResponse,
 )
 from utils.bank_csv_parser import detect_encoding, detect_delimiter
+from utils.belegnummer import belegnr_aus_format
 
 router = APIRouter(prefix="/api/datenmigration", tags=["datenmigration"])
 
@@ -172,7 +173,8 @@ def _naechste_nummer(db: Session, typ: str) -> str:
     if not row:
         return ""
     fmt, nr = row
-    nummer = fmt.replace("####", str(nr).zfill(4))
+    # Issue #626: dieselbe Formatierung wie überall (vorher nur „####“, Jahr/Datum blieben stehen)
+    nummer = belegnr_aus_format(fmt, date.today(), nr)
     db.execute(
         text("UPDATE nummernkreise SET naechste_nr = naechste_nr + 1 WHERE typ = :t"),
         {"t": typ},

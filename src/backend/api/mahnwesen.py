@@ -9,6 +9,7 @@ Vollautomatik folgen mit Abschnitt E/F.
 """
 
 import io
+import json as _json
 import re as _re
 import zipfile
 from datetime import date, datetime, timedelta
@@ -224,6 +225,52 @@ def _kunde_ist_gewerblich(kunde: "Kunde") -> bool:
     return bool(kunde.firmenname and kunde.firmenname.strip())
 
 
+def _einzeln(einstellungen: MahnwesenEinstellungen) -> bool:
+    """Issue #635: konsolidiert_ab_stufe = 0 heißt „nie zusammenfassen“ - jede Rechnung läuft
+    ihre Mahnstufen einzeln, keine Rechnung wird auf die Stufe einer anderen gehoben."""
+    return not einstellungen.konsolidiert_ab_stufe
+
+
+def _zusammenfassen(einstellungen: MahnwesenEinstellungen, stufe_nr: int) -> bool:
+    """Ab dieser Stufe werden alle überfälligen Rechnungen des Kunden in eine Mahnung genommen."""
+    return not _einzeln(einstellungen) and stufe_nr >= einstellungen.konsolidiert_ab_stufe
+
+
+def _weitere_offene(db: Session, kunde_id: int, ausser: set[int]) -> list[dict]:
+    """Issue #635: weitere offene Rechnungen des Kunden, die schon gemahnt wurden (versendete
+    Mahnung), ohne die Rechnungen der neuen Mahnung - je mit der zuletzt verschickten Stufe."""
+    zeilen = (
+        db.query(Rechnung, Mahnung)
+        .join(MahnungRechnung, MahnungRechnung.rechnung_id == Rechnung.id)
+        .join(Mahnung, Mahnung.id == MahnungRechnung.mahnung_id)
+        .filter(
+            Rechnung.kunde_id == kunde_id,
+            Rechnung.typ == "ausgang",
+            Rechnung.storniert == False,  # noqa: E712
+            Rechnung.zahlungsstatus.in_(["offen", "teilweise"]),
+            Rechnung.verrechnet_in_rechnung_id.is_(None),
+            Mahnung.status == "versendet",
+        )
+        .all()
+    )
+    letzte: dict[int, tuple[Rechnung, Mahnung]] = {}
+    for r, m in zeilen:
+        if r.id in ausser:
+            continue
+        bisher = letzte.get(r.id)
+        if bisher is None or (m.versendet_am or m.erstellt_am) > (bisher[1].versendet_am or bisher[1].erstellt_am):
+            letzte[r.id] = (r, m)
+    return [
+        {
+            "rechnungsnummer": r.rechnungsnummer,
+            "offener_betrag": str((r.brutto_gesamt - r.bezahlt_betrag).quantize(Q, ROUND_HALF_UP)),
+            "bezeichnung": m.bezeichnung,
+            "gemahnt_am": (m.versendet_am or m.erstellt_am).date().isoformat(),
+        }
+        for r, m in sorted(letzte.values(), key=lambda rm: (rm[0].faellig_am or date.min, rm[0].id))
+    ]
+
+
 def _naechste_aktive_stufe(db: Session, aktuelle_stufe: int) -> Optional[Mahnstufe]:
     """Nächsthöhere AKTIVE Stufe - nicht stur 'aktuelle Stufe + 1', da einzelne Stufen
     deaktiviert/gelöscht sein können (z. B. nur Stufe 1+2, danach manuell Inkasso)."""
@@ -354,6 +401,7 @@ def kunden_uebersicht(db: Session = Depends(get_db)):
             nach_kunde.setdefault(r.kunde_id, []).append(r)
 
     einstellungen = _get_or_create_einstellungen(db)
+    einzeln = _einzeln(einstellungen)
     kunden_by_id = {k.id: k for k in db.query(Kunde).filter(Kunde.id.in_(nach_kunde.keys())).all()}
     alle_stufen_by_wert = {s.stufe: s for s in db.query(Mahnstufe).filter(Mahnstufe.aktiv == True).all()}  # noqa: E712
 
@@ -395,8 +443,12 @@ def kunden_uebersicht(db: Session = Depends(get_db)):
                 faellig_am=r.faellig_am,
                 offener_betrag=(r.brutto_gesamt - r.bezahlt_betrag).quantize(Q, ROUND_HALF_UP),
                 mahnstufe_aktuell=r.mahnstufe_aktuell,
-                zahlungserinnerung_faellig=(not sperre_aktiv and r.mahnstufe_aktuell == 0 and faellige_stufe is not None),
+                # Issue #635: bei „nie zusammenfassen“ ist jede Stufe Sache der einzelnen Rechnung
+                zahlungserinnerung_faellig=(
+                    not sperre_aktiv and faellige_stufe is not None and (r.mahnstufe_aktuell == 0 or einzeln)
+                ),
                 letzter_mahnung_status=letzte_r.status if letzte_r else None,
+                faellige_stufe=faellige_stufe.stufe if faellige_stufe is not None and not sperre_aktiv else None,
             ))
 
         # "aktionsfaellig" auf Kunden-Ebene meint hier bewusst nur echte Mahnstufen
@@ -411,9 +463,9 @@ def kunden_uebersicht(db: Session = Depends(get_db)):
         # Gruppe ist daher IMMER mindestens der bereits erreichte Höchststand der Gruppe (nicht
         # weiter eskaliert, nur "aufgeholt") - echte Weitereskalation kommt weiterhin aus einem
         # tatsächlich ausgelösten höheren Trigger (z.B. RE-A's eigener Stufe-3→4-Termin).
-        mahnstufen_faellig = [s for s in faellige_stufen if s.stufe >= einstellungen.konsolidiert_ab_stufe]
+        mahnstufen_faellig = [s for s in faellige_stufen if _zusammenfassen(einstellungen, s.stufe)]
         kunde_max_mahnstufe_aktuell = max((r.mahnstufe_aktuell for r in r_liste), default=0)
-        if faellige_stufen and kunde_max_mahnstufe_aktuell >= einstellungen.konsolidiert_ab_stufe:
+        if faellige_stufen and _zusammenfassen(einstellungen, kunde_max_mahnstufe_aktuell):
             kandidaten_werte = {s.stufe for s in faellige_stufen} | {kunde_max_mahnstufe_aktuell}
             ziel_wert = max(kandidaten_werte)
             ziel_stufe_obj = alle_stufen_by_wert.get(ziel_wert)
@@ -529,8 +581,8 @@ def kunden_gebuehr_zahlung(kunde_id: int, data: KundenGebuehrZahlungRequest, db:
     keine freie Journalbuchung anlegen müssen, das würde sie überfordern). Übersteigt der Betrag
     die offene Summe, wird der Rest wie bei den anderen Zahlungswegen als Kundenguthaben erfasst
     statt die Buchung zu blockieren."""
-    from database.models import Forderung
     from utils.mahngebuehr_verrechnung import offene_mahngebuehr_summe_kunde, verrechne_mahngebuehren_kunde
+    from utils.verrechnungskonto import guthaben_anlegen
     from .journal import _naechste_belegnr
 
     kunde = db.query(Kunde).filter(Kunde.id == kunde_id).first()
@@ -548,16 +600,19 @@ def kunden_gebuehr_zahlung(kunde_id: int, data: KundenGebuehrZahlungRequest, db:
         referenz=_kunde_name(kunde),
     )
     if rest > Decimal("0.004"):
-        db.add(Forderung(
-            typ="kundenguthaben", betrag=rest, partner_typ="kunde", partner_id=kunde_id,
-            journal_id=erzeugte[0] if erzeugte else None,
+        guthaben_anlegen(
+            db, typ="kundenguthaben", betrag=rest, partner_typ="kunde", partner_id=kunde_id,
+            partner_name=_kunde_name(kunde), journal_id=erzeugte[0] if erzeugte else None,
             notiz=f"Überzahlung Mahngebühr: {_kunde_name(kunde)} · {rest:.2f} €",
-        ))
+            datum=data.datum, zahlungsart=data.zahlungsart,
+        )
     db.commit()
     return {"verrechnet": (data.betrag - rest).quantize(Q, ROUND_HALF_UP), "kundenguthaben": rest.quantize(Q, ROUND_HALF_UP)}
 
 
-def verteile_mahnung_zahlung(db: Session, mahnung: Mahnung, betrag: Decimal, datum: date, zahlungsart: str) -> dict:
+def verteile_mahnung_zahlung(
+    db: Session, mahnung: Mahnung, betrag: Decimal, datum: date, zahlungsart: str, konto_id: int | None = None,
+) -> dict:
     """Verteilt eine eingehende Zahlung auf die Rechnungen einer (ggf. konsolidierten) Mahnung.
 
     Nutzer-Vorgabe 2026-08-02 (Abschnitt E, "Zahlungsverteilung bei konsolidierten Mahnungen"):
@@ -578,8 +633,8 @@ def verteile_mahnung_zahlung(db: Session, mahnung: Mahnung, betrag: Decimal, dat
     - der Bank-Import braucht mindestens eine davon, um `BankTransaktion.journal_id` zu setzen und
     die Transaktion so als "gebucht" zu markieren.
     """
-    from database.models import Forderung
     from utils.mahngebuehr_verrechnung import verrechne_mahngebuehren_kunde
+    from utils.verrechnungskonto import guthaben_anlegen
     from .journal import _naechste_belegnr
     from .rechnungen import zahlung_bar_erstellen
     from .schemas_rechnungen import BarZahlungCreate
@@ -624,11 +679,12 @@ def verteile_mahnung_zahlung(db: Session, mahnung: Mahnung, betrag: Decimal, dat
         gebuehr_verrechnet = (vor - rest).quantize(Q, ROUND_HALF_UP)
         if rest > Decimal("0.004"):
             kunde = db.query(Kunde).filter(Kunde.id == mahnung.kunde_id).first()
-            db.add(Forderung(
-                typ="kundenguthaben", betrag=rest, partner_typ="kunde", partner_id=mahnung.kunde_id,
-                journal_id=erzeugte[0] if erzeugte else None,
+            guthaben_anlegen(
+                db, typ="kundenguthaben", betrag=rest, partner_typ="kunde", partner_id=mahnung.kunde_id,
+                partner_name=_kunde_name(kunde), journal_id=erzeugte[0] if erzeugte else None,
                 notiz=f"Überzahlung Mahnung {mahnung.mahnnummer or mahnung.id}: {_kunde_name(kunde)} · {rest:.2f} €",
-            ))
+                datum=datum, zahlungsart=zahlungsart, konto_id=konto_id,
+            )
             kundenguthaben = rest.quantize(Q, ROUND_HALF_UP)
 
     return {"verteilung": verteilung, "gebuehr_verrechnet": gebuehr_verrechnet, "kundenguthaben": kundenguthaben, "journal_ids": journal_ids}
@@ -737,6 +793,33 @@ def finalisiere_verzugszinsen_bei_zahlung(db: Session, rechnung: Rechnung, zahlu
             mahnung.verzugszinsen = neu
 
 
+def _offene_gebuehr_vorperioden(
+    db: Session, kunde_id: int, rechnungen: list[Rechnung], einstellungen: MahnwesenEinstellungen,
+) -> tuple[Decimal, Decimal, list[Mahnung]]:
+    """Wie _offene_gebuehr_vorperioden_kunde(); bei „nie zusammenfassen“ (Issue #635) nur aus
+    früheren Mahnungen derselben Rechnung(en) - sonst stünde die Gebühr der älteren Rechnung in der
+    Mahnung der neueren. Gebühren aus Mahnungen, deren Rechnungen alle bezahlt sind, wandern weiter
+    in die nächste Mahnung des Kunden (Kontokorrent bleibt stimmig)."""
+    if not _einzeln(einstellungen):
+        return _offene_gebuehr_vorperioden_kunde(db, kunde_id)
+    eigene = {r.id for r in rechnungen}
+    gebuehr, zinsen, mahnungen = _offene_gebuehr_vorperioden_kunde(db, kunde_id)
+    if not mahnungen:
+        return gebuehr, zinsen, mahnungen
+    behalten: list[Mahnung] = []
+    for m in mahnungen:
+        verknuepft = db.query(Rechnung).join(
+            MahnungRechnung, MahnungRechnung.rechnung_id == Rechnung.id
+        ).filter(MahnungRechnung.mahnung_id == m.id).all()
+        if {r.id for r in verknuepft} & eigene or all(r.zahlungsstatus == "bezahlt" for r in verknuepft):
+            behalten.append(m)
+    g = sum((max((m.mahngebuehr or Decimal("0")) - (m.mahngebuehr_bezahlt or Decimal("0")), Decimal("0"))
+             for m in behalten), Decimal("0"))
+    z = sum((max((m.verzugszinsen or Decimal("0")) - (m.verzugszinsen_bezahlt or Decimal("0")), Decimal("0"))
+             for m in behalten), Decimal("0"))
+    return g.quantize(Q, ROUND_HALF_UP), z.quantize(Q, ROUND_HALF_UP), behalten
+
+
 def _offene_gebuehr_vorperioden_kunde(db: Session, kunde_id: int) -> tuple[Decimal, Decimal, list[Mahnung]]:
     """Noch offene Mahngebühr/Verzugszinsen aller VERSENDETEN, noch nicht übertragenen Mahnungen
     eines Kunden - unabhängig davon, ob die ursprüngliche Rechnung inzwischen bezahlt ist (Nutzer-
@@ -811,7 +894,8 @@ def _berechne_mahnung(
             (r.mahnstufe_aktuell for r in rechnungen),
             default=0,
         )
-        aktuelle = max(aktuelle, max((r.mahnstufe_aktuell for r in alle_offenen_kunde), default=0))
+        if not _einzeln(einstellungen):  # Issue #635: einzeln zählt nur die eigene Stufe
+            aktuelle = max(aktuelle, max((r.mahnstufe_aktuell for r in alle_offenen_kunde), default=0))
         stufe = _naechste_aktive_stufe(db, aktuelle)
         if not stufe:
             raise HTTPException(status_code=422, detail="Keine weitere aktive Mahnstufe vorhanden.")
@@ -824,7 +908,7 @@ def _berechne_mahnung(
     # noch in der Zukunft liegt, darf nicht mitgemahnt werden; importierte Rechnungen ebenfalls
     # nicht (wie die Prüfung oben für die übergebenen rechnung_ids). Übergebene Rechnungen
     # bleiben in jedem Fall enthalten.
-    if stufe.stufe >= einstellungen.konsolidiert_ab_stufe:
+    if _zusammenfassen(einstellungen, stufe.stufe):
         heute = date.today()
         alle_offenen = (
             db.query(Rechnung)
@@ -986,7 +1070,7 @@ def vorschau(data: MahnungVorschauRequest, db: Session = Depends(get_db)):
     kunde, stufe, rechnungen, offener_betrag_gesamt, mahngebuehr, verzugszinsen = _berechne_mahnung(
         db, data.rechnung_ids, data.stufe, einstellungen
     )
-    vorperioden_gebuehr, vorperioden_zinsen, _ = _offene_gebuehr_vorperioden_kunde(db, kunde.id)
+    vorperioden_gebuehr, vorperioden_zinsen, _ = _offene_gebuehr_vorperioden(db, kunde.id, rechnungen, einstellungen)
     heute = date.today()
     positionen = [
         MahnungVorschauPosition(
@@ -1041,6 +1125,17 @@ def _naechste_mahnnummer(db: Session, datum: date) -> str:
     return candidate
 
 
+def mahnnummer_vergeben(db: Session, mahnung: Mahnung) -> None:
+    """Issue #621: Nummer erst, wenn die Mahnung das Haus verlässt (Drucken, PDF, Mail) - wie
+    Rechnungen (#465/#551). Ein gelöschter Entwurf hinterlässt so keine Lücke. Jahr der Nummer =
+    Datum der Mahnung (erstellt_am), das auch im PDF steht. Entwürfe von vor dem Umbau haben schon
+    eine Nummer und behalten sie."""
+    if mahnung.mahnnummer or mahnung.status != "entwurf":
+        return
+    datum = mahnung.erstellt_am.date() if mahnung.erstellt_am else date.today()
+    mahnung.mahnnummer = _naechste_mahnnummer(db, datum)
+
+
 def _erstellen_gebuehr_only(
     db: Session, kunde_id: int, stufe_nr: Optional[int], einstellungen: MahnwesenEinstellungen,
 ) -> MahnungResponse:
@@ -1050,10 +1145,9 @@ def _erstellen_gebuehr_only(
     kunde, stufe, vorperioden_gebuehr, vorperioden_zinsen, vorperioden_mahnungen = _berechne_mahnung_gebuehr_only(
         db, kunde_id, stufe_nr, einstellungen
     )
-    heute = date.today()
     gesamt = (vorperioden_gebuehr + vorperioden_zinsen).quantize(Q, ROUND_HALF_UP)
     mahnung = Mahnung(
-        mahnnummer=_naechste_mahnnummer(db, heute),
+        mahnnummer=None,  # Issue #621: Nummer erst beim Versand (mahnnummer_vergeben)
         kunde_id=kunde.id,
         mahnstufe_id=stufe.id,
         stufe=stufe.stufe,
@@ -1133,11 +1227,12 @@ def erstellen(data: MahnungErstellenRequest, db: Session = Depends(get_db)):
     # Kundenweite Übernahme offener Gebühr/Zinsen aus älteren, noch nicht übertragenen Mahnungen
     # (Abschnitt E) - siehe _offene_gebuehr_vorperioden_kunde(). Muss mit der neuen Mahnung
     # übereinstimmen, egal ob deren ursprüngliche Rechnung inzwischen bezahlt ist.
-    vorperioden_gebuehr, vorperioden_zinsen, vorperioden_mahnungen = _offene_gebuehr_vorperioden_kunde(db, kunde.id)
+    vorperioden_gebuehr, vorperioden_zinsen, vorperioden_mahnungen = _offene_gebuehr_vorperioden(
+        db, kunde.id, rechnungen, einstellungen
+    )
 
-    heute = date.today()
     mahnung = Mahnung(
-        mahnnummer=_naechste_mahnnummer(db, heute),
+        mahnnummer=None,  # Issue #621: Nummer erst beim Versand (mahnnummer_vergeben)
         kunde_id=kunde.id,
         mahnstufe_id=stufe.id,
         stufe=stufe.stufe,
@@ -1148,6 +1243,9 @@ def erstellen(data: MahnungErstellenRequest, db: Session = Depends(get_db)):
         offener_betrag_gesamt=(offener_betrag_gesamt + mahngebuehr + verzugszinsen + vorperioden_gebuehr + vorperioden_zinsen).quantize(Q, ROUND_HALF_UP),
         status="entwurf",
     )
+    weitere = _weitere_offene(db, kunde.id, {r.id for r in rechnungen})
+    if weitere:
+        mahnung.weitere_offene = _json.dumps(weitere, ensure_ascii=False)
     db.add(mahnung)
     db.flush()
     for alte in vorperioden_mahnungen:
@@ -1358,6 +1456,8 @@ def mahnung_pdf_bytes(db: Session, mahnung: Mahnung, nur_ansehen: bool = False) 
         raise HTTPException(status_code=404, detail="Kunde nicht gefunden.")
     unt = db.query(Unternehmen).first()
     unt_dict = {c.name: getattr(unt, c.name) for c in unt.__table__.columns} if unt else {}
+    if not nur_ansehen:
+        mahnnummer_vergeben(db, mahnung)  # Issue #621: vor dem PDF, die Nummer steht darauf
 
     links = db.query(MahnungRechnung).filter(MahnungRechnung.mahnung_id == mahnung.id).all()
     rechnungen_by_id = {
@@ -1395,6 +1495,9 @@ def mahnung_pdf_bytes(db: Session, mahnung: Mahnung, nur_ansehen: bool = False) 
         mahngebuehr=mahnung.mahngebuehr,
         verzugszinsen=mahnung.verzugszinsen,
         gebuehr_vorperioden=mahnung.uebernommene_gebuehr_vorperioden,
+        # Issue #621: offene Beträge sind beim Anlegen festgehalten - Stand = Datum der Mahnung
+        zahlungen_bis=str(mahnung.erstellt_am.date()),
+        weitere_offene=_json.loads(mahnung.weitere_offene) if mahnung.weitere_offene else None,
     )
 
     if not nur_ansehen and mahnung.status == "entwurf":
@@ -1404,6 +1507,18 @@ def mahnung_pdf_bytes(db: Session, mahnung: Mahnung, nur_ansehen: bool = False) 
 
     dateiname = f"{mahnung.mahnnummer or 'Mahnung'}.pdf"
     return pdf_bytes, dateiname
+
+
+@router.post("/{mahnung_id}/nummer")
+def nummer_vergeben(mahnung_id: int, db: Session = Depends(get_db)):
+    """Issue #621: Nummer vor dem Versand über Thunderbird oder das Mailprogramm vergeben, damit
+    Betreff und Text sie schon enthalten (beide Wege laden das PDF erst danach)."""
+    mahnung = db.query(Mahnung).filter(Mahnung.id == mahnung_id).first()
+    if not mahnung:
+        raise HTTPException(status_code=404, detail="Mahnung nicht gefunden.")
+    mahnnummer_vergeben(db, mahnung)
+    db.commit()
+    return {"mahnnummer": mahnung.mahnnummer}
 
 
 def original_der_importierten_rechnung(db: Session, rechnung: Rechnung) -> Optional[tuple[bytes, str]]:
@@ -1792,7 +1907,11 @@ def automatik_lauf(db: Session) -> list[dict]:
             if not rm.zahlungserinnerung_faellig:
                 continue
             try:
-                mahnung = erstellen(MahnungErstellenRequest(rechnung_ids=[rm.rechnung_id]), db)
+                # Issue #635: bei „nie zusammenfassen“ auch höhere Stufen je Rechnung - explizit
+                # die Stufe dieser Rechnung, nicht die höchste des Kunden
+                mahnung = erstellen(MahnungErstellenRequest(
+                    rechnung_ids=[rm.rechnung_id], stufe=rm.faellige_stufe if _einzeln(einstellungen) else None,
+                ), db)
                 ergebnisse.append({"kunde_id": kunde.kunde_id, "mahnung_id": mahnung.id, "stufe": mahnung.stufe, "neu_angelegt": True})
             except Exception:
                 import logging

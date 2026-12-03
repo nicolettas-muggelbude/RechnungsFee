@@ -412,6 +412,11 @@ def mail_senden(req: MailSendenRequest, db: Session = Depends(get_db)):
             raise HTTPException(404, "Mahnung nicht gefunden")
         pdf_bytes, dateiname = mahnung_pdf_bytes(db, mahnung)
         attachments.append((pdf_bytes, dateiname))
+        # Issue #621: Entwürfe bekommen ihre Nummer erst hier - im Dialog stand dafür noch der
+        # Platzhalter {mahnnummer}
+        if mahnung.mahnnummer:
+            req.betreff = req.betreff.replace("{mahnnummer}", mahnung.mahnnummer)
+            req.text = req.text.replace("{mahnnummer}", mahnung.mahnnummer)
         # Konfigurierbare Zusatzanhänge je Mahnstufe (Rechnung/bisherige Mahnungen/Kontokorrent,
         # Migration 137) - gilt für manuellen wie automatischen Versand gleichermaßen, da beide
         # über diesen Endpunkt laufen.

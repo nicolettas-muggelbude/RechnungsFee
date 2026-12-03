@@ -29,6 +29,7 @@ from database.connection import get_db
 from database.models import Anlagegut, Journaleintrag, Kategorie, Unternehmen
 from api.journal import _storno_infos
 from utils.wirtschaftsjahr import wirtschaftsjahr_zeitraum
+from utils.aufteilung import ist_privater_13b_teil
 
 router = APIRouter(prefix="/api/euer", tags=["EÜR"])
 
@@ -124,6 +125,15 @@ def freibetrag_3(paragraf: str, jahr: int) -> Decimal:
 ZEILE_SUMME_EINNAHMEN = 23   # Basis
 ZEILE_SUMME_AUSGABEN = 75    # Basis
 ZEILE_AFA_BEWEGLICH = 33     # Basis
+# Issue #617: Zeile 63 hat im Vordruck zwei Felder - „nicht abziehbar“ (Kz 165, nur nachrichtlich)
+# und „abziehbar“ (Kz 175, geht in die Summe). Buchungen auf der nicht abzugsfähigen Bewirtungs-
+# Kategorie zählen deshalb nicht in Zeile 63/Summe/Gewinn, sondern stehen gesondert daneben.
+ZEILE_BEWIRTUNG = 63         # Basis
+
+
+def _ist_bewirtung_nicht_abziehbar(kat: Optional[Kategorie], zeile: Optional[int]) -> bool:
+    from database.seed import BEWIRTUNG_NICHT_ABZIEHBAR_NAME
+    return bool(kat is not None and zeile == ZEILE_BEWIRTUNG and kat.name == BEWIRTUNG_NICHT_ABZIEHBAR_NAME)
 
 
 ABSCHNITT_LABEL = {
@@ -326,6 +336,13 @@ def _euer_ust_beitraege(e: Journaleintrag) -> list[tuple[int, str, Decimal]]:
         # (Zu-/Abflussprinzip) sind solche Buchungen deshalb neutral und dürfen weder Zeile 17
         # noch Zeile 57 berühren. Ohne diese Ausnahme greift unten die Storno-Heuristik, weil
         # die §13b-Konten 1787/1789 in _EINNAHME_UST_KONTEN stehen (Issue #307).
+        if ist_privater_13b_teil(e):
+            # Issue #503: privater Teil einer §13b-Buchung - Steuer geschuldet, aber keine
+            # Vorsteuer. Die Differenz zahlst du ans Finanzamt (Zeile 58, Betriebsausgabe); die
+            # Steuer auf den privaten Teil gehört deshalb in Zeile 17 (wie USt auf unentgeltliche
+            # Wertabgaben), sonst minderte sie den Gewinn. Storno (art=Einnahme) zieht sie ab.
+            vz = Decimal("1") if e.art == "Ausgabe" else Decimal("-1")
+            return [(17, "Umsatzsteuer", vz * (e.ust_betrag or ZERO))] if e.ust_betrag else []
         return []
 
     ust_konto = e.konto_ust_skr03 or e.konto_ust_skr04 or ""
@@ -406,6 +423,7 @@ def _berechne_euer(jahr: int, db: Session) -> dict:
     unbekannte_zeilen: dict[int, set[str]] = {}
     # Issue #567: Einnahmen auf Kategorien mit Steuerbefreiung nach § 3 Nr. 26/26a EStG
     steuerfrei_einnahmen: dict[tuple[str, str], Decimal] = {}
+    bewirtung_nicht_abziehbar = ZERO  # Issue #617: Zeile 63, Kz 165 (nicht in der Summe)
     ku_status = _ku_status_je_buchung(eintraege, db, unt)
 
     for e in eintraege:
@@ -430,7 +448,9 @@ def _berechne_euer(jahr: int, db: Session) -> dict:
             continue
 
         haupt_zeile, haupt_beitrag = _euer_haupt_beitrag(e, ku_status[e.id])
-        if haupt_zeile is not None:
+        if _ist_bewirtung_nicht_abziehbar(kat, haupt_zeile):
+            bewirtung_nicht_abziehbar += haupt_beitrag
+        elif haupt_zeile is not None:
             zeilen[haupt_zeile] = zeilen.get(haupt_zeile, ZERO) + haupt_beitrag
             if kat and kat.steuerfrei_paragraf and haupt_zeile in EINNAHMEN_ZEILEN:
                 schluessel = (kat.steuerfrei_paragraf, kat.name)
@@ -494,6 +514,7 @@ def _berechne_euer(jahr: int, db: Session) -> dict:
         "abzug_steuerfrei": abzug_steuerfrei,
         "steuerfrei_taetigkeiten": steuerfrei_taetigkeiten,
         "gewinn_verlust":  gewinn_verlust,
+        "bewirtung_nicht_abziehbar": bewirtung_nicht_abziehbar.quantize(q, ROUND_HALF_UP),
         "anlage_zugaenge": anlage_summe.quantize(q, ROUND_HALF_UP),
         "aveur_afa":       aveur_afa.quantize(q, ROUND_HALF_UP),
         # Issue #607: Anlage-Käufe ohne Eintrag im Anlagenverzeichnis - fehlen als Aufwand
@@ -604,6 +625,13 @@ def _generate_pdf(daten: dict, unt: Unternehmen) -> bytes:
         pdf.cell(35, 7, euro(betrag), fill=True, align="R")
         pdf.ln(8)
 
+    def bewirtung_na_row():
+        # Issue #617: Zeile 63, Kz 165 - nachrichtlich, nicht in der Summe
+        betrag = daten.get("bewirtung_nicht_abziehbar") or ZERO
+        if betrag:
+            zeile_row(formular_zeile(ZEILE_BEWIRTUNG, daten["jahr"]),
+                      "Bewirtung nicht abziehbar (Kz 165, nicht in der Summe)", betrag)
+
     zeilen = daten["zeilen"]
     aktueller_abschnitt = None
 
@@ -618,8 +646,12 @@ def _generate_pdf(daten: dict, unt: Unternehmen) -> bytes:
             aktueller_abschnitt = ab
             section_header(ABSCHNITT_LABEL.get(ab, ab))
         zeile_row(formular_zeile(z, daten["jahr"]), bez, zeilen[z])
+        if z == ZEILE_BEWIRTUNG:
+            bewirtung_na_row()
 
     if aktueller_abschnitt == "B":
+        if ZEILE_BEWIRTUNG not in zeilen:
+            bewirtung_na_row()
         pdf.ln(1)
         summen_row(f"Summe Betriebsausgaben (Zeile {formular_zeile(ZEILE_SUMME_AUSGABEN, daten['jahr'])})", daten["summe_ausgaben"])
 
@@ -725,7 +757,8 @@ def _euer_kategorien_beitraege(
             continue
 
         haupt_zeile, haupt_beitrag = _euer_haupt_beitrag(e, ku_status[e.id])
-        if haupt_zeile is not None:
+        # Issue #617: nicht abziehbare Bewirtung gehört nicht in die Summe von Zeile 63
+        if haupt_zeile is not None and not _ist_bewirtung_nicht_abziehbar(kat, haupt_zeile):
             add(haupt_zeile, kat_name, haupt_beitrag, e)
         davon_13 = _zeile_13_beitrag(e, ku_status[e.id], haupt_zeile, haupt_beitrag)
         if davon_13:
@@ -797,6 +830,9 @@ class EUERErgebnis(BaseModel):
     steuerfrei_taetigkeiten: list[SteuerfreieTaetigkeit] = []
     anlage_zugaenge: Decimal
     aveur_afa: Decimal
+    # Issue #617: nicht abziehbare Bewirtung (Zeile 63, Kz 165) - nachrichtlich, nicht in der Summe
+    bewirtung_nicht_abziehbar: Decimal = Decimal("0")
+    zeile_bewirtung: int = 63
     offene_anschaffungen: list[dict] = []  # Issue #607
     ist_kleinunternehmer: bool
     # Issue #470: Zeilennummern im Vordruck des Wirtschaftsjahres (für Summen-/AfA-Hinweise)
@@ -881,6 +917,8 @@ def euer_berechnen(
         steuerfrei_taetigkeiten=daten["steuerfrei_taetigkeiten"],
         anlage_zugaenge=daten["anlage_zugaenge"],
         aveur_afa=daten["aveur_afa"],
+        bewirtung_nicht_abziehbar=daten["bewirtung_nicht_abziehbar"],
+        zeile_bewirtung=formular_zeile(ZEILE_BEWIRTUNG, daten["jahr"]),
         offene_anschaffungen=daten["offene_anschaffungen"],
         ist_kleinunternehmer=bool(unt.ist_kleinunternehmer),
         zeile_summe_einnahmen=formular_zeile(ZEILE_SUMME_EINNAHMEN, daten["jahr"]),

@@ -4,6 +4,7 @@ import { useAnsicht } from '../../hooks/useAnsicht'
 import { useSplitterBreite } from '../../hooks/useSplitterBreite'
 import { useDetailBreite } from '../../hooks/useDetailBreite'
 import { DetailTrennlinie } from '../../components/DetailTrennlinie'
+import { WebseiteLink } from '../../components/WebseiteLink'
 import { DsgvoMailButton } from '../../components/DsgvoMailButton'
 import { PartnerVerlauf } from '../../components/DokumentVerlauf'
 import { leitwegIdFehler } from '../../utils/leitwegId'
@@ -873,6 +874,8 @@ const schema = z.object({
   steuernummer_ausland: z.string().optional(),
   email: z.string().email('Ungültige E-Mail').optional().or(z.literal('')),
   telefon: z.string().optional(),
+  mobil: z.string().optional(),
+  webseite: z.string().optional(),
   kundennummer: z.string().optional(),
   z_hd: z.string().optional(),
   notizen: z.string().optional(),
@@ -883,6 +886,7 @@ const schema = z.object({
   leitweg_id: z.string().optional(),
   skonto_prozent: z.number().min(0).max(100).nullable().optional(),
   skonto_tage: z.number().int().min(1).max(365).nullable().optional(),
+  zahlungsziel_tage: z.number().int().min(0).max(365).nullable().optional(),  // Issue #633
 }).superRefine((data, ctx) => {
   // Issue #530: Pflichtangaben für die XRechnung an öffentliche Auftraggeber
   if (data.oeffentlicher_auftraggeber) {
@@ -907,10 +911,10 @@ type FormValues = z.infer<typeof schema>
 const EMPTY: FormValues = {
   firmenname: '', anrede: '', anrede_individuell: '', vorname: '', nachname: '', strasse: '', hausnummer: '',
   plz: '', ort: '', land: 'DE', ust_idnr: '', ust_idnr_validiert: false, ust_idnr_validierung_datum: null,
-  steuernummer_ausland: '', email: '', telefon: '',
+  steuernummer_ausland: '', email: '', telefon: '', mobil: '', webseite: '',
   kundennummer: '', z_hd: '', notizen: '', ist_verein: false, ist_gemeinnuetzig: false, zugferd_aktiv: false,
   oeffentlicher_auftraggeber: false, leitweg_id: '',
-  skonto_prozent: null, skonto_tage: null,
+  skonto_prozent: null, skonto_tage: null, zahlungsziel_tage: null,
 }
 
 // ---------------------------------------------------------------------------
@@ -1042,12 +1046,13 @@ export function KundenPage() {
       ort: k.ort ?? '', land: k.land, ust_idnr: k.ust_idnr ?? '',
       ust_idnr_validiert: k.ust_idnr_validiert ?? false, ust_idnr_validierung_datum: k.ust_idnr_validierung_datum ?? null,
       steuernummer_ausland: k.steuernummer_ausland ?? '',
-      email: k.email ?? '', telefon: k.telefon ?? '', kundennummer: k.kundennummer ?? '',
+      email: k.email ?? '', telefon: k.telefon ?? '', mobil: k.mobil ?? '', webseite: k.webseite ?? '', kundennummer: k.kundennummer ?? '',
       z_hd: k.z_hd ?? '', notizen: k.notizen ?? '', ist_verein: k.ist_verein, ist_gemeinnuetzig: k.ist_gemeinnuetzig,
       zugferd_aktiv: k.zugferd_aktiv ?? false,
       oeffentlicher_auftraggeber: k.oeffentlicher_auftraggeber ?? false, leitweg_id: k.leitweg_id ?? '',
       skonto_prozent: (k as any).skonto_prozent ?? null,
       skonto_tage: (k as any).skonto_tage ?? null,
+      zahlungsziel_tage: k.zahlungsziel_tage ?? null,
     })
     setShowForm(true)
   }
@@ -1061,7 +1066,7 @@ export function KundenPage() {
     // Issue #440: Anrede-Felder bewusst als "" mitschicken, sonst ließe sich eine einmal
     // gesetzte Anrede nicht mehr leeren (Backend verwirft fehlende Felder beim Update)
     const clean = Object.fromEntries(
-      Object.entries(values).map(([k, v]) => [k, v === '' && k !== 'anrede' && k !== 'anrede_individuell' ? undefined : v])
+      Object.entries(values).map(([k, v]) => [k, v === '' && k !== 'anrede' && k !== 'anrede_individuell' && k !== 'webseite' && k !== 'mobil' && k !== 'telefon' ? undefined : v])
     ) as Partial<Kunde>
     if (editKunde?.id) {
       updateMutation.mutate({ id: editKunde.id, data: clean })
@@ -1265,6 +1270,18 @@ export function KundenPage() {
                                 <div>
                                   <span className="font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wide block mb-1">Telefon</span>
                                   <a href={`tel:${k.telefon}`} className="text-blue-600 dark:text-blue-400 hover:underline">{k.telefon}</a>
+                                </div>
+                              )}
+                              {k.mobil && (
+                                <div>
+                                  <span className="font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wide block mb-1">Mobil</span>
+                                  <a href={`tel:${k.mobil}`} className="text-blue-600 dark:text-blue-400 hover:underline">{k.mobil}</a>
+                                </div>
+                              )}
+                              {k.webseite && (
+                                <div>
+                                  <span className="font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wide block mb-1">Webseite</span>
+                                  <WebseiteLink url={k.webseite} />
                                 </div>
                               )}
                               {k.ust_idnr && (
@@ -1474,6 +1491,14 @@ export function KundenPage() {
                   <input type="text" {...register('telefon')} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
                 </div>
                 <div>
+                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Mobil</label>
+                  <input type="text" {...register('mobil')} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Webseite</label>
+                  <input type="text" {...register('webseite')} placeholder="www.beispiel.de" className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                </div>
+                <div>
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Kundennummer</label>
                   <input type="text" {...register('kundennummer')} placeholder="Wird automatisch vergeben" className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
                 </div>
@@ -1512,10 +1537,18 @@ export function KundenPage() {
                 <div className="col-span-2">
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Skonto (kundenspezifisch)</label>
                   <div className="flex items-center gap-2">
-                    <input type="number" min={0} max={100} step={0.5} {...register('skonto_prozent', { setValueAs: v => v === '' || v == null ? null : parseFloat(v) })} placeholder="z. B. 2" className="w-20 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                    <input type="number" min={0} max={100} step={0.5} {...register('skonto_prozent', { setValueAs: v => v === '' || v == null ? null : parseFloat(v) })} placeholder={unternehmenStamm?.standard_skonto_prozent != null ? String(unternehmenStamm.standard_skonto_prozent) : '–'} className="w-20 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
                     <span className="text-sm text-slate-500 dark:text-slate-400">%  bei Zahlung innerhalb von</span>
-                    <input type="number" min={1} max={365} {...register('skonto_tage', { setValueAs: v => v === '' || v == null ? null : parseInt(v) })} placeholder="z. B. 10" className="w-20 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
-                    <span className="text-sm text-slate-500 dark:text-slate-400">Tagen  (leer = Standard aus Unternehmen)</span>
+                    <input type="number" min={1} max={365} {...register('skonto_tage', { setValueAs: v => v === '' || v == null ? null : parseInt(v) })} placeholder={unternehmenStamm?.standard_skonto_tage != null ? String(unternehmenStamm.standard_skonto_tage) : '–'} className="w-20 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                    <span className="text-sm text-slate-500 dark:text-slate-400">Tagen  (grau = Standard aus Unternehmen)</span>
+                  </div>
+                </div>
+                {/* Issue #633: eigenes Zahlungsziel, z. B. 90 Tage für Firmenkunden */}
+                <div className="col-span-2">
+                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Zahlungsziel (kundenspezifisch)</label>
+                  <div className="flex items-center gap-2">
+                    <input type="number" min={0} max={365} {...register('zahlungsziel_tage', { setValueAs: v => v === '' || v == null ? null : parseInt(v) })} placeholder={String(unternehmenStamm?.standard_zahlungsziel ?? 14)} className="w-20 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                    <span className="text-sm text-slate-500 dark:text-slate-400">Tage  (0 = sofort fällig, grau = Standard aus Unternehmen)</span>
                   </div>
                 </div>
                 <div className="col-span-2 flex gap-4">

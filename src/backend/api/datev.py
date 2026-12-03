@@ -111,6 +111,13 @@ def _fmt(betrag: Decimal) -> str:
 
 def _bu(j: Journaleintrag, skr: str, konto: Optional[str], db: Optional[Session] = None) -> str:
     sf = j.ust_sonderfall
+    from utils.aufteilung import ist_privater_13b_teil
+    if ist_privater_13b_teil(j):
+        # Issue #503: privater Teil einer §13b-Buchung - BU 95 = „Konto ohne Vorsteuerabzug“
+        # (DATEV-Kontenrahmen 2026, Fußnote 21, Vorschlag Peter1061): DATEV bucht die geschuldete
+        # Steuer selbst, ohne Vorsteuer, auf die Privatentnahme. Für 7 % ist kein entsprechender
+        # Schlüssel belegt - dort ohne BU-Schlüssel, der Export meldet die Steuer.
+        return "95" if int(j.ust_satz or 0) >= 19 else ""
     if sf == "ig_erwerb":
         # Innergemeinschaftlicher Erwerb §1a UStG (Issue #302)
         return "19" if int(j.ust_satz or 0) >= 19 else "18"
@@ -459,10 +466,36 @@ def datev_buchungsstapel(
     from utils.datev_konten import geldtransit_konto
     transit = geldtransit_konto(skr)
     geldtransit_kollision = 0
+    # Nebenfund Issue #502: Verrechnung/Ausbuchen eines Guthabens, das beim Entstehen aufs
+    # Verrechnungskonto gebucht wurde - Gegenkonto ist das Verrechnungskonto (Altbestand ohne
+    # Entstehungsbuchung bleibt ohne Gegenkonto und wird weiter gemeldet)
+    from utils.verrechnungskonto import altbestand_verrechnungen, aufloesungs_buchungen, verrechnungskonto_nummer
+    vk_buchungen = aufloesungs_buchungen(db)
+    vk_konto = verrechnungskonto_nummer(db, skr)
+    # Verrechnung eines alten Guthabens (ab dem Umbau gebucht): ebenfalls gegen das
+    # Verrechnungskonto, die damalige Überzahlung muss das Steuerbüro nachbuchen
+    vk_altbestand = altbestand_verrechnungen(db)
+    nachbuchen: list[str] = []
+    # Issue #503: privater Teil einer §13b-Buchung mit 7 % - kein BU-Schlüssel, Steuer nicht im Export
+    from utils.aufteilung import ist_privater_13b_teil
+    privat_13b: list[str] = []
 
     for j in eintraege:
         konto = _sachkonto(j, skr, db)
         gegenkonto = _gegenkonto(j, unt, db)
+        if not gegenkonto and j.zahlungsart == "Verrechnung" and (
+            j.id in vk_buchungen
+            # Storno einer solchen Buchung (Journal-Storno übernimmt die Zahlungsart)
+            or (j.gruppe_id in vk_buchungen and (j.beschreibung or "").startswith("STORNO "))
+        ):
+            gegenkonto = vk_konto
+        elif not gegenkonto and j.zahlungsart == "Verrechnung" and j.id in vk_altbestand:
+            gegenkonto = vk_konto
+            zahlung, nb_betrag = vk_altbestand[j.id]
+            nb_text = f"{_fmt(nb_betrag)} € (Verrechnung {j.belegnr}"
+            if zahlung:
+                nb_text += f", Überzahlung mit Zahlung {zahlung.belegnr} vom {zahlung.datum.strftime('%d.%m.%Y')}"
+            nachbuchen.append(nb_text + ")")
         if gegenkonto == transit:
             geldtransit_kollision += 1
 
@@ -475,6 +508,9 @@ def datev_buchungsstapel(
             if j.zahlungsart == "Verrechnung":
                 verrechnung_belege.append(j.belegnr)
             continue
+        if ist_privater_13b_teil(j) and j.ust_betrag and int(j.ust_satz or 0) < 19:
+            vz = "" if j.art == "Ausgabe" else "−"
+            privat_13b.append(f"{vz}{_fmt(j.ust_betrag)} € ({j.belegnr} vom {j.datum.strftime('%d.%m.%Y')})")
         if not konto:
             # Kein Sachkonto ermittelbar → leeres Konto exportieren.
             # DATEV gibt einen Importfehler, der Steuerberater kann die Buchung sehen und korrigieren.
@@ -528,6 +564,9 @@ def datev_buchungsstapel(
         # Belegnummern können Nicht-ASCII enthalten (frei wählbares Nummernkreis-Format)
         "X-Datev-Verrechnung-Belege": quote(",".join(verrechnung_belege[:50])),
         "X-Datev-Geldtransit-Kollision": str(geldtransit_kollision),
+        "X-Datev-Verrechnung-Nachbuchen": str(len(nachbuchen)),
+        "X-Datev-Verrechnung-Nachbuchen-Belege": quote("|".join(nachbuchen[:50])),
+        "X-Datev-13b-Privat": quote("|".join(privat_13b[:50])),
     }
 
     if not mit_belegen:

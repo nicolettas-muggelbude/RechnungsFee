@@ -58,7 +58,8 @@ def test_migration_178(tmp_path, monkeypatch):
     assert z["Reisekosten – Nebenkosten"][:2] == ("4676", "9999")   # eigene Anpassung bleibt
     assert z["Reisekosten – ÖPNV"] == ("4673", "6673", 70, 100, 7)
     assert z["Verpflegungsmehraufwand"][:3] == ("4674", "6674", 64)
-    assert z["Fahrtkosten Privat-PKW (0,10 €/km)"][:3] == ("4590", "6590", 71)
+    # Migration 210 (Issue #627) benennt die Kategorie danach um
+    assert z["Fahrtkosten Privat-PKW (km-Pauschale)"][:3] == ("4590", "6590", 71)
 
 
 def test_selbst_geaenderte_zeile_bleibt(tmp_path, monkeypatch):
@@ -66,4 +67,4 @@ def test_selbst_geaenderte_zeile_bleibt(tmp_path, monkeypatch):
         _kat("Fahrtkosten Privat-PKW (0,10 €/km)", "4560", "6530", 60, vst=0, ust=0),
     ])
     main._run_migrations()
-    assert _zeilen(eng)["Fahrtkosten Privat-PKW (0,10 €/km)"][2] == 60
+    assert _zeilen(eng)["Fahrtkosten Privat-PKW (km-Pauschale)"][2] == 60  # Name: Migration 210

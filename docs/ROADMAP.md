@@ -206,10 +206,9 @@ nur Kategorie „Privateinlage“ zählt), und der DATEV-Export bucht sie gegen 
 - [x] Kassenbestand, Tagesabschluss und Bankabgleich unberührt (kein Bar, keine Bankbuchung)
 - [x] Storno/„Zahlung korrigieren“ mit derselben Zahlungsart (Storno übernimmt sie, Korrektur bietet sie bei Ausgaben an)
 
-## 📋 v0.7.12 – Reverse Charge mit privatem Anteil (Issue #503)
+## ✅ v0.7.16 – Reverse Charge mit privatem Anteil (Issue #503)
 
-Gemeinsam mit dem Verrechnungskonto (Abschnitt unten) in v0.7.12 – beides Steuer-/Buchungslogik ohne
-größere neue Oberfläche.
+Ursprünglich für v0.7.12 geplant, umgesetzt in v0.7.16 zusammen mit dem Verrechnungskonto.
 
 Rechtslage: Bei § 13b wird die USt auch für den privaten Anteil voll geschuldet (§ 13b Abs. 5 UStG) →
 KZ 46/47 immer voll, Vorsteuer (KZ 67) nur für den betrieblichen Anteil. Heute: Vorsteuer-Anteil hängt
@@ -217,19 +216,20 @@ nur an der Kategorie (`vorsteuer_prozent`) und wird bei Reverse Charge bewusst i
 (`_berechne_vorsteuer`, #339); eine Splitbuchung mit Privat-Kategorie verliert die §13b-Steuer
 (Privat erzwingt 0 % in `_felder_aus_data`) → KZ 46/47 zu niedrig.
 
-- [ ] Feld **„privater Anteil %“** an der Buchung (Journal-Buchungsformular und Zahlungsdialog der
-  Eingangsrechnung), nur bei Kategorien mit `ust_sonderfall` sichtbar
-- [ ] erzeugt zwei verknüpfte Einträge (`gruppe_id`): betrieblicher Teil wie bisher (Vorsteuer voll
-  auf diesen Teil), privater Teil auf „Privatentnahme“ mit `ust_sonderfall` und voller §13b-Steuer,
-  `vorsteuerabzug=False`
-- [ ] vor dem Umsetzen prüfen: EÜR-Behandlung der §13b-Steuer (Zeile 17/57/58) – der private Teil
-  samt seiner Steuer darf keine Betriebsausgabe werden; DATEV-BU-Schlüssel des privaten Teils;
-  `vorsteuer_ansprueche` (Soll-Prinzip ab 01.10.2026, #338) für Eingangsrechnungen anteilig
-- [ ] Storno und „Zahlung korrigieren“ beider Teile gemeinsam
-- Bis dahin: Wertabgabe-Weg (voll abziehen, privaten Anteil als unentgeltliche Wertabgabe mit
-  19 % versteuern) ergibt dieselbe Zahllast
+- [x] Feld **„privater Anteil %“** an der **Eingangsrechnung** (nicht im Zahlungsdialog: ab dem
+  Soll-Stichtag 01.10.2026 entstehen KZ 46/47/67 schon beim Finalisieren) und im Journal-
+  Buchungsformular, nur bei §13b-Kategorien sichtbar (v0.7.16, Migration 207)
+- [x] zwei verknüpfte Einträge (`privatanteil_zu_id`, nicht `gruppe_id` – das ist die Storno-Kette):
+  betrieblicher Teil (Vorsteuer voll auf diesen Teil), privater Teil auf „Privatentnahme“ mit
+  `ust_sonderfall` und voller §13b-Steuer, ohne Vorsteuer
+- [x] EÜR: privater Netto-Teil Privatentnahme, seine Steuer in Zeile 17 (abgestimmt);
+  `vorsteuer_ansprueche` anteilig
+- [x] Storno und „Zahlung korrigieren“ beider Teile gemeinsam
+- [x] DATEV: betrieblicher Teil BU 94, privater Teil BU 95 (§ 13b ohne Vorsteuerabzug, DATEV-
+  Kontenrahmen 2026 Fußnote 21; Vorschlag Peter1061). Bei 7 % kein Schlüssel belegt → ohne BU,
+  Export meldet die Steuer
 
-## 📋 v0.7.12 – Guthaben über ein Verrechnungskonto (Nebenfund Issue #502)
+## ✅ v0.7.16 – Guthaben über ein Verrechnungskonto (Nebenfund Issue #502)
 
 Guthaben aus Überzahlungen (Lieferanten-/Kundenguthaben, auch aus dem Mahnwesen) stehen nur als
 offener Posten in `forderungen`, nicht im Journal. Folgen im DATEV-Export:
@@ -239,17 +239,18 @@ offener Posten in `forderungen`, nicht im Journal. Folgen im DATEV-Export:
    meldet der Export diese Buchungen einzeln mit Belegnummer (Sofortmaßnahme).
 3. Rückerstattung (`ist_rueckerstattung`): schließt den Posten ohne Buchung.
 
-- [ ] Überschuss als erfolgsneutrale Buchung Bank → Verrechnungskonto (SKR03/SKR04 am
-  DATEV-Kontenrahmen 2026 in `vorlagen/kategorien/` prüfen), Verrechnung gegen das
-  Verrechnungskonto statt ohne Gegenkonto, Rückerstattung Verrechnungskonto → Bank
-- [ ] EÜR/UStVA/Cockpit/Kontokorrent unberührt (erfolgsneutral) – eigene Kontenart bzw.
-  `euer_zeile` NULL ohne Meldung unter `nicht_zugeordnet`
-- [ ] Alle Entstehungs- und Auflösungswege: `bank_import._buche_pfad_a`, `auto_buchen`
-  (Rückerstattungs-Erkennung), `mahnwesen.verteile_mahnung_zahlung`, `forderungen` (verrechnen,
-  ausgleichen, ausbuchen), Kundenguthaben aus `rechnungen.py`
-- [ ] Übergang: offene Guthaben von vor dem Umbau haben keine Verrechnungskonto-Buchung →
-  erkennbar (z. B. Verweis auf die Überschuss-Buchung an der Forderung) auf dem alten Weg auflösen,
-  sonst Saldo ohne Gegenstück auf dem Verrechnungskonto
+- [x] Überschuss als erfolgsneutrale Buchung Zahlungskonto → „Verrechnungskonto Guthaben“
+  (SKR03 1371 / SKR04 1486, DATEV-Kontenrahmen 2026), Verrechnung und Ausbuchen gegen das
+  Verrechnungskonto, Rückerstattung Verrechnungskonto → Bank (v0.7.16, Migration 206)
+- [x] EÜR/UStVA/Cockpit/Kontokorrent unberührt (Kontenart Neutral)
+- [x] Alle Entstehungs- und Auflösungswege: Bank-Import, `auto_buchen` (Rückerstattung),
+  Mahnung-Zahlung und kundenweite Mahngebühr-Zahlung, `zahlung_bar_erstellen`, Forderungen
+  (verrechnen, ausbuchen)
+- [x] Übergang: Guthaben ohne Entstehungsbuchung laufen auf dem alten Weg
+- [x] Nebenfund: Überzahlung einer Abschlagsrechnung wird beim Finalisieren der Schlussrechnung
+  Einnahme (fehlte vorher in der EÜR), Storno bucht zurück
+- [ ] `PATCH /forderungen/{id}/ausgleichen` (manuelles Verknüpfen mit einer Journalbuchung, ohne
+  Oberfläche) kennt das Verrechnungskonto noch nicht
 - Eigenes Release, da Geldflüsse an vielen Stellen betroffen; Backend-lastig, daher nicht von der
   Oberflächen-Zurückstellung bis v0.8.0 erfasst
 
@@ -271,6 +272,19 @@ Verrechnungskonto oben, daher gemeinsam angehen.
 - [x] Jedes neue Konto bekommt beim Anlegen die nächste freie DATEV-Nummer (Bank 1–5), auch im
   Setup-Wizard; PayPal-Konten ohne Nummer bekommen einen Vorschlag zum Übernehmen, der DATEV-Export
   warnt, wenn Zahlungen auf Geldtransit landen (SKR04-PayPal-Standard 1460)
+- [x] Gebuchte Umbuchung rückgängig machen, storniert genau die zusammen gebuchten Seiten über
+  `gruppe_id` (v0.7.16, PR #624 macer-projects)
+
+## ✅ v0.7.16 – Ausgaben auf eine zweite Kategorie aufteilen (Issue #617)
+
+Verallgemeinerung des privaten Anteils aus #503 (noch vor dessen Release).
+
+- [x] Feld „Aufteilen“ (Prozentsatz + Zielkategorie, Standard Privatentnahme) an Eingangsrechnung und
+  Journal, gilt für alle Positionen und Steuersätze (Migration 215)
+- [x] Voreinstellung je Kategorie, ab Werk Bewirtungskosten 30 % auf „nicht abzugsfähig“ (Migration 216)
+- [x] Nebenfund EÜR Zeile 63: nicht abziehbare Bewirtung (Kz 165) nur nachrichtlich, nicht in der Summe
+- [ ] Buchungsvorlagen, Schnellbuchungen und Skonto-Eintrag kennen die Aufteilung noch nicht
+- [ ] Cockpit/GuV zeigen nicht abziehbare Bewirtung weiter als Aufwand
 
 ## 📋 v0.7.8 – vorgemerkt
 
@@ -515,6 +529,22 @@ das Konto, der DATEV-Export nutzt dann dessen Nummer als Gegenkonto.
 - [ ] weitere Zahlungsdienste (Klarna, Mollie, Stripe) ohne Code-Änderung als Konto anlegbar
 - [ ] DATEV-Gegenkonto immer aus dem Konto; globale `unternehmen.datev_konto_*` danach entfernen
 - [ ] „Privat bezahlt“ (v0.7.12) als Konto-Variante übernehmen
+
+---
+
+## 📦 Nach 1.0 – Wareneingang und Bestellwesen (Issue #646, PR #644 macer-projects)
+
+Großes Opt-in (Einstellungen → Unternehmen → Funktionen), nur zusammen mit der Lagerführung.
+Heute senkt nur das Finalisieren von Ausgangsrechnung/Lieferschein den Bestand (#505), Zugänge
+werden beim Artikel von Hand nachgetragen – zeitaufwendig und fehleranfällig bei vielen Positionen.
+
+- [ ] Aus der Eingangsrechnung einen Eingangslieferschein anlegen; fehlende Artikel vorher anlegen
+- [ ] Lieferscheinnummer des Lieferanten + eigene Nummer (Nummernkreis)
+- [ ] Ankunft ganz oder teilweise erfassen (Datum, Mengen, Zustand/Notiz), Status offen/teilgeliefert/vollständig
+- [ ] Jede Ankunft bucht das Lager hoch, Storno mit Begründung bucht zurück
+- [ ] Anhang je Lieferung (Foto/Datei, z. B. für Reklamationen)
+- [ ] Artikel-Verlauf (laufender Bestand, Filter, CSV) – kann als eigener kleiner PR vorgezogen werden
+- [ ] Darauf aufbauend: Bestellwesen
 
 ---
 
