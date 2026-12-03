@@ -232,8 +232,8 @@ function VorlageFormular({
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Intervall *</label>
           <select value={form.intervall} onChange={e => set('intervall', e.target.value as 'taeglich' | 'alle4wochen' | 'woechentlich' | 'monatlich' | 'quartalsweise' | 'jaehrlich')} className={selectCls}>
             <option value="taeglich">Täglich</option>
-            <option value="alle4wochen">Alle 4 Wochen</option>
             <option value="woechentlich">Wöchentlich</option>
+            <option value="alle4wochen">Alle 4 Wochen</option>
             <option value="monatlich">Monatlich</option>
             <option value="quartalsweise">Quartalsweise</option>
             <option value="jaehrlich">Jährlich</option>
