@@ -395,12 +395,21 @@ class KategorieResponse(BaseModel):
     steuerfrei_paragraf: Optional[str] = None  # Issue #567: 3_26 | 3_26a | None
     ust_sonderfall: Optional[str] = None  # ig_erwerb | 13b_abs1 | 13b_abs2 | einfuhr_ust (Issue #503: nur lesend)
     vorsteuer_prozent: Decimal
+    # Issue #617: Voreinstellung der Aufteilung (Ziel leer = Privatentnahme)
+    aufteilung_prozent: Optional[Decimal] = None
+    aufteilung_kategorie_id: Optional[int] = None
     ust_satz_standard: int
     ist_system: bool
     aktiv: bool
     beschreibung: Optional[str] = None
 
     model_config = {"from_attributes": True}
+
+
+class KategorieAufteilungUpdate(BaseModel):
+    """Issue #617: Voreinstellung der Aufteilung, auch für Systemkategorien. 0/leer = keine."""
+    aufteilung_prozent: Optional[Decimal] = None
+    aufteilung_kategorie_id: Optional[int] = None
 
 
 class KategorieKontoUpdate(BaseModel):
@@ -460,7 +469,8 @@ class JournalEintragCreate(BaseModel):
     ist_ig_erwerb: bool = False  # veraltet – wird zu ust_sonderfall='ig_erwerb' migriert
     ust_sonderfall: Optional[str] = None  # ig_erwerb | 13b_abs1 | 13b_abs2 | None
     # Issue #503: privater Anteil (%) bei §13b - nur beim Anlegen, teilt in zwei Buchungen
-    privatanteil_prozent: Optional[Decimal] = None
+    aufteilung_prozent: Optional[Decimal] = None  # Issue #503/#617
+    aufteilung_kategorie_id: Optional[int] = None  # leer = Privatentnahme
 
     @field_validator("zahlungsart")
     @classmethod
@@ -692,6 +702,11 @@ class TagesabschlussVorschau(BaseModel):
 # Kunden
 # ---------------------------------------------------------------------------
 
+def _webseite_normalisieren(v: Optional[str]) -> Optional[str]:
+    """Issue #630: Leerzeichen weg, leer = keine Webseite. Ein "" vom Formular leert das Feld."""
+    return (v or "").strip() or None
+
+
 class KundeBase(BaseModel):
     firmenname: Optional[str] = None
     anrede: Optional[Literal["herr", "frau", "divers", ""]] = None
@@ -709,6 +724,8 @@ class KundeBase(BaseModel):
     steuernummer_ausland: Optional[str] = None
     email: Optional[str] = None
     telefon: Optional[str] = None
+    mobil: Optional[str] = None  # Migration 217
+    webseite: Optional[str] = None  # Issue #630
     ist_verein: bool = False
     ist_gemeinnuetzig: bool = False
     kundennummer: Optional[str] = None
@@ -720,6 +737,13 @@ class KundeBase(BaseModel):
     leitweg_id: Optional[str] = None
     skonto_prozent: Optional[Decimal] = None
     skonto_tage: Optional[int] = None
+    # Issue #633: eigenes Zahlungsziel (Tage), leer = Unternehmens-Standard
+    zahlungsziel_tage: Optional[int] = Field(default=None, ge=0, le=365)
+
+    @field_validator("webseite", "mobil", "telefon")
+    @classmethod
+    def _webseite(cls, v):
+        return _webseite_normalisieren(v)
 
 
 class KundeCreate(KundeBase):
@@ -766,10 +790,17 @@ class LieferantBase(BaseModel):
     ust_idnr_validierung_datum: Optional[date] = None
     email: Optional[str] = None
     telefon: Optional[str] = None
+    mobil: Optional[str] = None  # Migration 217
+    webseite: Optional[str] = None  # Issue #630
     lieferantennummer: Optional[str] = None
     kreditor_nr: Optional[str] = None
     z_hd: Optional[str] = None
     notizen: Optional[str] = None
+
+    @field_validator("webseite", "mobil", "telefon")
+    @classmethod
+    def _webseite(cls, v):
+        return _webseite_normalisieren(v)
 
 
 class LieferantCreate(LieferantBase):
@@ -982,7 +1013,7 @@ class MahnwesenEinstellungenBase(BaseModel):
     automation_modus: str = "halb"           # manuell | halb | voll
     versand_mail: bool = True
     versand_pdf: bool = False
-    konsolidiert_ab_stufe: int = 2
+    konsolidiert_ab_stufe: int = 2  # Issue #635: 0 = nie zusammenfassen, jede Rechnung einzeln
     kundensperrung_aktiv: bool = False
     # Zweistufig statt eine Schwelle + ein Modus: Warnung ab einer (niedrigeren) Stufe, harte
     # Sperre erst ab einer weiteren (höheren) Stufe - beide unabhängig voneinander optional.
@@ -1120,6 +1151,9 @@ class MahnwesenRechnungMini(BaseModel):
     mahnstufe_aktuell: int
     zahlungserinnerung_faellig: bool  # Stufe 1 (immer 1:1 zur Rechnung) ist jetzt fällig
     letzter_mahnung_status: Optional[str] = None  # entwurf | versendet | None (nie gemahnt)
+    # Issue #635: Stufe, die für diese Rechnung allein jetzt ansteht (bei „nie zusammenfassen“
+    # auch Stufen > 1 – dann ist zahlungserinnerung_faellig für jede fällige Stufe gesetzt)
+    faellige_stufe: Optional[int] = None
 
 
 class MahnwesenKundeUebersicht(BaseModel):

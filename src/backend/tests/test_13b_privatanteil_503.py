@@ -30,7 +30,7 @@ from database.models import (
     Unternehmen, VorsteuerAnspruch,
 )
 from database.seed import STANDARD_KATEGORIEN
-from utils.privatanteil_13b import privatanteil_normalisieren
+from utils.aufteilung import aufteilung_normalisieren
 
 EU_DL = "EU-Dienstleistungen (§13b Abs. 1)"
 ZAHLTAG = date(2026, 3, 10)
@@ -86,7 +86,7 @@ def _rechnung(db, privat="50", datum=date(2026, 3, 1)) -> Rechnung:
     resp = create_rechnung(RechnungCreate(
         typ="eingang", dokument_typ="Rechnung", datum=datum, ist_entwurf=False,
         lieferant_id=db.lieferant_id, kategorie_id=_kat(db, EU_DL).id, externe_belegnr="INV-1",
-        privatanteil_prozent=Decimal(privat) if privat else None,
+        aufteilung_prozent=Decimal(privat) if privat else None,
         positionen=[RechnungspositionCreate(beschreibung="Software-Abo", menge=Decimal("1"), netto=Decimal("18.00"),
                                             ust_satz=Decimal("19"), kategorie_id=_kat(db, EU_DL).id)],
     ), db)
@@ -116,7 +116,7 @@ def _euer_zeile(db, nr):
 
 def test_zahlung_wird_in_betrieblichen_und_privaten_teil_aufgeteilt(db):
     r = _rechnung(db)
-    assert r.privatanteil_prozent == Decimal("50.00")
+    assert r.aufteilung_prozent == Decimal("50.00")
     betr, priv = _zahlung(db, r)
 
     assert (betr.netto_betrag, betr.ust_betrag, betr.vorsteuer_betrag) == (Decimal("9.00"), Decimal("1.71"), Decimal("1.71"))
@@ -229,7 +229,7 @@ def _journal(db, privat="50"):
     return create_eintrag(JournalEintragCreate(
         datum=ZAHLTAG, beschreibung="Google Ads", kategorie_id=_kat(db, EU_DL).id, zahlungsart="Bank",
         art="Ausgabe", brutto_betrag=Decimal("18.00"), ust_satz=Decimal("19"), vorsteuerabzug=True,
-        ust_sonderfall="13b_abs1", privatanteil_prozent=Decimal(privat),
+        ust_sonderfall="13b_abs1", aufteilung_prozent=Decimal(privat),
     ), db)
 
 
@@ -287,7 +287,7 @@ def test_datev_privater_teil_mit_7_prozent_ohne_bu_mit_hinweis(db):
     e = create_eintrag(JournalEintragCreate(
         datum=ZAHLTAG, beschreibung="Bauleistung", kategorie_id=_kat(db, EU_DL).id, zahlungsart="Bank",
         art="Ausgabe", brutto_betrag=Decimal("100.00"), ust_satz=Decimal("7"), vorsteuerabzug=True,
-        ust_sonderfall="13b_abs2", privatanteil_prozent=Decimal("50"),
+        ust_sonderfall="13b_abs2", aufteilung_prozent=Decimal("50"),
     ), db)
     priv = db.query(Journaleintrag).filter(Journaleintrag.privatanteil_zu_id == e.id).one()
     response, zeilen = _datev(db)
@@ -296,11 +296,11 @@ def test_datev_privater_teil_mit_7_prozent_ohne_bu_mit_hinweis(db):
 
 
 def test_privatanteil_eingaben():
-    assert privatanteil_normalisieren("eingang", Decimal("0")) is None
-    assert privatanteil_normalisieren("ausgang", Decimal("50")) is None
-    assert privatanteil_normalisieren("Ausgabe", Decimal("33.333")) == Decimal("33.33")
+    assert aufteilung_normalisieren("eingang", Decimal("0")) is None
+    assert aufteilung_normalisieren("ausgang", Decimal("50")) is None
+    assert aufteilung_normalisieren("Ausgabe", Decimal("33.333")) == Decimal("33.33")
     with pytest.raises(HTTPException):
-        privatanteil_normalisieren("eingang", Decimal("100"))
+        aufteilung_normalisieren("eingang", Decimal("100"))
 
 
 def test_euer_ust_beitrag_nur_fuer_privaten_13b_teil(db):

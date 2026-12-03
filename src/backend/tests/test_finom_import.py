@@ -96,3 +96,49 @@ def test_finom_wallet_iban_wird_nicht_als_partner_iban_uebernommen():
     """Wallet-IBAN ist das eigene Konto, nicht das der Gegenseite - darf nicht gemappt werden."""
     mapping = _finom_mapping()
     assert "Wallet-IBAN" not in {k: v for k, v in mapping.items() if v == "partner_iban"}
+
+
+FINOM_KONTOAUSZUG_CSV = (
+    "Buchungsdatum,Auftraggeber/Empfänger,Verwendungszweck,Betrag\n"
+    "27.11.2026 09:42:03,UZR*lexoffice.de,N/A,-15.35\n"
+    "07.11.2026 16:14:23,PNL Fintech B.V.,\"Monthly fee for Basic plan. Subscription period: 7 Nov - 6 Dec, 2026\",-11.00\n"
+    "05.11.2026 06:15:07,Gewobag,\"2.023,00 /RE0028/, Strategische Beratung zu KI\",2023.00\n"
+)
+
+
+def _template(tpl_id: str) -> dict:
+    return next(t for t in SYSTEM_BANK_TEMPLATES if t["id"] == tpl_id)
+
+
+def test_finom_kontoauszug_wird_erkannt_und_geparst():
+    from utils.bank_csv_parser import match_score
+
+    header = ["Buchungsdatum", "Auftraggeber/Empfänger", "Verwendungszweck", "Betrag"]
+    besten = max(SYSTEM_BANK_TEMPLATES, key=lambda t: match_score(header, t["erkennungs_spalten"]))
+    assert besten["id"] == "finom-kontoauszug"
+    assert match_score(header, besten["erkennungs_spalten"]) == 1.0
+
+    tpl = _template("finom-kontoauszug")
+    result = parse_csv(
+        FINOM_KONTOAUSZUG_CSV.encode("utf-8"),
+        column_mapping={"__erkennungs__": tpl["erkennungs_spalten"], **tpl["column_mapping"]},
+        delimiter=tpl["delimiter"],
+        encoding=tpl["encoding"],
+        decimal_separator=tpl["decimal_separator"],
+        date_format=tpl["date_format"],
+        skip_rows=0,
+    )
+    assert len(result) == 3
+    assert result[0]["datum"] == date(2026, 11, 27)
+    assert result[0]["betrag"] == Decimal("-15.35")
+    assert result[0]["verwendungszweck"] is None  # "N/A" -> leer
+    assert result[1]["verwendungszweck"].startswith("Monthly fee")
+    assert result[2]["betrag"] == Decimal("2023.00")
+    assert result[2]["partner_name"] == "Gewobag"
+
+
+def test_datum_mit_uhrzeit_auch_bei_reinem_datumsformat():
+    from utils.bank_csv_parser import parse_datum
+
+    assert parse_datum("27.11.2026 09:42:03", "%d.%m.%Y") == date(2026, 11, 27)
+    assert parse_datum("2026-11-27T09:42", "%Y-%m-%d") == date(2026, 11, 27)

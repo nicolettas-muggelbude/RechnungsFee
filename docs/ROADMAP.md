@@ -272,6 +272,19 @@ Verrechnungskonto oben, daher gemeinsam angehen.
 - [x] Jedes neue Konto bekommt beim Anlegen die nächste freie DATEV-Nummer (Bank 1–5), auch im
   Setup-Wizard; PayPal-Konten ohne Nummer bekommen einen Vorschlag zum Übernehmen, der DATEV-Export
   warnt, wenn Zahlungen auf Geldtransit landen (SKR04-PayPal-Standard 1460)
+- [x] Gebuchte Umbuchung rückgängig machen, storniert genau die zusammen gebuchten Seiten über
+  `gruppe_id` (v0.7.16, PR #624 macer-projects)
+
+## ✅ v0.7.16 – Ausgaben auf eine zweite Kategorie aufteilen (Issue #617)
+
+Verallgemeinerung des privaten Anteils aus #503 (noch vor dessen Release).
+
+- [x] Feld „Aufteilen“ (Prozentsatz + Zielkategorie, Standard Privatentnahme) an Eingangsrechnung und
+  Journal, gilt für alle Positionen und Steuersätze (Migration 215)
+- [x] Voreinstellung je Kategorie, ab Werk Bewirtungskosten 30 % auf „nicht abzugsfähig“ (Migration 216)
+- [x] Nebenfund EÜR Zeile 63: nicht abziehbare Bewirtung (Kz 165) nur nachrichtlich, nicht in der Summe
+- [ ] Buchungsvorlagen, Schnellbuchungen und Skonto-Eintrag kennen die Aufteilung noch nicht
+- [ ] Cockpit/GuV zeigen nicht abziehbare Bewirtung weiter als Aufwand
 
 ## 📋 v0.7.8 – vorgemerkt
 

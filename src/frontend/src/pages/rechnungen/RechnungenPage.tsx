@@ -7,7 +7,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom'
 import { listen } from '@tauri-apps/api/event'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
-  getRechnungen, getRechnung, createRechnung, updateRechnung, deleteRechnung, barZahlungErstellen,
+  getRechnungen, getRechnung, createRechnung, updateRechnung, deleteRechnung, barZahlungErstellen, getZahlungAufteilung,
   stornoRechnung, finalisiereRechnung, createGutschrift, ersatzrechnungErstellen, rechnungDuplizieren, forderungsausbuchenRechnung,
   getKundenguthaben, getLieferantenguthaben, forderungVerrechnen, gutschriftVerrechnen, type Forderung,
   getLieferscheine, rechnungAusLieferschein, sammelrechnungErstellen, lieferscheinAusRechnung,
@@ -28,6 +28,7 @@ import {
   dokumentPdfUrl, oeffnePaketVorschau, getDokumentenPakete, meldeVerlauf,
 } from '../../api/client'
 import { useRechnungVorschau } from '../../hooks/useRechnungVorschau'
+import { AufteilungFeld, kategorieMitVorgabe, useAufteilungVorgabe } from '../../components/AufteilungFeld'
 import { InfoTooltip } from '../../components/InfoTooltip'
 import { KategorieErstellenModal } from '../../components/KategorieErstellenModal'
 import { LieferantErstellenModal } from '../../components/LieferantErstellenModal'
@@ -43,6 +44,7 @@ import { StammdatenCombobox } from '../../components/StammdatenCombobox'
 import { LieferadresseAuswahl, RechnungsadresseAuswahl } from '../../components/EmpfaengerAuswahl'
 import { DateInput } from '../../components/DateInput'
 import { useRechnungsdatumFrage } from '../../hooks/useRechnungsdatumFrage'
+import { useNullbetragWarnung, istAbrechnungsdokument } from '../../hooks/useNullbetragWarnung'
 import { getKontorahmenModus, katLabel, KONTORAHMEN_LS_KEY, type KontorahmenModus } from '../../utils/kontorahmen'
 import { istEuLand } from '../../utils/laender'
 import { letzteZahlungsdatumWahl, merkeZahlungsdatumWahl } from '../../utils/zahlungsdatumWahl'
@@ -651,6 +653,29 @@ function ZahlungsDialog({
   const splitSumme = splitZeilen.reduce((s, z) => s + (parseFloat(z.betrag.replace(',', '.')) || 0), 0)
   const splitSummeOK = !isNaN(betragDecimal) && Math.abs(splitSumme - betragDecimal) < 0.005
 
+  // Issue #622: Teilzahlung einer Ausgangsrechnung mit mehreren Gruppen (USt-Sätze bzw. Kategorie
+  // je Position) selbst aufteilen - Vorschlag und Grenzen kommen vom Backend (dieselbe Rechnung
+  // wie beim Buchen). Bei Überzahlung zählt nur der Restbetrag, der Rest wird Guthaben.
+  const aufteilbar = rechnung.typ === 'ausgang' && !istGutschrift && !nurMahngebuehr && restbetrag > 0
+  const aufteilungBetrag = !isNaN(betragDecimal) && betragDecimal > 0 ? Math.min(betragDecimal, restbetrag) : 0
+  const { data: zahlungsGruppen } = useQuery({
+    queryKey: ['zahlung-aufteilung', rechnung.id, aufteilungBetrag.toFixed(2)],
+    queryFn: () => getZahlungAufteilung(rechnung.id, aufteilungBetrag.toFixed(2)),
+    enabled: aufteilbar && aufteilungBetrag > 0,
+    placeholderData: (vorher) => vorher,
+  })
+  const [aufteilungAktiv, setAufteilungAktiv] = useState(false)
+  const [aufteilungWerte, setAufteilungWerte] = useState<Record<string, string>>({})
+  const zeigeAufteilung = aufteilbar && (zahlungsGruppen?.length ?? 0) > 1
+  const aufteilungSumme = Object.values(aufteilungWerte).reduce((s, v) => s + (parseFloat(v.replace(',', '.')) || 0), 0)
+  const aufteilungSummeOK = Math.abs(aufteilungSumme - aufteilungBetrag) < 0.005
+
+  function vorschlagUebernehmen() {
+    setAufteilungWerte(Object.fromEntries(
+      (zahlungsGruppen ?? []).map((g) => [g.schluessel, parseFloat(g.vorschlag).toFixed(2).replace('.', ',')]),
+    ))
+  }
+
   function updateSplitZeile(i: number, field: keyof SplitZeile, val: string) {
     setSplitZeilen((prev) => prev.map((z, idx) => idx === i ? { ...z, [field]: val } : z))
   }
@@ -674,6 +699,24 @@ function ZahlungsDialog({
       zahlungsart,
       beschreibung: beschreibung || undefined,
       ...(skontoAktiv && berechneterSkontoBetrag > 0 ? { skonto_betrag: berechneterSkontoBetrag.toFixed(2) } : {}),
+    }
+
+    if (zeigeAufteilung && aufteilungAktiv) {
+      if (!aufteilungSummeOK) {
+        setFehler(`Die Aufteilung (${formatEuro(aufteilungSumme)}) ergibt nicht den Zahlungsbetrag (${formatEuro(aufteilungBetrag)}).`)
+        return
+      }
+      const zuViel = (zahlungsGruppen ?? []).find(
+        (g) => (parseFloat((aufteilungWerte[g.schluessel] ?? '0').replace(',', '.')) || 0) > parseFloat(g.offen) + 0.005,
+      )
+      if (zuViel) {
+        setFehler(`${zuViel.bezeichnung}: Es sind nur noch ${formatEuro(zuViel.offen)} offen.`)
+        return
+      }
+      payload.aufteilung = (zahlungsGruppen ?? []).map((g) => ({
+        schluessel: g.schluessel,
+        betrag: (parseFloat((aufteilungWerte[g.schluessel] ?? '0').replace(',', '.')) || 0).toFixed(2),
+      }))
     }
 
     if (rechnung.typ === 'eingang') {
@@ -782,6 +825,48 @@ function ZahlungsDialog({
                   <>Der Rest ({formatEuro(ueberzahlungGuthaben)}) wird als <strong>Kundenguthaben</strong> für {rechnung.kunde_name ?? 'den Kunden'} erfasst – sichtbar im Dashboard und auf der Kundenseite, journalwirksam erst bei Verrechnung oder Rücküberweisung.</>
                 )}
               </p>
+            </div>
+          )}
+
+          {/* Issue #622: eigene Aufteilung auf USt-Sätze bzw. Kategorien */}
+          {zeigeAufteilung && (
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (!aufteilungAktiv) vorschlagUebernehmen()
+                  setAufteilungAktiv((v) => !v)
+                }}
+                className="text-xs text-blue-600 dark:text-blue-400 hover:underline"
+              >
+                {aufteilungAktiv ? '← Automatisch aufteilen' : 'Aufteilung anpassen →'}
+              </button>
+              {aufteilungAktiv && (
+                <div className="bg-slate-50 dark:bg-slate-900 rounded-xl p-3 text-sm space-y-2">
+                  {(zahlungsGruppen ?? []).map((g) => (
+                    <div key={g.schluessel} className="flex items-center gap-2">
+                      <label htmlFor={`aufteilung-${g.schluessel}`} className="flex-1 min-w-0">
+                        <span className="block truncate dark:text-slate-200">{g.bezeichnung}</span>
+                        <span className="block text-xs text-slate-500 dark:text-slate-400">offen {formatEuro(g.offen)}</span>
+                      </label>
+                      <input
+                        id={`aufteilung-${g.schluessel}`}
+                        type="text"
+                        inputMode="decimal"
+                        value={aufteilungWerte[g.schluessel] ?? ''}
+                        onChange={(e) => setAufteilungWerte((w) => ({ ...w, [g.schluessel]: e.target.value }))}
+                        className="w-28 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1 text-sm text-right focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
+                      />
+                    </div>
+                  ))}
+                  <div className={`flex justify-between text-xs pt-1 border-t border-slate-200 dark:border-slate-700 ${aufteilungSummeOK ? 'text-slate-500 dark:text-slate-400' : 'text-red-600 dark:text-red-400'}`}>
+                    <span>Summe {formatEuro(aufteilungSumme)} von {formatEuro(aufteilungBetrag)}</span>
+                    <button type="button" onClick={vorschlagUebernehmen} className="text-blue-600 dark:text-blue-400 hover:underline">
+                      Vorschlag übernehmen
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -1440,6 +1525,7 @@ function RechnungDetail({
   }
 
   const [frageDatum, datumDialog] = useRechnungsdatumFrage()
+  const [warnungNullbetrag, nullbetragDialog] = useNullbetragWarnung()
   const finalisiereMutation = useMutation({
     mutationFn: (datumHeute: boolean) => finalisiereRechnung(rechnung.id, datumHeute),
     onSuccess: (updated) => {
@@ -1660,6 +1746,7 @@ function RechnungDetail({
   return (
     <div className="border-l border-slate-200 dark:border-slate-700 h-full overflow-auto flex flex-col">
       {datumDialog}
+      {nullbetragDialog}
       <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between">
         <div>
           <p className="font-semibold text-slate-800 dark:text-slate-100">{rechnung.rechnungsnummer ?? (rechnung.ist_entwurf ? 'Entwurf – Nummer beim Finalisieren' : '(keine Nummer)')}</p>
@@ -1703,27 +1790,22 @@ function RechnungDetail({
         <div className="flex flex-wrap gap-2">
           {rechnung.typ === 'eingang' && !rechnung.import_quelle ? (
             // Issue #591: Eingangsrechnung = Dokument des Lieferanten - kein eigenes Rechnungs-PDF,
-            // kein Druck als „Original“, kein Versand. Mit Beleg das Original, sonst ein Erfassungsblatt.
-            rechnung.beleg ? (
-              <button
-                onClick={_openBeleg}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300"
-              >
-                📄 Original öffnen
-              </button>
-            ) : (
-              <button
-                onClick={async () => {
-                  const url = dokumentPdfUrl(await getApiBase(), rechnung)
-                  if (isTauri()) openInPdfWindow(url, 'Erfassungsblatt')
-                  else window.open(url, '_blank')
-                }}
-                title="Internes Blatt mit den erfassten Daten – das Original des Lieferanten ist noch nicht als Beleg angehängt"
-                className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300"
-              >
-                📄 Erfassungsblatt
-              </button>
-            )
+            // kein Druck als „Original“, kein Versand. Issue #610: hier immer das Erfassungsblatt
+            // (auch für die Ablage) - das Original öffnet die Beleg-Zeile („Ansehen / Drucken“),
+            // ein zweiter Knopf dafür war doppelt.
+            <button
+              onClick={async () => {
+                const url = dokumentPdfUrl(await getApiBase(), rechnung)
+                if (isTauri()) openInPdfWindow(url, 'Erfassungsblatt')
+                else window.open(url, '_blank')
+              }}
+              title={rechnung.beleg
+                ? 'Internes Blatt mit den erfassten Daten, z. B. für die Ablage – das Original öffnest du beim Beleg'
+                : 'Internes Blatt mit den erfassten Daten – das Original des Lieferanten ist noch nicht als Beleg angehängt'}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300"
+            >
+              📄 Erfassungsblatt
+            </button>
           ) : rechnung.import_quelle ? (
             <span className="self-center text-xs text-amber-700 dark:text-amber-300">
               PDF- und Mailversand gesperrt – {rechnung.import_quelle === 'extern' ? 'Original extern erstellt' : 'Original im Altsystem'}
@@ -2117,6 +2199,9 @@ function RechnungDetail({
                 if (steuerIdFehlt && !window.confirm(
                   'Weder Steuernummer noch USt-IdNr. sind in den Unternehmensdaten hinterlegt. Beides zusammen ist eine Pflichtangabe auf Rechnungen (§14 Abs. 4 UStG) – ohne sie ist die Rechnung formal unvollständig und dem Kunden droht im Zweifel der Vorsteuerabzug verwehrt zu werden, bis eine berichtigte Fassung vorliegt.\n\nTrotzdem jetzt finalisieren?'
                 )) return
+                // 0-€-Rechnung: nach dem Finalisieren ist keine Korrektur mehr möglich
+                if (istAbrechnungsdokument(rechnung.dokument_typ) &&
+                    !(await warnungNullbetrag(rechnung.brutto_gesamt))) return
                 const datumHeute = rechnung.typ === 'ausgang' && !rechnung.import_quelle &&
                   rechnung.dokument_typ !== 'Lieferschein'
                   ? await frageDatum(rechnung.datum, rechnung.leistung_bis)
@@ -2838,7 +2923,7 @@ function RechnungDetail({
               <span>{belegUploadMutation.isPending ? 'Wird hochgeladen…' : 'PDF oder Bild anhängen'}</span>
               <input
                 type="file"
-                accept="application/pdf,image/jpeg,image/png,image/tiff"
+                accept={`application/pdf,image/jpeg,image/png,image/tiff${rechnung.typ === 'eingang' ? ',.xml' : ''}`}
                 className="hidden"
                 onChange={(e) => {
                   const f = e.target.files?.[0]
@@ -3148,9 +3233,12 @@ function RechnungForm({
   const [einleitungstext, setEinleitungstext] = useState(initial?.einleitungstext ?? '')
   const [schlusstext, setSchlusstext] = useState(initial?.schlusstext ?? '')
   const [externeBelegnr, setExterneBelegnr] = useState(pf?.externe_belegnr ?? initial?.externe_belegnr ?? '')
-  // Issue #503: privater Anteil bei §13b (Steuer voll, Vorsteuer/Betriebsausgabe anteilig)
+  // Issue #503/#617: Aufteilung auf eine zweite Kategorie (leer = Privatentnahme)
   const [privatanteil, setPrivatanteil] = useState<string>(
-    initial?.privatanteil_prozent ? String(parseFloat(initial.privatanteil_prozent)) : '',
+    initial?.aufteilung_prozent ? String(parseFloat(initial.aufteilung_prozent)) : '',
+  )
+  const [aufteilungZiel, setAufteilungZiel] = useState<string>(
+    initial?.aufteilung_kategorie_id ? String(initial.aufteilung_kategorie_id) : '',
   )
   const [kundenBestellnummer, setKundenBestellnummer] = useState(initial?.kunden_bestellnummer ?? '')
   const [bemerkungErechnung, setBemerkungErechnung] = useState(initial?.bemerkung_erechnung ?? '')
@@ -3303,6 +3391,9 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
       einheit: pos.einheit,
       netto: pos.netto,
       ust_satz: pos.ust_satz,
+      // Issue #616: Leistungsdatum der Position (#594) mit übernehmen - sonst stand im PDF der
+      // Leistungszeitraum der Schlussrechnung statt des Datums aus der Abschlagsrechnung
+      leistungsdatum: pos.leistungsdatum ?? '',
       leistung_von_abschlag_id: abschlag.id,
     }))
     // Die leere Default-Zeile (noch unberührter Entwurf) entfernen statt danebenzustellen,
@@ -3479,12 +3570,18 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
   const lieferantEuLand = !!(lieferantLand && lieferantLand !== 'DE' && istEuLand(lieferantLand))
   const lieferantUstIdnr = partnerId ? lieferant?.ust_idnr?.trim() : undefined
   const zeigeEuHinweis = typ === 'eingang' && lieferantEuLand && positionenMitUnspezifischerKat
-  // Issue #503: Feld „privater Anteil“ nur bei einer §13b-Kategorie (Haupt- oder Positionskategorie)
+  // Issue #503/#617: Feld „Aufteilen“ nur bei einer §13b-Kategorie, bei einer Kategorie mit
+  // Voreinstellung oder wenn schon ein Wert eingetragen ist (Haupt- oder Positionskategorie)
   const ist13bKat = (id?: string) => {
     const kat = id ? (kategorien ?? []).find((k) => String(k.id) === id) : undefined
     return kat?.ust_sonderfall === '13b_abs1' || kat?.ust_sonderfall === '13b_abs2'
   }
-  const zeigePrivatanteil = typ === 'eingang' && (ist13bKat(kategorieId) || positionen.some((p) => ist13bKat(p.kategorie_id)))
+  const hat13b = ist13bKat(kategorieId) || positionen.some((p) => ist13bKat(p.kategorie_id))
+  const aufteilungVorgabe = typ === 'eingang'
+    ? kategorieMitVorgabe(kategorien, [kategorieId, ...positionen.map((p) => p.kategorie_id)])
+    : undefined
+  useAufteilungVorgabe(aufteilungVorgabe, setPrivatanteil, setAufteilungZiel, !initial)
+  const zeigePrivatanteil = typ === 'eingang' && (hat13b || !!aufteilungVorgabe || !!initial?.aufteilung_prozent)
   const privatanteilNum = zeigePrivatanteil ? (parseFloat(privatanteil.replace(',', '.')) || 0) : 0
   // Warnung: Zoll/Einfuhrumsatzsteuer-Position gemeinsam mit einer andersartigen Position
   // auf derselben Rechnung. Die Zahlungsbuchung gruppiert Positionen nur nach USt-Satz, nicht
@@ -3592,6 +3689,12 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
     if (!leistungManuell) setLeistungVon(datum)
   }, [datum, leistungManuell])
 
+  // Issue #633: eigenes Zahlungsziel des gewählten Kunden hat Vorrang vor dem Standard
+  const kundenZahlungsziel = typ === 'ausgang' && partnerId
+    ? kunden?.find((c) => String(c.id) === partnerId)?.zahlungsziel_tage ?? null
+    : null
+  const wirksamesZahlungsziel = kundenZahlungsziel ?? zahlungsziel
+
   // Fälligkeitsdatum = Rechnungsdatum + Zahlungsziel (nur neue Rechnungen, nicht bei Prefill aus Analyse)
   useEffect(() => {
     if (initial) return
@@ -3599,9 +3702,9 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
     if (!datum) return
     const d = new Date(datum)
     if (isNaN(d.getTime())) return
-    d.setDate(d.getDate() + zahlungsziel)
+    d.setDate(d.getDate() + wirksamesZahlungsziel)
     setFaelligAm(d.toISOString().slice(0, 10))
-  }, [datum, zahlungsziel, initial, prefillFromAnalyse])
+  }, [datum, wirksamesZahlungsziel, initial, prefillFromAnalyse])
 
 
   // Kategorie-Gruppen analog BuchungForm
@@ -3828,7 +3931,9 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
       einleitungstext: einleitungstext || null,
       schlusstext: schlusstext || null,
       externe_belegnr: typ === 'eingang' ? (externeBelegnr || undefined) : undefined,
-      privatanteil_prozent: typ === 'eingang' ? privatanteilNum : undefined,  // 0 = kein/entfernt (Issue #503)
+      // Issue #503/#617: 0 = keine/entfernt, Ziel leer = Privatentnahme
+      aufteilung_prozent: typ === 'eingang' ? privatanteilNum : undefined,
+      aufteilung_kategorie_id: typ === 'eingang' && privatanteilNum && aufteilungZiel ? Number(aufteilungZiel) : null,
       kunden_bestellnummer: typ === 'ausgang' ? (kundenBestellnummer || undefined) : undefined,
       bemerkung_erechnung: typ === 'ausgang' ? (bemerkungErechnung.trim() || null) : undefined,
       extern_erstellt: !initial && typ === 'ausgang' && externErstellt ? true : undefined,
@@ -3887,6 +3992,7 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
   }
 
   const [frageDatum, datumDialog] = useRechnungsdatumFrage()
+  const [warnungNullbetrag, nullbetragDialog] = useNullbetragWarnung()
   const partnerFehlt = !partnerId && !partnerFreitext.trim()
   const positionenFehlen = positionen.every((p) => !p.beschreibung.trim())
 
@@ -3910,6 +4016,10 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
         'Weder Steuernummer noch USt-IdNr. sind in den Unternehmensdaten hinterlegt. Beides zusammen ist eine Pflichtangabe auf Rechnungen (§14 Abs. 4 UStG) – ohne sie ist die Rechnung formal unvollständig und dem Kunden droht im Zweifel der Vorsteuerabzug verwehrt zu werden, bis eine berichtigte Fassung vorliegt.\n\nTrotzdem jetzt finalisieren?'
       )) return
     }
+    // 0-€-Rechnung: nach dem Finalisieren ist keine Korrektur mehr möglich. Nur prüfen, wenn die
+    // Backend-Vorschau schon geladen ist – sonst wäre die 0 während des Ladens ein Fehlalarm.
+    if (!istEntwurf && vorschau && istAbrechnungsdokument(dokumentTyp) &&
+        !(await warnungNullbetrag(summenAusBackend.brutto))) return
     const daten = buildData(istEntwurf)
     // Issue #485: älteres Rechnungsdatum beim Finalisieren auf heute setzen (nur auf Nachfrage)
     const datumHeute = !istEntwurf && typ === 'ausgang' && !externErstellt && !initial?.import_quelle &&
@@ -3928,6 +4038,7 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
   return (
     <form onSubmit={(e) => e.preventDefault()} className="space-y-5">
       {datumDialog}
+      {nullbetragDialog}
       {/* Import-Warnungen */}
       {prefillFromAnalyse && prefillFromAnalyse.warnungen.some(w => w === 'TESSERACT_FEHLT') && (
         <OcrInstallHinweis />
@@ -5008,6 +5119,20 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
         </div>
       )}
 
+      {/* Issue #617: direkt unter den Positionen, vor den Notizen */}
+      {zeigePrivatanteil && (
+        <AufteilungFeld
+          id="privatanteil"
+          prozent={privatanteil}
+          setProzent={setPrivatanteil}
+          ziel={aufteilungZiel}
+          setZiel={setAufteilungZiel}
+          kategorien={kategorien}
+          quelleId={kategorieId}
+          ist13b={hat13b}
+        />
+      )}
+
       <div>
         <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Notizen</label>
         <textarea
@@ -5034,33 +5159,6 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
               placeholder="z. B. RE-2025-0042"
             />
           </div>
-        </div>
-      )}
-
-      {zeigePrivatanteil && (
-        <div>
-          <label htmlFor="privatanteil" className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
-            Privater Anteil (%)
-            <span className="text-slate-400 dark:text-slate-500 font-normal ml-1">(optional)</span>
-          </label>
-          <input
-            id="privatanteil"
-            type="number"
-            min="0"
-            max="99.99"
-            step="0.01"
-            inputMode="decimal"
-            value={privatanteil}
-            onChange={(e) => setPrivatanteil(e.target.value)}
-            aria-describedby="privatanteil-hilfe"
-            className="w-32 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
-            placeholder="z. B. 50"
-          />
-          <p id="privatanteil-hilfe" className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Nutzt du die Leistung teilweise privat, schuldest du die Umsatzsteuer trotzdem voll (§ 13b Abs. 5 UStG).
-            Vorsteuer und Betriebsausgabe gibt es nur für den betrieblichen Teil, der private Teil wird beim Bezahlen
-            als Privatentnahme gebucht.
-          </p>
         </div>
       )}
 
@@ -5834,7 +5932,10 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
     mutationFn: createRechnung,
     onSuccess: async (r) => {
       if (importDatei) {
-        try { await uploadBeleg(r.id, importDatei) } catch { /* Rechnung ist gespeichert, Beleg lässt sich nachträglich anhängen */ }
+        // Issue #610: Fehler nicht verschlucken - sonst fehlt das Original unbemerkt
+        try { await uploadBeleg(r.id, importDatei) } catch (e) {
+          window.alert(`Die Rechnung ist gespeichert, die importierte Datei konnte aber nicht als Beleg angehängt werden: ${(e as Error).message}\n\nDu kannst sie in der Detailansicht unter „Beleg“ nachträglich anhängen, solange die Rechnung ein Entwurf ist.`)
+        }
         setImportDatei(null)
       }
       if (importPostfachId) {

@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
+import { pdfExternAktiv } from '../hooks/useAnsicht'
 export { invoke }
 
 // --- API-Basis-URL ---
@@ -188,11 +189,33 @@ export function dokumentPdfUrl(
     `${prefix[dok.dokument_typ ?? ''] ?? 'Rechnung'}_${dok.rechnungsnummer || dok.id}`)
 }
 
+/** Issue #618: PDF laden, in den Temp-Ordner legen (Rust prüft %PDF und Endung) und mit dem
+ *  Standard-PDF-Programm öffnen. Dateiname aus Content-Disposition, sonst aus dem Titel. */
+async function oeffnePdfExtern(url: string, title: string) {
+  const istBlob = url.startsWith('blob:')
+  const res = istBlob ? await fetch(url) : await apiFetch(new URL(url, window.location.href).toString())
+  if (!res.ok) throw new Error(`PDF konnte nicht geladen werden: ${res.status}`)
+  const daten = new Uint8Array(await res.arrayBuffer())
+  const cd = res.headers.get('Content-Disposition') ?? ''
+  const treffer = cd.match(/filename[*]?=(?:UTF-8''|"?)([^";\r\n]+)/i)
+  let name = `${title}.pdf`
+  if (treffer) {
+    try { name = decodeURIComponent(treffer[1].trim()) } catch { name = treffer[1].trim() }
+  }
+  await invoke('oeffne_pdf_extern', { dateiname: name, data: Array.from(daten) })
+}
+
 /** Öffnet ein Dokument in einem neuen Tauri-WebView-Fenster (eigenes OS-Fenster).
  *  Adressen des Backends öffnet Rust (oeffne_pdf_fenster), damit unter Linux das
  *  Speichern-Symbol des PDF-Betrachters mit Download-Ordner, sprechendem Namen und Hinweis
  *  speichert (Issue #544). blob:-URLs kann nur das Frontend selbst öffnen. */
 export async function openInPdfWindow(url: string, title = 'Dokument', vorne = false) {
+  // Issue #618: auf Wunsch im Standard-PDF-Programm des Systems (z. B. Atril) statt im eigenen
+  // Fenster - der eingebaute Betrachter von WebKitGTK zeigt auf manchen Rechnern nichts an
+  if (pdfExternAktiv()) {
+    await oeffnePdfExtern(url, title)
+    return
+  }
   if (!url.startsWith('blob:')) {
     // Dev-Modus: relative /api-Adresse (Vite-Proxy) – das neue Fenster braucht eine absolute
     const absolut = await signiereUrl(new URL(url, window.location.href).toString())
@@ -534,6 +557,8 @@ export type Kategorie = {
   steuerfrei_paragraf?: SteuerfreiParagraf | null  // Issue #567
   ust_sonderfall?: string | null  // ig_erwerb | 13b_abs1 | 13b_abs2 | einfuhr_ust
   vorsteuer_prozent: string
+  aufteilung_prozent?: string | null  // Issue #617: Voreinstellung der Aufteilung
+  aufteilung_kategorie_id?: number | null  // leer = Privatentnahme
   ust_satz_standard: number
   ist_system: boolean
   aktiv: boolean
@@ -566,6 +591,9 @@ export const updateKategorieKonten = (id: number, data: { konto_skr03?: string; 
   request<Kategorie>(`/kategorien/${id}/konten`, { method: 'PATCH', body: JSON.stringify(data) })
 export const resetKategorieKonten = (id: number) =>
   request<Kategorie>(`/kategorien/${id}/konten/reset`, { method: 'POST' })
+// Issue #617: Voreinstellung der Aufteilung (auch Systemkategorien), 0 = keine
+export const updateKategorieAufteilung = (id: number, aufteilung_prozent: number, aufteilung_kategorie_id: number | null) =>
+  request<Kategorie>(`/kategorien/${id}/aufteilung`, { method: 'PATCH', body: JSON.stringify({ aufteilung_prozent, aufteilung_kategorie_id }) })
 export const updateKategorieBeschreibung = (id: number, beschreibung: string | null) =>
   request<Kategorie>(`/kategorien/${id}/beschreibung`, { method: 'PATCH', body: JSON.stringify({ beschreibung }) })
 export const createKategorie = (data: KategorieCreate) =>
@@ -643,7 +671,8 @@ export type JournalEintragCreate = {
   km_anzahl?: number | null
   ist_ig_erwerb?: boolean
   ust_sonderfall?: string | null
-  privatanteil_prozent?: number | null  // Issue #503: nur bei §13b-Ausgaben
+  aufteilung_prozent?: number | null  // Issue #503/#617: Anteil auf eine zweite Kategorie
+  aufteilung_kategorie_id?: number | null  // leer = Privatentnahme
 }
 
 export type MonatsUebersicht = {
@@ -878,6 +907,8 @@ export type Kunde = {
   steuernummer_ausland?: string
   email?: string
   telefon?: string
+  mobil?: string | null  // Migration 217
+  webseite?: string | null  // Issue #630
   ist_verein: boolean
   ist_gemeinnuetzig: boolean
   kundennummer?: string
@@ -889,6 +920,8 @@ export type Kunde = {
   leitweg_id?: string | null
   skonto_prozent?: number | null
   skonto_tage?: number | null
+  /** Issue #633: eigenes Zahlungsziel in Tagen, leer = Unternehmens-Standard */
+  zahlungsziel_tage?: number | null
   ust_idnr_validiert?: boolean
   ust_idnr_validierung_datum?: string | null
   aktiv?: boolean
@@ -1093,6 +1126,8 @@ export type Lieferant = {
   ust_idnr_validierung_datum?: string | null
   email?: string
   telefon?: string
+  mobil?: string | null  // Migration 217
+  webseite?: string | null  // Issue #630
   lieferantennummer?: string
   kreditor_nr?: string | null
   z_hd?: string
@@ -1745,7 +1780,8 @@ export type Rechnung = {
   ist_drittland_leistung: boolean
   ist_ausfuhrlieferung: boolean
   steuerfrei_4?: boolean  // Issue #492
-  privatanteil_prozent?: string | null  // Issue #503
+  aufteilung_prozent?: string | null  // Issue #503/#617
+  aufteilung_kategorie_id?: number | null
 }
 
 export type RechnungCreate = {
@@ -1785,7 +1821,8 @@ export type RechnungCreate = {
   ist_drittland_leistung?: boolean
   ist_ausfuhrlieferung?: boolean
   steuerfrei_4?: boolean  // Issue #492
-  privatanteil_prozent?: number  // Issue #503: nur Eingang mit §13b-Kategorie, 0 = keiner
+  aufteilung_prozent?: number  // Issue #503/#617: nur Eingang, 0 = keine
+  aufteilung_kategorie_id?: number | null  // leer = Privatentnahme
   positionen: RechnungspositionCreate[]
   rabatt_prozent?: number
   rabatt_betrag?: number
@@ -1821,6 +1858,18 @@ export type BarZahlungCreate = {
   kategorie_id?: number
   split?: ZahlungSplitPosition[]
   skonto_betrag?: string
+  aufteilung?: { schluessel: string; betrag: string }[]  // Issue #622: nur Ausgangsrechnungen
+}
+
+/** Issue #622: Buchungsgruppe einer Ausgangsrechnung (USt-Satz bzw. Satz + Kategorie) mit
+ *  offenem Betrag und Vorschlag der automatischen Verteilung für den Zahlungsbetrag. */
+export type ZahlungsGruppe = {
+  schluessel: string
+  bezeichnung: string
+  ust_satz: number
+  brutto: string
+  offen: string
+  vorschlag: string
 }
 
 export type BarZahlungResult = {
@@ -2062,6 +2111,8 @@ export const updateRechnung = (id: number, data: RechnungUpdate) =>
 export const deleteRechnung = (id: number) =>
   request<void>(`/rechnungen/${id}`, { method: 'DELETE' })
 
+export const getZahlungAufteilung = (id: number, betrag: string) =>
+  request<ZahlungsGruppe[]>(`/rechnungen/${id}/zahlung-aufteilung?betrag=${encodeURIComponent(betrag)}`)
 export const barZahlungErstellen = (id: number, data: BarZahlungCreate) =>
   request<BarZahlungResult>(`/rechnungen/${id}/zahlung-bar`, {
     method: 'POST',
@@ -2230,11 +2281,12 @@ export type ArtikelCreate = {
   vk_brutto: string
   vk_netto?: string
   vk_eingabe?: string
-  ek_netto?: string
-  lieferant_id?: number
-  lieferanten_artikelnr?: string
-  hersteller?: string
-  artikelcode?: string
+  // null = Feld geleert (beim Ändern wird nur übernommen, was mitgeschickt wird)
+  ek_netto?: string | null
+  lieferant_id?: number | null
+  lieferanten_artikelnr?: string | null
+  hersteller?: string | null
+  artikelcode?: string | null
   beschreibung?: string | null
   gruppe_id?: number | null
   differenzbesteuerung?: boolean
@@ -2580,6 +2632,8 @@ export type EUERErgebnis = {
   steuerfrei_taetigkeiten: SteuerfreieTaetigkeit[]
   anlage_zugaenge: string
   aveur_afa: string
+  bewirtung_nicht_abziehbar?: string  // Issue #617: Zeile 63, Kz 165 – nicht in der Summe
+  zeile_bewirtung?: number
   offene_anschaffungen?: OffeneAnschaffung[]  // Issue #607
   ist_kleinunternehmer: boolean
   // Issue #470: Zeilennummern im Vordruck des Wirtschaftsjahres (2026: Ausgaben +1)
@@ -2810,7 +2864,7 @@ export type EntwurfErgebnis = {
 export type Rechnungsvorlage = {
   id: number
   bezeichnung: string
-  intervall: 'monatlich' | 'quartalsweise' | 'jaehrlich'
+  intervall: 'taeglich' | 'woechentlich' | 'alle4wochen' | 'monatlich' | 'quartalsweise' | 'jaehrlich'
   naechstes_datum: string
   aktiv: boolean
   beendet: boolean
@@ -2887,7 +2941,7 @@ export type Buchungsvorlage = {
   betrag: string
   ist_brutto: boolean
   ust_satz: string
-  intervall: 'monatlich' | 'quartalsweise' | 'jaehrlich'
+  intervall: 'taeglich' | 'alle4wochen' | 'woechentlich' | 'monatlich' | 'quartalsweise' | 'jaehrlich'
   naechstes_datum: string
   aktiv: boolean
   modus: 'direkt' | 'beleg'
@@ -3083,6 +3137,7 @@ export type KontenuebersichtZeile = {
   kontonummer: string | null
   anzahl: number
   summe: string
+  buchungen: EUERKatBuchung[]  // Issue #628: Einzelbuchungen zum Aufklappen
 }
 
 export type KontenuebersichtErgebnis = {
@@ -3199,8 +3254,22 @@ export type BankTransaktionVorschau = {
   waehrung: string
   saldo?: string | null
   referenz?: string | null
+  quell_konto?: string | null
+  quell_konto_name?: string | null
+  konto_id?: number | null
   dedupe_hash: string
   ist_duplikat: boolean
+}
+
+export type BankKontenGruppe = {
+  quell_konto: string
+  quell_konto_name: string | null
+  art: 'iban' | 'email' | 'id'
+  anzahl: number
+  konto_id: number | null
+  konto_name: string | null
+  erkannt_ueber: 'iban' | 'kennung' | 'name' | null
+  privat?: boolean  // als Privatkonto erkannt → Gruppe steht automatisch auf „Privat – nicht übernehmen"
 }
 
 export type BankVorschauResponse = {
@@ -3211,7 +3280,16 @@ export type BankVorschauResponse = {
   erkanntes_konto_id: number | null
   erkannte_email: string | null
   email_konto_ids: number[]
+  konten: BankKontenGruppe[]
   transaktionen: BankTransaktionVorschau[]
+}
+
+export type BankImportKontoErgebnis = {
+  konto_id: number
+  import_id: number
+  erfolg: number
+  duplikate: number
+  fehler: number
 }
 
 export type BankImportResult = {
@@ -3219,6 +3297,8 @@ export type BankImportResult = {
   erfolg: number
   duplikate: number
   fehler: number
+  konten: BankImportKontoErgebnis[]
+  nicht_gespeichert: string[]
 }
 
 export type RechnungKurzinfo = {
@@ -3251,8 +3331,10 @@ export type BankTransaktion = {
   kategorie_id?: number | null
   rechnung_id?: number | null
   journal_id?: number | null
+  ist_umbuchung: boolean
   forderung_id?: number | null
   dedupe_hash?: string | null
+  notiz?: string | null
   rechnung_info?: RechnungKurzinfo | null
   hinweis?: string | null  // Issue #497, nur in der Antwort aufs Buchen
 }
@@ -3301,10 +3383,11 @@ export async function vorschauBankImport(
 }
 
 export async function importiereBankTransaktionen(payload: {
-  konto_id: number
+  konto_id?: number
   template_id: string
   dateiname: string
   transaktionen: BankTransaktionVorschau[]
+  zuordnungen_speichern?: { quell_konto: string; konto_id: number }[]
 }): Promise<BankImportResult> {
   return request<BankImportResult>('/bank-import/importieren', {
     method: 'POST',
@@ -3341,7 +3424,7 @@ export const autoBuchen = (kontoId: number, importId?: number) =>
 
 export const klassifiziereBankTransaktion = (
   txId: number,
-  data: { ist_geschaeftlich: boolean; ist_privatentnahme: boolean; ist_einlage: boolean; ignoriert?: boolean; kategorie_id?: number | null },
+  data: { ist_geschaeftlich?: boolean; ist_privatentnahme?: boolean; ist_einlage?: boolean; ignoriert?: boolean; kategorie_id?: number | null; notiz?: string | null },
 ) => request<BankTransaktion>(`/bank-import/transaktion/${txId}`, { method: 'PATCH', body: JSON.stringify(data) })
 
 export const loescheBankImport = (importId: number) =>
@@ -3375,6 +3458,8 @@ export const bucheUmbuchung = (txId: number, gegenseite: 'transaktion' | 'kasse'
   request<BankTransaktion[]>(`/bank-import/transaktion/${txId}/umbuchung`, {
     method: 'POST', body: JSON.stringify({ gegenseite, gegen_tx_id: gegenTxId ?? null }),
   })
+export const macheUmbuchungRueckgaengig = (txId: number) =>
+  request<BankTransaktion[]>(`/bank-import/transaktion/${txId}/umbuchung-rueckgaengig`, { method: 'POST' })
 
 export const bucheTransaktion = (
   txId: number,
@@ -3696,7 +3781,7 @@ export type MahnwesenEinstellungen = {
   automation_modus: 'manuell' | 'halb' | 'voll'
   versand_mail: boolean
   versand_pdf: boolean
-  konsolidiert_ab_stufe: number
+  konsolidiert_ab_stufe: number  // 0 = nie zusammenfassen (Issue #635)
   kundensperrung_aktiv: boolean
   kundensperrung_warnung_ab_stufe: number | null
   kundensperrung_sperrung_ab_stufe: number | null
@@ -3775,6 +3860,8 @@ export type MahnwesenRechnungMini = {
   mahnstufe_aktuell: number
   zahlungserinnerung_faellig: boolean
   letzter_mahnung_status: 'entwurf' | 'versendet' | null
+  /** Issue #635: Stufe, die für diese Rechnung allein ansteht (bei „nie zusammenfassen“ auch > 1) */
+  faellige_stufe?: number | null
 }
 
 export type MahnwesenKundeUebersicht = {
@@ -3856,6 +3943,10 @@ export const getRechnungMahnungen = (rechnungId: number) =>
   request<Mahnung[]>(`/rechnungen/${rechnungId}/mahnungen`)
 export const getKundeMahnungen = (kundeId: number) =>
   request<MahnungHistorieItem[]>(`/kunden/${kundeId}/mahnungen`)
+/** Issue #621: Mahnnummer vergeben (Entwürfe haben noch keine) - vor Drucken, Thunderbird und
+ *  Mailprogramm, damit Dateiname, Betreff und Text die Nummer schon kennen. */
+export const vergebeMahnnummer = (mahnungId: number) =>
+  request<{ mahnnummer: string | null }>(`/mahnwesen/${mahnungId}/nummer`, { method: 'POST' })
 export const getMahnungPdfUrl = async (mahnungId: number, nurAnsehen = false, mahnnummer?: string | null): Promise<string> => {
   const base = await getBaseUrl()
   // Speichername wie mahnung_pdf_bytes() (api/mahnwesen.py)

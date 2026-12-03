@@ -7,7 +7,7 @@ Zwei Modi:
 """
 
 import calendar
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 from typing import Optional
@@ -36,7 +36,7 @@ from utils.zm_meldezeitraum import hinweis_freie_ig_buchung
 router = APIRouter(prefix="/api/buchungsvorlagen", tags=["Buchungsvorlagen"])
 
 Q = Decimal("0.01")
-INTERVALLE = {"monatlich", "quartalsweise", "jaehrlich"}
+INTERVALLE = {"taeglich", "alle4wochen", "woechentlich", "monatlich", "quartalsweise", "jaehrlich"}
 MODI = {"direkt", "beleg"}
 
 
@@ -125,6 +125,12 @@ class BuchungsvorlageResponse(BaseModel):
 
 def _vorruecken(d: date, intervall: str) -> date:
     """Datum um ein Intervall vorrücken."""
+    if intervall == "taeglich":
+        return d + timedelta(days=1)
+    if intervall == "alle4wochen":
+        return d + timedelta(days=28)
+    if intervall == "woechentlich":
+        return d + timedelta(days=7)
     if intervall == "monatlich":
         monat = d.month + 1
         jahr = d.year + (monat - 1) // 12

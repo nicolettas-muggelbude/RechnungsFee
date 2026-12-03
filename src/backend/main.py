@@ -37,10 +37,12 @@ logging.root.addHandler(_log_handler)
 from database.seed import (
     run_all_seeds, DURCHLAUFENDE_POSTEN_BESCHREIBUNG, GELDTRANSIT_NAME, GELDTRANSIT_BESCHREIBUNG,
     VERRECHNUNGSKONTO_NAME, VERRECHNUNGSKONTO_BESCHREIBUNG,
+    FAHRTKOSTEN_PKW_NAME, FAHRTKOSTEN_PKW_ALTNAMEN, FAHRTKOSTEN_PKW_ALTBESCHREIBUNG,
+    FAHRTKOSTEN_PKW_BESCHREIBUNG,
 )
 from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf
 
-SCHEMA_VERSION = 208
+SCHEMA_VERSION = 218
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -4735,6 +4737,247 @@ def _run_migrations() -> None:
             conn.commit()
             print("[Migration] Schema auf Version 208 (Issue #613: Verrechnung ohne Vorsteuer bei §19)")
 
+    if version < 209:
+        with engine.connect() as conn:
+            n209 = _repariere_artikelnummern_626(conn)
+            if n209:
+                print(f"[Migration] {n209} Artikelnummer(n) mit Datums-Platzhaltern korrigiert (Issue #626)")
+            conn.execute(text("PRAGMA user_version = 209"))
+            conn.commit()
+            print("[Migration] Schema auf Version 209 (Issue #626: Datums-Platzhalter in Artikelnummern)")
+
+    if version < 210:
+        with engine.connect() as conn:
+            _benenne_fahrtkosten_pkw_627(conn)
+            conn.execute(text("PRAGMA user_version = 210"))
+            conn.commit()
+            print("[Migration] Schema auf Version 210 (Issue #627: Fahrtkosten Privat-PKW ohne 0,10 €/km im Namen)")
+
+    if version < 211:
+        with engine.connect() as conn:
+            # Issue #630: Webseite in den Kunden- und Lieferantenstammdaten
+            for tabelle in ("kunden", "lieferanten"):
+                _spalten = {r[1] for r in conn.execute(text(f"PRAGMA table_info({tabelle})")).fetchall()}
+                if _spalten and "webseite" not in _spalten:
+                    conn.execute(text(f"ALTER TABLE {tabelle} ADD COLUMN webseite VARCHAR(200)"))
+            conn.execute(text("PRAGMA user_version = 211"))
+            conn.commit()
+            print("[Migration] Schema auf Version 211 (Issue #630: Webseite bei Kunden und Lieferanten)")
+
+    if version < 212:
+        with engine.connect() as conn:
+            anzahl = _repariere_vorlagen_positionen_634(conn)
+            conn.execute(text("PRAGMA user_version = 212"))
+            conn.commit()
+            print(f"[Migration] Schema auf Version 212 (Issue #634: Positionssummen aus Vorlagen, {anzahl} Rechnungen)")
+
+    if version < 213:
+        with engine.connect() as conn:
+            # Issue #635: Hinweis auf weitere angemahnte, offene Rechnungen im Mahnungs-PDF
+            _spalten = {r[1] for r in conn.execute(text("PRAGMA table_info(mahnungen)")).fetchall()}
+            if _spalten and "weitere_offene" not in _spalten:
+                conn.execute(text("ALTER TABLE mahnungen ADD COLUMN weitere_offene TEXT"))
+            conn.execute(text("PRAGMA user_version = 213"))
+            conn.commit()
+            print("[Migration] Schema auf Version 213 (Issue #635: weitere offene Rechnungen in der Mahnung)")
+
+    if version < 214:
+        with engine.connect() as conn:
+            # Issue #633: eigenes Zahlungsziel je Kunde (NULL = Unternehmens-Standard)
+            _spalten = {r[1] for r in conn.execute(text("PRAGMA table_info(kunden)")).fetchall()}
+            if _spalten and "zahlungsziel_tage" not in _spalten:
+                conn.execute(text("ALTER TABLE kunden ADD COLUMN zahlungsziel_tage INTEGER"))
+            conn.execute(text("PRAGMA user_version = 214"))
+            conn.commit()
+            print("[Migration] Schema auf Version 214 (Issue #633: Zahlungsziel je Kunde)")
+
+    if version < 215:
+        with engine.connect() as conn:
+            # Issue #617: der private Anteil bei §13b (#503, Migration 207) wird zur allgemeinen
+            # Aufteilung mit Zielkategorie (NULL = Privatentnahme, also wie bisher); dazu eine
+            # Voreinstellung je Kategorie
+            _r = {r[1] for r in conn.execute(text("PRAGMA table_info(rechnungen)")).fetchall()}
+            if _r:
+                if "privatanteil_prozent" in _r and "aufteilung_prozent" not in _r:
+                    conn.execute(text("ALTER TABLE rechnungen RENAME COLUMN privatanteil_prozent TO aufteilung_prozent"))
+                elif "aufteilung_prozent" not in _r:
+                    conn.execute(text("ALTER TABLE rechnungen ADD COLUMN aufteilung_prozent NUMERIC(5,2)"))
+                if "aufteilung_kategorie_id" not in _r:
+                    conn.execute(text("ALTER TABLE rechnungen ADD COLUMN aufteilung_kategorie_id INTEGER"))
+            _k = {r[1] for r in conn.execute(text("PRAGMA table_info(kategorien)")).fetchall()}
+            for name, typ in [("aufteilung_prozent", "NUMERIC(5,2)"), ("aufteilung_kategorie_id", "INTEGER")]:
+                if _k and name not in _k:
+                    conn.execute(text(f"ALTER TABLE kategorien ADD COLUMN {name} {typ}"))
+            conn.execute(text("PRAGMA user_version = 215"))
+            conn.commit()
+            print("[Migration] Schema auf Version 215 (Issue #617: Aufteilung auf eine zweite Kategorie)")
+
+    if version < 216:
+        with engine.connect() as conn:
+            # Issue #617: ab Werk 30 % von „Bewirtungskosten“ auf „Bewirtungskosten (nicht abzugsfähig)“
+            # (§ 4 Abs. 5 Nr. 2 EStG) - nur Voreinstellung für neue Belege, nur wo noch keine steht
+            from database.seed import (
+                BEWIRTUNG_NAME, BEWIRTUNG_NICHT_ABZIEHBAR_NAME, BEWIRTUNG_NICHT_ABZIEHBAR_PROZENT,
+            )
+            _k = {r[1] for r in conn.execute(text("PRAGMA table_info(kategorien)")).fetchall()}
+            if "aufteilung_prozent" in _k:
+                conn.execute(text("""
+                    UPDATE kategorien
+                    SET aufteilung_prozent = :p,
+                        aufteilung_kategorie_id = (SELECT id FROM kategorien WHERE name = :ziel AND kontenart = 'Aufwand')
+                    WHERE name = :quelle AND kontenart = 'Aufwand' AND aufteilung_prozent IS NULL
+                      AND EXISTS (SELECT 1 FROM kategorien WHERE name = :ziel AND kontenart = 'Aufwand')
+                """), {"p": BEWIRTUNG_NICHT_ABZIEHBAR_PROZENT, "ziel": BEWIRTUNG_NICHT_ABZIEHBAR_NAME,
+                       "quelle": BEWIRTUNG_NAME})
+            conn.execute(text("PRAGMA user_version = 216"))
+            conn.commit()
+            print("[Migration] Schema auf Version 216 (Issue #617: Bewirtung 30 % nicht abzugsfähig voreingestellt)")
+
+    if version < 217:
+        with engine.connect() as conn:
+            # Issue #629-Nebenfund: Mobilnummer neben Telefon bei Kunden und Lieferanten
+            for tabelle in ("kunden", "lieferanten"):
+                _spalten = {r[1] for r in conn.execute(text(f"PRAGMA table_info({tabelle})")).fetchall()}
+                if _spalten and "mobil" not in _spalten:
+                    conn.execute(text(f"ALTER TABLE {tabelle} ADD COLUMN mobil VARCHAR(50)"))
+            conn.execute(text("PRAGMA user_version = 217"))
+            conn.commit()
+            print("[Migration] Schema auf Version 217 (Mobilnummer bei Kunden und Lieferanten)")
+
+    if version < 218:
+        with engine.connect() as conn:
+            # PR #638 (macer-projects): freie Notiz an Bank-Transaktionen. Im PR als 208 bzw. 215
+            # nummeriert, beim Merge auf 218 verschoben.
+            _b218 = {r[1] for r in conn.execute(text("PRAGMA table_info(bank_transaktionen)")).fetchall()}
+            if _b218 and "notiz" not in _b218:
+                conn.execute(text("ALTER TABLE bank_transaktionen ADD COLUMN notiz TEXT"))
+            conn.execute(text("PRAGMA user_version = 218"))
+            conn.commit()
+            print("[Migration] Schema auf Version 218 (PR #638: Notiz an Bank-Transaktionen)")
+
+
+def _repariere_vorlagen_positionen_634(conn) -> int:
+    """Issue #634: Der Generator für wiederkehrende Rechnungen speicherte ust_betrag/brutto der
+    Positionen als Stückpreis statt als Positionssumme (#332). Rechnungssummen stimmten, die
+    E-Rechnung (und alles, was Positionssummen liest) rechnete aber mit dem Stückpreis.
+
+    Erkennung je Rechnung mit vorlage_id: Summe der Positions-Brutto passt nicht zum Rechnungsbetrag,
+    Summe Brutto × Menge dagegen schon (± 1 Cent). Dann ust_betrag und brutto je Position × Menge.
+    Die Rechnungssummen bleiben unverändert (genau so hat sie der Generator gebildet), jede geänderte
+    Position wird protokolliert. Gibt die Zahl der reparierten Rechnungen zurück."""
+    from decimal import Decimal, ROUND_HALF_UP
+    from utils.aenderungsprotokoll import protokolliere_aenderung
+
+    def _spalten(tabelle: str) -> set[str]:
+        return {r[1] for r in conn.execute(text(f"PRAGMA table_info({tabelle})")).fetchall()}
+
+    if not ({"vorlage_id", "brutto_gesamt"} <= _spalten("rechnungen")
+            and {"menge", "ust_betrag", "brutto", "abschlag_rechnung_id"} <= _spalten("rechnungspositionen")):
+        return 0  # Schema ohne Vorlagen/Positionssummen - nichts zu reparieren
+    Q = Decimal("0.01")
+    rechnungen = conn.execute(text(
+        "SELECT id, brutto_gesamt FROM rechnungen WHERE vorlage_id IS NOT NULL"
+    )).fetchall()
+    repariert = 0
+    for r_id, brutto_gesamt in rechnungen:
+        positionen = conn.execute(text(
+            "SELECT id, menge, ust_betrag, brutto FROM rechnungspositionen "
+            "WHERE rechnung_id = :rid AND abschlag_rechnung_id IS NULL"
+        ), {"rid": r_id}).fetchall()
+        if not positionen:
+            continue
+        gesamt = Decimal(str(brutto_gesamt or 0))
+        neu = [
+            (p_id, Decimal(str(ust or 0)), Decimal(str(brutto or 0)),
+             (Decimal(str(ust or 0)) * Decimal(str(menge or 0))).quantize(Q, ROUND_HALF_UP),
+             (Decimal(str(brutto or 0)) * Decimal(str(menge or 0))).quantize(Q, ROUND_HALF_UP))
+            for p_id, menge, ust, brutto in positionen
+        ]
+        summe_alt = sum(n[2] for n in neu)
+        summe_neu = sum(n[4] for n in neu)
+        if abs(summe_alt - gesamt) <= Q or abs(summe_neu - gesamt) > Q:
+            continue
+        for p_id, ust_alt, brutto_alt, ust_neu, brutto_neu in neu:
+            for feld, alt, wert in (("ust_betrag", ust_alt, ust_neu), ("brutto", brutto_alt, brutto_neu)):
+                if alt == wert:
+                    continue
+                conn.execute(text(f"UPDATE rechnungspositionen SET {feld} = :w WHERE id = :id"),
+                             {"w": str(wert), "id": p_id})
+                protokolliere_aenderung(
+                    conn, tabelle="rechnungspositionen", datensatz_id=p_id, feld=feld,
+                    alter_wert=str(alt), neuer_wert=str(wert), migration_version=212,
+                    grund="Issue #634: Positionssumme statt Stückpreis (wiederkehrende Rechnung)",
+                )
+        repariert += 1
+    return repariert
+
+
+def _benenne_fahrtkosten_pkw_627(conn) -> None:
+    """Issue #627: Die Kategorie hieß „Fahrtkosten Privat-PKW (0,10 €/km)“, gerechnet wird in der EÜR
+    aber mit 0,30 €/km (0,10 €/km gelten nur für die EKS). Benennt um, solange noch ein Standardname
+    steht und der neue Name frei ist, und setzt die Beschreibung, wo sie leer ist oder noch der alte
+    Standardtext steht. Selbst gewählte Namen/Texte bleiben. Buchungen hängen an der Kategorie-ID."""
+    if not {"name", "beschreibung"} <= {
+        r[1] for r in conn.execute(text("PRAGMA table_info(kategorien)")).fetchall()
+    }:
+        return
+    if not conn.execute(text("SELECT 1 FROM kategorien WHERE name = :n"), {"n": FAHRTKOSTEN_PKW_NAME}).first():
+        for alt in FAHRTKOSTEN_PKW_ALTNAMEN:
+            if conn.execute(text("UPDATE kategorien SET name = :neu WHERE name = :alt"),
+                            {"neu": FAHRTKOSTEN_PKW_NAME, "alt": alt}).rowcount:
+                break
+    conn.execute(text("""
+        UPDATE kategorien SET beschreibung = :neu
+        WHERE name = :name AND (beschreibung IS NULL OR TRIM(beschreibung) = '' OR beschreibung = :alt)
+    """), {"neu": FAHRTKOSTEN_PKW_BESCHREIBUNG, "name": FAHRTKOSTEN_PKW_NAME,
+           "alt": FAHRTKOSTEN_PKW_ALTBESCHREIBUNG})
+
+
+_DATUMS_PLATZHALTER_626 = re.compile(r"YYYY|JJJJ|YY|JJ|MM|TT|NN", re.IGNORECASE)
+
+
+def _repariere_artikelnummern_626(conn) -> int:
+    """Issue #626: Die Artikelanlage ersetzte im Nummernkreis-Format nur die #, Datums-Platzhalter
+    blieben wörtlich stehen („ART-YYYY-####“ → „ART-YYYY-0004“). Setzt bei Artikeln, deren Nummer
+    genau dem aktuellen Format mit unersetzten Platzhaltern entspricht, das Anlagedatum ein
+    (wie es die Vergabe hätte tun sollen). Artikel sind nicht GoBD-versiegelt. Kollidiert die
+    neue Nummer mit einer vorhandenen, bleibt die alte stehen."""
+    from datetime import date as _date
+    from utils.belegnummer import belegnr_aus_format
+
+    if not {"artikelnummer", "erstellt_am"} <= {
+        r[1] for r in conn.execute(text("PRAGMA table_info(artikel)")).fetchall()
+    }:
+        return 0
+    fmt = conn.execute(text("SELECT format FROM nummernkreise WHERE typ = 'artikel'")).scalar()
+    if not fmt or not _DATUMS_PLATZHALTER_626.search(fmt):
+        return 0
+    # Muster der alten Vergabe: alles wörtlich, nur die #-Gruppen wurden zur Zahl
+    teile = re.split(r"#+", fmt)
+    if len(teile) < 2:
+        return 0
+    muster = re.compile(r"(\d+)".join(re.escape(t) for t in teile))
+    vorhanden = {r[0] for r in conn.execute(text("SELECT artikelnummer FROM artikel")).fetchall()}
+    geaendert = 0
+    for aid, nummer, erstellt in conn.execute(
+        text("SELECT id, artikelnummer, erstellt_am FROM artikel ORDER BY id")
+    ).fetchall():
+        m = muster.fullmatch(nummer or "")
+        if not m:
+            continue
+        try:
+            datum = _date.fromisoformat(str(erstellt)[:10]) if erstellt else _date.today()
+        except ValueError:
+            datum = _date.today()
+        neu = belegnr_aus_format(fmt, datum, int(m.group(1)))
+        if neu == nummer or neu in vorhanden:
+            continue
+        conn.execute(text("UPDATE artikel SET artikelnummer = :n WHERE id = :id"), {"n": neu, "id": aid})
+        vorhanden.discard(nummer)
+        vorhanden.add(neu)
+        geaendert += 1
+    return geaendert
+
 
 def _repariere_verrechnung_ku_613(conn) -> int:
     """Issue #613: Die Verrechnung eines Lieferantenguthabens und die Verrechnung einer Gutschrift
@@ -4949,7 +5192,7 @@ def _migrate_kategorien() -> None:
         umbenennungen = [
             ("Miete Büro", "Miete Büro (19%)"),
             ("Reisekosten", "Reisekosten – Übernachtung"),
-            ("Fahrtkosten (km-Pauschale)", "Fahrtkosten Privat-PKW (0,10 €/km)"),
+            ("Fahrtkosten (km-Pauschale)", FAHRTKOSTEN_PKW_NAME),  # Issue #627: Ziel ohne Betrag
             # Issue #132: ältere Installs hatten Kategorie noch mit (19%)-Suffix
             ("Betriebseinnahmen (19%)", "Betriebseinnahmen"),
         ]
@@ -5046,7 +5289,7 @@ def _migrate_kategorien() -> None:
             {"name": "Abschreibungen (AfA)",             "kontenart": "Aufwand", "konto_skr03": "4830", "konto_skr04": "6220", "eks_kategorie": None,    "euer_zeile": 33,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0},
             # Issue #470: Privat-PKW gehört nicht zum Betriebsvermögen → Zeile 71 (Kz 147 Nutzungseinlage),
             # Konten 4590/6590 bzw. 4674/6674 laut DATEV-Kontenrahmen 2026
-            {"name": "Fahrtkosten Privat-PKW (0,10 €/km)", "kontenart": "Aufwand", "konto_skr03": "4590", "konto_skr04": "6590", "eks_kategorie": "B6_5",  "euer_zeile": 71,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0},
+            {"name": FAHRTKOSTEN_PKW_NAME, "kontenart": "Aufwand", "konto_skr03": "4590", "konto_skr04": "6590", "eks_kategorie": "B6_5",  "euer_zeile": 71,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0, "beschreibung": FAHRTKOSTEN_PKW_BESCHREIBUNG},
             {"name": "Fahrtkosten nicht betriebliche Fahrzeuge (Nutzungseinlage)", "kontenart": "Aufwand", "konto_skr03": "4590", "konto_skr04": "6590", "eks_kategorie": None, "euer_zeile": 71, "vorsteuer_prozent": 0, "ust_satz_standard": 0, "beschreibung": "Betrieblicher Anteil an den tatsächlichen Kosten eines privaten Fahrzeugs, z. B. Reparatur des privaten Fahrrads oder Autos. Für gefahrene Kilometer mit dem privaten PKW gibt es die Kategorie „Fahrtkosten Privat-PKW“."},
             {"name": "Verpflegungsmehraufwand",          "kontenart": "Aufwand", "konto_skr03": "4674", "konto_skr04": "6674", "eks_kategorie": "B7_2",  "euer_zeile": 64,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0},
             {"name": "Mitgliedsbeiträge",               "kontenart": "Aufwand", "konto_skr03": "4380", "konto_skr04": "6420", "eks_kategorie": "B14_5", "euer_zeile": 49,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0},

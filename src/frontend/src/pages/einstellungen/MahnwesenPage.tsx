@@ -309,6 +309,7 @@ export function MahnwesenEinstellungenPage() {
                 onChange={(e) => patchMut.mutate({ konsolidiert_ab_stufe: parseInt(e.target.value) })}
               >
                 {aktiveStufenSortiert.map((s) => <option key={s.id} value={s.stufe}>ab Stufe {s.stufe} ({s.bezeichnung})</option>)}
+                <option value={0}>nie zusammenfassen (jede Rechnung einzeln)</option>
               </select>
             </div>
           </div>

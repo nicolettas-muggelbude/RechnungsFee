@@ -309,6 +309,11 @@ class Kategorie(Base):
     # Wirkt auf EÜR Zeile 78 (Abzug vom Gewinn) und Anlage S Zeile 57.
     steuerfrei_paragraf: Mapped[str | None] = mapped_column(String(10))
     vorsteuer_prozent: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=100, nullable=False)
+    # Issue #617: Voreinstellung für die Aufteilung von Ausgaben dieser Kategorie (z. B. Bewirtung:
+    # 30 % auf „Bewirtungskosten (nicht abzugsfähig)“) - Eingangsrechnung und Journal füllen sie
+    # vor. Zielkategorie NULL = Privatentnahme; ohne ForeignKey wie Rechnung.aufteilung_kategorie_id.
+    aufteilung_prozent: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    aufteilung_kategorie_id: Mapped[int | None] = mapped_column(Integer)
     ust_satz_standard: Mapped[int] = mapped_column(Integer, default=0, nullable=False)  # 0|7|19
     ist_system: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     aktiv: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
@@ -570,6 +575,8 @@ class Kunde(Base):
     steuernummer_ausland: Mapped[str | None] = mapped_column(String(50))
     email: Mapped[str | None] = mapped_column(String(200))
     telefon: Mapped[str | None] = mapped_column(String(50))
+    mobil: Mapped[str | None] = mapped_column(String(50))  # Migration 217
+    webseite: Mapped[str | None] = mapped_column(String(200))  # Issue #630
     # Vereins-spezifisch (Issue #14)
     ist_verein: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     ist_gemeinnuetzig: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
@@ -587,6 +594,8 @@ class Kunde(Base):
     leitweg_id: Mapped[str | None] = mapped_column(String(50))
     skonto_prozent: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     skonto_tage: Mapped[int | None] = mapped_column(Integer)
+    # Issue #633: eigenes Zahlungsziel in Tagen (0 = sofort fällig), NULL = Unternehmens-Standard
+    zahlungsziel_tage: Mapped[int | None] = mapped_column(Integer)
     mahnung_gesperrt: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     mahnung_warnung: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     mahnsperre_bis: Mapped[date | None] = mapped_column(Date)
@@ -676,6 +685,8 @@ class Lieferant(Base):
     ust_idnr_validierung_datum: Mapped[date | None] = mapped_column(Date)
     email: Mapped[str | None] = mapped_column(String(200))
     telefon: Mapped[str | None] = mapped_column(String(50))
+    mobil: Mapped[str | None] = mapped_column(String(50))  # Migration 217
+    webseite: Mapped[str | None] = mapped_column(String(200))  # Issue #630
     lieferantennummer: Mapped[str | None] = mapped_column(String(50))
     kreditor_nr: Mapped[str | None] = mapped_column(String(20), unique=True)
     z_hd: Mapped[str | None] = mapped_column(String(200))
@@ -900,9 +911,13 @@ class Rechnung(Base):
     # Issue #492: steuerfreie Leistung nach § 4 UStG (Grund aus unternehmen.steuerbefreiung_4,
     # im absender_snapshot eingefroren) - Positionen 0 %, Pflichthinweis, ZUGFeRD-Kategorie E
     steuerfrei_4: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
-    # Issue #503: privater Anteil (%) einer Eingangsrechnung mit §13b-Kategorie - Steuer voll,
-    # Vorsteuer und Betriebsausgabe nur für den betrieblichen Teil
-    privatanteil_prozent: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    # Issue #617 (vorher #503 „privatanteil_prozent“): Aufteilung einer Eingangsrechnung - beim
+    # Bezahlen geht dieser Anteil jeder Buchung auf aufteilung_kategorie_id (NULL = Privatentnahme),
+    # Steuersätze bleiben, Vorsteuer des Teils nach der Zielkategorie (Privat: keine; §13b: Steuer voll)
+    aufteilung_prozent: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    # Bewusst ohne ForeignKey: ein zweiter Pfad nach kategorien machte Rechnung.kategorie mehrdeutig;
+    # eine gelöschte Zielkategorie fällt beim Buchen auf Privatentnahme zurück.
+    aufteilung_kategorie_id: Mapped[int | None] = mapped_column(Integer)
     leistung_von: Mapped[date | None] = mapped_column(Date)
     leistung_bis: Mapped[date | None] = mapped_column(Date)
     # Einleitungstext (überschreibt globalen Text aus unternehmen.einleitungstext/-typspezifisch)
@@ -1106,7 +1121,7 @@ class Rechnungsvorlage(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     bezeichnung: Mapped[str] = mapped_column(String(200), nullable=False)
-    intervall: Mapped[str] = mapped_column(String(20), nullable=False)  # monatlich|quartalsweise|jaehrlich
+    intervall: Mapped[str] = mapped_column(String(20), nullable=False)  # taeglich|woechentlich|alle4wochen|monatlich|quartalsweise|jaehrlich
     naechstes_datum: Mapped[date] = mapped_column(Date, nullable=False)
     aktiv: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     beendet: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
@@ -1166,7 +1181,7 @@ class Buchungsvorlage(Base):
     betrag: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     ist_brutto: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     ust_satz: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=0, nullable=False)
-    intervall: Mapped[str] = mapped_column(String(20), nullable=False)  # monatlich|quartalsweise|jaehrlich
+    intervall: Mapped[str] = mapped_column(String(20), nullable=False)  # taeglich|alle4wochen|woechentlich|monatlich|quartalsweise|jaehrlich
     naechstes_datum: Mapped[date] = mapped_column(Date, nullable=False)
     aktiv: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     modus: Mapped[str] = mapped_column(String(20), default="direkt", nullable=False)  # direkt|beleg
@@ -1253,6 +1268,7 @@ class BankTransaktion(Base):
     auto_vorschlag: Mapped[str | None] = mapped_column(String(20))
     user_ueberschrieben: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     dedupe_hash: Mapped[str | None] = mapped_column(String(64), index=True)
+    notiz: Mapped[str | None] = mapped_column(Text, nullable=True)  # freie Notiz am Bank-Posten
     # Zuordnung
     kategorie_id: Mapped[int | None] = mapped_column(ForeignKey("kategorien.id"))
     rechnung_id: Mapped[int | None] = mapped_column(ForeignKey("rechnungen.id"))
@@ -1416,6 +1432,10 @@ class Mahnung(Base):
     uebertragen_in_mahnung_id: Mapped[int | None] = mapped_column(ForeignKey("mahnungen.id", ondelete="SET NULL"))
     uebernommene_gebuehr_vorperioden: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0, nullable=False)
     offener_betrag_gesamt: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    # Issue #635: weitere bereits angemahnte, offene Rechnungen des Kunden beim Anlegen (JSON-Liste
+    # je rechnungsnummer/offener_betrag/bezeichnung/gemahnt_am) - Hinweis im PDF, festgehalten,
+    # damit eine versendete Mahnung beim erneuten Öffnen unverändert bleibt
+    weitere_offene: Mapped[str | None] = mapped_column(Text)
     journal_id: Mapped[int | None] = mapped_column(ForeignKey("journal.id", ondelete="SET NULL"))
     pdf_pfad: Mapped[str | None] = mapped_column(String(500))
     status: Mapped[str] = mapped_column(String(20), default="entwurf", nullable=False)  # entwurf|versendet|storniert

@@ -257,8 +257,8 @@ fn kill_backend(
 /// eingeschleustes Skript kann damit keine beliebigen Dateien von der Platte holen.
 struct GedropptePfade(Mutex<Vec<std::path::PathBuf>>);
 
-/// Dateiendungen, die ein Drop-Import verarbeitet (Rechnungsimport: pdf/xml, Bank-Import: csv/txt/xml/zip).
-const DROP_ENDUNGEN: [&str; 5] = ["pdf", "xml", "csv", "txt", "zip"];
+/// Dateiendungen, die ein Drop-Import verarbeitet (Rechnungsimport: pdf/xml, Bank-Import: csv/txt/xml/zip/xlsx).
+const DROP_ENDUNGEN: [&str; 6] = ["pdf", "xml", "csv", "txt", "zip", "xlsx"];
 /// Wie MAX_UPLOAD im Backend (utils/sicherheit_middleware.py).
 const DROP_MAX_BYTES: u64 = 500 * 1024 * 1024;
 
@@ -337,6 +337,51 @@ fn schreibe_temp_anhang(dateiname: String, data: Vec<u8>) -> Result<String, Stri
     let pfad = std::env::temp_dir().join(temp_anhang_name(&dateiname));
     std::fs::write(&pfad, &data).map_err(|e| format!("Anhang konnte nicht geschrieben werden: {e}"))?;
     Ok(pfad.to_string_lossy().into_owned())
+}
+
+/// IPC-Command (Issue #618): PDF im Standard-PDF-Programm des Systems öffnen statt im eigenen
+/// Fenster - für Rechner, auf denen der eingebaute PDF-Betrachter von WebKitGTK nicht anzeigt.
+/// Schreibt nur eine PDF-Datei (Inhalt muss mit %PDF beginnen, Endung immer .pdf) als
+/// `rechnungsfee_<name>.pdf` in den Temp-Ordner und öffnet genau diese Datei.
+#[tauri::command]
+fn oeffne_pdf_extern(app: tauri::AppHandle, dateiname: String, data: Vec<u8>) -> Result<(), String> {
+    if !data.starts_with(b"%PDF") {
+        return Err("Das Dokument ist keine PDF-Datei.".into());
+    }
+    let mut name = temp_anhang_name(&dateiname);
+    if !name.to_ascii_lowercase().ends_with(".pdf") {
+        name.push_str(".pdf");
+    }
+    let pfad = std::env::temp_dir().join(name);
+    std::fs::write(&pfad, &data).map_err(|e| format!("PDF konnte nicht gespeichert werden: {e}"))?;
+    // shell().open() lässt ohne eigene Scope-Konfiguration nur http(s)/mailto/tel zu, keine
+    // Dateipfade - deshalb xdg-open direkt mit genau dieser Datei (Einstellung gibt es nur unter Linux)
+    #[cfg(target_os = "linux")]
+    {
+        let _ = &app;
+        // Umgebung des AppImage nicht an das PDF-Programm vererben (EGL-Shim per LD_PRELOAD,
+        // gebündelte Bibliotheken, GTK-Modulpfade) - sonst startet z. B. Atril mit fremden Libs
+        let mut befehl = std::process::Command::new("xdg-open");
+        for var in [
+            "LD_PRELOAD", "LD_LIBRARY_PATH", "GTK_PATH", "GTK_EXE_PREFIX", "GTK_DATA_PREFIX",
+            "GTK_IM_MODULE_FILE", "GIO_MODULE_DIR", "GDK_PIXBUF_MODULE_FILE", "GDK_PIXBUF_MODULEDIR",
+            "GDK_BACKEND", "WEBKIT_DISABLE_DMABUF_RENDERER", "WEBKIT_DISABLE_COMPOSITING_MODE",
+        ] {
+            befehl.env_remove(var);
+        }
+        let mut kind = befehl
+            .arg(&pfad)
+            .spawn()
+            .map_err(|e| format!("Kein PDF-Programm gefunden (xdg-open): {e}"))?;
+        std::thread::spawn(move || { let _ = kind.wait(); });  // kein Zombie-Prozess
+        Ok(())
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        app.shell()
+            .open(pfad.to_string_lossy().into_owned(), None)
+            .map_err(|e| format!("Kein PDF-Programm gefunden: {e}"))
+    }
 }
 
 #[cfg(test)]
@@ -838,7 +883,7 @@ pub fn run() {
 
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![get_backend_port, get_backend_token, kill_backend, open_url, confirm_close, oeffne_pdf_fenster, lese_gedroppte_datei, speichern_unter, schreibe_temp_anhang])
+        .invoke_handler(tauri::generate_handler![get_backend_port, get_backend_token, kill_backend, open_url, confirm_close, oeffne_pdf_fenster, lese_gedroppte_datei, speichern_unter, schreibe_temp_anhang, oeffne_pdf_extern])
         .build(tauri::generate_context!())
         .expect("Fehler beim Erstellen der Tauri-Anwendung")
         .run(|app_handle, event| {

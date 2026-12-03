@@ -35,6 +35,16 @@ VERRECHNUNGSKONTO_BESCHREIBUNG = (
     "Umsatzsteuer-Voranmeldung."
 )
 
+# Issue #627: hieß „Fahrtkosten Privat-PKW (0,10 €/km)“ - der Betrag galt nur für die EKS
+FAHRTKOSTEN_PKW_NAME = "Fahrtkosten Privat-PKW (km-Pauschale)"
+FAHRTKOSTEN_PKW_ALTNAMEN = ("Fahrtkosten Privat-PKW (0,10 €/km)", "Fahrtkosten (km-Pauschale)")
+FAHRTKOSTEN_PKW_ALTBESCHREIBUNG = "z. B. betriebliche Fahrten mit privatem PKW – 0,10 €/km Pauschale (Fahrtenbuch nötig)"
+FAHRTKOSTEN_PKW_BESCHREIBUNG = (
+    "Betriebliche Fahrten mit dem privaten PKW. Steuerlich 0,30 €/km (EÜR), für die EKS beim Jobcenter "
+    "0,10 €/km. Die Kilometer trägst du in der Buchung ein, der Betrag wird berechnet. Fahrtenbuch bzw. "
+    "Aufstellung der Fahrten aufbewahren."
+)
+
 
 STANDARD_KATEGORIEN = [
     # ── Tabelle A: Betriebseinnahmen ──────────────────────────────────────
@@ -150,7 +160,8 @@ STANDARD_KATEGORIEN = [
     {"name": "Forderungsausfall",                "kontenart": "Aufwand", "konto_skr03": "2400", "konto_skr04": "6930", "eks_kategorie": None,    "euer_zeile": 60,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0},
     {"name": "Abschreibungen (AfA)",             "kontenart": "Aufwand", "konto_skr03": "4830", "konto_skr04": "6220", "eks_kategorie": None,    "euer_zeile": 33,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0},
     # Issue #470: Privat-PKW gehört nicht zum Betriebsvermögen → Zeile 71 (Kz 147 Nutzungseinlage)
-    {"name": "Fahrtkosten Privat-PKW (0,10 €/km)", "kontenart": "Aufwand", "konto_skr03": "4590", "konto_skr04": "6590", "eks_kategorie": "B6_5",  "euer_zeile": 71,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0},
+    # Issue #627: Name ohne Betrag - EÜR rechnet 0,30 €/km, nur die EKS 0,10 €/km
+    {"name": FAHRTKOSTEN_PKW_NAME, "kontenart": "Aufwand", "konto_skr03": "4590", "konto_skr04": "6590", "eks_kategorie": "B6_5",  "euer_zeile": 71,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0, "beschreibung": FAHRTKOSTEN_PKW_BESCHREIBUNG},
     {"name": "Fahrtkosten nicht betriebliche Fahrzeuge (Nutzungseinlage)", "kontenart": "Aufwand", "konto_skr03": "4590", "konto_skr04": "6590", "eks_kategorie": None, "euer_zeile": 71, "vorsteuer_prozent": 0, "ust_satz_standard": 0, "beschreibung": "Betrieblicher Anteil an den tatsächlichen Kosten eines privaten Fahrzeugs, z. B. Reparatur des privaten Fahrrads oder Autos. Für gefahrene Kilometer mit dem privaten PKW gibt es die Kategorie „Fahrtkosten Privat-PKW“."},
     {"name": "Verpflegungsmehraufwand",          "kontenart": "Aufwand", "konto_skr03": "4674", "konto_skr04": "6674", "eks_kategorie": "B7_2",  "euer_zeile": 64,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0},
     {"name": "Mitgliedsbeiträge",               "kontenart": "Aufwand", "konto_skr03": "4380", "konto_skr04": "6420", "eks_kategorie": "B14_5", "euer_zeile": 49,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0},
@@ -203,11 +214,29 @@ EU_LAENDER = [
 ]
 
 
+# Issue #617: geschäftliche Bewirtung ist zu 70 % abziehbar (§ 4 Abs. 5 Nr. 2 EStG) - ab Werk
+# Voreinstellung 30 % auf die nicht abzugsfähige Kategorie (EÜR Zeile 63, Kz 165)
+BEWIRTUNG_NAME = "Bewirtungskosten"
+BEWIRTUNG_NICHT_ABZIEHBAR_NAME = "Bewirtungskosten (nicht abzugsfähig)"
+BEWIRTUNG_NICHT_ABZIEHBAR_PROZENT = 30
+
+
 def seed_kategorien(db: Session) -> None:
+    neu_bewirtung = False
     for data in STANDARD_KATEGORIEN:
         if not db.query(Kategorie).filter(Kategorie.name == data["name"]).first():
             db.add(Kategorie(**data))
+            neu_bewirtung = neu_bewirtung or data["name"] == BEWIRTUNG_NAME
     db.commit()
+    # Voreinstellung nur, wenn „Bewirtungskosten“ gerade erst angelegt wurde - sonst käme eine
+    # bewusst entfernte Voreinstellung bei jedem Start wieder (Bestand: Migration 216)
+    if neu_bewirtung:
+        bew = db.query(Kategorie).filter(Kategorie.name == BEWIRTUNG_NAME).first()
+        ziel = db.query(Kategorie).filter(Kategorie.name == BEWIRTUNG_NICHT_ABZIEHBAR_NAME).first()
+        if bew and ziel and bew.aufteilung_prozent is None:
+            bew.aufteilung_prozent = BEWIRTUNG_NICHT_ABZIEHBAR_PROZENT
+            bew.aufteilung_kategorie_id = ziel.id
+            db.commit()
 
 
 def seed_eu_laender(db: Session) -> None:
@@ -633,6 +662,55 @@ SYSTEM_BANK_TEMPLATES = [
             "Transaktions-ID":             "referenz",
         },
         "erkennungs_spalten": ["Buchungsdatum", "Zahlungsbetrag", "Zahlungswährung", "Wallet-Saldo nach Transaktion", "Wallet-IBAN", "Zahlungsfreigeber"],
+    },
+    {
+        # Finanzguru-Export (XLSX oder CSV): eine Zeile je Buchung über alle Konten,
+        # "Referenzkonto" trägt IBAN/E-Mail/Konto-ID des Herkunftskontos, "Name Referenzkonto"
+        # dessen Anzeigenamen, "Kontostand" den Saldo danach.
+        # Das Datum steht in der XLSX als Excel-Serienwert und wird beim Import in
+        # dd.mm.yyyy umgewandelt (utils/bank_csv_parser.xlsx_zu_csv_text).
+        "id": "multi-konto-export",
+        "name": "Finanzguru-Export (Excel/CSV)",
+        "bank": "Finanzguru",
+        "format": "XLSX",
+        "delimiter": ";",
+        "encoding": "UTF-8",
+        "decimal_separator": ",",
+        "date_format": "%d.%m.%Y",
+        "skip_rows": 0,
+        "column_mapping": {
+            "Buchungstag":                    "datum",
+            "Referenzkonto":                  "quell_konto",
+            "Name Referenzkonto":             "quell_konto_name",
+            "Betrag":                         "betrag",
+            "Kontostand":                     "saldo",
+            "Waehrung":                       "waehrung",
+            "Beguenstigter/Auftraggeber":     "partner_name",
+            "IBAN Beguenstigter/Auftraggeber": "partner_iban",
+            "Verwendungszweck":               "verwendungszweck",
+            "E-Ref":                          "referenz",
+        },
+        "erkennungs_spalten": ["Buchungstag", "Name Referenzkonto", "Betrag", "Kontostand", "Waehrung", "Verwendungszweck"],
+    },
+    {
+        # Finom-Kontoauszug als CSV ("Finom_statement_….csv"): nur vier Spalten, Datum mit
+        # Uhrzeit, Dezimalpunkt, "N/A" bei leerem Verwendungszweck
+        "id": "finom-kontoauszug",
+        "name": "Finom (Kontoauszug)",
+        "bank": "Finom",
+        "format": "Kontoauszug",
+        "delimiter": ",",
+        "encoding": "UTF-8",
+        "decimal_separator": ".",
+        "date_format": "%d.%m.%Y %H:%M:%S",
+        "skip_rows": 0,
+        "column_mapping": {
+            "Buchungsdatum":          "datum",
+            "Auftraggeber/Empfänger": "partner_name",
+            "Verwendungszweck":       "verwendungszweck",
+            "Betrag":                 "betrag",
+        },
+        "erkennungs_spalten": ["Buchungsdatum", "Auftraggeber/Empfänger", "Verwendungszweck", "Betrag"],
     },
 ]
 

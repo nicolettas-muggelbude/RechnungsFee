@@ -298,7 +298,7 @@ def export_kunden_csv(db: Session) -> tuple[bytes, int]:
     header = [
         "ID", "Kundennummer", "Firmenname", "Vorname", "Nachname",
         "Straße", "Hausnummer", "PLZ", "Ort", "Land",
-        "USt-IdNr.", "E-Mail", "Telefon",
+        "USt-IdNr.", "E-Mail", "Telefon", "Mobil",
         "Ist Verein", "Ist gemeinnützig",
         "Aktiv", "Erstellt am",
     ]
@@ -318,6 +318,7 @@ def export_kunden_csv(db: Session) -> tuple[bytes, int]:
             k.ust_idnr or "",
             k.email or "",
             k.telefon or "",
+            k.mobil or "",
             _fmt_bool(k.ist_verein),
             _fmt_bool(k.ist_gemeinnuetzig),
             _fmt_bool(k.aktiv),
@@ -337,7 +338,7 @@ def export_lieferanten_csv(db: Session) -> tuple[bytes, int]:
     header = [
         "ID", "Lieferantennummer", "Firmenname", "Vorname", "Nachname",
         "Straße", "Hausnummer", "PLZ", "Ort", "Land",
-        "USt-IdNr.", "E-Mail", "Telefon",
+        "USt-IdNr.", "E-Mail", "Telefon", "Mobil",
         "Aktiv", "Erstellt am",
     ]
     rows = []
@@ -356,6 +357,7 @@ def export_lieferanten_csv(db: Session) -> tuple[bytes, int]:
             l.ust_idnr or "",
             l.email or "",
             l.telefon or "",
+            l.mobil or "",
             _fmt_bool(l.aktiv),
             _fmt_datetime(l.erstellt_am),
         ])
