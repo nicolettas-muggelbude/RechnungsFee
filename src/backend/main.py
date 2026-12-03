@@ -37,9 +37,9 @@ logging.root.addHandler(_log_handler)
 from database.seed import (
     run_all_seeds, DURCHLAUFENDE_POSTEN_BESCHREIBUNG, GELDTRANSIT_NAME, GELDTRANSIT_BESCHREIBUNG,
 )
-from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf
+from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf, wareneingang
 
-SCHEMA_VERSION = 205
+SCHEMA_VERSION = 208
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -108,6 +108,7 @@ app.include_router(profile.router)
 app.include_router(kontokorrent.router)
 app.include_router(artikel.router)
 app.include_router(artikel_gruppen.router)
+app.include_router(wareneingang.router)
 app.include_router(ust_saetze.router)
 app.include_router(pdf_vorlagen.router)
 app.include_router(eks.router)
@@ -685,10 +686,161 @@ def _prüfe_wiederherstellung() -> None:
         marker_db.unlink(missing_ok=True)
 
 
+def _migration_206(conn) -> None:
+    """Wareneingang-Schema (Eingangslieferscheine, Anlieferungen, Lagerzugang).
+
+    Bewusst idempotent und NICHT allein an der Versionsnummer aufgehängt: eine Datenbank aus
+    einem neueren Release kann user_version > 206 tragen und trotzdem diese Spalten nicht
+    kennen. Dann würde der Fast-Path in _run_migrations die Migration überspringen und jeder
+    Zugriff auf unternehmen.wareneingang_aktiv mit OperationalError scheitern.
+    """
+    _tabellen = {r[0] for r in conn.execute(text(
+        "SELECT name FROM sqlite_master WHERE type='table'"
+    )).fetchall()}
+    # Reihenfolge ist wichtig – erst die neuen Tabellen (FK-Ziel), dann der Rebuild von
+    # lagerbewegungen, weil SQLite NOT NULL nicht per ALTER lockern kann.
+    from database.models import (
+        WareneingangLieferschein, WareneingangPosition,
+        WareneingangAnlieferung, WareneingangAnlieferungPosition,
+    )
+    for modell in (WareneingangLieferschein, WareneingangPosition,
+                   WareneingangAnlieferung, WareneingangAnlieferungPosition):
+        modell.__table__.create(conn, checkfirst=True)
+
+    _a206 = {r[1] for r in conn.execute(text("PRAGMA table_info(artikel)")).fetchall()}
+    if _a206 and "charge_pflicht" not in _a206:
+        conn.execute(text("ALTER TABLE artikel ADD COLUMN charge_pflicht BOOLEAN NOT NULL DEFAULT 0"))
+
+    _u206 = {r[1] for r in conn.execute(text("PRAGMA table_info(unternehmen)")).fetchall()}
+    if _u206 and "wareneingang_aktiv" not in _u206:
+        conn.execute(text("ALTER TABLE unternehmen ADD COLUMN wareneingang_aktiv BOOLEAN NOT NULL DEFAULT 0"))
+
+    _l206 = {r[1] for r in conn.execute(text("PRAGMA table_info(lagerbewegungen)")).fetchall()}
+    if _l206 and "wareneingang_anlieferung_position_id" not in _l206:
+        conn.execute(text("""
+            CREATE TABLE lagerbewegungen_neu (
+                id INTEGER NOT NULL PRIMARY KEY,
+                artikel_id INTEGER NOT NULL REFERENCES artikel(id) ON DELETE CASCADE,
+                rechnung_id INTEGER REFERENCES rechnungen(id) ON DELETE CASCADE,
+                wareneingang_anlieferung_position_id INTEGER
+                    REFERENCES wareneingang_anlieferung_positionen(id) ON DELETE CASCADE,
+                menge NUMERIC(10, 3) NOT NULL,
+                art VARCHAR(20) NOT NULL,
+                erstellt_am DATETIME DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT ck_lagerbewegungen_eine_herkunft CHECK (
+                    (rechnung_id IS NOT NULL) + (wareneingang_anlieferung_position_id IS NOT NULL) = 1)
+            )
+        """))
+        conn.execute(text("""
+            INSERT INTO lagerbewegungen_neu (id, artikel_id, rechnung_id, menge, art, erstellt_am)
+            SELECT id, artikel_id, rechnung_id, menge, art, erstellt_am FROM lagerbewegungen
+        """))
+        conn.execute(text("DROP TABLE lagerbewegungen"))
+        conn.execute(text("ALTER TABLE lagerbewegungen_neu RENAME TO lagerbewegungen"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_lagerbewegungen_artikel ON lagerbewegungen (artikel_id, erstellt_am)"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_lagerbewegungen_rechnung ON lagerbewegungen (rechnung_id)"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_lagerbewegungen_we_pos ON lagerbewegungen (wareneingang_anlieferung_position_id)"))
+
+    # Minimal-Datenbanken in Migrationstests führen nicht jede Tabelle – der Nummernkreis
+    # darf daran nicht scheitern (seed_nummernkreise() legt ihn sonst beim Start an).
+    # Auch die Spalten prüfen: eine alte DB (user_version 0) hat nummernkreise ohne "aktiv".
+    if "nummernkreise" in _tabellen:
+        _n206 = {r[1] for r in conn.execute(text("PRAGMA table_info(nummernkreise)")).fetchall()}
+        if {"bezeichnung", "typ", "format", "naechste_nr", "reset_jaehrlich", "aktiv"} <= _n206:
+            conn.execute(text(
+                "INSERT OR IGNORE INTO nummernkreise (bezeichnung, typ, format, naechste_nr, reset_jaehrlich, aktiv) "
+                "VALUES ('Wareneingänge', 'wareneingang', 'WE-YY####', 1, 1, 1)"
+            ))
+
+
+def _migration_207(conn) -> None:
+    """Seriennummernverfolgung wieder entfernt (zu wartungsaufwendig, geringer Nutzen).
+
+    Die Spalten wurden mit 206 angelegt; hier fallen sie wieder weg. Idempotent und wie 206
+    vor dem Fast-Path aufgerufen, weil eine DB aus einem neueren Release user_version > 207
+    tragen kann und die Spalten trotzdem noch hat.
+    """
+    for tabelle, spalte in (
+        ("artikel", "seriennummer_pflicht"),
+        ("wareneingang_anlieferung_positionen", "seriennummer"),
+    ):
+        vorhanden = {r[1] for r in conn.execute(text(f"PRAGMA table_info({tabelle})")).fetchall()}
+        if vorhanden and spalte in vorhanden:
+            conn.execute(text(f"ALTER TABLE {tabelle} DROP COLUMN {spalte}"))
+
+
+def _migration_208(conn) -> None:
+    """Artikelverwaltung einfach halten: Chargen und Qualität entfallen, dafür ein manueller
+    Abzug mit Kommentar.
+
+    - artikel.charge_pflicht, wareneingang_anlieferung_positionen.charge/qualitaet/
+      qualitaetsvermerk fallen weg.
+    - lagerbewegungen bekommt kommentar und eine gelockerte Herkunftsprüfung: ein manueller
+      Abzug hat weder Rechnung noch Anlieferungsposition, also dürfen beide leer sein.
+    Idempotent und wie 206/207 vor dem Fast-Path aufgerufen.
+    """
+    for tabelle, spalten in (
+        ("artikel", ("charge_pflicht",)),
+        ("wareneingang_anlieferung_positionen", ("charge", "qualitaet", "qualitaetsvermerk")),
+    ):
+        vorhanden = {r[1] for r in conn.execute(text(f"PRAGMA table_info({tabelle})")).fetchall()}
+        for spalte in spalten:
+            if vorhanden and spalte in vorhanden:
+                conn.execute(text(f"ALTER TABLE {tabelle} DROP COLUMN {spalte}"))
+
+    _l208 = {r[1] for r in conn.execute(text("PRAGMA table_info(lagerbewegungen)")).fetchall()}
+    if _l208 and "kommentar" not in _l208:
+        conn.execute(text("ALTER TABLE lagerbewegungen ADD COLUMN kommentar TEXT"))
+
+    # Die alte CHECK-Bedingung verlangte genau eine Herkunft und würde einen manuellen Abzug
+    # (beide leer) ablehnen. SQLite kann Constraints nicht ändern, also Tabelle neu aufbauen.
+    _sql = conn.execute(text(
+        "SELECT sql FROM sqlite_master WHERE type='table' AND name='lagerbewegungen'"
+    )).scalar() or ""
+    if "= 1" in _sql and "ck_lagerbewegungen_eine_herkunft" in _sql:
+        conn.execute(text("""
+            CREATE TABLE lagerbewegungen_neu (
+                id INTEGER NOT NULL PRIMARY KEY,
+                artikel_id INTEGER NOT NULL REFERENCES artikel(id) ON DELETE CASCADE,
+                rechnung_id INTEGER REFERENCES rechnungen(id) ON DELETE CASCADE,
+                wareneingang_anlieferung_position_id INTEGER
+                    REFERENCES wareneingang_anlieferung_positionen(id) ON DELETE CASCADE,
+                menge NUMERIC(10, 3) NOT NULL,
+                art VARCHAR(20) NOT NULL,
+                kommentar TEXT,
+                erstellt_am DATETIME DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT ck_lagerbewegungen_eine_herkunft CHECK (
+                    (rechnung_id IS NOT NULL) + (wareneingang_anlieferung_position_id IS NOT NULL) <= 1)
+            )
+        """))
+        conn.execute(text("""
+            INSERT INTO lagerbewegungen_neu
+                (id, artikel_id, rechnung_id, wareneingang_anlieferung_position_id, menge, art, kommentar, erstellt_am)
+            SELECT id, artikel_id, rechnung_id, wareneingang_anlieferung_position_id, menge, art, kommentar, erstellt_am
+            FROM lagerbewegungen
+        """))
+        conn.execute(text("DROP TABLE lagerbewegungen"))
+        conn.execute(text("ALTER TABLE lagerbewegungen_neu RENAME TO lagerbewegungen"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_lagerbewegungen_artikel ON lagerbewegungen (artikel_id, erstellt_am)"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_lagerbewegungen_rechnung ON lagerbewegungen (rechnung_id)"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_lagerbewegungen_we_pos ON lagerbewegungen (wareneingang_anlieferung_position_id)"))
+
+
 def _run_migrations() -> None:
     """Versionierte DB-Migrationen für SQLite (ohne Alembic)."""
     with engine.connect() as conn:
         version = conn.execute(text("PRAGMA user_version")).scalar()
+
+    # Wareneingang-Schema (206) idempotent reparieren, BEVOR der Fast-Path greift: eine DB aus
+    # einem neueren Release trägt user_version > 206 und kennt diese Spalten trotzdem nicht.
+    # Ohne diesen Schritt überspringt `version >= SCHEMA_VERSION` die Migration und jeder
+    # Zugriff auf unternehmen.wareneingang_aktiv scheitert mit OperationalError (siehe
+    # /api/setup/status). Die Funktion prüft selbst, ob noch etwas fehlt.
+    with engine.connect() as conn:
+        _migration_206(conn)
+        _migration_207(conn)
+        _migration_208(conn)
+        conn.commit()
 
     if version >= SCHEMA_VERSION:
         return  # Fast-Path: DB ist aktuell
@@ -4699,6 +4851,27 @@ def _run_migrations() -> None:
             conn.execute(text("PRAGMA user_version = 205"))
             conn.commit()
             print("[Migration] Schema auf Version 205 (Issue #607: Anlagegut ↔ Buchung)")
+
+    if version < 206:
+        with engine.connect() as conn:
+            _migration_206(conn)
+            conn.execute(text("PRAGMA user_version = 206"))
+            conn.commit()
+            print("[Migration] Schema auf Version 206 (Wareneingang: Eingangslieferscheine, Anlieferungen, Lagerzugang)")
+
+    if version < 207:
+        with engine.connect() as conn:
+            _migration_207(conn)
+            conn.execute(text("PRAGMA user_version = 207"))
+            conn.commit()
+            print("[Migration] Schema auf Version 207 (Seriennummernverfolgung entfernt)")
+
+    if version < 208:
+        with engine.connect() as conn:
+            _migration_208(conn)
+            conn.execute(text("PRAGMA user_version = 208"))
+            conn.commit()
+            print("[Migration] Schema auf Version 208 (Chargen/Qualität entfernt, manueller Abzug)")
 
 
 _ABSCHLAG_ZEILE_606 = "Abzgl. Abschlagsrechnung "

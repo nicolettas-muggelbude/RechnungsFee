@@ -21,6 +21,7 @@ import { KategorienPage } from './pages/stammdaten/KategorienPage'
 import { UnternehmenPage } from './pages/stammdaten/UnternehmenPage'
 import { DokumentenpaketePage } from './pages/stammdaten/DokumentenpaketePage'
 import { LieferscheineUebersicht } from './pages/lieferscheine/LieferscheineUebersicht'
+import { WareneingangPage } from './pages/wareneingang/WareneingangPage'
 import { AbschlagsrechnungenUebersicht } from './pages/abschlagsrechnungen/AbschlagsrechnungenUebersicht'
 import { AngebotePage } from './pages/angebote/AngebotePage'
 import { AuftraegePage } from './pages/auftraege/AuftraegePage'
@@ -149,6 +150,7 @@ function AppRoutes() {
           <Route path="/wiederkehrend" element={<WiederkehrendePage />} />
           <Route path="/buchungsvorlagen" element={<BuchungsvorlagenPage />} />
           <Route path="/lieferscheine" element={<LieferscheineUebersicht />} />
+          <Route path="/wareneingang" element={<WareneingangPage />} />
           <Route path="/abschlagsrechnungen" element={<AbschlagsrechnungenUebersicht />} />
           <Route path="/angebote" element={<AngebotePage />} />
           <Route path="/auftraege" element={<AuftraegePage />} />

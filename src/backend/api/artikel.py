@@ -1,16 +1,56 @@
 """Artikelstamm-API."""
 
+from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
-from typing import Optional
+from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from database.connection import get_db
-from database.models import Artikel, Lieferant, Nummernkreis, Rechnung, Rechnungsposition, Kunde, UstSatz, Unternehmen
-from .schemas_artikel import ArtikelCreate, ArtikelUpdate, ArtikelResponse, ArtikelSucheResponse, ArtikelRechnungKurz
+from database.models import (
+    Artikel, Lagerbewegung, Lieferant, Nummernkreis, Rechnung, Rechnungsposition, Kunde, UstSatz,
+    Unternehmen, WareneingangAnlieferung, WareneingangAnlieferungPosition, WareneingangLieferschein,
+)
+from utils.lager import bestand_aendern
+from .schemas_artikel import (
+    AbzugCreate, ArtikelCreate, ArtikelUpdate, ArtikelResponse, ArtikelSucheResponse,
+    ArtikelRechnungKurz, ArtikelVerlaufEintrag, ArtikelVerlaufResponse,
+)
 
 router = APIRouter(prefix="/api/artikel", tags=["Artikel"])
+
+ART_LABELS = {
+    "zugang": "Wareneingang",
+    "zugang_storno": "Wareneingang storniert",
+    "abgang": "Verkauf",
+    "storno": "Verkauf storniert",
+    "abzug_manuell": "Manueller Abzug",
+}
+
+
+def _prüfe_lagerfuehrung(lager_aktiv: bool, unternehmen) -> None:
+    """Lagerführung je Artikel nur, wenn das Unternehmen sie aktiviert hat.
+
+    Ohne diese Prüfung ließe sich über die API ein bestandsführender Artikel anlegen,
+    obwohl die Lagerführung aus ist – der Wareneingang würde dann buchen, ohne dass die
+    Inventurliste oder das Lager-Dashboard verfügbar wären.
+    """
+    if lager_aktiv and not (unternehmen and unternehmen.lagerführung_aktiv):
+        raise HTTPException(
+            status_code=409,
+            detail="Lagerführung ist für dieses Unternehmen nicht aktiviert. "
+                   "Aktiviere sie unter Einstellungen → Unternehmen → Artikel.",
+        )
+
+
+def _ist_storniert(bewegung: Lagerbewegung, storno_herkuenfte: set[tuple]) -> bool:
+    """Wurde diese Bewegung durch ein Storno-Gegenstück zurückgebucht?"""
+    if bewegung.art == "zugang" and bewegung.wareneingang_anlieferung_position_id:
+        return ("we", bewegung.wareneingang_anlieferung_position_id) in storno_herkuenfte
+    if bewegung.art == "abgang" and bewegung.rechnung_id:
+        return ("re", bewegung.rechnung_id, bewegung.artikel_id) in storno_herkuenfte
+    return False
 
 
 def _berechne_preise(
@@ -164,6 +204,7 @@ def create_artikel(data: ArtikelCreate, db: Session = Depends(get_db)):
     if not data.differenzbesteuerung:
         _prüfe_steuersatz(data.steuersatz, db)
     unternehmen = db.query(Unternehmen).first()
+    _prüfe_lagerfuehrung(data.lager_aktiv, unternehmen)
     vk_brutto, vk_netto, ek_brutto = _berechne_preise(
         data.vk_brutto, data.vk_netto, data.vk_eingabe, data.ek_netto, data.steuersatz, data.differenzbesteuerung,
         bool(unternehmen and unternehmen.ist_kleinunternehmer),
@@ -214,6 +255,9 @@ def update_artikel(artikel_id: int, data: ArtikelUpdate, db: Session = Depends(g
         raise HTTPException(status_code=404, detail="Artikel nicht gefunden.")
 
     update = data.model_dump(exclude_unset=True)
+
+    if update.get("lager_aktiv"):
+        _prüfe_lagerfuehrung(True, db.query(Unternehmen).first())
 
     differenzbesteuerung = update.get("differenzbesteuerung", artikel.differenzbesteuerung)
 
@@ -284,6 +328,142 @@ def get_artikel_rechnungen(artikel_id: int, db: Session = Depends(get_db)):
     return result
 
 
+@router.get("/{artikel_id}/verlauf", response_model=ArtikelVerlaufResponse)
+def get_artikel_verlauf(
+    artikel_id: int,
+    von: Optional[date] = None,
+    bis: Optional[date] = None,
+    art: Annotated[Optional[str], Query(description="kommagetrennte Bewegungsarten")] = None,
+    db: Session = Depends(get_db),
+):
+    """Bestandsverlauf eines Artikels mit laufendem Bestand.
+
+    Grundlage sind die Lagerbewegungen. Der Anfangsbestand wird aus bestand_aktuell
+    zurückgerechnet, damit der letzte Eintrag exakt auf den geführten Bestand läuft – auch
+    wenn der Bestand zwischendurch manuell korrigiert wurde (das erzeugt keine Bewegung).
+    """
+    artikel = db.query(Artikel).filter(Artikel.id == artikel_id).first()
+    if not artikel:
+        raise HTTPException(status_code=404, detail="Artikel nicht gefunden.")
+
+    arten: Optional[set[str]] = None
+    if art:
+        arten = {a.strip() for a in art.split(",") if a.strip()}
+        unbekannt = arten - set(ART_LABELS)
+        if unbekannt:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Unbekannte Bewegungsart: {', '.join(sorted(unbekannt))}",
+            )
+
+    alle = (
+        db.query(Lagerbewegung)
+        .filter(Lagerbewegung.artikel_id == artikel_id)
+        .order_by(Lagerbewegung.erstellt_am, Lagerbewegung.id)
+        .all()
+    )
+
+    bestand_aktuell = Decimal(artikel.bestand_aktuell or 0)
+    basis = bestand_aktuell - sum((b.menge for b in alle), Decimal("0"))
+
+    anfangsbestand = basis
+    for b in alle:
+        if von and b.erstellt_am.date() < von:
+            anfangsbestand += b.menge
+
+    im_zeitraum = [
+        b for b in alle
+        if (not von or b.erstellt_am.date() >= von)
+        and (not bis or b.erstellt_am.date() <= bis)
+        and (arten is None or b.art in arten)
+    ]
+
+    # Storno-Gegenstücke aus ALLEN Bewegungen sammeln, nicht nur aus dem Zeitraum: eine
+    # Lieferung bleibt auch dann als storniert erkennbar, wenn der Storno ausserhalb des
+    # gewählten Filters liegt.
+    storno_herkuenfte: set[tuple] = set()
+    for b in alle:
+        if b.art == "zugang_storno" and b.wareneingang_anlieferung_position_id:
+            storno_herkuenfte.add(("we", b.wareneingang_anlieferung_position_id))
+        elif b.art == "storno" and b.rechnung_id:
+            storno_herkuenfte.add(("re", b.rechnung_id, b.artikel_id))
+
+    # Herkünfte sammeln, damit die Schleife keine Abfrage pro Zeile auslöst.
+    rechnung_ids = {b.rechnung_id for b in im_zeitraum if b.rechnung_id}
+    position_ids = {b.wareneingang_anlieferung_position_id
+                    for b in im_zeitraum if b.wareneingang_anlieferung_position_id}
+    rechnungsnummern = dict(
+        db.query(Rechnung.id, Rechnung.rechnungsnummer)
+        .filter(Rechnung.id.in_(rechnung_ids or [0])).all()
+    )
+    lieferscheine = dict(
+        db.query(WareneingangAnlieferungPosition.id, WareneingangLieferschein)
+        .join(WareneingangAnlieferung,
+              WareneingangAnlieferung.id == WareneingangAnlieferungPosition.anlieferung_id)
+        .join(WareneingangLieferschein,
+              WareneingangLieferschein.id == WareneingangAnlieferung.lieferschein_id)
+        .filter(WareneingangAnlieferungPosition.id.in_(position_ids or [0])).all()
+    )
+
+    laufend = anfangsbestand
+    zugang = Decimal("0")
+    abgang = Decimal("0")
+    storno_zugang = Decimal("0")
+    storno_abgang = Decimal("0")
+    eintraege = []
+    for b in im_zeitraum:
+        laufend += b.menge
+        ist_storniert = _ist_storniert(b, storno_herkuenfte)
+        if b.art == "zugang" and not ist_storniert:
+            zugang += b.menge
+        elif b.art in ("abgang", "abzug_manuell") and not ist_storniert:
+            abgang += b.menge
+        elif b.art == "zugang_storno":
+            storno_zugang += abs(b.menge)
+        elif b.art == "storno":
+            storno_abgang += abs(b.menge)
+
+        herkunft = None
+        herkunft_id = None
+        if b.rechnung_id:
+            herkunft_id = b.rechnung_id
+            nummer = rechnungsnummern.get(b.rechnung_id)
+            herkunft = f"Rechnung {nummer}" if nummer else f"Rechnung #{b.rechnung_id}"
+        elif b.wareneingang_anlieferung_position_id:
+            ls = lieferscheine.get(b.wareneingang_anlieferung_position_id)
+            if ls:
+                herkunft_id = ls.id
+                herkunft = f"Wareneingang {ls.eigene_nummer or ls.lieferscheinnummer}"
+
+        eintraege.append(ArtikelVerlaufEintrag(
+            id=b.id,
+            datum=b.erstellt_am,
+            art=b.art,
+            art_label=ART_LABELS.get(b.art, b.art),
+            menge=b.menge,
+            bestand_danach=laufend,
+            herkunft=herkunft,
+            herkunft_id=herkunft_id,
+            kommentar=b.kommentar,
+            storniert=ist_storniert,
+        ))
+
+    return ArtikelVerlaufResponse(
+        artikel_id=artikel.id,
+        einheit=artikel.einheit,
+        von=von,
+        bis=bis,
+        anfangsbestand=anfangsbestand,
+        zugang=zugang,
+        abgang=abgang,
+        storno_zugang=storno_zugang,
+        storno_abgang=storno_abgang,
+        endbestand=laufend,
+        bestand_aktuell=bestand_aktuell,
+        eintraege=eintraege,
+    )
+
+
 @router.delete("/{artikel_id}", status_code=204)
 def delete_artikel(artikel_id: int, db: Session = Depends(get_db)):
     artikel = db.query(Artikel).filter(Artikel.id == artikel_id).first()
@@ -327,3 +507,32 @@ def get_lagerwarnung(db: Session = Depends(get_db)):
         .order_by(Artikel.bezeichnung)
         .all()
     )
+
+
+@router.post("/{artikel_id}/abzug", response_model=ArtikelResponse)
+def manueller_abzug(artikel_id: int, data: AbzugCreate, db: Session = Depends(get_db)):
+    """Bestand manuell verringern – mit Pflichtkommentar (Schwund, Bruch, Eigenverbrauch).
+
+    Bewusst ohne Charge, Qualität oder Seriennummer: die Artikelverwaltung bleibt einfach.
+    Jeder Abzug landet als Lagerbewegung mit Kommentar und ist damit nachvollziehbar.
+    """
+    artikel = db.query(Artikel).filter(Artikel.id == artikel_id).first()
+    if not artikel:
+        raise HTTPException(status_code=404, detail="Artikel nicht gefunden.")
+    if not artikel.lager_aktiv:
+        raise HTTPException(
+            status_code=409,
+            detail=f'Für Artikel "{artikel.bezeichnung}" ist die Lagerführung nicht aktiv.',
+        )
+    bestand_aendern(artikel, -data.menge, data.menge)
+    db.add(Lagerbewegung(
+        artikel_id=artikel.id,
+        rechnung_id=None,
+        wareneingang_anlieferung_position_id=None,
+        menge=-data.menge,
+        art="abzug_manuell",
+        kommentar=data.kommentar.strip(),
+    ))
+    db.commit()
+    db.refresh(artikel)
+    return artikel

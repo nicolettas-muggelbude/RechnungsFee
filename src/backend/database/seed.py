@@ -233,6 +233,8 @@ def seed_nummernkreise(db: Session) -> None:
         neue.append(Nummernkreis(bezeichnung="Artikelnummern", typ="artikel", format="ART-####", naechste_nr=1, reset_jaehrlich=False))
     if "lieferschein" not in typen:
         neue.append(Nummernkreis(bezeichnung="Lieferscheine", typ="lieferschein", format="LS-YY####", naechste_nr=1, reset_jaehrlich=True))
+    if "wareneingang" not in typen:
+        neue.append(Nummernkreis(bezeichnung="Wareneingänge", typ="wareneingang", format="WE-YY####", naechste_nr=1, reset_jaehrlich=True))
     if "angebot" not in typen:
         # Sicherheitsnetz fuer Neuinstallationen: create_all() legt nummernkreise.aktiv von
         # Anfang an als NOT NULL ohne DB-seitigen Default an (nur Python-seitiger

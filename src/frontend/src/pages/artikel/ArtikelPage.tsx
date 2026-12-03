@@ -15,6 +15,10 @@ import {
   archiviereArtikel, deleteArtikel,
 } from '../../api/client'
 import { artikelNrAnzeige } from '../../utils/artikelnummer'
+import { EinheitAuswahl } from '../../components/EinheitAuswahl'
+import { stepFuerEinheit } from '../../utils/einheiten'
+import { AbzugDialog } from '../wareneingang/AbzugDialog'
+import { ArtikelVerlauf } from './ArtikelVerlauf'
 
 // ---------------------------------------------------------------------------
 // Typen-Config
@@ -43,61 +47,8 @@ function hatLieferant(typ: ArtikelTyp) { return typ === 'artikel' || typ === 'fr
 function hatHersteller(typ: ArtikelTyp) { return typ === 'artikel' }
 
 // ---------------------------------------------------------------------------
-// Einheit-Auswahl (Dropdown + Freitext-Fallback)
+// Einheit-Auswahl: siehe components/EinheitAuswahl.tsx (gemeinsame Liste aller Einheiten)
 // ---------------------------------------------------------------------------
-
-const EINHEITEN = ['Stück', 'Pack', 'Set', 'Lizenz', 'Stunde', 'Tag', 'Monat', 'Pauschal', 'km', 'm²']
-
-// Für Gewicht/Volumen/Länge Dezimalschritt, für alles andere (Stück, Pack …) ganzzahlig
-function stepFuerEinheit(einheit: string | undefined | null): number {
-  const e = (einheit ?? '').trim().toLowerCase()
-  return /^(kg|g|mg|t|l|ml|dl|cl|m[²³]|m|cm|mm)$/.test(e) ? 0.001 : 1
-}
-
-function EinheitAuswahl({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const istBekannt = EINHEITEN.includes(value)
-  const [freitext, setFreitext] = useState(!istBekannt)
-
-  useEffect(() => {
-    if (EINHEITEN.includes(value)) setFreitext(false)
-  }, [value])
-
-  if (freitext) {
-    return (
-      <div className="flex items-center gap-1 w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:bg-slate-700">
-        <input
-          type="text"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className="flex-1 border-0 outline-none bg-transparent text-slate-700 dark:text-slate-100 min-w-0"
-          placeholder="Einheit eingeben"
-        />
-        <button
-          type="button"
-          title="Zur Liste zurück"
-          onClick={() => { setFreitext(false); onChange('Stück') }}
-          className="text-slate-300 hover:text-slate-500 dark:text-slate-500 dark:hover:text-slate-300 shrink-0 leading-none"
-        >
-          ↩
-        </button>
-      </div>
-    )
-  }
-
-  return (
-    <select
-      value={value}
-      onChange={(e) => {
-        if (e.target.value === '__freitext__') { setFreitext(true); onChange('') }
-        else onChange(e.target.value)
-      }}
-      className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
-    >
-      {EINHEITEN.map((e) => <option key={e} value={e}>{e}</option>)}
-      <option value="__freitext__">Freitext…</option>
-    </select>
-  )
-}
 
 // ---------------------------------------------------------------------------
 // Gruppenverwaltung – Modal
@@ -821,6 +772,7 @@ function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => vo
   const { data: unt } = useQuery({ queryKey: ['unternehmen'], queryFn: getUnternehmen })
 
   const [aktionFehler, setAktionFehler] = useState('')
+  const [abzugOffen, setAbzugOffen] = useState(false)
   const archiviereMut = useMutation({
     mutationFn: () => archiviereArtikel(artikel.id),
     onSuccess: () => { setAktionFehler(''); qc.refetchQueries({ queryKey: ['artikel'] }) },
@@ -1099,12 +1051,23 @@ function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => vo
             <p className="text-xs text-slate-400 dark:text-slate-500">Noch in keiner Rechnung verwendet.</p>
           )}
         </div>
+
+        {/* Bestandsverlauf – nur bei aktiver Lagerführung */}
+        {artikel.lager_aktiv && <ArtikelVerlauf artikel={artikel} />}
       </div>
 
       {/* Footer */}
       <div className="shrink-0 border-t border-slate-200 dark:border-slate-700 px-5 py-3">
         {aktionFehler && (
           <p className="text-xs text-red-600 dark:text-red-400 mb-2">{aktionFehler}</p>
+        )}
+        {artikel.lager_aktiv && artikel.aktiv && (
+          <button
+            onClick={() => setAbzugOffen(true)}
+            className="text-xs text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 me-4"
+          >
+            Abzug buchen
+          </button>
         )}
         {!artikel.aktiv ? (
           <button
@@ -1151,6 +1114,10 @@ function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => vo
           </button>
         )}
       </div>
+
+      {abzugOffen && (
+        <AbzugDialog artikel={artikel} onClose={() => setAbzugOffen(false)} />
+      )}
     </div>
   )
 }

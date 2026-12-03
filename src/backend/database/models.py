@@ -8,7 +8,7 @@ GoBD-relevante Tabellen sind unveränderbar (immutable=True + Signatur).
 from datetime import date, datetime
 from decimal import Decimal
 from sqlalchemy import (
-    Boolean, Date, DateTime, ForeignKey, Integer, Numeric,
+    Boolean, CheckConstraint, Date, DateTime, ForeignKey, Integer, Numeric,
     String, Text, UniqueConstraint, func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -82,6 +82,7 @@ class Unternehmen(Base):
     wiederkehrend_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     buchungsvorlagen_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     lagerführung_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    wareneingang_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     profilmanager_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     abschlagsrechnungen_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     bt22_bemerkung_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)  # Issue #474
@@ -744,15 +745,122 @@ class Artikel(Base):
 
 class Lagerbewegung(Base):
     """Issue #505: jede durch ein Dokument ausgelöste Bestandsänderung – Storno bucht genau diese
-    Bewegungen zurück, und Lieferschein/Rechnung sehen, was das Gegenstück schon abgebucht hat."""
+    Bewegungen zurück, und Lieferschein/Rechnung sehen, was das Gegenstück schon abgebucht hat.
+    Wareneingang: ein Zugang hängt an der Anlieferungsposition, ein Abgang an der Rechnung –
+    genau eine der beiden Herkünfte ist gesetzt."""
     __tablename__ = "lagerbewegungen"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     artikel_id: Mapped[int] = mapped_column(ForeignKey("artikel.id", ondelete="CASCADE"), nullable=False)
-    rechnung_id: Mapped[int] = mapped_column(ForeignKey("rechnungen.id", ondelete="CASCADE"), nullable=False)
+    rechnung_id: Mapped[int | None] = mapped_column(ForeignKey("rechnungen.id", ondelete="CASCADE"))
+    wareneingang_anlieferung_position_id: Mapped[int | None] = mapped_column(
+        ForeignKey("wareneingang_anlieferung_positionen.id", ondelete="CASCADE"))
     menge: Mapped[Decimal] = mapped_column(Numeric(10, 3), nullable=False)  # < 0 = Abgang, > 0 = Zugang
-    art: Mapped[str] = mapped_column(String(20), nullable=False)            # abgang | storno
+    art: Mapped[str] = mapped_column(String(20), nullable=False)            # abgang | storno | zugang | zugang_storno | abzug_manuell
+    kommentar: Mapped[str | None] = mapped_column(Text)                     # Pflicht bei abzug_manuell
     erstellt_am: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    __table_args__ = (
+        CheckConstraint(
+            "(rechnung_id IS NOT NULL) + (wareneingang_anlieferung_position_id IS NOT NULL) <= 1",
+            name="ck_lagerbewegungen_eine_herkunft",
+        ),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Wareneingang – Eingangslieferschein des Lieferanten mit Teillieferungen
+# ---------------------------------------------------------------------------
+
+class WareneingangLieferschein(Base):
+    """Eingangslieferschein eines Lieferanten. Die Sollmengen stehen auf den Positionen, jede
+    Ankunft wird als Anlieferung erfasst – der offene Rest bleibt bis zur letzten Teillieferung
+    sichtbar. Bewusst getrennt vom Ausgangs-Lieferschein (rechnungen.dokument_typ)."""
+    __tablename__ = "wareneingang_lieferscheine"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    lieferscheinnummer: Mapped[str] = mapped_column(String(100), nullable=False)  # Nummer des Lieferanten
+    eigene_nummer: Mapped[str | None] = mapped_column(String(50))                 # Nummernkreis WE-YY####
+    lieferant_id: Mapped[int] = mapped_column(ForeignKey("lieferanten.id"), nullable=False)
+    datum: Mapped[date] = mapped_column(Date, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="offen", server_default="offen", nullable=False)  # offen|teilgeliefert|vollstaendig
+    ueberliefert: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    beleg_id: Mapped[int | None] = mapped_column(ForeignKey("belege.id", ondelete="SET NULL"))
+    notizen: Mapped[str | None] = mapped_column(Text)
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    aktualisiert_am: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+
+    lieferant: Mapped["Lieferant"] = relationship()
+    positionen: Mapped[list["WareneingangPosition"]] = relationship(
+        back_populates="lieferschein", cascade="all, delete-orphan",
+        order_by="WareneingangPosition.position_nr")
+    anlieferungen: Mapped[list["WareneingangAnlieferung"]] = relationship(
+        back_populates="lieferschein", cascade="all, delete-orphan",
+        order_by="WareneingangAnlieferung.ankunftsdatum")
+
+
+class WareneingangPosition(Base):
+    """Sollposition eines Eingangslieferscheins (Menge laut Lieferantenpapier)."""
+    __tablename__ = "wareneingang_positionen"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    lieferschein_id: Mapped[int] = mapped_column(
+        ForeignKey("wareneingang_lieferscheine.id", ondelete="CASCADE"), nullable=False)
+    position_nr: Mapped[int] = mapped_column(Integer, nullable=False)
+    artikel_id: Mapped[int | None] = mapped_column(ForeignKey("artikel.id"))
+    beschreibung: Mapped[str] = mapped_column(String(500), nullable=False)
+    menge_soll: Mapped[Decimal] = mapped_column(Numeric(10, 3), nullable=False)
+    einheit: Mapped[str] = mapped_column(String(20), default="Stück", server_default="Stück", nullable=False)
+    notizen: Mapped[str | None] = mapped_column(Text)
+
+    lieferschein: Mapped["WareneingangLieferschein"] = relationship(back_populates="positionen")
+    artikel: Mapped["Artikel | None"] = relationship()
+    anlieferung_positionen: Mapped[list["WareneingangAnlieferungPosition"]] = relationship(
+        back_populates="position")
+
+    __table_args__ = (
+        UniqueConstraint("lieferschein_id", "position_nr", name="uix_wareneingang_position_nr"),
+        CheckConstraint("menge_soll > 0", name="ck_wareneingang_position_menge_soll"),
+    )
+
+
+class WareneingangAnlieferung(Base):
+    """Eine konkrete Ankunft (Teillieferung) zu einem Eingangslieferschein. Nach dem Speichern
+    unveränderlich – Korrektur nur per Storno mit Pflichtgrund."""
+    __tablename__ = "wareneingang_anlieferungen"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    lieferschein_id: Mapped[int] = mapped_column(
+        ForeignKey("wareneingang_lieferscheine.id", ondelete="CASCADE"), nullable=False)
+    ankunftsdatum: Mapped[date] = mapped_column(Date, nullable=False)
+    beleg_id: Mapped[int | None] = mapped_column(ForeignKey("belege.id", ondelete="SET NULL"))
+    notiz: Mapped[str | None] = mapped_column(Text)
+    storniert: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    storno_grund: Mapped[str | None] = mapped_column(String(500))
+    storno_datum: Mapped[date | None] = mapped_column(Date)
+    erfasst_am: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    lieferschein: Mapped["WareneingangLieferschein"] = relationship(back_populates="anlieferungen")
+    positionen: Mapped[list["WareneingangAnlieferungPosition"]] = relationship(
+        back_populates="anlieferung", cascade="all, delete-orphan")
+
+
+class WareneingangAnlieferungPosition(Base):
+    """Istmenge je Sollposition für eine Ankunft."""
+    __tablename__ = "wareneingang_anlieferung_positionen"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    anlieferung_id: Mapped[int] = mapped_column(
+        ForeignKey("wareneingang_anlieferungen.id", ondelete="CASCADE"), nullable=False)
+    wareneingang_position_id: Mapped[int] = mapped_column(
+        ForeignKey("wareneingang_positionen.id", ondelete="CASCADE"), nullable=False)
+    menge: Mapped[Decimal] = mapped_column(Numeric(10, 3), nullable=False)
+    bemerkung: Mapped[str | None] = mapped_column(Text)
+
+    anlieferung: Mapped["WareneingangAnlieferung"] = relationship(back_populates="positionen")
+    position: Mapped["WareneingangPosition"] = relationship(back_populates="anlieferung_positionen")
+
+    __table_args__ = (CheckConstraint("menge > 0", name="ck_wareneingang_anlieferung_menge"),)
 
 
 # ---------------------------------------------------------------------------

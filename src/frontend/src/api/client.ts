@@ -401,6 +401,7 @@ export type Unternehmen = {
   standard_skonto_prozent?: number | null
   standard_skonto_tage?: number | null
   lieferschein_aktiv?: boolean
+  wareneingang_aktiv?: boolean
   angebote_aktiv?: boolean
   proforma_aktiv?: boolean
   auftraege_aktiv?: boolean
@@ -2244,6 +2245,47 @@ export const updateArtikel = (id: number, data: ArtikelUpdate) =>
   request<Artikel>(`/artikel/${id}`, { method: 'PUT', body: JSON.stringify(data) })
 export const getArtikelRechnungen = (id: number) =>
   request<ArtikelRechnungKurz[]>(`/artikel/${id}/rechnungen`)
+
+// --- Artikel-Verlauf (Bestandsbewegungen mit laufendem Bestand) ---
+export type ArtikelVerlaufEintrag = {
+  id: number
+  datum: string
+  art: string
+  art_label: string
+  menge: string
+  bestand_danach: string
+  herkunft?: string | null
+  herkunft_id?: number | null
+  kommentar?: string | null
+  storniert: boolean
+}
+
+export type ArtikelVerlauf = {
+  artikel_id: number
+  einheit: string
+  von?: string | null
+  bis?: string | null
+  anfangsbestand: string
+  zugang: string
+  abgang: string
+  storno_zugang: string
+  storno_abgang: string
+  endbestand: string
+  bestand_aktuell: string
+  eintraege: ArtikelVerlaufEintrag[]
+}
+
+export const getArtikelVerlauf = (
+  id: number,
+  filter?: { von?: string; bis?: string; art?: string },
+) => {
+  const p = new URLSearchParams()
+  if (filter?.von) p.set('von', filter.von)
+  if (filter?.bis) p.set('bis', filter.bis)
+  if (filter?.art) p.set('art', filter.art)
+  const qs = p.toString()
+  return request<ArtikelVerlauf>(`/artikel/${id}/verlauf${qs ? `?${qs}` : ''}`)
+}
 export const deleteArtikel = (id: number) =>
   request<void>(`/artikel/${id}`, { method: 'DELETE' })
 export const archiviereArtikel = (id: number) =>
@@ -3879,3 +3921,184 @@ export async function downloadMahnungPdfForMail(mahnungId: number): Promise<void
   const match = cd.match(/filename[*]?=(?:UTF-8''|"?)([^";\r\n]+)/i)
   await _triggerBlobDownload(blob, match?.[1]?.trim() ?? 'mahnung.pdf')
 }
+
+// --- Wareneingang (Eingangslieferschein des Lieferanten mit Teillieferungen) ---
+export type WareneingangStatus = 'offen' | 'teilgeliefert' | 'vollstaendig'
+
+export interface WareneingangPosition {
+  id: number
+  position_nr: number
+  artikel_id?: number | null
+  artikelnummer?: string | null
+  beschreibung: string
+  menge_soll: string
+  einheit: string
+  geliefert: string
+  offen: string
+  notizen?: string | null
+}
+
+export interface WareneingangAnlieferungPosition {
+  id: number
+  wareneingang_position_id: number
+  position_nr: number
+  menge: string
+  bemerkung?: string | null
+}
+
+export interface WareneingangAnlieferung {
+  id: number
+  ankunftsdatum: string
+  beleg_id?: number | null
+  notiz?: string | null
+  storniert: boolean
+  storno_grund?: string | null
+  storno_datum?: string | null
+  erfasst_am?: string | null
+  positionen: WareneingangAnlieferungPosition[]
+}
+
+export interface WareneingangLieferschein {
+  id: number
+  lieferscheinnummer: string
+  eigene_nummer?: string | null
+  lieferant_id: number
+  lieferant_name?: string | null
+  datum: string
+  status: WareneingangStatus
+  ueberliefert: boolean
+  beleg_id?: number | null
+  notizen?: string | null
+  erstellt_am?: string | null
+  aktualisiert_am?: string | null
+  positionen: WareneingangPosition[]
+  anlieferungen: WareneingangAnlieferung[]
+  offene_positionen: number
+  offene_menge: string
+}
+
+export interface WareneingangPositionEingabe {
+  position_nr?: number | null
+  artikel_id?: number | null
+  beschreibung: string
+  menge_soll: number
+  einheit?: string
+  notizen?: string | null
+}
+
+export interface WareneingangLieferscheinEingabe {
+  lieferscheinnummer: string
+  lieferant_id: number
+  datum: string
+  beleg_id?: number | null
+  notizen?: string | null
+  positionen: WareneingangPositionEingabe[]
+}
+
+export interface AnlieferungPositionEingabe {
+  wareneingang_position_id: number
+  menge: number
+  bemerkung?: string | null
+}
+
+export interface AnlieferungEingabe {
+  ankunftsdatum: string
+  beleg_id?: number | null
+  notiz?: string | null
+  positionen: AnlieferungPositionEingabe[]
+}
+
+export interface OffeneWareneingangPosition {
+  lieferschein_id: number
+  lieferscheinnummer: string
+  eigene_nummer?: string | null
+  lieferant_id: number
+  lieferant_name?: string | null
+  datum: string
+  status: WareneingangStatus
+  position_id: number
+  position_nr: number
+  beschreibung: string
+  einheit: string
+  menge_soll: string
+  geliefert: string
+  offen: string
+}
+
+export const getWareneingangLieferscheine = (filter?: {
+  status?: string
+  lieferant_id?: number
+  q?: string
+  von?: string
+  bis?: string
+}) => {
+  const p = new URLSearchParams()
+  if (filter?.status) p.set('status', filter.status)
+  if (filter?.lieferant_id) p.set('lieferant_id', String(filter.lieferant_id))
+  if (filter?.q) p.set('q', filter.q)
+  if (filter?.von) p.set('von', filter.von)
+  if (filter?.bis) p.set('bis', filter.bis)
+  const qs = p.toString()
+  return request<WareneingangLieferschein[]>(`/wareneingang/lieferscheine${qs ? `?${qs}` : ''}`)
+}
+export const getWareneingangLieferschein = (id: number) =>
+  request<WareneingangLieferschein>(`/wareneingang/lieferscheine/${id}`)
+export const createWareneingangLieferschein = (data: WareneingangLieferscheinEingabe) =>
+  request<WareneingangLieferschein>('/wareneingang/lieferscheine', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  })
+export const updateWareneingangLieferschein = (id: number, data: WareneingangLieferscheinEingabe) =>
+  request<WareneingangLieferschein>(`/wareneingang/lieferscheine/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(data),
+  })
+export const deleteWareneingangLieferschein = (id: number) =>
+  request<void>(`/wareneingang/lieferscheine/${id}`, { method: 'DELETE' })
+export const erfasseAnlieferung = (lieferscheinId: number, data: AnlieferungEingabe) =>
+  request<WareneingangLieferschein>(`/wareneingang/lieferscheine/${lieferscheinId}/anlieferungen`, {
+    method: 'POST',
+    body: JSON.stringify(data),
+  })
+export const storniereAnlieferung = (anlieferungId: number, grund: string) =>
+  request<WareneingangLieferschein>(`/wareneingang/anlieferungen/${anlieferungId}/storno`, {
+    method: 'POST',
+    body: JSON.stringify({ grund }),
+  })
+export const getOffeneWareneingaenge = () =>
+  request<OffeneWareneingangPosition[]>('/wareneingang/offene')
+
+// --- Positionen aus Eingangsrechnungen übernehmen ---
+export interface EingangsrechnungKurz {
+  id: number
+  rechnungsnummer?: string | null
+  externe_belegnr?: string | null
+  datum: string
+  lieferant_id?: number | null
+  lieferant_name?: string | null
+  netto_gesamt: string
+  brutto_gesamt: string
+  positionen_anzahl: number
+}
+
+export interface RechnungPositionUebernahme {
+  artikel_id?: number | null
+  artikelnummer?: string | null
+  beschreibung: string
+  menge: string
+  einheit: string
+}
+
+export const getWareneingangRechnungen = (filter?: { lieferant_id?: number; q?: string }) => {
+  const p = new URLSearchParams()
+  if (filter?.lieferant_id) p.set('lieferant_id', String(filter.lieferant_id))
+  if (filter?.q) p.set('q', filter.q)
+  const qs = p.toString()
+  return request<EingangsrechnungKurz[]>(`/wareneingang/rechnungen${qs ? `?${qs}` : ''}`)
+}
+export const getRechnungPositionenFuerWareneingang = (rechnungId: number) =>
+  request<RechnungPositionUebernahme[]>(`/wareneingang/rechnungen/${rechnungId}/positionen`)
+
+// --- Manueller Lagerabzug mit Kommentar (Artikelverwaltung) ---
+export const abzugArtikel = (id: number, data: { menge: number; kommentar: string }) =>
+  request<Artikel>(`/artikel/${id}/abzug`, { method: 'POST', body: JSON.stringify(data) })

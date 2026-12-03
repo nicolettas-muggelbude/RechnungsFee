@@ -3,6 +3,7 @@ import { useAnsicht } from '../../hooks/useAnsicht'
 import { useSplitterBreite } from '../../hooks/useSplitterBreite'
 import { useDetailBreite } from '../../hooks/useDetailBreite'
 import { DetailTrennlinie } from '../../components/DetailTrennlinie'
+import { EINHEITEN } from '../../utils/einheiten'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { listen } from '@tauri-apps/api/event'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -2919,13 +2920,11 @@ function RechnungDetail({
 }
 
 // ---------------------------------------------------------------------------
-// Einheit-Combo (Select + Freitext-Fallback)
+// Einheit-Combo (Select + Freitext-Fallback) – Liste aus components/EinheitAuswahl.tsx
 // ---------------------------------------------------------------------------
 
-const EINHEITEN = ['Stück', 'Pack', 'Set', 'Lizenz', 'Stunde', 'Tag', 'Monat', 'Pauschal', 'km', 'm²']
-
 function EinheitZelle({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const istBekannt = EINHEITEN.includes(value)
+  const istBekannt = (EINHEITEN as readonly string[]).includes(value)
   const [freitext, setFreitext] = useState(!istBekannt)
 
   // Wenn der Wert von außen auf einen bekannten zurückgesetzt wird (z.B. Formular-Reset) -
@@ -2933,7 +2932,7 @@ function EinheitZelle({ value, onChange }: { value: string; onChange: (v: string
   const [vorherigerWert, setVorherigerWert] = useState(value)
   if (value !== vorherigerWert) {
     setVorherigerWert(value)
-    if (EINHEITEN.includes(value)) setFreitext(false)
+    if ((EINHEITEN as readonly string[]).includes(value)) setFreitext(false)
   }
 
   if (freitext) {
