@@ -143,7 +143,7 @@ export function KontoModal({ konto, initialIban, initialKennung, initialName, zI
       kennung:           konto ? kennung : (kennung || undefined),
       iban:              data.iban              || undefined,
       datev_kontonummer: data.datev_kontonummer || undefined,
-      // Issue #604: leer mitsenden, damit „zurück auf Standard" beim Bearbeiten wirkt
+      // Issue #604: leer mitsenden, damit „zurück auf Standard“ beim Bearbeiten wirkt
       kontoinhaber:      data.kontoart === 'bank' ? (data.kontoinhaber ?? '').trim() : undefined,
     }
     if (konto) update.mutate(payload as FormValues)
@@ -306,19 +306,19 @@ export function KontoModal({ konto, initialIban, initialKennung, initialName, zI
             </>
           )}
 
-          {/* Kennung: bei Zahlungsdienstleistern Pflicht, bei Bankkonten optional (z. B. Konto-ID
-              aus Finanzguru, wenn dort keine IBAN geführt wird) */}
+          {/* Kennung: bei Zahlungsdienstleistern Pflicht. Bei Bankkonten nur sichtbar, wenn schon
+              eine hinterlegt ist (z. B. Konto-ID aus einem Finanzguru-Import, PR #637) – das normale
+              Bankkonto-Formular bleibt so unverändert. */}
+          {(kontoart !== 'bank' || !!konto?.kennung || !!initialKennung) && (
           <div>
-            <label className="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">
+            <label className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mb-0.5">
               {kontoart === 'bank' ? 'Kennung / Konto-ID (optional)' : 'Kennung (E-Mail, Account-ID o.ä.)'}
+              <InfoTooltip text="Mehrere Kennungen mit Komma trennen. Der Bank-Import erkennt das Konto darüber, wenn die Datei statt der IBAN eine E-Mail-Adresse oder Konto-ID enthält." />
             </label>
-            <input {...register('kennung')} placeholder="z.B. meine@email.de, 3ea87ccf-9b5f-..." className={inp} />
-            <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
-              Mehrere Kennungen mit Komma trennen. Der Bank-Import erkennt das Konto darüber, wenn die
-              Datei statt der IBAN eine Konto-ID führt.
-            </p>
+            <input {...register('kennung')} placeholder="z.B. meine@email.de" className={inp} />
             {err((errors as any).kennung?.message)}
           </div>
+          )}
 
           {/* Kontotyp */}
           <div>
@@ -363,7 +363,7 @@ export function KontoModal({ konto, initialIban, initialKennung, initialName, zI
                 Abbrechen
               </button>
               <button type="submit" disabled={mutation.isPending} className="px-5 py-2 text-sm font-medium bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white rounded-lg transition-colors">
-                {mutation.isPending ? 'Speichert...' : 'Speichern'}
+                {mutation.isPending ? 'Speichert…' : 'Speichern'}
               </button>
             </div>
           </form>

@@ -505,7 +505,7 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
                           </div>
                           {g.privat && g.erkannt_ueber && gruppenUeberspringen[g.quell_konto] && (
                             <span className="shrink-0 text-[11px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
-                              Privatkonto „{g.konto_name}" · erkannt über {g.erkannt_ueber === 'iban' ? 'IBAN' : g.erkannt_ueber === 'kennung' ? 'Kennung' : 'Name'}
+                              Privatkonto „{g.konto_name}“ · erkannt über {g.erkannt_ueber === 'iban' ? 'IBAN' : g.erkannt_ueber === 'kennung' ? 'Kennung' : 'Name'}
                             </span>
                           )}
                           {automatisch && g.erkannt_ueber && (
@@ -798,7 +798,7 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
                 onClick={() => importMut.mutate()}
                 className="px-4 py-2 text-sm bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-40"
               >
-                {importMut.isPending ? 'Importiere...' : `${txAuswahl.length} Transaktionen importieren`}
+                {importMut.isPending ? 'Importiere…' : `${txAuswahl.length} Transaktionen importieren`}
               </button>
             </>
           )}
@@ -808,7 +808,7 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
               onClick={() => onErfolg(importMut.data?.konten?.[0]?.konto_id ?? aktuellesKontoId!)}
               className="ml-auto px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700"
             >
-              {autoBuchenMut.isPending ? 'Zur Transaktionsliste (läuft noch...)' : 'Zur Transaktionsliste'}
+              {autoBuchenMut.isPending ? 'Zur Transaktionsliste (läuft noch…)' : 'Zur Transaktionsliste'}
             </button>
           )}
         </div>
