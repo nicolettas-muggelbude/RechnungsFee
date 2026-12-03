@@ -691,10 +691,52 @@ def _prüfe_wiederherstellung() -> None:
         marker_db.unlink(missing_ok=True)
 
 
+def _stelle_spalten_sicher(conn) -> None:
+    """Zustandsbasierte Spalten-Reparatur für Migration 207, 211, 213, 214 und 215.
+
+    Idempotent, weil `PRAGMA user_version` der echten DB dem tatsächlichen Schema vorauslaufen
+    kann (DB aus neuerem Release, Branch älter). Dann überspringt der Fast-Path in
+    `_run_migrations` die Versionsblöcke und jede Abfrage auf eine dieser Spalten scheitert
+    beim Start mit "no such column".
+    """
+    _r = {r[1] for r in conn.execute(text("PRAGMA table_info(rechnungen)")).fetchall()}
+    if _r:
+        if "privatanteil_prozent" in _r and "aufteilung_prozent" not in _r:
+            conn.execute(text("ALTER TABLE rechnungen RENAME COLUMN privatanteil_prozent TO aufteilung_prozent"))
+        elif "aufteilung_prozent" not in _r:
+            conn.execute(text("ALTER TABLE rechnungen ADD COLUMN aufteilung_prozent NUMERIC(5,2)"))
+        if "aufteilung_kategorie_id" not in _r:
+            conn.execute(text("ALTER TABLE rechnungen ADD COLUMN aufteilung_kategorie_id INTEGER"))
+    _k = {r[1] for r in conn.execute(text("PRAGMA table_info(kategorien)")).fetchall()}
+    for name, typ in [("aufteilung_prozent", "NUMERIC(5,2)"), ("aufteilung_kategorie_id", "INTEGER")]:
+        if _k and name not in _k:
+            conn.execute(text(f"ALTER TABLE kategorien ADD COLUMN {name} {typ}"))
+    _j = {r[1] for r in conn.execute(text("PRAGMA table_info(journal)")).fetchall()}
+    if _j and "privatanteil_zu_id" not in _j:
+        conn.execute(text("ALTER TABLE journal ADD COLUMN privatanteil_zu_id INTEGER"))
+    for tabelle in ("kunden", "lieferanten"):
+        _spalten = {r[1] for r in conn.execute(text(f"PRAGMA table_info({tabelle})")).fetchall()}
+        if _spalten and "webseite" not in _spalten:
+            conn.execute(text(f"ALTER TABLE {tabelle} ADD COLUMN webseite VARCHAR(200)"))
+    _m = {r[1] for r in conn.execute(text("PRAGMA table_info(mahnungen)")).fetchall()}
+    if _m and "weitere_offene" not in _m:
+        conn.execute(text("ALTER TABLE mahnungen ADD COLUMN weitere_offene TEXT"))
+    _kd = {r[1] for r in conn.execute(text("PRAGMA table_info(kunden)")).fetchall()}
+    if _kd and "zahlungsziel_tage" not in _kd:
+        conn.execute(text("ALTER TABLE kunden ADD COLUMN zahlungsziel_tage INTEGER"))
+
+
 def _run_migrations() -> None:
     """Versionierte DB-Migrationen für SQLite (ohne Alembic)."""
     with engine.connect() as conn:
         version = conn.execute(text("PRAGMA user_version")).scalar()
+
+    # Zustandsbasierte Reparaturen laufen IMMER - auch im Fast-Path. Eine DB aus einem neueren
+    # Release trägt eine höhere user_version als dieser Code, ohne dass die Spalten dieses
+    # Branches vorhanden sind (siehe _stelle_spalten_sicher).
+    with engine.connect() as conn:
+        _stelle_spalten_sicher(conn)
+        conn.commit()
 
     if version >= SCHEMA_VERSION:
         return  # Fast-Path: DB ist aktuell
@@ -4718,12 +4760,7 @@ def _run_migrations() -> None:
     if version < 207:
         with engine.connect() as conn:
             # Issue #503: Reverse Charge mit privatem Anteil
-            _r207 = {r[1] for r in conn.execute(text("PRAGMA table_info(rechnungen)")).fetchall()}
-            if _r207 and "privatanteil_prozent" not in _r207:
-                conn.execute(text("ALTER TABLE rechnungen ADD COLUMN privatanteil_prozent NUMERIC(5,2)"))
-            _j207 = {r[1] for r in conn.execute(text("PRAGMA table_info(journal)")).fetchall()}
-            if _j207 and "privatanteil_zu_id" not in _j207:
-                conn.execute(text("ALTER TABLE journal ADD COLUMN privatanteil_zu_id INTEGER"))
+            _stelle_spalten_sicher(conn)
             conn.execute(text("PRAGMA user_version = 207"))
             conn.commit()
             print("[Migration] Schema auf Version 207 (Issue #503: §13b mit privatem Anteil)")
@@ -4756,10 +4793,7 @@ def _run_migrations() -> None:
     if version < 211:
         with engine.connect() as conn:
             # Issue #630: Webseite in den Kunden- und Lieferantenstammdaten
-            for tabelle in ("kunden", "lieferanten"):
-                _spalten = {r[1] for r in conn.execute(text(f"PRAGMA table_info({tabelle})")).fetchall()}
-                if _spalten and "webseite" not in _spalten:
-                    conn.execute(text(f"ALTER TABLE {tabelle} ADD COLUMN webseite VARCHAR(200)"))
+            _stelle_spalten_sicher(conn)
             conn.execute(text("PRAGMA user_version = 211"))
             conn.commit()
             print("[Migration] Schema auf Version 211 (Issue #630: Webseite bei Kunden und Lieferanten)")
@@ -4774,9 +4808,7 @@ def _run_migrations() -> None:
     if version < 213:
         with engine.connect() as conn:
             # Issue #635: Hinweis auf weitere angemahnte, offene Rechnungen im Mahnungs-PDF
-            _spalten = {r[1] for r in conn.execute(text("PRAGMA table_info(mahnungen)")).fetchall()}
-            if _spalten and "weitere_offene" not in _spalten:
-                conn.execute(text("ALTER TABLE mahnungen ADD COLUMN weitere_offene TEXT"))
+            _stelle_spalten_sicher(conn)
             conn.execute(text("PRAGMA user_version = 213"))
             conn.commit()
             print("[Migration] Schema auf Version 213 (Issue #635: weitere offene Rechnungen in der Mahnung)")
@@ -4784,9 +4816,7 @@ def _run_migrations() -> None:
     if version < 214:
         with engine.connect() as conn:
             # Issue #633: eigenes Zahlungsziel je Kunde (NULL = Unternehmens-Standard)
-            _spalten = {r[1] for r in conn.execute(text("PRAGMA table_info(kunden)")).fetchall()}
-            if _spalten and "zahlungsziel_tage" not in _spalten:
-                conn.execute(text("ALTER TABLE kunden ADD COLUMN zahlungsziel_tage INTEGER"))
+            _stelle_spalten_sicher(conn)
             conn.execute(text("PRAGMA user_version = 214"))
             conn.commit()
             print("[Migration] Schema auf Version 214 (Issue #633: Zahlungsziel je Kunde)")
@@ -4796,18 +4826,7 @@ def _run_migrations() -> None:
             # Issue #617: der private Anteil bei §13b (#503, Migration 207) wird zur allgemeinen
             # Aufteilung mit Zielkategorie (NULL = Privatentnahme, also wie bisher); dazu eine
             # Voreinstellung je Kategorie
-            _r = {r[1] for r in conn.execute(text("PRAGMA table_info(rechnungen)")).fetchall()}
-            if _r:
-                if "privatanteil_prozent" in _r and "aufteilung_prozent" not in _r:
-                    conn.execute(text("ALTER TABLE rechnungen RENAME COLUMN privatanteil_prozent TO aufteilung_prozent"))
-                elif "aufteilung_prozent" not in _r:
-                    conn.execute(text("ALTER TABLE rechnungen ADD COLUMN aufteilung_prozent NUMERIC(5,2)"))
-                if "aufteilung_kategorie_id" not in _r:
-                    conn.execute(text("ALTER TABLE rechnungen ADD COLUMN aufteilung_kategorie_id INTEGER"))
-            _k = {r[1] for r in conn.execute(text("PRAGMA table_info(kategorien)")).fetchall()}
-            for name, typ in [("aufteilung_prozent", "NUMERIC(5,2)"), ("aufteilung_kategorie_id", "INTEGER")]:
-                if _k and name not in _k:
-                    conn.execute(text(f"ALTER TABLE kategorien ADD COLUMN {name} {typ}"))
+            _stelle_spalten_sicher(conn)
             conn.execute(text("PRAGMA user_version = 215"))
             conn.commit()
             print("[Migration] Schema auf Version 215 (Issue #617: Aufteilung auf eine zweite Kategorie)")

@@ -10,6 +10,7 @@ import { PartnerVerlauf } from '../../components/DokumentVerlauf'
 import { leitwegIdFehler } from '../../utils/leitwegId'
 import { DateInput } from '../../components/DateInput'
 import { UstIdnrPruefung } from '../../components/UstIdnrPruefung'
+import { TelefonQrCode } from '../../components/TelefonQrCode'
 import { istEuLand } from '../../utils/laender'
 import { LandCombobox } from '../../components/LandCombobox'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -1261,13 +1262,19 @@ export function KundenPage() {
                               {k.telefon && (
                                 <div>
                                   <span className="font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wide block mb-1">Telefon</span>
-                                  <a href={`tel:${k.telefon}`} className="text-blue-600 dark:text-blue-400 hover:underline">{k.telefon}</a>
+                                  <div className="flex items-center gap-2">
+                                    <a href={`tel:${k.telefon}`} className="text-blue-600 dark:text-blue-400 hover:underline">{k.telefon}</a>
+                                    <TelefonQrCode telefon={k.telefon} />
+                                  </div>
                                 </div>
                               )}
                               {k.mobil && (
                                 <div>
                                   <span className="font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wide block mb-1">Mobil</span>
-                                  <a href={`tel:${k.mobil}`} className="text-blue-600 dark:text-blue-400 hover:underline">{k.mobil}</a>
+                                  <div className="flex items-center gap-2">
+                                    <a href={`tel:${k.mobil}`} className="text-blue-600 dark:text-blue-400 hover:underline">{k.mobil}</a>
+                                    <TelefonQrCode telefon={k.mobil} />
+                                  </div>
                                 </div>
                               )}
                               {k.webseite && (
