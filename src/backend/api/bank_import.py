@@ -178,6 +178,7 @@ class BankTransaktionResponse(BaseModel):
     ist_umbuchung: bool = False
     forderung_id: Optional[int] = None
     dedupe_hash: Optional[str] = None
+    notiz: Optional[str] = None
     rechnung_info: Optional[RechnungKurzinfo] = None
     hinweis: Optional[str] = None  # nur in der Antwort auf das Buchen (Issue #497)
 
@@ -223,6 +224,7 @@ class TransaktionKlassifizierung(BaseModel):
     ist_einlage: bool = False
     ignoriert: bool = False
     kategorie_id: Optional[int] = None
+    notiz: Optional[str] = None
 
 
 class AutoBuchenResult(BaseModel):
@@ -1490,12 +1492,22 @@ def klassifiziere_transaktion(
     tx = db.query(BankTransaktion).filter(BankTransaktion.id == tx_id).first()
     if not tx:
         raise HTTPException(status_code=404, detail="Transaktion nicht gefunden.")
-    tx.ist_geschaeftlich = data.ist_geschaeftlich
-    tx.ist_privatentnahme = data.ist_privatentnahme
-    tx.ist_einlage = data.ist_einlage
-    tx.ignoriert = data.ignoriert
-    tx.kategorie_id = data.kategorie_id
-    tx.user_ueberschrieben = True
+    gesetzt = data.model_fields_set
+    if "ist_geschaeftlich" in gesetzt:
+        tx.ist_geschaeftlich = data.ist_geschaeftlich
+    if "ist_privatentnahme" in gesetzt:
+        tx.ist_privatentnahme = data.ist_privatentnahme
+    if "ist_einlage" in gesetzt:
+        tx.ist_einlage = data.ist_einlage
+    if "ignoriert" in gesetzt:
+        tx.ignoriert = data.ignoriert
+    if "kategorie_id" in gesetzt:
+        tx.kategorie_id = data.kategorie_id
+    # Notiz nur anfassen, wenn sie mitgeschickt wurde – sonst würde jede Klassifizierung sie leeren
+    if "notiz" in gesetzt:
+        tx.notiz = (data.notiz or "").strip() or None
+    if gesetzt & {"ist_geschaeftlich", "ist_privatentnahme", "ist_einlage", "ignoriert", "kategorie_id"}:
+        tx.user_ueberschrieben = True
     db.commit()
     db.refresh(tx)
     return _enriche_tx(tx, {}, {})

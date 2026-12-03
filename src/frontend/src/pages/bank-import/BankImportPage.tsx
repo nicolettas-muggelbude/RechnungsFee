@@ -848,29 +848,42 @@ interface KlassifizierungAktionenProps {
   onSetzen: (tx: BankTransaktion, patch: { ist_geschaeftlich: boolean; ignoriert: boolean }) => void
   onUmbuchung: (tx: BankTransaktion) => void
   onUmbuchungRueckgaengig: (tx: BankTransaktion) => void
+  onNotiz: (tx: BankTransaktion) => void
   pending: boolean
 }
 
-function KlassifizierungAktionen({ tx, onSetzen, onUmbuchung, onUmbuchungRueckgaengig, pending }: KlassifizierungAktionenProps) {
-  if (tx.journal_id) {
-    if (!tx.ist_umbuchung) return null
+function KlassifizierungAktionen({ tx, onSetzen, onUmbuchung, onUmbuchungRueckgaengig, onNotiz, pending }: KlassifizierungAktionenProps) {
+  const notizKnopf = (
+    <button
+      onClick={() => onNotiz(tx)}
+      disabled={pending}
+      title="Freie Notiz zu diesem Posten"
+      className="text-[11px] text-slate-500 dark:text-slate-400 hover:underline disabled:opacity-40"
+    >
+      Notiz
+    </button>
+  )
+
+  if (tx.journal_id || tx.ist_privatentnahme || tx.ist_einlage || tx.ist_rueckerstattung) {
     return (
-      <div className="flex items-center gap-2 mt-1">
-        <button
-          onClick={() => {
-            if (window.confirm('Umbuchung rückgängig machen? Dabei wird eine Stornobuchung angelegt, auch für die Gegenseite. Das lässt sich nicht zurücknehmen.')) {
-              onUmbuchungRueckgaengig(tx)
-            }
-          }}
-          disabled={pending}
-          className="text-[11px] text-amber-700 dark:text-amber-400 hover:underline disabled:opacity-40"
-        >
-          Umbuchung rückgängig
-        </button>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1">
+        {tx.journal_id && tx.ist_umbuchung && (
+          <button
+            onClick={() => {
+              if (window.confirm('Umbuchung rückgängig machen? Dabei wird eine Stornobuchung angelegt, auch für die Gegenseite. Das lässt sich nicht zurücknehmen.')) {
+                onUmbuchungRueckgaengig(tx)
+              }
+            }}
+            disabled={pending}
+            className="text-[11px] text-amber-700 dark:text-amber-400 hover:underline disabled:opacity-40"
+          >
+            Umbuchung rückgängig
+          </button>
+        )}
+        {notizKnopf}
       </div>
     )
   }
-  if (tx.ist_privatentnahme || tx.ist_einlage || tx.ist_rueckerstattung) return null
 
   const umbuchungKnopf = (
     <button
@@ -885,7 +898,7 @@ function KlassifizierungAktionen({ tx, onSetzen, onUmbuchung, onUmbuchungRueckga
 
   if (!tx.ist_geschaeftlich || tx.ignoriert) {
     return (
-      <div className="flex items-center gap-2 mt-1">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1">
         <button
           onClick={() => onSetzen(tx, { ist_geschaeftlich: true, ignoriert: false })}
           disabled={pending}
@@ -895,12 +908,13 @@ function KlassifizierungAktionen({ tx, onSetzen, onUmbuchung, onUmbuchungRueckga
         </button>
         {/* Bisher wurden Umbuchungen ignoriert - so lassen sie sich nachträglich buchen */}
         {tx.ignoriert && umbuchungKnopf}
+        {notizKnopf}
       </div>
     )
   }
 
   return (
-    <div className="flex items-center gap-2 mt-1">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1">
       <button
         onClick={() => onSetzen(tx, { ist_geschaeftlich: false, ignoriert: false })}
         disabled={pending}
@@ -916,6 +930,7 @@ function KlassifizierungAktionen({ tx, onSetzen, onUmbuchung, onUmbuchungRueckga
       >
         Ignorieren
       </button>
+      {notizKnopf}
     </div>
   )
 }
@@ -1320,6 +1335,60 @@ function BuchungsCelle({ tx, ladendeTxId, buchePending, onBuchen }: BuchungsCell
 }
 
 // ---------------------------------------------------------------------------
+// Notiz-Zelle
+// ---------------------------------------------------------------------------
+
+function NotizZelle({ tx, bearbeiten, onBearbeiten, onFertig, onSpeichern, pending }: {
+  tx: BankTransaktion
+  bearbeiten: boolean
+  onBearbeiten: () => void
+  onFertig: () => void
+  onSpeichern: (tx: BankTransaktion, notiz: string) => void
+  pending: boolean
+}) {
+  // Der Serverwert kommt über den key der Zelle (siehe Aufruf) – kein Effect nötig, damit
+  // beim Tippen nichts überschrieben wird.
+  const [wert, setWert] = useState(tx.notiz ?? '')
+
+  if (!bearbeiten) {
+    if (!tx.notiz) return null
+    return (
+      <button
+        onClick={onBearbeiten}
+        title="Notiz bearbeiten"
+        className="block w-full min-w-0 text-left text-xs italic text-slate-400 dark:text-slate-500 truncate hover:text-slate-600 dark:hover:text-slate-300"
+      >
+        {tx.notiz}
+      </button>
+    )
+  }
+
+  const speichern = () => {
+    const neu = wert.trim()
+    onFertig()
+    if (neu === (tx.notiz ?? '').trim()) return
+    onSpeichern(tx, neu)
+  }
+
+  return (
+    <input
+      value={wert}
+      autoFocus
+      onChange={e => setWert(e.target.value)}
+      onBlur={speichern}
+      onKeyDown={e => {
+        if (e.key === 'Enter') e.currentTarget.blur()
+        if (e.key === 'Escape') { setWert(tx.notiz ?? ''); e.currentTarget.blur() }
+      }}
+      placeholder="Notiz ..."
+      disabled={pending}
+      aria-label={`Notiz zu ${tx.partner_name ?? 'Buchung'} vom ${datumFmt(tx.datum)}`}
+      className="w-full min-w-0 bg-transparent border border-transparent hover:border-slate-300 dark:hover:border-slate-600 focus:border-blue-400 dark:focus:border-blue-500 focus:bg-white dark:focus:bg-slate-800 rounded px-2 py-1 text-xs text-slate-700 dark:text-slate-200 placeholder:text-slate-300 dark:placeholder:text-slate-600 outline-none transition-colors disabled:opacity-50"
+    />
+  )
+}
+
+// ---------------------------------------------------------------------------
 // Bereinigungslogik
 // ---------------------------------------------------------------------------
 
@@ -1498,6 +1567,19 @@ function Transaktionsliste({ konto }: { konto: Konto }) {
     onError: (e: Error) => zeigToast(e.message || 'Fehler beim Klassifizieren.', false),
   })
 
+  const notizMut = useMutation({
+    mutationFn: ({ tx, notiz }: { tx: BankTransaktion; notiz: string }) =>
+      // Nur die Notiz schicken: sonst setzt der Server user_ueberschrieben und die Transaktion
+      // gilt als von Hand klassifiziert, obwohl sich an der Klassifizierung nichts geändert hat.
+      klassifiziereBankTransaktion(tx.id, { notiz }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['bank-transaktionen', konto.id] })
+    },
+    onError: (e: Error) => zeigToast(e.message || 'Notiz konnte nicht gespeichert werden.', false),
+  })
+
+  const [notizEditId, setNotizEditId] = useState<number | null>(null)
+
   const [umbuchungTx, setUmbuchungTx] = useState<BankTransaktion | null>(null)
   const umbuchungMut = useMutation({
     mutationFn: ({ tx, wahl }: { tx: BankTransaktion; wahl: UmbuchungWahl }) =>
@@ -1586,6 +1668,7 @@ function Transaktionsliste({ konto }: { konto: Konto }) {
       if (!((tx.partner_name ?? '').toLowerCase().includes(s) ||
             (tx.verwendungszweck ?? '').toLowerCase().includes(s) ||
             (tx.buchungstext ?? '').toLowerCase().includes(s) ||
+            (tx.notiz ?? '').toLowerCase().includes(s) ||
             betragPasst(s, tx.betrag))) return false
     }
     return true
@@ -1793,6 +1876,15 @@ function Transaktionsliste({ konto }: { konto: Konto }) {
                 <td className="px-4 py-2.5 max-w-[240px]">
                   <p className="text-slate-700 dark:text-slate-200 truncate">{tx.partner_name ?? '–'}</p>
                   <p className="text-xs text-slate-400 dark:text-slate-500 truncate">{tx.verwendungszweck ?? ''}</p>
+                  <NotizZelle
+                    key={`${tx.id}:${tx.notiz ?? ''}`}
+                    tx={tx}
+                    bearbeiten={notizEditId === tx.id}
+                    onBearbeiten={() => setNotizEditId(tx.id)}
+                    onFertig={() => setNotizEditId(null)}
+                    pending={notizMut.isPending && notizMut.variables?.tx.id === tx.id}
+                    onSpeichern={(t, notiz) => notizMut.mutate({ tx: t, notiz })}
+                  />
                 </td>
                 <td className="px-4 py-2.5">
                   <KlassifizierungBadge tx={tx} />
@@ -1802,6 +1894,7 @@ function Transaktionsliste({ konto }: { konto: Konto }) {
                     onSetzen={(t, patch) => klassifiziereMut.mutate({ tx: t, patch })}
                     onUmbuchung={setUmbuchungTx}
                     onUmbuchungRueckgaengig={t => umbuchungRueckgaengigMut.mutate(t)}
+                    onNotiz={t => setNotizEditId(t.id)}
                   />
                 </td>
                 <td className="px-4 py-2.5">
