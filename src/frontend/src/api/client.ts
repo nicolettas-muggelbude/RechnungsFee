@@ -3195,6 +3195,7 @@ export type BankKontenGruppe = {
   konto_id: number | null
   konto_name: string | null
   erkannt_ueber: 'iban' | 'kennung' | 'name' | null
+  privat?: boolean  // als Privatkonto erkannt → Gruppe steht automatisch auf „Privat – nicht übernehmen"
 }
 
 export type BankVorschauResponse = {

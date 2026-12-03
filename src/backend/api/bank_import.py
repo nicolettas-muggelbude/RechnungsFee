@@ -83,6 +83,7 @@ class KontenGruppe(BaseModel):
     konto_id: Optional[int] = None      # zugeordnetes Konto im System (None = noch offen)
     konto_name: Optional[str] = None
     erkannt_ueber: Optional[str] = None  # iban | kennung | name
+    privat: bool = False                # als Privatkonto erkannt → wird nicht übernommen
 
 
 class KontoZuordnung(BaseModel):
@@ -257,10 +258,12 @@ def _konto_fuer_quelle(db: Session, quell_konto: str, quell_name: Optional[str])
     """Sucht das Konto im System zum Herkunftskonto der Datei.
 
     Reihenfolge: IBAN → Kennung (E-Mail, Konto-ID aus einer früheren Zuordnung) → Kontoname.
+    Privatkonten werden mit erkannt, damit der Dialog ihre Gruppe automatisch auf „Privat –
+    nicht übernehmen" stellen kann; als Importziel sind sie nicht wählbar.
     Gibt (Konto, worüber erkannt) zurück."""
     konten = (
         db.query(Konto)
-        .filter(Konto.aktiv == True, Konto.kontotyp != "privat")
+        .filter(Konto.aktiv == True)
         .order_by(Konto.id)
         .all()
     )
@@ -315,7 +318,8 @@ def _konten_gruppen(db: Session, transaktionen: list[TransaktionVorschau]) -> li
     gruppen: list[KontenGruppe] = []
     for schluessel, name in quellen.items():
         konto, erkannt_ueber = treffer[schluessel]
-        if konto:
+        privat = bool(konto and konto.kontotyp == "privat")
+        if konto and not privat:
             for tx in transaktionen:
                 if (tx.quell_konto or "").strip() == schluessel:
                     tx.konto_id = konto.id
@@ -327,6 +331,7 @@ def _konten_gruppen(db: Session, transaktionen: list[TransaktionVorschau]) -> li
             konto_id=konto.id if konto else None,
             konto_name=konto.name if konto else None,
             erkannt_ueber=erkannt_ueber,
+            privat=privat,
         ))
     return gruppen
 

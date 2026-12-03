@@ -141,11 +141,14 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
     setAuswahl(new Set(result.transaktionen.filter(t => !t.ist_duplikat).map(t => t.dedupe_hash)))
     setGruppenKonto(Object.fromEntries(
       (result.konten ?? [])
-        .filter(g => g.konto_id != null)
+        .filter(g => g.konto_id != null && !g.privat)
         .map(g => [g.quell_konto, g.konto_id as number]),
     ))
     setGruppenSpeichern({})
-    setGruppenUeberspringen({})
+    // Als Privatkonto erkannte Herkunftskonten stehen automatisch auf „Privat – nicht übernehmen"
+    setGruppenUeberspringen(Object.fromEntries(
+      (result.konten ?? []).filter(g => g.privat).map(g => [g.quell_konto, true]),
+    ))
 
     const emailIds = result.email_konto_ids
     if (result.konto_iban && result.erkanntes_konto_id) {
@@ -500,6 +503,11 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
                               {artText}: <span className="font-mono">{kennungText}</span> · {g.anzahl} Buchungen
                             </p>
                           </div>
+                          {g.privat && g.erkannt_ueber && gruppenUeberspringen[g.quell_konto] && (
+                            <span className="shrink-0 text-[11px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                              Privatkonto „{g.konto_name}" · erkannt über {g.erkannt_ueber === 'iban' ? 'IBAN' : g.erkannt_ueber === 'kennung' ? 'Kennung' : 'Name'}
+                            </span>
+                          )}
                           {automatisch && g.erkannt_ueber && (
                             <span className="shrink-0 text-[11px] px-2 py-0.5 rounded-full bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300">
                               erkannt über {g.erkannt_ueber === 'iban' ? 'IBAN' : g.erkannt_ueber === 'kennung' ? 'Kennung' : 'Name'}
@@ -526,7 +534,7 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
                           className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100"
                         >
                           <option value="">– Konto wählen –</option>
-                          <option value="skip">– nicht übernehmen (z. B. privat) –</option>
+                          <option value="skip">– Privat – nicht übernehmen –</option>
                           <option value="neu">＋ Fehlendes Konto anlegen …</option>
                           {geschaeftskonten.map(k => (
                             <option key={k.id} value={k.id}>
