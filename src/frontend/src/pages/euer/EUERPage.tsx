@@ -19,6 +19,19 @@ function euroFmt(v: string | number): string {
   return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(n)
 }
 
+/** Issue #617: Zeile 63 „nicht abziehbar“ (Kz 165) – nachrichtlich, nicht in der Summe. */
+function BewirtungNichtAbziehbar({ ergebnis }: { ergebnis: EUERErgebnis }) {
+  const betrag = parseFloat(ergebnis.bewirtung_nicht_abziehbar ?? '0')
+  if (!betrag) return null
+  return (
+    <div className="flex items-center gap-3 px-4 py-2 text-xs text-slate-500 dark:text-slate-400">
+      <span className="shrink-0 w-11 text-center font-mono">Z. {ergebnis.zeile_bewirtung}</span>
+      <span className="flex-1">Bewirtung nicht abziehbar (Kz 165) – nicht in der Summe</span>
+      <span className="tabular-nums">{euroFmt(betrag)}</span>
+    </div>
+  )
+}
+
 function SummenZeile({ label, betrag, hervorgehoben = false }: {
   label: string; betrag: string; hervorgehoben?: boolean
 }) {
@@ -183,9 +196,14 @@ export function EUERPage() {
                           ))}
                         </div>
                       )}
+                      {z.zeile === ergebnis.zeile_bewirtung && <BewirtungNichtAbziehbar ergebnis={ergebnis} />}
                     </div>
                   )
                 })}
+                {/* Issue #617: ohne abziehbaren Teil fehlt die Zeile selbst - Hinweis trotzdem zeigen */}
+                {abschnitt === 'B' && !zeilen.some(z => z.zeile === ergebnis.zeile_bewirtung) && (
+                  <BewirtungNichtAbziehbar ergebnis={ergebnis} />
+                )}
               </div>
               {abschnitt === 'A' && (
                 <SummenZeile label={`Summe Betriebseinnahmen (Z. ${ergebnis.zeile_summe_einnahmen})`} betrag={ergebnis.summe_einnahmen} />

@@ -2630,6 +2630,8 @@ export type EUERErgebnis = {
   steuerfrei_taetigkeiten: SteuerfreieTaetigkeit[]
   anlage_zugaenge: string
   aveur_afa: string
+  bewirtung_nicht_abziehbar?: string  // Issue #617: Zeile 63, Kz 165 – nicht in der Summe
+  zeile_bewirtung?: number
   offene_anschaffungen?: OffeneAnschaffung[]  // Issue #607
   ist_kleinunternehmer: boolean
   // Issue #470: Zeilennummern im Vordruck des Wirtschaftsjahres (2026: Ausgaben +1)

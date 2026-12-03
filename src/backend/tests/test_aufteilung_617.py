@@ -198,6 +198,75 @@ def test_telefon_euer_nur_betrieblicher_teil(db):
     assert zeile(58) == Decimal("7.60")
 
 
+def test_euer_bewirtung_nicht_abziehbar_nicht_in_der_summe(db):
+    """Vordruck Zeile 63: Kz 165 (nicht abziehbar) nachrichtlich, nur Kz 175 in der Summe."""
+    from api.euer import euer_berechnen
+    _zahlen(db, _bewirtung(db))
+    erg = euer_berechnen(jahr=2026, db=db)
+    z64 = sum((z.betrag for z in erg.zeilen if z.zeile == 64), Decimal("0"))   # 2026: 63 → 64
+    # Netto 31,70 € (Vorsteuer voll abziehbar), davon 30 % je Buchung: 6,00 + 3,00 + 0,51
+    assert z64 == Decimal("22.19")
+    assert erg.bewirtung_nicht_abziehbar == Decimal("9.51")
+    assert erg.zeile_bewirtung == 64
+    assert erg.summe_ausgaben == Decimal("22.19") + sum(
+        (z.betrag for z in erg.zeilen if z.zeile == 58), Decimal("0"))   # + Vorsteuer Zeile 57 → 58
+
+
+def test_bewirtung_voreinstellung_ab_werk(db):
+    """Neuinstallation: seed_kategorien setzt die Voreinstellung, erneuter Start nicht wieder."""
+    from database.seed import seed_kategorien
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    s = sessionmaker(bind=engine)()
+    seed_kategorien(s)
+    bew = s.query(Kategorie).filter(Kategorie.name == BEW).one()
+    assert (bew.aufteilung_prozent, bew.aufteilung_kategorie_id) == (Decimal("30.00"), _kat(s, BEW_NA).id)
+    bew.aufteilung_prozent, bew.aufteilung_kategorie_id = None, None   # bewusst entfernt
+    s.commit()
+    seed_kategorien(s)
+    s.refresh(bew)
+    assert bew.aufteilung_prozent is None
+    s.close()
+
+
+def test_migration_216_setzt_bewirtung_nur_ohne_eigene_voreinstellung(tmp_path, monkeypatch):
+    pfad = str(tmp_path / "bestand.db")
+    engine = create_engine(f"sqlite:///{pfad}")
+    Base.metadata.create_all(engine)
+    s = sessionmaker(bind=engine)()
+    for k in STANDARD_KATEGORIEN:
+        s.add(Kategorie(**k))
+    s.add(Kategorie(name="Eigene Bewirtung", kontenart="Aufwand", ist_system=False,
+                    vorsteuer_prozent=100, ust_satz_standard=19))
+    s.commit()
+    s.close()
+    engine.dispose()
+    con = sqlite3.connect(pfad)
+    con.execute("PRAGMA user_version = 215")
+    con.commit()
+    con.close()
+
+    monkeypatch.setattr(main, "engine", create_engine(f"sqlite:///{pfad}"))
+    main._run_migrations()
+    con = sqlite3.connect(pfad)
+    p, ziel = con.execute("SELECT aufteilung_prozent, aufteilung_kategorie_id FROM kategorien WHERE name = ?",
+                          (BEW,)).fetchone()
+    na_id = con.execute("SELECT id FROM kategorien WHERE name = ?", (BEW_NA,)).fetchone()[0]
+    con.close()
+    assert (Decimal(str(p)), ziel) == (Decimal("30"), na_id)
+
+    # eigene Voreinstellung bleibt: erneut auf 215 und mit anderem Wert
+    con = sqlite3.connect(pfad)
+    con.execute("UPDATE kategorien SET aufteilung_prozent = 50 WHERE name = ?", (BEW,))
+    con.execute("PRAGMA user_version = 215")
+    con.commit()
+    con.close()
+    main._run_migrations()
+    con = sqlite3.connect(pfad)
+    assert con.execute("SELECT aufteilung_prozent FROM kategorien WHERE name = ?", (BEW,)).fetchone()[0] == 50
+    con.close()
+
+
 def test_datev_steuerschluessel_der_teile(db):
     import asyncio
     from api.datev import datev_buchungsstapel

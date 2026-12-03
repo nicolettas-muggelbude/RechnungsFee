@@ -42,7 +42,7 @@ from database.seed import (
 )
 from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf
 
-SCHEMA_VERSION = 215
+SCHEMA_VERSION = 216
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -4811,6 +4811,27 @@ def _run_migrations() -> None:
             conn.execute(text("PRAGMA user_version = 215"))
             conn.commit()
             print("[Migration] Schema auf Version 215 (Issue #617: Aufteilung auf eine zweite Kategorie)")
+
+    if version < 216:
+        with engine.connect() as conn:
+            # Issue #617: ab Werk 30 % von „Bewirtungskosten“ auf „Bewirtungskosten (nicht abzugsfähig)“
+            # (§ 4 Abs. 5 Nr. 2 EStG) - nur Voreinstellung für neue Belege, nur wo noch keine steht
+            from database.seed import (
+                BEWIRTUNG_NAME, BEWIRTUNG_NICHT_ABZIEHBAR_NAME, BEWIRTUNG_NICHT_ABZIEHBAR_PROZENT,
+            )
+            _k = {r[1] for r in conn.execute(text("PRAGMA table_info(kategorien)")).fetchall()}
+            if "aufteilung_prozent" in _k:
+                conn.execute(text("""
+                    UPDATE kategorien
+                    SET aufteilung_prozent = :p,
+                        aufteilung_kategorie_id = (SELECT id FROM kategorien WHERE name = :ziel AND kontenart = 'Aufwand')
+                    WHERE name = :quelle AND kontenart = 'Aufwand' AND aufteilung_prozent IS NULL
+                      AND EXISTS (SELECT 1 FROM kategorien WHERE name = :ziel AND kontenart = 'Aufwand')
+                """), {"p": BEWIRTUNG_NICHT_ABZIEHBAR_PROZENT, "ziel": BEWIRTUNG_NICHT_ABZIEHBAR_NAME,
+                       "quelle": BEWIRTUNG_NAME})
+            conn.execute(text("PRAGMA user_version = 216"))
+            conn.commit()
+            print("[Migration] Schema auf Version 216 (Issue #617: Bewirtung 30 % nicht abzugsfähig voreingestellt)")
 
 
 def _repariere_vorlagen_positionen_634(conn) -> int:

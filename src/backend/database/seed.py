@@ -214,11 +214,29 @@ EU_LAENDER = [
 ]
 
 
+# Issue #617: geschäftliche Bewirtung ist zu 70 % abziehbar (§ 4 Abs. 5 Nr. 2 EStG) - ab Werk
+# Voreinstellung 30 % auf die nicht abzugsfähige Kategorie (EÜR Zeile 63, Kz 165)
+BEWIRTUNG_NAME = "Bewirtungskosten"
+BEWIRTUNG_NICHT_ABZIEHBAR_NAME = "Bewirtungskosten (nicht abzugsfähig)"
+BEWIRTUNG_NICHT_ABZIEHBAR_PROZENT = 30
+
+
 def seed_kategorien(db: Session) -> None:
+    neu_bewirtung = False
     for data in STANDARD_KATEGORIEN:
         if not db.query(Kategorie).filter(Kategorie.name == data["name"]).first():
             db.add(Kategorie(**data))
+            neu_bewirtung = neu_bewirtung or data["name"] == BEWIRTUNG_NAME
     db.commit()
+    # Voreinstellung nur, wenn „Bewirtungskosten“ gerade erst angelegt wurde - sonst käme eine
+    # bewusst entfernte Voreinstellung bei jedem Start wieder (Bestand: Migration 216)
+    if neu_bewirtung:
+        bew = db.query(Kategorie).filter(Kategorie.name == BEWIRTUNG_NAME).first()
+        ziel = db.query(Kategorie).filter(Kategorie.name == BEWIRTUNG_NICHT_ABZIEHBAR_NAME).first()
+        if bew and ziel and bew.aufteilung_prozent is None:
+            bew.aufteilung_prozent = BEWIRTUNG_NICHT_ABZIEHBAR_PROZENT
+            bew.aufteilung_kategorie_id = ziel.id
+            db.commit()
 
 
 def seed_eu_laender(db: Session) -> None:
