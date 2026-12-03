@@ -26,6 +26,7 @@ export const CHANGELOG: ChangelogVersion[] = [
     version: 'v0.7.17',
     datum: 'in Arbeit',
     eintraege: [
+      { typ: 'neu', text: 'Kassensystem helloCash, erster Teil: Unter Einstellungen → Unternehmen → Funktionen lässt sich die helloCash-Kasse anbinden. Du trägst das API-Token aus helloCash ein (es liegt im Schlüsselbund deines Betriebssystems), testest die Verbindung und ordnest die Zahlungsarten der Kasse deinen Konten zu. Für die Ladenkasse gibt es dazu die neue Kontoart „Kasse“ mit eigener DATEV-Nummer (Nebenkasse), getrennt vom Kassenbuch deiner Handkasse. Das Abholen der Tagesumsätze folgt (Issue #647).' },
       { typ: 'fix', text: 'DATEV-Export mit SKR04: Ohne eigenes Kassenkonto unter Export gingen Barbuchungen auf Konto 1000 (Roh-, Hilfs- und Betriebsstoffe) statt auf die Kasse 1600. Wer unter Export kein Kassenkonto eingetragen hat und bereits exportiert hat, sollte die Barbuchungen in DATEV prüfen bzw. neu exportieren.' },
     ],
   },

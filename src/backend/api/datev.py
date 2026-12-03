@@ -86,9 +86,9 @@ _COLS = [
 
 # Standard-Gegenkonten wenn datev_konto_* nicht konfiguriert
 _DEFAULTS: dict[str, dict[str, str]] = {
-    "SKR03": {"Bar": "1000", "Bank": "1200", "Karte": "1200", "PayPal": "1361"},
-    "SKR04": {"Bar": "1600", "Bank": "1800", "Karte": "1800", "PayPal": "1460"},
-    "SKR49": {"Bar": "1000", "Bank": "1800", "Karte": "1800", "PayPal": "1460"},
+    "SKR03": {"Bar": "1000", "Bank": "1200", "Karte": "1200", "PayPal": "1361", "Kasse": "1010"},
+    "SKR04": {"Bar": "1600", "Bank": "1800", "Karte": "1800", "PayPal": "1460", "Kasse": "1610"},
+    "SKR49": {"Bar": "1000", "Bank": "1800", "Karte": "1800", "PayPal": "1460", "Kasse": "1610"},
 }
 
 # DATEV-Automatikkonten (Zusatzfunktion AM): kennen ihren Steuersatz eingebaut.
@@ -223,7 +223,8 @@ def _gegenkonto(j: Journaleintrag, unt: Unternehmen, db: Optional[Session] = Non
     # Konto an der Buchung mit eigener DATEV-Kontonummer hat Vorrang vor der globalen Einstellung.
     # Bis zur Geldtransit-Umsetzung nur bei "Bank" - eine PayPal-Buchung mit PayPal-Konto (z. B.
     # aus einer Buchungsvorlage) übersprang die Nummer des Kontos.
-    if za in ("Bank", "Karte", "PayPal") and j.konto_id and db is not None:
+    # Issue #647: „Kasse“ = Kassensystem (POS) mit eigenem Konto, getrennt von der Barkasse „Bar“
+    if za in ("Bank", "Karte", "PayPal", "Kasse") and j.konto_id and db is not None:
         konto = db.query(Konto).filter(Konto.id == j.konto_id).first()
         if konto and konto.datev_kontonummer:
             return konto.datev_kontonummer

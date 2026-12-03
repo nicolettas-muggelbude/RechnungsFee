@@ -178,6 +178,11 @@ class Unternehmen(Base):
     # Issue #451: Rechnungspostfach per IMAP - PDF/XML-Anhänge landen in einer Importliste
     # (postfach_eingang), übernommen wird jede Rechnung manuell wie beim Einzelimport.
     postfach_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    # Issue #647: helloCash-Kasse anbinden (Opt-in). hellocash_token nur Marker (utils/geheimnisse.py),
+    # hellocash_zuordnung JSON {helloCash-Zahlungsart: konto_id}
+    hellocash_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    hellocash_token: Mapped[str | None] = mapped_column(Text)
+    hellocash_zuordnung: Mapped[str | None] = mapped_column(Text)
     imap_host: Mapped[str | None] = mapped_column(String(200))
     imap_port: Mapped[int] = mapped_column(Integer, default=993, server_default="993", nullable=False)
     imap_ssl: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1", nullable=False)   # SSL/TLS (993) statt STARTTLS (143)
@@ -217,6 +222,10 @@ class Unternehmen(Base):
     @property
     def imap_passwort_gesetzt(self) -> bool:
         return bool(self.imap_passwort)
+
+    @property
+    def hellocash_token_gesetzt(self) -> bool:
+        return bool(self.hellocash_token)
 
     @property
     def backup_extern_passwort_gesetzt(self) -> bool:
@@ -263,7 +272,7 @@ class Konto(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     anbieter: Mapped[str] = mapped_column(String(100), nullable=False)       # Bank- oder Dienstleistername
-    kontoart: Mapped[str] = mapped_column(String(30), default="bank", nullable=False)   # bank|zahlungsdienstleister
+    kontoart: Mapped[str] = mapped_column(String(30), default="bank", nullable=False)   # bank|zahlungsdienstleister|kasse (#647)
     iban: Mapped[str | None] = mapped_column(String(34))                     # nur für kontoart=bank
     bic: Mapped[str | None] = mapped_column(String(11))
     kennung: Mapped[str | None] = mapped_column(String(200))                 # PayPal-E-Mail, Stripe-ID etc.

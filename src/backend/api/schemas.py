@@ -121,6 +121,8 @@ class UnternehmenBase(BaseModel):
     gesendet_imap_port: int = 993
     thunderbird_aktiv: bool = False
     postfach_aktiv: bool = False
+    hellocash_aktiv: bool = False      # Issue #647
+    hellocash_zuordnung: Optional[str] = None  # JSON {helloCash-Zahlungsart: konto_id}
     imap_host: Optional[str] = None
     imap_port: int = 993
     imap_ssl: bool = True
@@ -166,6 +168,21 @@ class UnternehmenBase(BaseModel):
     bank_import_manuell: bool = False
     dashboard_config: Optional[str] = None
     datenmigration_aktiv: bool = False
+
+    @field_validator("hellocash_zuordnung")
+    @classmethod
+    def check_hellocash_zuordnung(cls, v: Optional[str]) -> Optional[str]:
+        # Issue #647: JSON {helloCash-Zahlungsart: konto_id}
+        if v in (None, ""):
+            return None
+        import json
+        try:
+            d = json.loads(v)
+        except ValueError as e:
+            raise ValueError("hellocash_zuordnung muss JSON sein") from e
+        if not isinstance(d, dict) or not all(isinstance(k, str) and isinstance(i, int) for k, i in d.items()):
+            raise ValueError("hellocash_zuordnung: Zahlungsart → Konto-ID")
+        return json.dumps(d, ensure_ascii=False)
 
     @field_validator("imap_intervall_minuten")
     @classmethod
@@ -263,10 +280,12 @@ class GeheimnisEingabe(BaseModel):
     imap_passwort: Optional[str] = None
     backup_extern_passwort: Optional[str] = None
     backup_smb_passwort: Optional[str] = None
+    hellocash_token: Optional[str] = None  # Issue #647
     smtp_passwort_entfernen: bool = False
     imap_passwort_entfernen: bool = False
     backup_extern_passwort_entfernen: bool = False
     backup_smb_passwort_entfernen: bool = False
+    hellocash_token_entfernen: bool = False
 
 
 # Felder aus GeheimnisEingabe – laufen nie durch die setattr-Schleife der Stammdaten-Endpunkte
@@ -295,6 +314,7 @@ class UnternehmenResponse(UnternehmenBase):
     imap_passwort_gesetzt: bool = False
     backup_extern_passwort_gesetzt: bool = False
     backup_smb_passwort_gesetzt: bool = False
+    hellocash_token_gesetzt: bool = False
 
     model_config = {"from_attributes": True}
 
@@ -306,7 +326,7 @@ class UnternehmenResponse(UnternehmenBase):
 class KontoBase(BaseModel):
     name: str
     anbieter: str
-    kontoart: str = "bank"          # bank|zahlungsdienstleister
+    kontoart: str = "bank"          # bank|zahlungsdienstleister|kasse (Kassensystem, Issue #647)
     iban: Optional[str] = None
     bic: Optional[str] = None
     kennung: Optional[str] = None   # PayPal-E-Mail, Stripe-ID etc.
@@ -337,8 +357,8 @@ class KontoBase(BaseModel):
     @field_validator("kontoart")
     @classmethod
     def check_kontoart(cls, v: str) -> str:
-        if v not in ("bank", "zahlungsdienstleister"):
-            raise ValueError("kontoart muss 'bank' oder 'zahlungsdienstleister' sein")
+        if v not in ("bank", "zahlungsdienstleister", "kasse"):
+            raise ValueError("kontoart muss 'bank', 'zahlungsdienstleister' oder 'kasse' sein")
         return v
 
     @field_validator("kontotyp")

@@ -39,6 +39,19 @@ const schema = z.discriminatedUnion('kontoart', [
     datev_kontonummer: z.string().optional().or(z.literal('')),
     kontoinhaber:      z.string().optional().or(z.literal('')),
   }),
+  // Issue #647: Kassensystem (z. B. helloCash) als eigene Kasse neben der Barkasse
+  z.object({
+    kontoart:          z.literal('kasse'),
+    name:              z.string().min(1, 'Name erforderlich'),
+    anbieter:          z.string().min(1, 'Kassensystem erforderlich'),
+    iban:              z.string().optional(),
+    bic:               z.string().optional(),
+    kennung:           z.string().optional(),
+    kontotyp:          z.enum(['geschaeftlich', 'mischkonto', 'privat']),
+    ist_standard:      z.boolean(),
+    datev_kontonummer: z.string().optional().or(z.literal('')),
+    kontoinhaber:      z.string().optional().or(z.literal('')),
+  }),
 ])
 type FormValues = z.infer<typeof schema>
 
@@ -109,6 +122,10 @@ export function KontoModal({ konto, initialIban, initialKennung, initialName, zI
     }
   }, [konto, datevVorschlag, dirtyFields.datev_kontonummer, setValue])
   const { data: unternehmen } = useQuery({ queryKey: ['unternehmen'], queryFn: getUnternehmen, staleTime: 1000 * 60 * 10 })
+  // Issue #647: Kontoart „Kasse“ nur mit helloCash-Anbindung (oder beim Bearbeiten einer Kasse)
+  const kontoarten = (unternehmen?.hellocash_aktiv || konto?.kontoart === 'kasse')
+    ? (['bank', 'zahlungsdienstleister', 'kasse'] as const)
+    : (['bank', 'zahlungsdienstleister'] as const)
   const standardInhaber = (unternehmen?.firmenname ?? '').trim()
     || [unternehmen?.vorname, unternehmen?.nachname].filter(Boolean).join(' ')
   const [bankFehler, setBankFehler] = useState<string | null>(null)
@@ -199,7 +216,7 @@ export function KontoModal({ konto, initialIban, initialKennung, initialName, zI
           <div>
             <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">Kontoart</label>
             <div className="flex gap-2">
-              {(['bank', 'zahlungsdienstleister'] as const).map(art => (
+              {kontoarten.map(art => (
                 <label key={art} className="flex-1 cursor-pointer">
                   <input type="radio" value={art} {...register('kontoart')} className="sr-only" />
                   <span className={`block text-center text-sm py-2 rounded-lg border transition-colors ${
@@ -207,7 +224,7 @@ export function KontoModal({ konto, initialIban, initialKennung, initialName, zI
                       ? 'bg-blue-600 text-white border-blue-600'
                       : 'border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
                   }`}>
-                    {art === 'bank' ? '🏦 Bankkonto' : '💳 Zahlungsdienstleister'}
+                    {art === 'bank' ? '🏦 Bankkonto' : art === 'kasse' ? '🧾 Kasse' : '💳 Zahlungsdienstleister'}
                   </span>
                 </label>
               ))}
@@ -224,11 +241,11 @@ export function KontoModal({ konto, initialIban, initialKennung, initialName, zI
           {/* Anbieter */}
           <div>
             <label className="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">
-              {kontoart === 'bank' ? 'Bank' : 'Anbieter'}
+              {kontoart === 'bank' ? 'Bank' : kontoart === 'kasse' ? 'Kassensystem' : 'Anbieter'}
             </label>
             <input
               {...register('anbieter')}
-              placeholder={kontoart === 'bank' ? 'z.B. Sparkasse München' : 'z.B. PayPal, Stripe'}
+              placeholder={kontoart === 'bank' ? 'z.B. Sparkasse München' : kontoart === 'kasse' ? 'z.B. helloCash' : 'z.B. PayPal, Stripe'}
               className={inp}
             />
             {err(errors.anbieter?.message)}
@@ -309,7 +326,7 @@ export function KontoModal({ konto, initialIban, initialKennung, initialName, zI
           {/* Kennung: bei Zahlungsdienstleistern Pflicht. Bei Bankkonten nur sichtbar, wenn schon
               eine hinterlegt ist (z. B. Konto-ID aus einem Finanzguru-Import, PR #637) – das normale
               Bankkonto-Formular bleibt so unverändert. */}
-          {(kontoart !== 'bank' || !!konto?.kennung || !!initialKennung) && (
+          {kontoart !== 'kasse' && (kontoart !== 'bank' || !!konto?.kennung || !!initialKennung) && (
           <div>
             <label className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mb-0.5">
               {kontoart === 'bank' ? 'Kennung / Konto-ID (optional)' : 'Kennung (E-Mail, Account-ID o.ä.)'}
@@ -320,7 +337,8 @@ export function KontoModal({ konto, initialIban, initialKennung, initialName, zI
           </div>
           )}
 
-          {/* Kontotyp */}
+          {/* Kontotyp – eine Kasse ist immer geschäftlich */}
+          {kontoart !== 'kasse' && (
           <div>
             <label className="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">Verwendung</label>
             <select {...register('kontotyp')} className={inp}>
@@ -329,6 +347,7 @@ export function KontoModal({ konto, initialIban, initialKennung, initialName, zI
               <option value="privat">Privat (nicht für Bank-Import verfügbar)</option>
             </select>
           </div>
+          )}
 
           {/* DATEV-Kontonummer */}
           <div>

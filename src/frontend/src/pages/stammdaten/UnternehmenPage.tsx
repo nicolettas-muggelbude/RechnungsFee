@@ -1,9 +1,9 @@
 import { useState, useRef, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router-dom'
+import { useSearchParams, Link } from 'react-router-dom'
 import {
   getUnternehmen, updateUnternehmen, uploadLogo, deleteLogo, getLogoUrl, sendeTestMail, postfachTesten, getProfile, isTauri,
-  STEUERBEFREIUNGEN_4, type Unternehmen,
+  getKontenAlle, helloCashTesten, STEUERBEFREIUNGEN_4, type Unternehmen, type HelloCashTestErgebnis,
 } from '../../api/client'
 import { InfoTooltip } from '../../components/InfoTooltip'
 import { GespeichertesPasswort } from '../../components/GespeichertesPasswort'
@@ -1953,6 +1953,159 @@ function PostfachSektion({ data }: { data: Unternehmen }) {
 }
 
 // ---------------------------------------------------------------------------
+// helloCash-Kasse (Issue #647)
+// ---------------------------------------------------------------------------
+
+function zuordnungLesen(json: string | null | undefined): Record<string, number> {
+  try {
+    const d = JSON.parse(json || '{}')
+    return d && typeof d === 'object' ? d : {}
+  } catch {
+    return {}
+  }
+}
+
+function HelloCashSektion({ data }: { data: Unternehmen }) {
+  const qc = useQueryClient()
+  const [aktiv, setAktiv] = useState(data.hellocash_aktiv ?? false)
+  const [token, setToken] = useState('')   // wie Passwörter: nie vorbefüllt
+  const [tokenEntfernen, setTokenEntfernen] = useState(false)
+  const [zuordnung, setZuordnung] = useState<Record<string, number>>(() => zuordnungLesen(data.hellocash_zuordnung))
+  const [test, setTest] = useState<HelloCashTestErgebnis | null>(null)
+  const [testLaeuft, setTestLaeuft] = useState(false)
+  const [testFehler, setTestFehler] = useState<string | null>(null)
+  const [gespeichert, setGespeichert] = useState(false)
+  const [fehler, setFehler] = useState<string | null>(null)
+
+  const { data: konten = [] } = useQuery({ queryKey: ['konten-alle'], queryFn: getKontenAlle, enabled: aktiv })
+  const zielkonten = konten.filter(k => k.aktiv !== false && k.kontotyp !== 'privat')
+  const hatKasse = zielkonten.some(k => k.kontoart === 'kasse')
+  // Zahlungsarten aus dem letzten Test, dazu bereits zugeordnete (falls helloCash sie nicht mehr liefert)
+  const zahlungsarten = Array.from(new Set([...(test?.zahlungsarten.map(z => z.name) ?? []), ...Object.keys(zuordnung)]))
+
+  const mut = useMutation({
+    mutationFn: () => updateUnternehmen({
+      hellocash_aktiv: aktiv,
+      hellocash_token: token.trim() || null,
+      hellocash_token_entfernen: tokenEntfernen && !token.trim(),
+      hellocash_zuordnung: Object.keys(zuordnung).length ? JSON.stringify(zuordnung) : null,
+    }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['unternehmen'] })
+      setToken('')
+      setTokenEntfernen(false)
+      setGespeichert(true)
+      setFehler(null)
+      setTimeout(() => setGespeichert(false), 2500)
+    },
+    onError: (e: Error) => setFehler(e.message),
+  })
+
+  async function handleTest() {
+    setTestLaeuft(true)
+    setTestFehler(null)
+    try {
+      setTest(await helloCashTesten())
+    } catch (e) {
+      setTest(null)
+      setTestFehler(e instanceof Error ? e.message : 'Unbekannter Fehler')
+    } finally {
+      setTestLaeuft(false)
+    }
+  }
+
+  function zuordnen(name: string, kontoId: string) {
+    setZuordnung(z => {
+      const neu = { ...z }
+      if (kontoId) neu[name] = parseInt(kontoId)
+      else delete neu[name]
+      return neu
+    })
+  }
+
+  return (
+    <div className="space-y-5">
+      <h3 className="text-sm font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wide">Kassensystem</h3>
+      <label className="flex items-start gap-3 cursor-pointer">
+        <input type="checkbox" checked={aktiv} onChange={e => setAktiv(e.target.checked)}
+          className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600" />
+        <div>
+          <span className="text-sm font-medium text-slate-700 dark:text-slate-200">helloCash-Kasse anbinden</span>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Bons, Tagesabschlüsse und das Kassenbuch der Ladenkasse bleiben in helloCash. RechnungsFee übernimmt
+            daraus die Tagesumsätze und die Transfers in deine Handkasse.
+          </p>
+        </div>
+      </label>
+
+      {aktiv && (
+        <div className="space-y-4">
+          <Field label={<>Token <span className="text-xs text-slate-400 font-normal">(helloCash: Kasse → Einstellungen → Allgemein → helloCash API)</span></>}>
+            <input type="password" autoComplete="new-password" value={token}
+              onChange={e => { setToken(e.target.value); setTokenEntfernen(false) }}
+              placeholder={passwortPlatzhalter(data.hellocash_token_gesetzt, tokenEntfernen, '••••••••')} className={inputCls} />
+            <GespeichertesPasswort gesetzt={data.hellocash_token_gesetzt} neuEingegeben={!!token}
+              entfernen={tokenEntfernen} onEntfernenChange={setTokenEntfernen} />
+          </Field>
+
+          {!hatKasse && (
+            <p className="text-xs text-amber-700 dark:text-amber-300">
+              Lege die Ladenkasse unter <Link to="/konten" className="underline">Konten</Link> mit der Kontoart „Kasse“ an.
+              Sie bekommt eine eigene DATEV-Nummer und bleibt getrennt vom Kassenbuch deiner Handkasse.
+            </p>
+          )}
+
+          {zahlungsarten.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-sm font-medium text-slate-700 dark:text-slate-200">Zahlungsarten zuordnen</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Bar gehört auf die Ladenkasse, Kartenzahlungen auf das Konto des Zahlungsdienstleisters (z. B. SumUp).
+              </p>
+              {zahlungsarten.map(name => (
+                <div key={name} className="grid grid-cols-2 gap-3 items-center">
+                  <span className="text-sm text-slate-700 dark:text-slate-200">{name}</span>
+                  <select value={zuordnung[name] ?? ''} onChange={e => zuordnen(name, e.target.value)}
+                    aria-label={`Konto für ${name}`} className={inputCls}>
+                    <option value="">– nicht zugeordnet –</option>
+                    {zielkonten.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}
+                  </select>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {fehler && <p className="text-sm text-red-600 dark:text-red-400">{fehler}</p>}
+
+      <div className="flex items-center gap-3 flex-wrap">
+        <button type="button" onClick={() => mut.mutate()} disabled={mut.isPending}
+          className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg disabled:opacity-50 transition-colors">
+          {mut.isPending ? 'Speichern…' : 'Kasse speichern'}
+        </button>
+        {aktiv && data.hellocash_aktiv && data.hellocash_token_gesetzt && (
+          <button type="button" onClick={handleTest} disabled={testLaeuft}
+            className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 disabled:opacity-50">
+            {testLaeuft ? 'Prüfe…' : 'Verbindung testen'}
+          </button>
+        )}
+        {gespeichert && <span className="text-sm text-green-600 dark:text-green-400">✓ Gespeichert</span>}
+      </div>
+      {aktiv && !data.hellocash_token_gesetzt && (
+        <p className="text-xs text-slate-500 dark:text-slate-400">Nach dem Speichern des Tokens kannst du die Verbindung testen.</p>
+      )}
+      {test && (
+        <p className="text-sm text-green-600 dark:text-green-400">
+          ✓ Verbindung OK – {test.zahlungsarten.length} Zahlungsart{test.zahlungsarten.length === 1 ? '' : 'en'} gefunden
+          {test.kassensaldo != null && <>, Kassenstand in helloCash {parseFloat(test.kassensaldo).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' })}</>}.
+        </p>
+      )}
+      {testFehler && <p className="text-sm text-red-600 dark:text-red-400">{testFehler}</p>}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
 // Mail-Signatur-Sektion
 // ---------------------------------------------------------------------------
 
@@ -2506,6 +2659,12 @@ export function UnternehmenPage() {
           <div className={isFormTab ? '' : 'hidden'}>
             <FirmendatenSektion data={data} activeTab={activeTab} />
           </div>
+
+          {activeTab === 'rechnungen' && (
+            <div className="mt-8 pt-6 border-t border-slate-200 dark:border-slate-700">
+              <HelloCashSektion data={data} />
+            </div>
+          )}
 
           {activeTab === 'email' && <EmailSektion data={data} />}
           {activeTab === 'unterschrift' && <UnterschriftSektion data={data} />}

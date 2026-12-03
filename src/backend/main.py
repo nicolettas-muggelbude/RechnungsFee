@@ -40,9 +40,9 @@ from database.seed import (
     FAHRTKOSTEN_PKW_NAME, FAHRTKOSTEN_PKW_ALTNAMEN, FAHRTKOSTEN_PKW_ALTBESCHREIBUNG,
     FAHRTKOSTEN_PKW_BESCHREIBUNG,
 )
-from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf
+from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf, hellocash
 
-SCHEMA_VERSION = 218
+SCHEMA_VERSION = 219
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -144,6 +144,7 @@ app.include_router(datenmigration.router)
 app.include_router(mahnwesen.router)
 app.include_router(rechnungen_import.router)
 app.include_router(verlauf.router)
+app.include_router(hellocash.router)
 
 
 @app.post("/api/shutdown")
@@ -4854,6 +4855,19 @@ def _run_migrations() -> None:
             conn.execute(text("PRAGMA user_version = 218"))
             conn.commit()
             print("[Migration] Schema auf Version 218 (PR #638: Notiz an Bank-Transaktionen)")
+
+    if version < 219:
+        with engine.connect() as conn:
+            # Issue #647: helloCash-Kasse anbinden (Opt-in, Token im Schlüsselbund, Zuordnung
+            # helloCash-Zahlungsart → Konto). Kontoart „kasse“ braucht keine Schemaänderung.
+            _u219 = {r[1] for r in conn.execute(text("PRAGMA table_info(unternehmen)")).fetchall()}
+            for name, typ in [("hellocash_aktiv", "BOOLEAN NOT NULL DEFAULT 0"),
+                              ("hellocash_token", "TEXT"), ("hellocash_zuordnung", "TEXT")]:
+                if _u219 and name not in _u219:
+                    conn.execute(text(f"ALTER TABLE unternehmen ADD COLUMN {name} {typ}"))
+            conn.execute(text("PRAGMA user_version = 219"))
+            conn.commit()
+            print("[Migration] Schema auf Version 219 (Issue #647: helloCash-Anbindung)")
 
 
 def _repariere_vorlagen_positionen_634(conn) -> int:

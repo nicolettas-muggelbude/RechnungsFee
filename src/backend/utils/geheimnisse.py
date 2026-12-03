@@ -37,6 +37,7 @@ FELDER: tuple[str, ...] = (
     "imap_passwort",
     "backup_extern_passwort",
     "backup_smb_passwort",
+    "hellocash_token",  # Issue #647
 )
 
 DIENST = "RechnungsFee"

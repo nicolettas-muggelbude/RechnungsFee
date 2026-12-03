@@ -404,6 +404,10 @@ export type Unternehmen = {
   gesendet_imap_host?: string | null
   gesendet_imap_port?: number
   thunderbird_aktiv?: boolean
+  // Issue #647: helloCash-Kasse anbinden
+  hellocash_aktiv?: boolean
+  hellocash_token_gesetzt?: boolean
+  hellocash_zuordnung?: string | null  // JSON {helloCash-Zahlungsart: konto_id}
   // Issue #451: Rechnungspostfach per IMAP
   postfach_aktiv?: boolean
   imap_host?: string | null
@@ -475,10 +479,12 @@ export interface UnternehmenGeheimnisEingabe {
   imap_passwort?: string | null
   backup_extern_passwort?: string | null
   backup_smb_passwort?: string | null
+  hellocash_token?: string | null
   smtp_passwort_entfernen?: boolean
   imap_passwort_entfernen?: boolean
   backup_extern_passwort_entfernen?: boolean
   backup_smb_passwort_entfernen?: boolean
+  hellocash_token_entfernen?: boolean
 }
 export type UnternehmenEingabe = Partial<Unternehmen> & UnternehmenGeheimnisEingabe
 
@@ -516,7 +522,7 @@ export type Konto = {
   id?: number
   name: string
   anbieter: string
-  kontoart: 'bank' | 'zahlungsdienstleister'
+  kontoart: 'bank' | 'zahlungsdienstleister' | 'kasse'  // kasse: Kassensystem, Issue #647
   iban?: string
   bic?: string
   kennung?: string
@@ -2806,6 +2812,11 @@ export type PostfachAbrufErgebnis = {
   uebersprungen: string[]
   weitere_mails: boolean
 }
+
+// Issue #647: helloCash-Kasse
+export type HelloCashTestErgebnis = { zahlungsarten: { id: string; name: string }[]; kassensaldo: string | null }
+export const helloCashTesten = () =>
+  request<HelloCashTestErgebnis>('/hellocash/test', { method: 'POST' })
 
 export const postfachTesten = () =>
   request<{ ok: boolean; ordner: string; anzahl_mails: number }>('/postfach/test', { method: 'POST' })

@@ -32,7 +32,8 @@ def create_konto(data: KontoCreate, db: Session = Depends(get_db)):
     # Erstes Konto wird automatisch Standard
     ist_erstes = db.query(Konto).count() == 0
     konto_data = data.model_dump()
-    konto_data["ist_standard"] = data.ist_standard or ist_erstes
+    # Issue #647: eine Kasse (Kassensystem) ist nie das Standardkonto für Rechnungen/Bank
+    konto_data["ist_standard"] = (data.ist_standard or ist_erstes) and data.kontoart != "kasse"
     # Jedes Konto bekommt ein eigenes DATEV-Finanzkonto, auch wenn niemand eins einträgt
     # (Setup-Wizard, Schnittstelle) - sonst landen z. B. PayPal-Umsätze auf Geldtransit
     konto_data["datev_kontonummer"] = (data.datev_kontonummer or "").strip() or \
