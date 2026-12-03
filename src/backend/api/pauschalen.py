@@ -289,14 +289,19 @@ def get_pauschalen(jahr: int = Query(...), db: Session = Depends(get_db)):
 # Telefon, Bewirtung und Kontoführung hängen an tatsächlichen Kosten und werden nicht geschätzt.
 EINGEBBAR = {"homeoffice", "verpflegung", "fahrtkosten"}
 
-# Verpflegungsmehraufwand: 14 € je Tag mit mehr als 8 Stunden Abwesenheit (§ 9 Abs. 4a EStG)
+# Verpflegungsmehraufwand (§ 9 Abs. 4a EStG): 14 € für jeden vollen Tag mit 24 Stunden
+# Abwesenheit, 28 € am An- und am Abreisetag. Beides wird getrennt erfasst, weil sich die
+# Tagessätze unterscheiden – ein fester Satz je Tag wäre falsch.
 VERPFLEGUNG_SATZ_TAG = Decimal("14.00")
+VERPFLEGUNG_SATZ_AN_ABREISE = Decimal("28.00")
 
 
 class PauschaleBuchen(BaseModel):
     jahr: int
     pauschale_id: str
     menge: Decimal
+    # Nur Verpflegung: An- und Abreisetage zum erhöhten Satz von 28 €
+    menge_an_abreise: Optional[Decimal] = None
     datum: Optional[date] = None
     trotzdem: bool = False
 
@@ -314,8 +319,28 @@ def _pauschale(pauschale_id: str) -> dict:
     return p
 
 
-def _menge_und_betrag(pauschale_id: str, menge: Decimal) -> tuple[Decimal, Decimal, str]:
+def _menge_und_betrag(
+    pauschale_id: str, menge: Decimal, menge_an_abreise: Optional[Decimal] = None
+) -> tuple[Decimal, Decimal, str]:
     """(menge, betrag, beschreibung) – Menge wird auf die gesetzliche Obergrenze gekappt."""
+    if pauschale_id == "verpflegung":
+        # Zwei Tagessätze: volle Tage 14 €, An-/Abreisetage 28 €
+        an_ab = Decimal(menge_an_abreise or ZERO)
+        if menge < ZERO or an_ab < ZERO:
+            raise HTTPException(status_code=422, detail="Die Anzahl der Tage darf nicht negativ sein.")
+        if menge <= ZERO and an_ab <= ZERO:
+            raise HTTPException(
+                status_code=422,
+                detail="Bitte mindestens einen vollen Tag oder einen An-/Abreisetag eintragen.",
+            )
+        betrag = _r(menge * VERPFLEGUNG_SATZ_TAG + an_ab * VERPFLEGUNG_SATZ_AN_ABREISE)
+        teile = []
+        if menge > ZERO:
+            teile.append(f"{menge:.0f} volle Tag(e) × 14,00 €")
+        if an_ab > ZERO:
+            teile.append(f"{an_ab:.0f} An-/Abreisetag(e) × 28,00 €")
+        return menge + an_ab, betrag, " + ".join(teile)
+
     if menge <= ZERO:
         raise HTTPException(status_code=422, detail="Die Menge muss größer als 0 sein.")
 
@@ -323,9 +348,6 @@ def _menge_und_betrag(pauschale_id: str, menge: Decimal) -> tuple[Decimal, Decim
         tage = min(menge, HOME_OFFICE_MAX / HOME_OFFICE_SATZ)  # 210 Tage
         betrag = _r(tage * HOME_OFFICE_SATZ)
         return tage, betrag, f"{tage:.0f} Tag(e) × 6,00 €"
-    if pauschale_id == "verpflegung":
-        betrag = _r(menge * VERPFLEGUNG_SATZ_TAG)
-        return menge, betrag, f"{menge:.0f} Tag(e) × 14,00 €"
     # fahrtkosten
     betrag = _r(menge * FAHRT_SATZ_KM)
     return menge, betrag, f"{menge:.1f} km × 0,30 €"
@@ -343,7 +365,9 @@ def buche_pauschale(data: PauschaleBuchen, db: Session = Depends(get_db)):
     from api.schemas import JournalEintragCreate
 
     p = _pauschale(data.pauschale_id)
-    menge, betrag, rechenweg = _menge_und_betrag(data.pauschale_id, Decimal(data.menge))
+    menge, betrag, rechenweg = _menge_und_betrag(
+        data.pauschale_id, Decimal(data.menge), data.menge_an_abreise
+    )
 
     unt = db.query(Unternehmen).first()
     von, bis = wirtschaftsjahr_zeitraum(unt, data.jahr) if unt else (

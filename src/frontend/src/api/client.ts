@@ -3139,6 +3139,8 @@ export const buchePauschale = (data: {
   jahr: number
   pauschale_id: string
   menge: number
+  /** Nur Verpflegung: An-/Abreisetage zum erhöhten Satz von 28 € */
+  menge_an_abreise?: number
   datum?: string
   trotzdem?: boolean
 }) =>

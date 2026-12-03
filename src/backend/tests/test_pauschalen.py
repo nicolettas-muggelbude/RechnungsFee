@@ -217,6 +217,47 @@ def test_jahresbuchung_verpflegung(db):
     assert db.query(Journaleintrag).one().kategorie.name == "Verpflegungsmehraufwand"
 
 
+def test_jahresbuchung_verpflegung_mit_an_abreisetagen(db):
+    """§ 9 Abs. 4a EStG: 14 € je vollem Tag, 28 € am An- und am Abreisetag."""
+    from api.pauschalen import PauschaleBuchen, buche_pauschale
+
+    r = buche_pauschale(
+        PauschaleBuchen(jahr=2026, pauschale_id="verpflegung", menge=Decimal("10"),
+                        menge_an_abreise=Decimal("2")),
+        db=db,
+    )
+    assert r["betrag"] == "196.00"  # 10 × 14 + 2 × 28
+    assert r["rechenweg"] == "10 volle Tag(e) × 14,00 € + 2 An-/Abreisetag(e) × 28,00 €"
+    assert r["menge"] == "12"
+    assert db.query(Journaleintrag).one().brutto_betrag == Decimal("196.00")
+
+
+def test_jahresbuchung_verpflegung_nur_an_abreisetage(db):
+    from api.pauschalen import PauschaleBuchen, buche_pauschale
+
+    r = buche_pauschale(
+        PauschaleBuchen(jahr=2026, pauschale_id="verpflegung", menge=Decimal("0"),
+                        menge_an_abreise=Decimal("3")),
+        db=db,
+    )
+    assert r["betrag"] == "84.00"
+    assert r["rechenweg"] == "3 An-/Abreisetag(e) × 28,00 €"
+
+
+def test_jahresbuchung_verpflegung_ohne_tage_abgelehnt(db):
+    from fastapi import HTTPException
+    from api.pauschalen import PauschaleBuchen, buche_pauschale
+
+    with pytest.raises(HTTPException) as exc:
+        buche_pauschale(
+            PauschaleBuchen(jahr=2026, pauschale_id="verpflegung", menge=Decimal("0"),
+                            menge_an_abreise=Decimal("0")),
+            db=db,
+        )
+    assert exc.value.status_code == 422
+    assert db.query(Journaleintrag).count() == 0
+
+
 def test_jahresbuchung_verhindert_doppelbuchung(db):
     from fastapi import HTTPException
 

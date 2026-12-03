@@ -33,19 +33,45 @@ const STATUS_KLASSE: Record<PauschalePosition['status'], string> = {
   ueber: 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300',
 }
 
-/** Pauschalen mit einer Menge, die sich als Jahresbuchung eintragen lassen. */
-const EINGEBBAR: Record<string, { einheit: string; satz: number; max?: number; schritt: string }> = {
-  homeoffice: { einheit: 'Tage', satz: 6, max: 210, schritt: '1' },
-  verpflegung: { einheit: 'Tage', satz: 14, schritt: '1' },
-  fahrtkosten: { einheit: 'km', satz: 0.3, schritt: '0.1' },
+/** Ein Eingabefeld einer Pauschale: Menge × Satz. */
+type Feld = {
+  key: 'menge' | 'menge_an_abreise'
+  label: string
+  satz: number
+  einheit: string
+  schritt: string
+  max?: number
 }
 
-function vorschauBetrag(id: string, menge: string): number | null {
-  const e = EINGEBBAR[id]
-  const n = parseFloat(menge.replace(',', '.'))
-  if (!e || !isFinite(n) || n <= 0) return null
-  const gekappt = e.max ? Math.min(n, e.max) : n
-  return Math.round(gekappt * e.satz * 100) / 100
+/** Pauschalen mit einer Menge, die sich als Jahresbuchung eintragen lassen. */
+const EINGEBBAR: Record<string, Feld[]> = {
+  homeoffice: [{ key: 'menge', label: 'Tage', satz: 6, einheit: 'Tage', schritt: '1', max: 210 }],
+  // § 9 Abs. 4a EStG: 14 € für jeden vollen 24-Stunden-Tag, 28 € am An- und am Abreisetag
+  verpflegung: [
+    { key: 'menge', label: 'volle Tage (24 h)', satz: 14, einheit: 'Tage', schritt: '1' },
+    { key: 'menge_an_abreise', label: 'An-/Abreisetage', satz: 28, einheit: 'Tage', schritt: '1' },
+  ],
+  fahrtkosten: [{ key: 'menge', label: 'km', satz: 0.3, einheit: 'km', schritt: '0.1' }],
+}
+
+function zahl(v: string | undefined): number {
+  const n = parseFloat((v ?? '').replace(',', '.'))
+  return isFinite(n) && n > 0 ? n : 0
+}
+
+/** Vorschau des Buchungsbetrags über alle Felder einer Pauschale. */
+function vorschauBetrag(id: string, werte: Record<string, string>): number | null {
+  const felder = EINGEBBAR[id]
+  if (!felder) return null
+  let summe = 0
+  let etwas = false
+  for (const f of felder) {
+    const n = zahl(werte[`${id}.${f.key}`])
+    if (n <= 0) continue
+    etwas = true
+    summe += (f.max ? Math.min(n, f.max) : n) * f.satz
+  }
+  return etwas ? Math.round(summe * 100) / 100 : null
 }
 
 function StatusBadge({ status }: { status: PauschalePosition['status'] }) {
@@ -73,7 +99,12 @@ export function PauschalenPage() {
   const [mengen, setMengen] = useState<Record<string, string>>({})
   const [fehler, setFehler] = useState<string | null>(null)
   const [erfolg, setErfolg] = useState<string | null>(null)
-  const [konflikt, setKonflikt] = useState<{ text: string; id: string; menge: number } | null>(null)
+  const [konflikt, setKonflikt] = useState<{
+    text: string
+    id: string
+    menge: number
+    menge_an_abreise?: number
+  } | null>(null)
 
   const { data: ergebnis, isLoading, error } = useQuery<PauschalenErgebnis>({
     queryKey: ['pauschalen', jahr],
@@ -86,7 +117,11 @@ export function PauschalenPage() {
       setFehler(null)
       setKonflikt(null)
       setErfolg(`Beleg ${r.belegnr}: ${r.rechenweg} = ${euroFmt(r.betrag)} gebucht.`)
-      setMengen(m => ({ ...m, [vars.pauschale_id]: '' }))
+      setMengen(m => {
+        const next = { ...m }
+        for (const f of EINGEBBAR[vars.pauschale_id] ?? []) delete next[`${vars.pauschale_id}.${f.key}`]
+        return next
+      })
       qc.setQueryData(['pauschalen', jahr], r.pauschale)
       qc.invalidateQueries({ queryKey: ['pauschalen', jahr] })
       qc.invalidateQueries({ queryKey: ['journal'] })
@@ -94,7 +129,12 @@ export function PauschalenPage() {
     onError: (e: Error, vars) => {
       setErfolg(null)
       if (e.message.includes('bereits gebucht')) {
-        setKonflikt({ text: e.message, id: vars.pauschale_id, menge: vars.menge })
+        setKonflikt({
+          text: e.message,
+          id: vars.pauschale_id,
+          menge: vars.menge,
+          menge_an_abreise: vars.menge_an_abreise,
+        })
         setFehler(null)
       } else {
         setKonflikt(null)
@@ -104,12 +144,24 @@ export function PauschalenPage() {
   })
 
   function eintragen(id: string, trotzdem = false) {
-    const menge = parseFloat((mengen[id] ?? '').replace(',', '.'))
-    if (!isFinite(menge) || menge <= 0) {
-      setFehler('Bitte eine Menge größer als 0 eintragen.')
+    const felder = EINGEBBAR[id] ?? []
+    const menge = zahl(mengen[`${id}.menge`])
+    const anAb = zahl(mengen[`${id}.menge_an_abreise`])
+    if (menge <= 0 && anAb <= 0) {
+      setFehler(
+        felder.length > 1
+          ? 'Bitte mindestens einen vollen Tag oder einen An-/Abreisetag eintragen.'
+          : 'Bitte eine Menge größer als 0 eintragen.',
+      )
       return
     }
-    buchenMut.mutate({ jahr, pauschale_id: id, menge, trotzdem })
+    buchenMut.mutate({
+      jahr,
+      pauschale_id: id,
+      menge,
+      ...(anAb > 0 ? { menge_an_abreise: anAb } : {}),
+      trotzdem,
+    })
   }
 
   async function handleExport(format: 'pdf' | 'csv') {
@@ -162,7 +214,11 @@ export function PauschalenPage() {
           <p>{konflikt.text}</p>
           <button
             onClick={() => buchenMut.mutate({
-              jahr, pauschale_id: konflikt.id, menge: konflikt.menge, trotzdem: true,
+              jahr,
+              pauschale_id: konflikt.id,
+              menge: konflikt.menge,
+              ...(konflikt.menge_an_abreise ? { menge_an_abreise: konflikt.menge_an_abreise } : {}),
+              trotzdem: true,
             })}
             disabled={buchenMut.isPending}
             className="mt-2 rounded-lg border border-amber-300 dark:border-amber-700 px-3 py-1 text-xs font-medium hover:bg-amber-100 dark:hover:bg-amber-900 disabled:opacity-50"
@@ -200,8 +256,8 @@ export function PauschalenPage() {
               </thead>
               <tbody>
                 {ergebnis.positionen.map(p => {
-                  const e = EINGEBBAR[p.id]
-                  const betrag = e ? vorschauBetrag(p.id, mengen[p.id] ?? '') : null
+                  const felder = EINGEBBAR[p.id]
+                  const betrag = felder ? vorschauBetrag(p.id, mengen) : null
                   return (
                     <tr key={p.id} className="border-b border-slate-100 dark:border-slate-700 align-top">
                       <td className="px-4 py-3">
@@ -233,19 +289,36 @@ export function PauschalenPage() {
                         <StatusBadge status={p.status} />
                       </td>
                       <td className="px-4 py-3">
-                        {e ? (
-                          <div className="flex flex-col gap-1.5 min-w-[190px]">
+                        {felder ? (
+                          <div className="flex flex-col gap-1.5 min-w-[210px]">
+                            {felder.map(f => {
+                              const wert = mengen[`${p.id}.${f.key}`] ?? ''
+                              const gekappt = f.max !== undefined && zahl(wert) > f.max
+                              return (
+                                <div key={f.key} className="flex items-center gap-1.5">
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    step={f.schritt}
+                                    value={wert}
+                                    onChange={ev => setMengen(m => ({ ...m, [`${p.id}.${f.key}`]: ev.target.value }))}
+                                    placeholder="0"
+                                    aria-label={`${p.name}: ${f.label}`}
+                                    className="w-16 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1 text-sm tabular-nums bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
+                                  />
+                                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                                    {f.label} × {f.satz.toFixed(2).replace('.', ',')} €
+                                  </span>
+                                  {gekappt && (
+                                    <span className="text-xs text-amber-600 dark:text-amber-400">max. {f.max}</span>
+                                  )}
+                                </div>
+                              )
+                            })}
                             <div className="flex items-center gap-1.5">
-                              <input
-                                type="number"
-                                min="0"
-                                step={e.schritt}
-                                value={mengen[p.id] ?? ''}
-                                onChange={ev => setMengen(m => ({ ...m, [p.id]: ev.target.value }))}
-                                placeholder="0"
-                                className="w-20 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1 text-sm tabular-nums bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
-                              />
-                              <span className="text-xs text-slate-500 dark:text-slate-400">{e.einheit}</span>
+                              <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                                {betrag === null ? 'Menge eintragen' : `= ${euroFmt(betrag)}`}
+                              </span>
                               <button
                                 onClick={() => eintragen(p.id)}
                                 disabled={buchenMut.isPending || betrag === null}
@@ -254,12 +327,6 @@ export function PauschalenPage() {
                                 {buchenMut.isPending ? '…' : 'Buchen'}
                               </button>
                             </div>
-                            <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                              {betrag === null ? 'Menge eintragen' : `= ${euroFmt(betrag)}`}
-                              {e.max && parseFloat((mengen[p.id] ?? '').replace(',', '.')) > e.max && (
-                                <span className="text-amber-600 dark:text-amber-400"> · auf {e.max} gekappt</span>
-                              )}
-                            </p>
                           </div>
                         ) : (
                           <span className="text-xs text-slate-400 dark:text-slate-500">
