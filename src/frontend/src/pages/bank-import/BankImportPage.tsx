@@ -688,7 +688,11 @@ function KlassifizierungAktionen({ tx, onSetzen, onUmbuchung, onUmbuchungRueckga
     return (
       <div className="flex items-center gap-2 mt-1">
         <button
-          onClick={() => onUmbuchungRueckgaengig(tx)}
+          onClick={() => {
+            if (window.confirm('Umbuchung rückgängig machen? Es wird eine GoBD-konforme Stornobuchung angelegt – auch für die Gegenseite, falls sie mitgebucht wurde. Ein Storno lässt sich nicht zurücknehmen.')) {
+              onUmbuchungRueckgaengig(tx)
+            }
+          }}
           disabled={pending}
           className="text-[11px] text-amber-700 dark:text-amber-400 hover:underline disabled:opacity-40"
         >

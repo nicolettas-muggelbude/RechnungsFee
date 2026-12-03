@@ -343,3 +343,50 @@ def test_umbuchung_rueckgaengig_lehnt_andere_buchung_ab(db):
         umbuchung_rueckgaengig(tx.id, db)
     assert e.value.status_code == 409
     assert _stornos(db) == []
+
+
+def test_umbuchung_verknuepft_beide_seiten_in_einer_gruppe(db):
+    a = _bank(db, "Geschäftskonto", "DE02120300000000202051")
+    b = _bank(db, "Rücklagen", "DE02500105170137075030")
+    ab = _tx(db, a, "-500.00", date(2026, 5, 4))
+    zu = _tx(db, b, "500.00", date(2026, 5, 6))
+    umbuchung_buchen(ab.id, UmbuchungRequest(gegenseite="transaktion", gegen_tx_id=zu.id), db)
+    db.expire_all()
+
+    eigene = db.get(Journaleintrag, db.get(BankTransaktion, ab.id).journal_id)
+    gegenseite = db.get(Journaleintrag, db.get(BankTransaktion, zu.id).journal_id)
+    assert eigene.gruppe_id is None
+    assert gegenseite.gruppe_id == eigene.id
+
+
+def test_umbuchung_kasse_verknuepft_bar_gegenbuchung(db):
+    a = _bank(db, "Geschäftskonto", "DE02120300000000202051")
+    ab = _tx(db, a, "-200.00")
+    umbuchung_buchen(ab.id, UmbuchungRequest(gegenseite="kasse"), db)
+    db.expire_all()
+
+    eigene = db.get(Journaleintrag, db.get(BankTransaktion, ab.id).journal_id)
+    bar = db.query(Journaleintrag).filter(Journaleintrag.zahlungsart == "Bar").one()
+    assert bar.gruppe_id == eigene.id
+
+
+def test_umbuchung_rueckgaengig_trifft_nur_die_eigene_gruppe(db):
+    """Zwei gleich hohe Umbuchungen kurz hintereinander: das Rückgängigmachen der einen darf die
+    andere nicht mit stornieren (Verknüpfung über gruppe_id statt Suche nach Betrag und Datum)."""
+    a = _bank(db, "Geschäftskonto", "DE02120300000000202051")
+    b = _bank(db, "Rücklagen", "DE02500105170137075030")
+    ab1 = _tx(db, a, "-80.00", date(2026, 5, 4))
+    zu1 = _tx(db, b, "80.00", date(2026, 5, 4))
+    ab2 = _tx(db, a, "-80.00", date(2026, 5, 5))
+    zu2 = _tx(db, b, "80.00", date(2026, 5, 5))
+    umbuchung_buchen(ab1.id, UmbuchungRequest(gegenseite="transaktion", gegen_tx_id=zu1.id), db)
+    umbuchung_buchen(ab2.id, UmbuchungRequest(gegenseite="transaktion", gegen_tx_id=zu2.id), db)
+
+    seiten = umbuchung_rueckgaengig(ab1.id, db)
+    assert [t.id for t in seiten] == [ab1.id, zu1.id]
+    db.expire_all()
+    assert db.get(BankTransaktion, ab1.id).journal_id is None
+    assert db.get(BankTransaktion, zu1.id).journal_id is None
+    assert db.get(BankTransaktion, ab2.id).journal_id is not None
+    assert db.get(BankTransaktion, zu2.id).journal_id is not None
+    assert len(_stornos(db)) == 2

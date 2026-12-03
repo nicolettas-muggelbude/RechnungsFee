@@ -760,8 +760,11 @@ def _buche_privatanteil(db: Session, tx: BankTransaktion, rechnung: Rechnung, be
     return eintrag
 
 
-def _buche_pfad_b(db: Session, tx: BankTransaktion) -> Journaleintrag:
-    """Freie Buchung ohne Rechnungsbezug – Kategorie muss gesetzt sein."""
+def _buche_pfad_b(db: Session, tx: BankTransaktion, gruppe_id: Optional[int] = None) -> Journaleintrag:
+    """Freie Buchung ohne Rechnungsbezug – Kategorie muss gesetzt sein.
+
+    gruppe_id verknüpft die Buchung mit einer bestehenden Buchungsgruppe (Umbuchung:
+    beide Seiten und eine evtl. Bar-Gegenbuchung teilen sich die Wurzel-id)."""
     art = "Einnahme" if tx.betrag > 0 else "Ausgabe"
     brutto = abs(tx.betrag)
     teile = [t for t in [tx.partner_name, tx.verwendungszweck] if t]
@@ -779,7 +782,8 @@ def _buche_pfad_b(db: Session, tx: BankTransaktion) -> Journaleintrag:
     )
     felder = _felder_aus_data(journal_data, db)
     belegnr = _naechste_belegnr(db, tx.datum)
-    eintrag = Journaleintrag(belegnr=belegnr, konto_id=tx.konto_id, immutable=False, **felder)
+    eintrag = Journaleintrag(belegnr=belegnr, konto_id=tx.konto_id, gruppe_id=gruppe_id,
+                             immutable=False, **felder)
     eintrag.signatur = signatur_journaleintrag(eintrag)
     db.add(eintrag)
     db.flush()
@@ -1448,12 +1452,13 @@ def umbuchung_vorschlag(tx_id: int, db: Session = Depends(get_db)):
     )
 
 
-def _als_umbuchung_buchen(db: Session, tx: BankTransaktion, kat: Kategorie) -> Journaleintrag:
+def _als_umbuchung_buchen(db: Session, tx: BankTransaktion, kat: Kategorie,
+                          gruppe_id: Optional[int] = None) -> Journaleintrag:
     tx.kategorie_id = kat.id
     tx.ignoriert = False
     tx.ist_geschaeftlich = True
     tx.user_ueberschrieben = True
-    return _buche_pfad_b(db, tx)
+    return _buche_pfad_b(db, tx, gruppe_id=gruppe_id)
 
 
 @router.post("/transaktion/{tx_id}/umbuchung", response_model=list[BankTransaktionResponse], status_code=201)
@@ -1483,9 +1488,12 @@ def umbuchung_buchen(tx_id: int, data: UmbuchungRequest = Body(...), db: Session
                        f"Einzahlung: {tx.betrag:.2f} €.",
             )
 
-    _als_umbuchung_buchen(db, tx, kat)
+    eigene = _als_umbuchung_buchen(db, tx, kat)
+    # Beide Seiten (und eine evtl. Bar-Gegenbuchung) hängen an derselben Buchungsgruppe,
+    # damit das Rückgängigmachen genau diese Buchungen trifft statt nach Betrag und Datum zu suchen.
+    wurzel = eigene.gruppe_id or eigene.id
     if gegen is not None:
-        _als_umbuchung_buchen(db, gegen, kat)
+        _als_umbuchung_buchen(db, gegen, kat, gruppe_id=wurzel)
     elif data.gegenseite == "kasse":
         konto = db.query(Konto).filter(Konto.id == tx.konto_id).first()
         kontoname = konto.name if konto else "Bankkonto"
@@ -1499,7 +1507,8 @@ def umbuchung_buchen(tx_id: int, data: UmbuchungRequest = Body(...), db: Session
             ust_satz=Decimal("0"),
             vorsteuerabzug=False,
         ), db)
-        bar = Journaleintrag(belegnr=_naechste_belegnr(db, tx.datum), immutable=False, **felder)
+        bar = Journaleintrag(belegnr=_naechste_belegnr(db, tx.datum), gruppe_id=wurzel,
+                             immutable=False, **felder)
         bar.signatur = signatur_journaleintrag(bar)
         db.add(bar)
 
@@ -1510,50 +1519,27 @@ def umbuchung_buchen(tx_id: int, data: UmbuchungRequest = Body(...), db: Session
     return [_enriche_tx(t, {}, {}) for t in ergebnis]
 
 
-def _umbuchung_gegenseite(db: Session, tx: BankTransaktion, kat: Kategorie) -> Optional[BankTransaktion]:
-    """Die andere Seite einer gebuchten Umbuchung: gleicher Betrag mit umgekehrtem Vorzeichen auf
-    einem anderen eigenen Konto, als Geldtransit gebucht und noch nicht storniert."""
-    from utils.storno_kette import storno_zu
-    kandidaten = (
-        db.query(BankTransaktion)
-        .filter(BankTransaktion.konto_id != tx.konto_id,
-                BankTransaktion.betrag == -tx.betrag,
-                BankTransaktion.journal_id.isnot(None),
-                BankTransaktion.datum >= tx.datum - timedelta(days=UMBUCHUNG_TAGE),
-                BankTransaktion.datum <= tx.datum + timedelta(days=UMBUCHUNG_TAGE))
-        .all()
-    )
-    for k in sorted(kandidaten, key=lambda k: (abs((k.datum - tx.datum).days), k.id)):
-        eintrag = db.query(Journaleintrag).filter(Journaleintrag.id == k.journal_id).first()
-        if eintrag and eintrag.kategorie_id == kat.id and storno_zu(db, eintrag) is None:
-            return k
-    return None
-
-
-def _umbuchung_bar_gegenseite(db: Session, tx: BankTransaktion, kat: Kategorie) -> Optional[Journaleintrag]:
-    """Bar-Gegenbuchung einer Umbuchung in die/aus der Kasse - gleiches Datum, Betrag und Text."""
-    from utils.storno_kette import storno_zu
-    konto = db.query(Konto).filter(Konto.id == tx.konto_id).first()
-    kontoname = konto.name if konto else "Bankkonto"
-    beschreibung = (f"Abhebung von {kontoname}" if tx.betrag < 0 else f"Einzahlung auf {kontoname}")[:255]
-    kandidaten = (
+def _umbuchung_seiten(db: Session, eintrag: Journaleintrag) -> list[Journaleintrag]:
+    """Die noch gültigen Buchungen der Umbuchungsgruppe: eigene Seite, Gegenseite und eine
+    evtl. Bar-Gegenbuchung. Verknüpft über gruppe_id beim Buchen - nicht über Betrag und Datum,
+    sonst kann eine gleich hohe, unbeteiligte Umbuchung mit storniert werden."""
+    from utils.storno_kette import ist_storno, storno_zu
+    wurzel = eintrag.gruppe_id or eintrag.id
+    eintraege = (
         db.query(Journaleintrag)
-        .filter(Journaleintrag.zahlungsart == "Bar",
-                Journaleintrag.kategorie_id == kat.id,
-                Journaleintrag.datum == tx.datum,
-                Journaleintrag.brutto_betrag == abs(tx.betrag),
-                Journaleintrag.beschreibung == beschreibung)
-        .order_by(Journaleintrag.id.desc())
+        .filter((Journaleintrag.id == wurzel) | (Journaleintrag.gruppe_id == wurzel))
+        .order_by(Journaleintrag.id)
         .all()
     )
-    return next((k for k in kandidaten if storno_zu(db, k) is None), None)
+    return [e for e in eintraege if not ist_storno(e) and storno_zu(db, e) is None]
 
 
 @router.post("/transaktion/{tx_id}/umbuchung-rueckgaengig", response_model=list[BankTransaktionResponse], status_code=201)
 def umbuchung_rueckgaengig(tx_id: int, db: Session = Depends(get_db)):
     """Macht eine Umbuchung rückgängig: GoBD-konforme Stornobuchung der eigenen Seite und - falls
-    vorhanden - der Gegenseite (Gegenstück aus einem anderen Konto oder Bar-Buchung in der Kasse).
-    Die Transaktionen werden wieder frei und können neu klassifiziert oder gebucht werden."""
+    mitgebucht - der Gegenseite (Gegenstück aus einem anderen Konto oder Bar-Buchung in der Kasse).
+    Storniert wird ausschließlich die Buchungsgruppe dieser Umbuchung. Die Transaktionen werden
+    wieder frei und können neu klassifiziert oder gebucht werden."""
     tx = db.query(BankTransaktion).filter(BankTransaktion.id == tx_id).first()
     if not tx:
         raise HTTPException(status_code=404, detail="Transaktion nicht gefunden.")
@@ -1565,20 +1551,26 @@ def umbuchung_rueckgaengig(tx_id: int, db: Session = Depends(get_db)):
     if not eintrag or eintrag.kategorie_id != kat.id:
         raise HTTPException(status_code=409, detail="Die Buchung ist keine Umbuchung.")
 
-    gegen = _umbuchung_gegenseite(db, tx, kat)
-    bar = _umbuchung_bar_gegenseite(db, tx, kat) if gegen is None else None
-    seiten = [tx] + ([gegen] if gegen is not None else [])
+    seiten = _umbuchung_seiten(db, eintrag)
+    journal_ids = [s.id for s in seiten]
+    transaktionen = (
+        db.query(BankTransaktion)
+        .filter(BankTransaktion.journal_id.in_(journal_ids))
+        .order_by(BankTransaktion.id)
+        .all()
+        if journal_ids else []
+    )
 
     grund = "Umbuchung im Bank-Import rückgängig gemacht"
-    for journal_id in [s.journal_id for s in seiten] + ([bar.id] if bar is not None else []):
+    for journal_id in journal_ids:
         storno_eintrag(journal_id, StornoRequest(grund=grund), db)
-    for seite in seiten:
-        seite.journal_id = None
-        seite.kategorie_id = None
+    for t in transaktionen:
+        t.journal_id = None
+        t.kategorie_id = None
     db.commit()
-    for seite in seiten:
-        db.refresh(seite)
-    return [_enriche_tx(t, {}, {}) for t in seiten]
+    for t in transaktionen:
+        db.refresh(t)
+    return [_enriche_tx(t, {}, {}) for t in transaktionen]
 
 
 class JournalVerknuepfenRequest(BaseModel):
