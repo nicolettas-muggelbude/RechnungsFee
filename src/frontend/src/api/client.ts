@@ -2791,7 +2791,7 @@ export type EntwurfErgebnis = {
 export type Rechnungsvorlage = {
   id: number
   bezeichnung: string
-  intervall: 'monatlich' | 'quartalsweise' | 'jaehrlich'
+  intervall: 'taeglich' | 'woechentlich' | 'alle4wochen' | 'monatlich' | 'quartalsweise' | 'jaehrlich'
   naechstes_datum: string
   aktiv: boolean
   beendet: boolean
