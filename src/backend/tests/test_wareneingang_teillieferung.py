@@ -14,14 +14,15 @@ from sqlalchemy.orm import sessionmaker
 
 from api.schemas_wareneingang import (
     AnlieferungCreate, AnlieferungPositionCreate, StornoCreate,
-    WareneingangLieferscheinCreate, WareneingangPositionCreate,
+    WareneingangLieferscheinCreate, WareneingangLieferscheinUpdate, WareneingangPositionCreate,
 )
 from api.wareneingang import (
-    create_lieferschein, erfasse_anlieferung, get_lieferschein, storniere_anlieferung,
+    create_lieferschein, delete_lieferschein, erfasse_anlieferung, get_lieferschein,
+    storniere_anlieferung, update_lieferschein,
 )
 from database.connection import Base
 from database.models import (
-    Artikel, Lagerbewegung, Lieferant, Nummernkreis, Unternehmen,
+    Artikel, Lagerbewegung, Lieferant, Nummernkreis, Unternehmen, WareneingangLieferschein,
 )
 
 HEUTE = date.today()
@@ -218,3 +219,88 @@ def test_detail_zeigt_anlieferungshistorie(db):
     detail = get_lieferschein(ls.id, db)
     assert [a.notiz for a in detail.anlieferungen] == ["erste Teillieferung", "Rest"]
     assert detail.status == "vollstaendig"
+
+
+# ---------------------------------------------------------------------------
+# Bearbeitbarkeit nach Storno (Regression: Lieferschein blieb gesperrt)
+# ---------------------------------------------------------------------------
+
+def test_bearbeiten_nach_storno_wieder_moeglich(db):
+    """Gemeldeter Fehler: trotz Storno liess sich der Lieferschein nicht bearbeiten, weil
+    _hat_anlieferung auch stornierte Anlieferungen zaehlte."""
+    ls = _lieferschein(db, "10")
+    ls = _ankunft(db, ls, "4")
+    anlieferung_id = ls.anlieferungen[0].id
+    storniere_anlieferung(anlieferung_id, StornoCreate(grund="Fehlbuchung"), db)
+
+    geaendert = update_lieferschein(ls.id, WareneingangLieferscheinUpdate(
+        lieferscheinnummer="LS-77",
+        lieferant_id=db.query(Lieferant).one().id,
+        datum=HEUTE,
+        positionen=[WareneingangPositionCreate(
+            artikel_id=_artikel(db).id, beschreibung="Schraube M6", menge_soll=Decimal("12"))],
+    ), db)
+
+    assert geaendert.positionen[0].menge_soll == Decimal("12")
+    assert geaendert.status == "offen"
+    assert geaendert.positionen[0].offen == Decimal("12")
+
+
+def test_bearbeiten_mit_wirksamer_anlieferung_bleibt_gesperrt(db):
+    ls = _lieferschein(db, "10")
+    _ankunft(db, ls, "4")
+    with pytest.raises(HTTPException) as fehler:
+        update_lieferschein(ls.id, WareneingangLieferscheinUpdate(
+            lieferscheinnummer="LS-77",
+            lieferant_id=db.query(Lieferant).one().id,
+            datum=HEUTE,
+            positionen=[WareneingangPositionCreate(
+                artikel_id=_artikel(db).id, beschreibung="Schraube M6", menge_soll=Decimal("12"))],
+        ), db)
+    assert fehler.value.status_code == 409
+
+
+def test_position_ergaenzen_nach_storno(db):
+    ls = _lieferschein(db, "10")
+    ls = _ankunft(db, ls, "4")
+    storniere_anlieferung(ls.anlieferungen[0].id, StornoCreate(grund="Fehlbuchung"), db)
+
+    geaendert = update_lieferschein(ls.id, WareneingangLieferscheinUpdate(
+        lieferscheinnummer="LS-77",
+        lieferant_id=db.query(Lieferant).one().id,
+        datum=HEUTE,
+        positionen=[
+            WareneingangPositionCreate(
+                artikel_id=_artikel(db).id, beschreibung="Schraube M6", menge_soll=Decimal("12")),
+            WareneingangPositionCreate(beschreibung="Mutter M6", menge_soll=Decimal("5")),
+        ],
+    ), db)
+
+    assert [p.beschreibung for p in geaendert.positionen] == ["Schraube M6", "Mutter M6"]
+
+
+def test_position_behaelt_id_beim_bearbeiten(db):
+    """Der Rebuild haette die Verweise stornierter Anlieferungspositionen zerstoert."""
+    ls = _lieferschein(db, "10")
+    ls = _ankunft(db, ls, "4")
+    position_id = ls.positionen[0].id
+    storniere_anlieferung(ls.anlieferungen[0].id, StornoCreate(grund="Fehlbuchung"), db)
+
+    geaendert = update_lieferschein(ls.id, WareneingangLieferscheinUpdate(
+        lieferscheinnummer="LS-77",
+        lieferant_id=db.query(Lieferant).one().id,
+        datum=HEUTE,
+        positionen=[WareneingangPositionCreate(
+            artikel_id=_artikel(db).id, beschreibung="Schraube M6", menge_soll=Decimal("12"))],
+    ), db)
+
+    assert geaendert.positionen[0].id == position_id
+
+
+def test_loeschen_nach_storno_moeglich(db):
+    ls = _lieferschein(db, "10")
+    ls = _ankunft(db, ls, "4")
+    storniere_anlieferung(ls.anlieferungen[0].id, StornoCreate(grund="Fehlbuchung"), db)
+
+    delete_lieferschein(ls.id, db)
+    assert db.query(WareneingangLieferschein).count() == 0

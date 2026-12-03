@@ -168,9 +168,59 @@ def _lade(db: Session, lieferschein_id: int) -> WareneingangLieferschein:
 
 
 def _hat_anlieferung(lieferschein_id: int, db: Session) -> bool:
+    """Nur wirksame Anlieferungen sperren den Lieferschein. Stornierte zählen nicht –
+    sonst bliebe ein Lieferschein nach dem Storno dauerhaft unänderbar."""
     return db.query(WareneingangAnlieferung).filter(
-        WareneingangAnlieferung.lieferschein_id == lieferschein_id
+        WareneingangAnlieferung.lieferschein_id == lieferschein_id,
+        WareneingangAnlieferung.storniert == False,  # noqa: E712 - SQLAlchemy-Vergleich
     ).first() is not None
+
+
+def _positionen_aktualisieren(lieferschein: WareneingangLieferschein,
+                              positionen, db: Session) -> None:
+    """Positionen an Ort und Stelle aktualisieren statt löschen und neu anlegen.
+
+    Ein Rebuild würde die Verweise stornierter Anlieferungspositionen auf ihre Sollposition
+    zerstören (FK NOT NULL) – nach einem Storno wäre der Lieferschein sonst nicht mehr
+    bearbeitbar. Bestehende Positionen behalten deshalb ihre id.
+    """
+    vorhanden = {p.position_nr: p for p in lieferschein.positionen}
+    neue_nrn = set()
+    for index, pos in enumerate(positionen, start=1):
+        nr = pos.position_nr or index
+        neue_nrn.add(nr)
+        artikel = None
+        if pos.artikel_id:
+            artikel = db.query(Artikel).filter(Artikel.id == pos.artikel_id).first()
+            if not artikel:
+                raise HTTPException(status_code=404, detail=f"Artikel {pos.artikel_id} nicht gefunden")
+        ziel = vorhanden.get(nr)
+        if ziel is None:
+            lieferschein.positionen.append(WareneingangPosition(
+                position_nr=nr,
+                artikel_id=pos.artikel_id,
+                beschreibung=pos.beschreibung,
+                menge_soll=pos.menge_soll,
+                einheit=pos.einheit or (artikel.einheit if artikel else "Stück"),
+                notizen=pos.notizen,
+            ))
+        else:
+            ziel.artikel_id = pos.artikel_id
+            ziel.beschreibung = pos.beschreibung
+            ziel.menge_soll = pos.menge_soll
+            ziel.einheit = pos.einheit or (artikel.einheit if artikel else "Stück")
+            ziel.notizen = pos.notizen
+
+    for nr, pos in vorhanden.items():
+        if nr in neue_nrn:
+            continue
+        if pos.anlieferung_positionen:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Position {nr} wird von einer stornierten Anlieferung referenziert und kann "
+                       f"nicht entfernt werden. Ändere stattdessen ihre Menge.",
+            )
+        lieferschein.positionen.remove(pos)
 
 
 def _positionen_anlegen(lieferschein: WareneingangLieferschein,
@@ -376,9 +426,7 @@ def update_lieferschein(lieferschein_id: int, data: WareneingangLieferscheinUpda
     lieferschein.datum = data.datum
     lieferschein.beleg_id = data.beleg_id
     lieferschein.notizen = data.notizen
-    lieferschein.positionen.clear()
-    db.flush()
-    _positionen_anlegen(lieferschein, data.positionen, db)
+    _positionen_aktualisieren(lieferschein, data.positionen, db)
     db.flush()
     _status_setzen(lieferschein, db)
     db.commit()
