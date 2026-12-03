@@ -10,6 +10,7 @@ import { PartnerVerlauf } from '../../components/DokumentVerlauf'
 import { leitwegIdFehler } from '../../utils/leitwegId'
 import { DateInput } from '../../components/DateInput'
 import { UstIdnrPruefung } from '../../components/UstIdnrPruefung'
+import { TelefonQrCode } from '../../components/TelefonQrCode'
 import { istEuLand } from '../../utils/laender'
 import { LandCombobox } from '../../components/LandCombobox'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -1002,6 +1003,7 @@ export function KundenPage() {
   const watchFirmenname = useWatch({ control, name: 'firmenname' })
   const watchUstIdnr = useWatch({ control, name: 'ust_idnr' })
   const watchLand = useWatch({ control, name: 'land' })
+  const watchTelefon = useWatch({ control, name: 'telefon' })
   const watchUstIdnrValidiert = useWatch({ control, name: 'ust_idnr_validiert' })
   const watchUstIdnrValidierungDatum = useWatch({ control, name: 'ust_idnr_validierung_datum' })
   const watchOeffentlich = useWatch({ control, name: 'oeffentlicher_auftraggeber' })
@@ -1261,7 +1263,10 @@ export function KundenPage() {
                               {k.telefon && (
                                 <div>
                                   <span className="font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wide block mb-1">Telefon</span>
-                                  <a href={`tel:${k.telefon}`} className="text-blue-600 dark:text-blue-400 hover:underline">{k.telefon}</a>
+                                  <div className="flex items-center gap-2">
+                                    <a href={`tel:${k.telefon}`} className="text-blue-600 dark:text-blue-400 hover:underline">{k.telefon}</a>
+                                    <TelefonQrCode telefon={k.telefon} groesse={56} />
+                                  </div>
                                 </div>
                               )}
                               {k.mobil && (
@@ -1453,7 +1458,10 @@ export function KundenPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Telefon</label>
-                  <input type="text" {...register('telefon')} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                  <div className="flex items-center gap-2">
+                    <input type="text" {...register('telefon')} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                    <TelefonQrCode telefon={watchTelefon ?? ''} groesse={40} />
+                  </div>
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Mobil</label>
