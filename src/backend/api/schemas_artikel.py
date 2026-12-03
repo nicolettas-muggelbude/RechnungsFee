@@ -208,6 +208,7 @@ class ArtikelVerlaufEintrag(BaseModel):
     herkunft: Optional[str] = None
     herkunft_id: Optional[int] = None
     kommentar: Optional[str] = None
+    storniert: bool = False
     model_config = {"from_attributes": True}
 
 
@@ -217,6 +218,10 @@ class ArtikelVerlaufResponse(BaseModel):
     anfangsbestand ist der Bestand vor dem ersten Eintrag des Zeitraums, endbestand der
     Bestand nach dem letzten. bestand_aktuell wird mitgeliefert, damit die Seite eine
     Abweichung (z. B. nach manueller Bestandskorrektur) sichtbar machen kann.
+
+    zugang/abgang enthalten nur wirksame Bewegungen. Stornierte Zugänge und Abgänge stehen
+    getrennt in storno_zugang/storno_abgang (jeweils als Betrag), damit eine stornierte
+    Lieferung den Zugang nicht künstlich aufbläht.
     """
     artikel_id: int
     einheit: str
@@ -225,6 +230,8 @@ class ArtikelVerlaufResponse(BaseModel):
     anfangsbestand: Decimal
     zugang: Decimal
     abgang: Decimal
+    storno_zugang: Decimal = Decimal("0")
+    storno_abgang: Decimal = Decimal("0")
     endbestand: Decimal
     bestand_aktuell: Decimal
     eintraege: list[ArtikelVerlaufEintrag]

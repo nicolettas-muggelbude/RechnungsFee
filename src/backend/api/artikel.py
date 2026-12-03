@@ -29,6 +29,15 @@ ART_LABELS = {
 }
 
 
+def _ist_storniert(bewegung: Lagerbewegung, storno_herkuenfte: set[tuple]) -> bool:
+    """Wurde diese Bewegung durch ein Storno-Gegenstück zurückgebucht?"""
+    if bewegung.art == "zugang" and bewegung.wareneingang_anlieferung_position_id:
+        return ("we", bewegung.wareneingang_anlieferung_position_id) in storno_herkuenfte
+    if bewegung.art == "abgang" and bewegung.rechnung_id:
+        return ("re", bewegung.rechnung_id, bewegung.artikel_id) in storno_herkuenfte
+    return False
+
+
 def _berechne_preise(
     vk_brutto: Decimal,
     vk_netto: Optional[Decimal],
@@ -350,6 +359,16 @@ def get_artikel_verlauf(
         and (arten is None or b.art in arten)
     ]
 
+    # Storno-Gegenstücke aus ALLEN Bewegungen sammeln, nicht nur aus dem Zeitraum: eine
+    # Lieferung bleibt auch dann als storniert erkennbar, wenn der Storno ausserhalb des
+    # gewählten Filters liegt.
+    storno_herkuenfte: set[tuple] = set()
+    for b in alle:
+        if b.art == "zugang_storno" and b.wareneingang_anlieferung_position_id:
+            storno_herkuenfte.add(("we", b.wareneingang_anlieferung_position_id))
+        elif b.art == "storno" and b.rechnung_id:
+            storno_herkuenfte.add(("re", b.rechnung_id, b.artikel_id))
+
     # Herkünfte sammeln, damit die Schleife keine Abfrage pro Zeile auslöst.
     rechnung_ids = {b.rechnung_id for b in im_zeitraum if b.rechnung_id}
     position_ids = {b.wareneingang_anlieferung_position_id
@@ -370,13 +389,20 @@ def get_artikel_verlauf(
     laufend = anfangsbestand
     zugang = Decimal("0")
     abgang = Decimal("0")
+    storno_zugang = Decimal("0")
+    storno_abgang = Decimal("0")
     eintraege = []
     for b in im_zeitraum:
         laufend += b.menge
-        if b.menge > 0:
+        ist_storniert = _ist_storniert(b, storno_herkuenfte)
+        if b.art == "zugang" and not ist_storniert:
             zugang += b.menge
-        else:
+        elif b.art in ("abgang", "abzug_manuell") and not ist_storniert:
             abgang += b.menge
+        elif b.art == "zugang_storno":
+            storno_zugang += abs(b.menge)
+        elif b.art == "storno":
+            storno_abgang += abs(b.menge)
 
         herkunft = None
         herkunft_id = None
@@ -400,6 +426,7 @@ def get_artikel_verlauf(
             herkunft=herkunft,
             herkunft_id=herkunft_id,
             kommentar=b.kommentar,
+            storniert=ist_storniert,
         ))
 
     return ArtikelVerlaufResponse(
@@ -410,6 +437,8 @@ def get_artikel_verlauf(
         anfangsbestand=anfangsbestand,
         zugang=zugang,
         abgang=abgang,
+        storno_zugang=storno_zugang,
+        storno_abgang=storno_abgang,
         endbestand=laufend,
         bestand_aktuell=bestand_aktuell,
         eintraege=eintraege,

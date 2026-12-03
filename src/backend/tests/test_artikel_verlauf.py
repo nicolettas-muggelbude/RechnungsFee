@@ -202,3 +202,147 @@ def test_manuelle_bestandskorrektur_wird_zurueckgerechnet(db):
     assert verlauf.anfangsbestand == Decimal("-3")
     assert verlauf.endbestand == Decimal("7")
     assert verlauf.endbestand == verlauf.bestand_aktuell
+
+
+# ---------------------------------------------------------------------------
+# Stornierungen: stornierte Bewegungen blähen Zugang/Abgang nicht auf
+# ---------------------------------------------------------------------------
+
+def _wareneingang_position(db, menge="5"):
+    lieferschein = WareneingangLieferschein(
+        lieferscheinnummer="LS-88", eigene_nummer="WE-260002",
+        lieferant_id=db.query(Lieferant).one().id, datum=HEUTE, status="vollstaendig",
+    )
+    db.add(lieferschein)
+    db.flush()
+    position = WareneingangPosition(
+        lieferschein_id=lieferschein.id, position_nr=1, artikel_id=_artikel(db).id,
+        beschreibung="Schraube M6", menge_soll=Decimal(menge), einheit="Stk.",
+    )
+    db.add(position)
+    db.flush()
+    anlieferung = WareneingangAnlieferung(lieferschein_id=lieferschein.id, ankunftsdatum=HEUTE)
+    db.add(anlieferung)
+    db.flush()
+    anlieferung_position = WareneingangAnlieferungPosition(
+        anlieferung_id=anlieferung.id, wareneingang_position_id=position.id, menge=Decimal(menge),
+    )
+    db.add(anlieferung_position)
+    db.commit()
+    return anlieferung_position
+
+
+def test_stornierter_zugang_zaehlt_nicht_als_zugang(db):
+    ap = _wareneingang_position(db, "5")
+    _bewegung(db, "5", "zugang", tage_zurueck=2,
+              wareneingang_anlieferung_position_id=ap.id)
+    _bewegung(db, "-5", "zugang_storno", tage_zurueck=1,
+              wareneingang_anlieferung_position_id=ap.id)
+    _artikel(db).bestand_aktuell = Decimal("0")
+    db.commit()
+
+    verlauf = get_artikel_verlauf(_artikel(db).id, db=db)
+
+    assert verlauf.zugang == Decimal("0")
+    assert verlauf.abgang == Decimal("0")
+    assert verlauf.storno_zugang == Decimal("5")
+    assert verlauf.endbestand == Decimal("0")
+    assert verlauf.endbestand == verlauf.bestand_aktuell
+
+
+def test_stornierter_zugang_ist_markiert(db):
+    ap = _wareneingang_position(db, "5")
+    _bewegung(db, "5", "zugang", tage_zurueck=2,
+              wareneingang_anlieferung_position_id=ap.id)
+    _bewegung(db, "-5", "zugang_storno", tage_zurueck=1,
+              wareneingang_anlieferung_position_id=ap.id)
+    _artikel(db).bestand_aktuell = Decimal("0")
+    db.commit()
+
+    verlauf = get_artikel_verlauf(_artikel(db).id, db=db)
+    zugang = next(e for e in verlauf.eintraege if e.art == "zugang")
+    storno = next(e for e in verlauf.eintraege if e.art == "zugang_storno")
+
+    assert zugang.storniert is True
+    assert storno.storniert is False
+
+
+def test_wirksamer_zugang_bleibt_gezaehlt(db):
+    ap = _wareneingang_position(db, "5")
+    _bewegung(db, "5", "zugang", tage_zurueck=1,
+              wareneingang_anlieferung_position_id=ap.id)
+    _artikel(db).bestand_aktuell = Decimal("5")
+    db.commit()
+
+    verlauf = get_artikel_verlauf(_artikel(db).id, db=db)
+
+    assert verlauf.zugang == Decimal("5")
+    assert verlauf.storno_zugang == Decimal("0")
+    assert verlauf.eintraege[0].storniert is False
+
+
+def test_stornierter_abgang_zaehlt_nicht_als_abgang(db):
+    rechnung = Rechnung(typ="ausgang", rechnungsnummer="RE-260009", datum=HEUTE,
+                        netto_gesamt=Decimal("10"), ust_gesamt=Decimal("1.9"),
+                        brutto_gesamt=Decimal("11.9"))
+    db.add(rechnung)
+    db.commit()
+    _bewegung(db, "-2", "abgang", tage_zurueck=2, rechnung_id=rechnung.id)
+    _bewegung(db, "2", "storno", tage_zurueck=1, rechnung_id=rechnung.id)
+    _artikel(db).bestand_aktuell = Decimal("0")
+    db.commit()
+
+    verlauf = get_artikel_verlauf(_artikel(db).id, db=db)
+
+    assert verlauf.abgang == Decimal("0")
+    assert verlauf.zugang == Decimal("0")
+    assert verlauf.storno_abgang == Decimal("2")
+    assert verlauf.endbestand == Decimal("0")
+    abgang = next(e for e in verlauf.eintraege if e.art == "abgang")
+    assert abgang.storniert is True
+
+
+def test_storno_ausserhalb_des_zeitraums_markiert_trotzdem(db):
+    """Der Storno liegt nach dem Filterende – die Lieferung muss trotzdem als storniert
+    erkennbar sein, sonst wirkt der Zugang im Zeitraum wirksam."""
+    ap = _wareneingang_position(db, "5")
+    _bewegung(db, "5", "zugang", tage_zurueck=10,
+              wareneingang_anlieferung_position_id=ap.id)
+    _bewegung(db, "-5", "zugang_storno", tage_zurueck=1,
+              wareneingang_anlieferung_position_id=ap.id)
+    _artikel(db).bestand_aktuell = Decimal("0")
+    db.commit()
+
+    verlauf = get_artikel_verlauf(_artikel(db).id, bis=HEUTE - timedelta(days=5), db=db)
+
+    assert len(verlauf.eintraege) == 1
+    assert verlauf.eintraege[0].storniert is True
+    assert verlauf.storno_zugang == Decimal("0")  # Storno liegt ausserhalb des Zeitraums
+
+
+def test_storno_filter_zeigt_nur_stornos(db):
+    ap = _wareneingang_position(db, "5")
+    _bewegung(db, "5", "zugang", tage_zurueck=2,
+              wareneingang_anlieferung_position_id=ap.id)
+    _bewegung(db, "-5", "zugang_storno", tage_zurueck=1,
+              wareneingang_anlieferung_position_id=ap.id)
+    _artikel(db).bestand_aktuell = Decimal("0")
+    db.commit()
+
+    verlauf = get_artikel_verlauf(_artikel(db).id, art="zugang_storno", db=db)
+
+    assert [e.art for e in verlauf.eintraege] == ["zugang_storno"]
+    assert verlauf.storno_zugang == Decimal("5")
+
+
+def test_manueller_abzug_zaehlt_als_abgang(db):
+    _bewegung(db, "10", "zugang", tage_zurueck=3)
+    _bewegung(db, "-2", "abzug_manuell", tage_zurueck=2, kommentar="Bruch")
+    _artikel(db).bestand_aktuell = Decimal("8")
+    db.commit()
+
+    verlauf = get_artikel_verlauf(_artikel(db).id, db=db)
+
+    assert verlauf.zugang == Decimal("10")
+    assert verlauf.abgang == Decimal("-2")
+    assert verlauf.endbestand == Decimal("8")
