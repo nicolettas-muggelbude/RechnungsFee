@@ -36,7 +36,7 @@ from utils.zm_meldezeitraum import hinweis_freie_ig_buchung
 router = APIRouter(prefix="/api/buchungsvorlagen", tags=["Buchungsvorlagen"])
 
 Q = Decimal("0.01")
-INTERVALLE = {"alle7tage", "woechentlich", "monatlich", "quartalsweise", "jaehrlich"}
+INTERVALLE = {"taeglich", "alle7tage", "woechentlich", "monatlich", "quartalsweise", "jaehrlich"}
 MODI = {"direkt", "beleg"}
 
 
@@ -125,6 +125,8 @@ class BuchungsvorlageResponse(BaseModel):
 
 def _vorruecken(d: date, intervall: str) -> date:
     """Datum um ein Intervall vorrücken."""
+    if intervall == "taeglich":
+        return d + timedelta(days=1)
     if intervall in ("alle7tage", "woechentlich"):
         return d + timedelta(days=7)
     if intervall == "monatlich":
