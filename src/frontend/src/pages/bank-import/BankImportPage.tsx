@@ -17,6 +17,7 @@ import {
   abgleichTransaktion,
   getUmbuchungVorschlag,
   bucheUmbuchung,
+  macheUmbuchungRueckgaengig,
   autoBuchen,
   ueberzahlungAnerkennen,
   loescheTransaktion,
@@ -846,11 +847,30 @@ interface KlassifizierungAktionenProps {
   tx: BankTransaktion
   onSetzen: (tx: BankTransaktion, patch: { ist_geschaeftlich: boolean; ignoriert: boolean }) => void
   onUmbuchung: (tx: BankTransaktion) => void
+  onUmbuchungRueckgaengig: (tx: BankTransaktion) => void
   pending: boolean
 }
 
-function KlassifizierungAktionen({ tx, onSetzen, onUmbuchung, pending }: KlassifizierungAktionenProps) {
-  if (tx.journal_id || tx.ist_privatentnahme || tx.ist_einlage || tx.ist_rueckerstattung) return null
+function KlassifizierungAktionen({ tx, onSetzen, onUmbuchung, onUmbuchungRueckgaengig, pending }: KlassifizierungAktionenProps) {
+  if (tx.journal_id) {
+    if (!tx.ist_umbuchung) return null
+    return (
+      <div className="flex items-center gap-2 mt-1">
+        <button
+          onClick={() => {
+            if (window.confirm('Umbuchung rückgängig machen? Es wird eine GoBD-konforme Stornobuchung angelegt – auch für die Gegenseite, falls sie mitgebucht wurde. Ein Storno lässt sich nicht zurücknehmen.')) {
+              onUmbuchungRueckgaengig(tx)
+            }
+          }}
+          disabled={pending}
+          className="text-[11px] text-amber-700 dark:text-amber-400 hover:underline disabled:opacity-40"
+        >
+          Umbuchung rückgängig
+        </button>
+      </div>
+    )
+  }
+  if (tx.ist_privatentnahme || tx.ist_einlage || tx.ist_rueckerstattung) return null
 
   const umbuchungKnopf = (
     <button
@@ -1493,6 +1513,22 @@ function Transaktionsliste({ konto }: { konto: Konto }) {
     onError: (e: Error) => zeigToast(e.message || 'Fehler beim Buchen der Umbuchung.', false),
   })
 
+  const umbuchungRueckgaengigMut = useMutation({
+    mutationFn: (tx: BankTransaktion) => macheUmbuchungRueckgaengig(tx.id),
+    onSuccess: (seiten) => {
+      qc.invalidateQueries({ queryKey: ['bank-transaktionen'] })
+      qc.invalidateQueries({ queryKey: ['journal'] })
+      qc.invalidateQueries({ queryKey: ['kassenstand'] })
+      zeigToast(
+        seiten.length > 1
+          ? 'Umbuchung rückgängig gemacht – beide Seiten storniert'
+          : 'Umbuchung rückgängig gemacht (Stornobuchung angelegt)',
+        true,
+      )
+    },
+    onError: (e: Error) => zeigToast(e.message || 'Fehler beim Rückgängigmachen der Umbuchung.', false),
+  })
+
   const abgleichMut = useMutation({
     mutationFn: (tx: BankTransaktion) => abgleichTransaktion(tx.id),
     onSuccess: (vorschlaege, tx) => {
@@ -1762,9 +1798,10 @@ function Transaktionsliste({ konto }: { konto: Konto }) {
                   <KlassifizierungBadge tx={tx} />
                   <KlassifizierungAktionen
                     tx={tx}
-                    pending={klassifiziereMut.isPending || umbuchungMut.isPending}
+                    pending={klassifiziereMut.isPending || umbuchungMut.isPending || umbuchungRueckgaengigMut.isPending}
                     onSetzen={(t, patch) => klassifiziereMut.mutate({ tx: t, patch })}
                     onUmbuchung={setUmbuchungTx}
+                    onUmbuchungRueckgaengig={t => umbuchungRueckgaengigMut.mutate(t)}
                   />
                 </td>
                 <td className="px-4 py-2.5">
