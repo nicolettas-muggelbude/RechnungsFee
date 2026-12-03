@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 from api.euer import _euer_haupt_beitrag
 from database.connection import get_db
 from database.models import Journaleintrag, Kategorie, Unternehmen
+from utils.storno_kette import PRAEFIX, ist_storno, stornos_je_glied
 from utils.wirtschaftsjahr import wirtschaftsjahr_zeitraum
 
 router = APIRouter(prefix="/api/pauschalen", tags=["Pauschalen"])
@@ -336,6 +337,31 @@ def _status(genutzt: Decimal, moeglich: Optional[Decimal]) -> str:
     return "teilweise"
 
 
+def _ohne_storno(eintraege: list, db: Session) -> list:
+    """Entfernt Gegenbuchungen und die von ihnen aufgehobenen Buchungen.
+
+    Maßgeblich ist die Storno-Kette (Wurzel-id + aufgehobene Belegnr.): so zählt eine
+    stornierte Korrektur-Neubuchung (Issue #601) ebenfalls nicht, und eine Gegenbuchung
+    mit Datum außerhalb des Zeitraums hebt das Original trotzdem auf.
+    """
+    wurzeln = {e.gruppe_id or e.id for e in eintraege}
+    if not wurzeln:
+        return []
+    stornos = (
+        db.query(Journaleintrag)
+        .filter(
+            Journaleintrag.gruppe_id.in_(wurzeln),
+            Journaleintrag.beschreibung.like(PRAEFIX + "%"),
+        )
+        .all()
+    )
+    aufgehoben = stornos_je_glied(stornos)
+    return [
+        e for e in eintraege
+        if not ist_storno(e) and (e.gruppe_id or e.id, e.belegnr) not in aufgehoben
+    ]
+
+
 def _berechne(jahr: int, db: Session) -> dict:
     unt = db.query(Unternehmen).first()
     von, bis = wirtschaftsjahr_zeitraum(unt, jahr) if unt else (date(jahr, 1, 1), date(jahr, 12, 31))
@@ -352,17 +378,7 @@ def _berechne(jahr: int, db: Session) -> dict:
         n: {"genutzt": ZERO, "anzahl": 0, "km": ZERO, "monate": set()} for n in namen
     }
 
-    # Storno-Paare nicht mitzählen (gleiche Regel wie api/kontenuebersicht.py): die
-    # Gegenbuchung trägt das Präfix "STORNO ", das stornierte Original hängt als Wurzel
-    # (gruppe_id == eigene id) in gruppen_ids. Eine Korrektur-Neubuchung teilt sich die
-    # gruppe_id, hat aber eine andere id und bleibt damit gültig (Issue #601).
-    gruppen_ids = {e.gruppe_id for e in eintraege if e.gruppe_id is not None}
-    aktive = [
-        e for e in eintraege
-        if not (e.beschreibung or "").startswith("STORNO ") and e.id not in gruppen_ids
-    ]
-
-    for e in aktive:
+    for e in _ohne_storno(eintraege, db):
         kat = e.kategorie
         if not kat or kat.name not in werte:
             continue
@@ -582,7 +598,7 @@ def buche_pauschale(data: PauschaleBuchen, db: Session = Depends(get_db)):
             detail=f"Kategorie „{p['kategorien'][0]}“ nicht gefunden – bitte in den Einstellungen prüfen.",
         )
 
-    vorhanden = (
+    vorhanden = _ohne_storno(
         db.query(Journaleintrag)
         .filter(
             Journaleintrag.datum >= von,
@@ -590,7 +606,8 @@ def buche_pauschale(data: PauschaleBuchen, db: Session = Depends(get_db)):
             Journaleintrag.kategorie_id == kat.id,
         )
         .order_by(Journaleintrag.datum)
-        .all()
+        .all(),
+        db,
     )
     if vorhanden and not data.trotzdem:
         liste = ", ".join(

@@ -273,6 +273,37 @@ def test_jahresbuchung_verhindert_doppelbuchung(db):
     assert db.query(Journaleintrag).count() == 2
 
 
+def test_jahresbuchung_nach_storno_wieder_moeglich(db):
+    """Stornierte Buchungen (und ihre Gegenbuchungen) blockieren die Jahresbuchung nicht."""
+    from api.journal import storno_eintrag
+    from api.schemas import StornoRequest
+
+    _buchen(db, "homeoffice", "100")
+    _buchen(db, "homeoffice", "50", trotzdem=True)
+    for e in db.query(Journaleintrag).all():
+        storno_eintrag(e.id, StornoRequest(grund="ersetzen"), db)
+
+    r = _buchen(db, "homeoffice", "200")
+    assert r["betrag"] == "1200.00"
+    assert _pos(r["pauschale"], "homeoffice")["genutzt"] == "1200.00"
+
+
+def test_jahresbuchung_nach_storno_der_korrektur_wieder_moeglich(db):
+    """Auch eine stornierte Korrektur-Neubuchung (gleiche gruppe_id) blockiert nicht."""
+    from api.journal import storno_eintrag
+    from api.schemas import StornoRequest
+
+    _buchen(db, "homeoffice", "100")
+    storno_eintrag(db.query(Journaleintrag).one().id, StornoRequest(grund="falsch"), db)
+    _buche(db, "Homeoffice-Tagespauschale", "300.00")
+    korrektur = db.query(Journaleintrag).order_by(Journaleintrag.id.desc()).first()
+    storno_eintrag(korrektur.id, StornoRequest(grund="auch falsch"), db)
+
+    assert _pos(_berechne(2026, db), "homeoffice")["genutzt"] == "0.00"
+    r = _buchen(db, "homeoffice", "10")
+    assert r["betrag"] == "60.00"
+
+
 def test_jahresbuchung_nur_menge_basierte_pauschalen(db):
     from fastapi import HTTPException
 
