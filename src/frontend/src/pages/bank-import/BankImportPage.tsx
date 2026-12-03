@@ -858,7 +858,7 @@ function KlassifizierungAktionen({ tx, onSetzen, onUmbuchung, onUmbuchungRueckga
       <div className="flex items-center gap-2 mt-1">
         <button
           onClick={() => {
-            if (window.confirm('Umbuchung rückgängig machen? Es wird eine GoBD-konforme Stornobuchung angelegt – auch für die Gegenseite, falls sie mitgebucht wurde. Ein Storno lässt sich nicht zurücknehmen.')) {
+            if (window.confirm('Umbuchung rückgängig machen? Dabei wird eine Stornobuchung angelegt, auch für die Gegenseite. Das lässt sich nicht zurücknehmen.')) {
               onUmbuchungRueckgaengig(tx)
             }
           }}
@@ -1521,7 +1521,7 @@ function Transaktionsliste({ konto }: { konto: Konto }) {
       qc.invalidateQueries({ queryKey: ['kassenstand'] })
       zeigToast(
         seiten.length > 1
-          ? 'Umbuchung rückgängig gemacht – beide Seiten storniert'
+          ? 'Umbuchung rückgängig gemacht, beide Seiten storniert'
           : 'Umbuchung rückgängig gemacht (Stornobuchung angelegt)',
         true,
       )
