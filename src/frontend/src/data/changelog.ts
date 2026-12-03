@@ -26,6 +26,7 @@ export const CHANGELOG: ChangelogVersion[] = [
     version: 'v0.7.16',
     datum: 'in Arbeit',
     eintraege: [
+      { typ: 'fix', text: 'Bank-Import: Der normale Finom-Kontoauszug (Datei „Finom_statement_…csv“ mit vier Spalten) wird jetzt erkannt. Bisher klappte nur der ausführliche Export. Danke an cvreyher (PR #619).' },
       { typ: 'neu', text: 'Bank-Import: Excel-Dateien (.xlsx) und Exporte aus Finanzguru lassen sich importieren. Enthält eine Datei Buchungen mehrerer Konten, ordnest du jedem Herkunftskonto im Import-Dialog ein Konto zu, legst ein fehlendes direkt an oder lässt Privatkonten weg. Die IBAN bzw. Konto-ID kann am Konto hinterlegt werden, dann erkennt der nächste Import es von selbst. Nebenbei: Konten mit leeren Importprotokollen lassen sich löschen, Kennung und BIC lassen sich beim Bearbeiten leeren. Danke an macer-projects (PR #637).' },
       { typ: 'neu', text: 'Buchungsvorlagen: Neues Intervall „Wöchentlich“, z. B. für die wöchentliche Reinigung oder einen festen Marktstand. Nach dem Buchen rückt das nächste Datum um eine Woche vor. Danke an macer-projects (PR #639).' },
       { typ: 'verbesserung', text: 'Eingangsrechnungen: Der Knopf „Erfassungsblatt“ steht jetzt immer in der Detailansicht, auch wenn das Original des Lieferanten angehängt ist, z. B. für die Ablage. Das Original öffnest du wie gehabt beim Beleg über „Ansehen / Drucken“. Der doppelte Knopf „Original öffnen“ entfällt dafür. Danke an Markus (Issue #610).' },
