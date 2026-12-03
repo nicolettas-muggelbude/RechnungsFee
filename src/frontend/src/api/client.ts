@@ -3125,6 +3125,28 @@ export const getPauschalenExportUrl = async (jahr: number, format: 'pdf' | 'csv'
   return format === 'pdf' ? mitDateiname(url, `Pauschalen_${jahr}`) : url
 }
 
+export type PauschaleBuchenErgebnis = {
+  belegnr: string
+  datum: string
+  betrag: string
+  menge: string
+  rechenweg: string
+  pauschale: PauschalenErgebnis
+}
+
+/** Trägt eine Pauschale gebündelt als eine Journalbuchung für das Jahr ein. */
+export const buchePauschale = (data: {
+  jahr: number
+  pauschale_id: string
+  menge: number
+  datum?: string
+  trotzdem?: boolean
+}) =>
+  request<PauschaleBuchenErgebnis>('/pauschalen/buchen', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  })
+
 
 // ---------------------------------------------------------------------------
 // Inventurliste

@@ -16,7 +16,7 @@ from api.journal import create_eintrag
 from api.pauschalen import _berechne
 from api.schemas import JournalEintragCreate
 from database.connection import Base
-from database.models import Kategorie, Unternehmen
+from database.models import Journaleintrag, Kategorie, Unternehmen
 from database.seed import STANDARD_KATEGORIEN
 
 
@@ -114,6 +114,36 @@ def test_storno_hebt_genutzt_auf(db):
     assert home["status"] == "ungenutzt"
 
 
+def test_echtes_storno_zaehlt_nicht_als_buchung(db):
+    """Storno-Paar (Original + Gegenbuchung) darf weder Betrag noch Buchungszahl verfälschen."""
+    from api.journal import storno_eintrag
+    from api.schemas import StornoRequest
+
+    _buche(db, "Homeoffice-Tagespauschale", "600.00")
+    original = db.query(Journaleintrag).one()
+    storno_eintrag(original.id, StornoRequest(grund="doppelt erfasst"), db)
+
+    home = _pos(_berechne(2026, db), "homeoffice")
+    assert home["genutzt"] == "0.00"
+    assert home["anzahl"] == 0
+    assert home["status"] == "ungenutzt"
+
+
+def test_korrektur_neubuchung_zaehlt_als_eine_buchung(db):
+    """Issue #601: Storno + Neubuchung in derselben Gruppe – nur die gültige Buchung zählt."""
+    from api.journal import storno_eintrag
+    from api.schemas import StornoRequest
+
+    _buche(db, "Homeoffice-Tagespauschale", "600.00")
+    original = db.query(Journaleintrag).one()
+    storno_eintrag(original.id, StornoRequest(grund="Betrag falsch"), db)
+    _buche(db, "Homeoffice-Tagespauschale", "300.00")
+
+    home = _pos(_berechne(2026, db), "homeoffice")
+    assert home["genutzt"] == "300.00"
+    assert home["anzahl"] == 1
+
+
 def test_nicht_abziehbare_ust_zaehlt_mit(db):
     # Kleinunternehmer: Vorsteuer nicht abziehbar -> Brutto ist der Betriebsausgaben-Anteil
     _buche(db, "Telefon & Internet", "119.00", ust="19")
@@ -135,3 +165,100 @@ def test_summen_und_export_csv(db):
     assert r.status_code == 200
     assert "Homeoffice-Tagespauschale" in r.text
     assert "attachment" in r.headers["content-disposition"]
+
+
+# ---------------------------------------------------------------------------
+# Jahresbuchung: Pauschale gebündelt für ein Jahr eintragen
+# ---------------------------------------------------------------------------
+
+def _buchen(db, pid: str, menge: str, *, jahr: int = 2026, trotzdem: bool = False):
+    from api.pauschalen import PauschaleBuchen, buche_pauschale
+    return buche_pauschale(
+        PauschaleBuchen(jahr=jahr, pauschale_id=pid, menge=Decimal(menge), trotzdem=trotzdem),
+        db=db,
+    )
+
+
+def test_jahresbuchung_homeoffice_eine_buchung(db):
+    r = _buchen(db, "homeoffice", "180")
+    assert r["betrag"] == "1080.00"
+    assert r["rechenweg"] == "180 Tag(e) × 6,00 €"
+
+    eintraege = db.query(Journaleintrag).all()
+    assert len(eintraege) == 1
+    e = eintraege[0]
+    assert e.zahlungsart == "Keine"
+    assert e.art == "Ausgabe"
+    assert e.brutto_betrag == Decimal("1080.00")
+    assert e.kategorie.name == "Homeoffice-Tagespauschale"
+    assert "180 Tag(e)" in e.beschreibung
+
+    # Die Auswertung sieht die Jahresbuchung sofort als genutzt
+    assert _pos(r["pauschale"], "homeoffice")["genutzt"] == "1080.00"
+
+
+def test_jahresbuchung_homeoffice_deckelt_auf_210_tage(db):
+    r = _buchen(db, "homeoffice", "300")
+    assert r["betrag"] == "1260.00"
+    assert r["menge"] == "210"
+
+
+def test_jahresbuchung_fahrtkosten_setzt_km(db):
+    r = _buchen(db, "fahrtkosten", "120.5")
+    assert r["betrag"] == "36.15"
+    e = db.query(Journaleintrag).one()
+    assert e.km_anzahl == Decimal("120.5")
+    assert e.kategorie.name == "Fahrtkosten Privat-PKW (0,10 €/km)"
+
+
+def test_jahresbuchung_verpflegung(db):
+    r = _buchen(db, "verpflegung", "10")
+    assert r["betrag"] == "140.00"
+    assert db.query(Journaleintrag).one().kategorie.name == "Verpflegungsmehraufwand"
+
+
+def test_jahresbuchung_verhindert_doppelbuchung(db):
+    from fastapi import HTTPException
+
+    _buchen(db, "homeoffice", "100")
+    with pytest.raises(HTTPException) as exc:
+        _buchen(db, "homeoffice", "50")
+    assert exc.value.status_code == 409
+    assert "bereits gebucht" in exc.value.detail
+    assert db.query(Journaleintrag).count() == 1
+
+    # mit trotzdem entsteht eine zweite Buchung
+    _buchen(db, "homeoffice", "50", trotzdem=True)
+    assert db.query(Journaleintrag).count() == 2
+
+
+def test_jahresbuchung_nur_menge_basierte_pauschalen(db):
+    from fastapi import HTTPException
+
+    with pytest.raises(HTTPException) as exc:
+        _buchen(db, "telefon", "12")
+    assert exc.value.status_code == 422
+    assert "tatsächlichen Kosten" in exc.value.detail
+
+
+def test_jahresbuchung_menge_null_abgelehnt(db):
+    from fastapi import HTTPException
+
+    with pytest.raises(HTTPException) as exc:
+        _buchen(db, "homeoffice", "0")
+    assert exc.value.status_code == 422
+    assert db.query(Journaleintrag).count() == 0
+
+
+def test_jahresbuchung_datum_im_wirtschaftsjahr(db):
+    from fastapi import HTTPException
+    from api.pauschalen import PauschaleBuchen, buche_pauschale
+
+    with pytest.raises(HTTPException) as exc:
+        buche_pauschale(
+            PauschaleBuchen(jahr=2026, pauschale_id="homeoffice", menge=Decimal("10"),
+                            datum=date(2025, 12, 31)),
+            db=db,
+        )
+    assert exc.value.status_code == 422
+    assert db.query(Journaleintrag).count() == 0

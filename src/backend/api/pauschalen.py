@@ -16,13 +16,14 @@ from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from api.euer import _euer_haupt_beitrag
 from database.connection import get_db
-from database.models import Journaleintrag, Unternehmen
+from database.models import Journaleintrag, Kategorie, Unternehmen
 from utils.wirtschaftsjahr import wirtschaftsjahr_zeitraum
 
 router = APIRouter(prefix="/api/pauschalen", tags=["Pauschalen"])
@@ -156,7 +157,17 @@ def _berechne(jahr: int, db: Session) -> dict:
         n: {"genutzt": ZERO, "anzahl": 0, "km": ZERO, "monate": set()} for n in namen
     }
 
-    for e in eintraege:
+    # Storno-Paare nicht mitzählen (gleiche Regel wie api/kontenuebersicht.py): die
+    # Gegenbuchung trägt das Präfix "STORNO ", das stornierte Original hängt als Wurzel
+    # (gruppe_id == eigene id) in gruppen_ids. Eine Korrektur-Neubuchung teilt sich die
+    # gruppe_id, hat aber eine andere id und bleibt damit gültig (Issue #601).
+    gruppen_ids = {e.gruppe_id for e in eintraege if e.gruppe_id is not None}
+    aktive = [
+        e for e in eintraege
+        if not (e.beschreibung or "").startswith("STORNO ") and e.id not in gruppen_ids
+    ]
+
+    for e in aktive:
         kat = e.kategorie
         if not kat or kat.name not in werte:
             continue
@@ -167,8 +178,7 @@ def _berechne(jahr: int, db: Session) -> dict:
         w["genutzt"] += beitrag
         w["anzahl"] += 1
         if kat.name in _KM_KATEGORIEN and e.km_anzahl:
-            vz = Decimal("1") if e.art == "Ausgabe" else Decimal("-1")
-            w["km"] += vz * Decimal(str(e.km_anzahl))
+            w["km"] += Decimal(str(e.km_anzahl))
         if kat.name == "Telefon & Internet":
             w["monate"].add((e.datum.year, e.datum.month))
 
@@ -269,6 +279,142 @@ def _berechne(jahr: int, db: Session) -> dict:
 @router.get("")
 def get_pauschalen(jahr: int = Query(...), db: Session = Depends(get_db)):
     return _berechne(jahr, db)
+
+
+# ---------------------------------------------------------------------------
+# Jahresbuchung: Pauschale gebündelt für ein Jahr eintragen
+# ---------------------------------------------------------------------------
+
+# Nur Pauschalen mit einer Menge (Tage/km) lassen sich sinnvoll als Jahresbuchung eintragen.
+# Telefon, Bewirtung und Kontoführung hängen an tatsächlichen Kosten und werden nicht geschätzt.
+EINGEBBAR = {"homeoffice", "verpflegung", "fahrtkosten"}
+
+# Verpflegungsmehraufwand: 14 € je Tag mit mehr als 8 Stunden Abwesenheit (§ 9 Abs. 4a EStG)
+VERPFLEGUNG_SATZ_TAG = Decimal("14.00")
+
+
+class PauschaleBuchen(BaseModel):
+    jahr: int
+    pauschale_id: str
+    menge: Decimal
+    datum: Optional[date] = None
+    trotzdem: bool = False
+
+
+def _pauschale(pauschale_id: str) -> dict:
+    p = next((x for x in PAUSCHALEN if x["id"] == pauschale_id), None)
+    if p is None:
+        raise HTTPException(status_code=404, detail=f"Unbekannte Pauschale: {pauschale_id}")
+    if pauschale_id not in EINGEBBAR:
+        raise HTTPException(
+            status_code=422,
+            detail=f"„{p['name']}“ hängt an den tatsächlichen Kosten und wird nicht als "
+                   f"Jahresbuchung eingetragen.",
+        )
+    return p
+
+
+def _menge_und_betrag(pauschale_id: str, menge: Decimal) -> tuple[Decimal, Decimal, str]:
+    """(menge, betrag, beschreibung) – Menge wird auf die gesetzliche Obergrenze gekappt."""
+    if menge <= ZERO:
+        raise HTTPException(status_code=422, detail="Die Menge muss größer als 0 sein.")
+
+    if pauschale_id == "homeoffice":
+        tage = min(menge, HOME_OFFICE_MAX / HOME_OFFICE_SATZ)  # 210 Tage
+        betrag = _r(tage * HOME_OFFICE_SATZ)
+        return tage, betrag, f"{tage:.0f} Tag(e) × 6,00 €"
+    if pauschale_id == "verpflegung":
+        betrag = _r(menge * VERPFLEGUNG_SATZ_TAG)
+        return menge, betrag, f"{menge:.0f} Tag(e) × 14,00 €"
+    # fahrtkosten
+    betrag = _r(menge * FAHRT_SATZ_KM)
+    return menge, betrag, f"{menge:.1f} km × 0,30 €"
+
+
+@router.post("/buchen", status_code=201)
+def buche_pauschale(data: PauschaleBuchen, db: Session = Depends(get_db)):
+    """Trägt eine Pauschale gebündelt als EINE Journalbuchung für das Jahr ein.
+
+    Kein Zahlungsfluss (zahlungsart „Keine“), Datum standardmäßig der 31.12. des Jahres bzw.
+    heute im laufenden Jahr. Eine bereits vorhandene Buchung derselben Kategorie im Jahr wird
+    nicht überschrieben – dann hilft nur Storno im Journal (GoBD).
+    """
+    from api.journal import create_eintrag
+    from api.schemas import JournalEintragCreate
+
+    p = _pauschale(data.pauschale_id)
+    menge, betrag, rechenweg = _menge_und_betrag(data.pauschale_id, Decimal(data.menge))
+
+    unt = db.query(Unternehmen).first()
+    von, bis = wirtschaftsjahr_zeitraum(unt, data.jahr) if unt else (
+        date(data.jahr, 1, 1), date(data.jahr, 12, 31)
+    )
+
+    kat = (
+        db.query(Kategorie)
+        .filter(Kategorie.name.in_(p["kategorien"]))
+        .order_by(Kategorie.id)
+        .first()
+    )
+    if kat is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Kategorie „{p['kategorien'][0]}“ nicht gefunden – bitte in den Einstellungen prüfen.",
+        )
+
+    vorhanden = (
+        db.query(Journaleintrag)
+        .filter(
+            Journaleintrag.datum >= von,
+            Journaleintrag.datum <= bis,
+            Journaleintrag.kategorie_id == kat.id,
+        )
+        .order_by(Journaleintrag.datum)
+        .all()
+    )
+    if vorhanden and not data.trotzdem:
+        liste = ", ".join(
+            f"{e.belegnr} vom {e.datum.strftime('%d.%m.%Y')} über {e.brutto_betrag:.2f} €"
+            for e in vorhanden[:5]
+        )
+        raise HTTPException(
+            status_code=409,
+            detail=f"Für {data.jahr} ist bereits gebucht: {liste}. Storniere die Buchung im "
+                   f"Journal, wenn du sie ersetzen willst.",
+        )
+
+    heute = date.today()
+    datum = data.datum or (heute if von <= heute <= bis else bis)
+    if not (von <= datum <= bis):
+        raise HTTPException(
+            status_code=422,
+            detail=f"Das Datum muss im Wirtschaftsjahr {von.strftime('%d.%m.%Y')} bis "
+                   f"{bis.strftime('%d.%m.%Y')} liegen.",
+        )
+
+    eintrag = create_eintrag(
+        JournalEintragCreate(
+            datum=datum,
+            beschreibung=f"{p['name']} {data.jahr} ({rechenweg})",
+            kategorie_id=kat.id,
+            art="Ausgabe",
+            zahlungsart="Keine",
+            brutto_betrag=betrag,
+            ust_satz=ZERO,
+            vorsteuerabzug=False,
+            km_anzahl=menge if data.pauschale_id == "fahrtkosten" else None,
+        ),
+        db=db,
+    )
+
+    return {
+        "belegnr": eintrag.belegnr,
+        "datum": datum.isoformat(),
+        "betrag": str(betrag),
+        "menge": str(menge),
+        "rechenweg": rechenweg,
+        "pauschale": _berechne(data.jahr, db),
+    }
 
 
 @router.get("/export")
