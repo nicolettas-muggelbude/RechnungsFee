@@ -1094,24 +1094,6 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
           <label className="flex items-start gap-3 cursor-pointer">
             <input
               type="checkbox"
-              checked={!!form.wareneingang_aktiv}
-              onChange={ev => set('wareneingang_aktiv', ev.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600"
-            />
-            <div>
-              <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
-                Wareneingang aktivieren
-              </span>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Eingangslieferscheine deiner Lieferanten erfassen und Teillieferungen direkt bei
-                Ankunft der Ware vermerken. Jede Ankunft erhöht den Lagerbestand.
-              </p>
-            </div>
-          </label>
-
-          <label className="flex items-start gap-3 cursor-pointer">
-            <input
-              type="checkbox"
               checked={!!form.angebote_aktiv}
               onChange={ev => set('angebote_aktiv', ev.target.checked)}
               className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600"
@@ -1382,6 +1364,32 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 Bestand pro Artikel verwalten. Bei Finalisierung einer Rechnung sinkt der Bestand automatisch, bei Storno wird er zurückgebucht. Pro Artikel konfigurierbar: Anfangsbestand, Mindestbestand (Warngrenze) und ob Minusbestand erlaubt ist. Schaltet zusätzlich die Inventurliste (Auswertungen) frei.
               </p>
+            </div>
+          </label>
+
+          {/* Wareneingang hängt an der Lagerführung: ohne Bestandsführung gäbe es keinen
+              Lagerzugang, und der Wareneingang wäre nur Belegerfassung ohne Wirkung. */}
+          <label className={`flex items-start gap-3 ${form.lagerführung_aktiv ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}`}>
+            <input
+              type="checkbox"
+              checked={!!form.wareneingang_aktiv}
+              disabled={!form.lagerführung_aktiv}
+              onChange={ev => set('wareneingang_aktiv', ev.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 disabled:cursor-not-allowed"
+            />
+            <div>
+              <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
+                Wareneingang aktivieren
+              </span>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Eingangslieferscheine deiner Lieferanten erfassen und Teillieferungen direkt bei
+                Ankunft der Ware vermerken. Jede Ankunft erhöht den Lagerbestand.
+              </p>
+              {!form.lagerführung_aktiv && (
+                <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">
+                  Setzt die Lagerführung voraus – ohne sie wird kein Bestand gebucht.
+                </p>
+              )}
             </div>
           </label>
         </div>

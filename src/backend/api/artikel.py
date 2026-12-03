@@ -29,6 +29,21 @@ ART_LABELS = {
 }
 
 
+def _prüfe_lagerfuehrung(lager_aktiv: bool, unternehmen) -> None:
+    """Lagerführung je Artikel nur, wenn das Unternehmen sie aktiviert hat.
+
+    Ohne diese Prüfung ließe sich über die API ein bestandsführender Artikel anlegen,
+    obwohl die Lagerführung aus ist – der Wareneingang würde dann buchen, ohne dass die
+    Inventurliste oder das Lager-Dashboard verfügbar wären.
+    """
+    if lager_aktiv and not (unternehmen and unternehmen.lagerführung_aktiv):
+        raise HTTPException(
+            status_code=409,
+            detail="Lagerführung ist für dieses Unternehmen nicht aktiviert. "
+                   "Aktiviere sie unter Einstellungen → Unternehmen → Artikel.",
+        )
+
+
 def _ist_storniert(bewegung: Lagerbewegung, storno_herkuenfte: set[tuple]) -> bool:
     """Wurde diese Bewegung durch ein Storno-Gegenstück zurückgebucht?"""
     if bewegung.art == "zugang" and bewegung.wareneingang_anlieferung_position_id:
@@ -189,6 +204,7 @@ def create_artikel(data: ArtikelCreate, db: Session = Depends(get_db)):
     if not data.differenzbesteuerung:
         _prüfe_steuersatz(data.steuersatz, db)
     unternehmen = db.query(Unternehmen).first()
+    _prüfe_lagerfuehrung(data.lager_aktiv, unternehmen)
     vk_brutto, vk_netto, ek_brutto = _berechne_preise(
         data.vk_brutto, data.vk_netto, data.vk_eingabe, data.ek_netto, data.steuersatz, data.differenzbesteuerung,
         bool(unternehmen and unternehmen.ist_kleinunternehmer),
@@ -239,6 +255,9 @@ def update_artikel(artikel_id: int, data: ArtikelUpdate, db: Session = Depends(g
         raise HTTPException(status_code=404, detail="Artikel nicht gefunden.")
 
     update = data.model_dump(exclude_unset=True)
+
+    if update.get("lager_aktiv"):
+        _prüfe_lagerfuehrung(True, db.query(Unternehmen).first())
 
     differenzbesteuerung = update.get("differenzbesteuerung", artikel.differenzbesteuerung)
 
