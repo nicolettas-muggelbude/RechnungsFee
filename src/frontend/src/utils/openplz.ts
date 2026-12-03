@@ -12,6 +12,7 @@ export interface OpenPlzOrt {
 }
 
 const BASIS = 'https://openplzapi.org/de/Localities'
+const STRASSEN_BASIS = 'https://openplzapi.org/de/Streets'
 
 /** Sucht Orte zu einer PLZ (auch Präfix, z. B. "7846") oder zu einem Ortsnamen (auch Präfix,
  *  z. B. "Konst"). Liefert höchstens 10 Treffer. */
@@ -28,4 +29,32 @@ export async function sucheOrte(suchbegriff: string, feld: 'plz' | 'ort'): Promi
 /** Zusatzzeile im Dropdown: Bundesland und Kreis, soweit vorhanden. */
 export function openPlzZusatz(eintrag: OpenPlzOrt): string {
   return [eintrag.federalState?.name, eintrag.district?.name].filter(Boolean).join(' · ')
+}
+
+export interface OpenPlzStrasse {
+  name: string
+  postalCode: string
+  locality?: string
+  borough?: string
+  suburb?: string
+  municipality?: { key: string; name: string; type?: string }
+  district?: { key: string; name: string; type?: string }
+  federalState?: { key: string; name: string }
+}
+
+/** Sucht Straßen zu einer PLZ (auch Präfix, z. B. "7846") und optional einem Namensfragment.
+ *  Ohne PLZ antwortet die API mit 400 bzw. bundesweit - deshalb ist die PLZ hier Pflicht.
+ *  Liefert höchstens 10 Treffer. */
+export async function sucheStrassen(plz: string, name: string): Promise<OpenPlzStrasse[]> {
+  const params = new URLSearchParams({ postalCode: plz, page: '1', pageSize: '10' })
+  if (name) params.set('name', name)
+
+  const res = await fetch(`${STRASSEN_BASIS}?${params.toString()}`)
+  if (!res.ok) throw new Error('OpenPLZ-Request fehlgeschlagen')
+  return res.json() as Promise<OpenPlzStrasse[]>
+}
+
+/** Zusatzzeile im Straßen-Dropdown: PLZ, Ort und Ortsteil, soweit vorhanden. */
+export function strasseZusatz(eintrag: OpenPlzStrasse): string {
+  return [eintrag.postalCode, eintrag.locality, eintrag.borough ?? eintrag.suburb].filter(Boolean).join(' · ')
 }

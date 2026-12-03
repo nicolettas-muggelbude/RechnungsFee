@@ -1001,6 +1001,8 @@ export function KundenPage() {
   const watchLand = useWatch({ control, name: 'land' })
   const watchPlz = useWatch({ control, name: 'plz' })
   const watchOrt = useWatch({ control, name: 'ort' })
+  const watchStrasse = useWatch({ control, name: 'strasse' })
+  const watchHausnummer = useWatch({ control, name: 'hausnummer' })
   const watchUstIdnrValidiert = useWatch({ control, name: 'ust_idnr_validiert' })
   const watchUstIdnrValidierungDatum = useWatch({ control, name: 'ust_idnr_validierung_datum' })
   const watchOeffentlich = useWatch({ control, name: 'oeffentlicher_auftraggeber' })
@@ -1420,17 +1422,21 @@ export function KundenPage() {
                 <div className="col-span-2">
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Adresse</label>
                   <div className="grid grid-cols-3 gap-2">
-                    <input type="text" {...register('strasse')} placeholder="Straße" className={`col-span-2 border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 ${errors.strasse ? 'border-red-400 dark:border-red-500' : 'border-slate-300 dark:border-slate-600'}`} />
-                    <input type="text" {...register('hausnummer')} placeholder="Nr." className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
                     <PlzOrtAutocomplete
+                      strasse={watchStrasse ?? ''}
+                      hausnummer={watchHausnummer ?? ''}
                       plz={watchPlz ?? ''}
                       ort={watchOrt ?? ''}
+                      onStrasseChange={(v) => setValue('strasse', v)}
+                      onHausnummerChange={(v) => setValue('hausnummer', v)}
                       onPlzChange={(v) => setValue('plz', v)}
                       onOrtChange={(v) => setValue('ort', v)}
                       onUebernehmen={(plz, ort) => {
                         setValue('plz', plz, { shouldValidate: true })
                         setValue('ort', ort, { shouldValidate: true })
                       }}
+                      strasseClassName={`col-span-2 border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 ${errors.strasse ? 'border-red-400 dark:border-red-500' : 'border-slate-300 dark:border-slate-600'}`}
+                      hausnummerClassName="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
                       plzClassName={`border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 ${errors.plz ? 'border-red-400 dark:border-red-500' : 'border-slate-300 dark:border-slate-600'}`}
                       ortClassName={`col-span-2 border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 ${errors.ort ? 'border-red-400 dark:border-red-500' : 'border-slate-300 dark:border-slate-600'}`}
                       verfuegbar={(watchLand ?? 'DE') === 'DE'}

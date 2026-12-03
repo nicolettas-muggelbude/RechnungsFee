@@ -1,16 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { sucheOrte, openPlzZusatz, type OpenPlzOrt } from '../utils/openplz'
+import { sucheOrte, sucheStrassen, openPlzZusatz, strasseZusatz, type OpenPlzOrt, type OpenPlzStrasse } from '../utils/openplz'
 
 interface Props {
+  strasse: string
+  hausnummer: string
   plz: string
   ort: string
+  onStrasseChange: (v: string) => void
+  onHausnummerChange: (v: string) => void
   onPlzChange: (v: string) => void
   onOrtChange: (v: string) => void
-  /** Auswahl eines Vorschlags: setzt PLZ und Ort gemeinsam. */
+  /** Auswahl eines Ortsvorschlags: setzt PLZ und Ort gemeinsam. */
   onUebernehmen: (plz: string, ort: string) => void
+  strasseClassName?: string
+  hausnummerClassName?: string
   plzClassName?: string
   ortClassName?: string
+  strassePlaceholder?: string
+  hausnummerPlaceholder?: string
   plzPlaceholder?: string
   ortPlaceholder?: string
   /** Rasterzelle der Vorschlagsliste im umgebenden grid-cols-3 des Adressblocks. */
@@ -19,23 +27,34 @@ interface Props {
   verfuegbar?: boolean
 }
 
-type Feld = 'plz' | 'ort'
+type Feld = 'strasse' | 'plz' | 'ort'
 
 /**
- * Autocomplete für PLZ und Ort über die OpenPLZ API (openplzapi.org).
- * Rendert zwei lose Inputs (kein Wrapper-Element), damit das Zellenraster des Adressblocks
- * (grid-cols-3, PLZ = 1 Spalte, Ort = 2 Spalten) unverändert bleibt. Die Vorschlagsliste ist
- * bewusst KEIN Overlay, sondern eine eigene Rasterzelle unter der Adresszeile: sie schiebt die
- * folgenden Felder nach unten, statt sie zu verdecken.
+ * Autocomplete für Straße, PLZ und Ort über die OpenPLZ API (openplzapi.org).
+ * Rendert die vier Adressfelder als lose Inputs (kein Wrapper-Element), damit das Zellenraster
+ * des Adressblocks (grid-cols-3, Straße = 2 Spalten, Nr. = 1, PLZ = 1, Ort = 2) unverändert
+ * bleibt. Die Vorschlagsliste ist bewusst KEIN Overlay, sondern eine eigene Rasterzelle unter
+ * der Adresszeile: sie schiebt die folgenden Felder nach unten, statt sie zu verdecken.
+ *
+ * Straßenvorschläge brauchen die PLZ - die Streets-Ressource der API antwortet ohne PLZ mit 400
+ * bzw. bundesweit, deshalb wird sie erst ab vier PLZ-Zeichen abgefragt.
  */
 export function PlzOrtAutocomplete({
+  strasse,
+  hausnummer,
   plz,
   ort,
+  onStrasseChange,
+  onHausnummerChange,
   onPlzChange,
   onOrtChange,
   onUebernehmen,
+  strasseClassName,
+  hausnummerClassName,
   plzClassName,
   ortClassName,
+  strassePlaceholder = 'Straße',
+  hausnummerPlaceholder = 'Nr.',
   plzPlaceholder = 'PLZ',
   ortPlaceholder = 'Ort',
   dropdownClassName = 'col-span-3',
@@ -45,11 +64,13 @@ export function PlzOrtAutocomplete({
   const [offen, setOffen] = useState(false)
   const [highlightIdx, setHighlightIdx] = useState(0)
   const [suchtext, setSuchtext] = useState('')
+  const strasseRef = useRef<HTMLInputElement>(null)
   const plzRef = useRef<HTMLInputElement>(null)
   const ortRef = useRef<HTMLInputElement>(null)
   const dropdownRef = useRef<HTMLDivElement>(null)
 
-  const query = aktiv === 'plz' ? plz : aktiv === 'ort' ? ort : ''
+  const query = aktiv === 'strasse' ? strasse : aktiv === 'plz' ? plz : aktiv === 'ort' ? ort : ''
+  const plzVollstaendig = plz.trim().length >= 4
 
   // Tippen entprellen, damit nicht jeder Tastendruck eine Anfrage an den Fremdanbieter auslöst.
   useEffect(() => {
@@ -58,10 +79,19 @@ export function PlzOrtAutocomplete({
     return () => clearTimeout(t)
   }, [query, aktiv])
 
-  const { data: treffer, isFetching } = useQuery({
-    queryKey: ['openplz', aktiv, suchtext],
-    queryFn: () => sucheOrte(suchtext, aktiv as Feld),
-    enabled: verfuegbar && !!aktiv && offen && suchtext.length >= 2,
+  const orteAktiv = aktiv === 'plz' || aktiv === 'ort'
+  const { data: orte, isFetching: orteLaden } = useQuery({
+    queryKey: ['openplz-orte', aktiv, suchtext],
+    queryFn: () => sucheOrte(suchtext, aktiv === 'plz' ? 'plz' : 'ort'),
+    enabled: verfuegbar && orteAktiv && offen && suchtext.length >= 2,
+    staleTime: 1000 * 60 * 10,
+    retry: false,
+  })
+
+  const { data: strassen, isFetching: strassenLaden } = useQuery({
+    queryKey: ['openplz-strassen', plz.trim(), suchtext],
+    queryFn: () => sucheStrassen(plz.trim(), suchtext),
+    enabled: verfuegbar && aktiv === 'strasse' && offen && plzVollstaendig && suchtext.length >= 2,
     staleTime: 1000 * 60 * 10,
     retry: false,
   })
@@ -70,6 +100,7 @@ export function PlzOrtAutocomplete({
   useEffect(() => {
     function handleClick(e: MouseEvent) {
       if (
+        strasseRef.current?.contains(e.target as Node) ||
         plzRef.current?.contains(e.target as Node) ||
         ortRef.current?.contains(e.target as Node) ||
         dropdownRef.current?.contains(e.target as Node)
@@ -86,14 +117,21 @@ export function PlzOrtAutocomplete({
     setHighlightIdx(0)
   }
 
-  function waehle(eintrag: OpenPlzOrt) {
+  function waehleOrt(eintrag: OpenPlzOrt) {
     onUebernehmen(eintrag.postalCode, eintrag.name)
     setOffen(false)
     setAktiv(null)
   }
 
+  function waehleStrasse(eintrag: OpenPlzStrasse) {
+    onStrasseChange(eintrag.name)
+    setOffen(false)
+    setAktiv(null)
+  }
+
   function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-    if (!offen || !treffer?.length) {
+    const anzahl = aktiv === 'strasse' ? strassen?.length ?? 0 : orte?.length ?? 0
+    if (!offen || anzahl === 0) {
       if (e.key === 'ArrowDown') {
         setOffen(true)
         e.preventDefault()
@@ -101,23 +139,52 @@ export function PlzOrtAutocomplete({
       return
     }
     if (e.key === 'ArrowDown') {
-      setHighlightIdx((i) => Math.min(i + 1, treffer.length - 1))
+      setHighlightIdx((i) => Math.min(i + 1, anzahl - 1))
       e.preventDefault()
     } else if (e.key === 'ArrowUp') {
       setHighlightIdx((i) => Math.max(i - 1, 0))
       e.preventDefault()
     } else if (e.key === 'Enter') {
-      if (treffer[highlightIdx]) waehle(treffer[highlightIdx])
+      if (aktiv === 'strasse') {
+        if (strassen?.[highlightIdx]) waehleStrasse(strassen[highlightIdx])
+      } else if (orte?.[highlightIdx]) {
+        waehleOrt(orte[highlightIdx])
+      }
       e.preventDefault()
     } else if (e.key === 'Escape') {
       setOffen(false)
     }
   }
 
-  const zeigeDropdown = offen && !!aktiv && suchtext.length >= 2
+  const zeigeDropdown = offen && !!aktiv && (
+    aktiv === 'strasse' ? plzVollstaendig && suchtext.length >= 2 : suchtext.length >= 2
+  )
+  const zeigePlzHinweis = offen && aktiv === 'strasse' && !plzVollstaendig
+  const trefferAnzahl = aktiv === 'strasse' ? strassen?.length ?? 0 : orte?.length ?? 0
+  const laedt = aktiv === 'strasse' ? strassenLaden : orteLaden
 
   return (
     <>
+      <input
+        ref={strasseRef}
+        type="text"
+        autoComplete="off"
+        value={strasse}
+        onChange={(e) => { onStrasseChange(e.target.value); oeffne('strasse') }}
+        onFocus={() => oeffne('strasse')}
+        onBlur={() => setTimeout(() => setOffen(false), 150)}
+        onKeyDown={handleKeyDown}
+        placeholder={strassePlaceholder}
+        className={strasseClassName}
+      />
+      <input
+        type="text"
+        autoComplete="off"
+        value={hausnummer}
+        onChange={(e) => onHausnummerChange(e.target.value)}
+        placeholder={hausnummerPlaceholder}
+        className={hausnummerClassName}
+      />
       <input
         ref={plzRef}
         type="text"
@@ -143,32 +210,53 @@ export function PlzOrtAutocomplete({
         placeholder={ortPlaceholder}
         className={ortClassName}
       />
-      {zeigeDropdown && (
+      {(zeigeDropdown || zeigePlzHinweis) && (
         <div
           ref={dropdownRef}
           className={`${dropdownClassName} border border-slate-200 dark:border-slate-700 rounded-lg shadow-sm max-h-56 overflow-y-auto bg-white dark:bg-slate-800`}
         >
-          {treffer?.length ? (
-            treffer.map((eintrag, idx) => (
-              <button
-                key={`${eintrag.postalCode}-${eintrag.name}-${eintrag.municipality?.key ?? ''}`}
-                type="button"
-                onMouseDown={(e) => { e.preventDefault(); waehle(eintrag) }}
-                onMouseEnter={() => setHighlightIdx(idx)}
-                className={`w-full text-left px-3 py-2 text-xs border-b border-slate-100 dark:border-slate-700 last:border-0 transition-colors ${
-                  idx === highlightIdx
-                    ? 'bg-blue-50 dark:bg-blue-950'
-                    : 'hover:bg-slate-50 dark:hover:bg-slate-700'
-                }`}
-              >
-                <div className="flex items-baseline gap-2">
-                  <span className="font-medium tabular-nums text-slate-800 dark:text-slate-100">{eintrag.postalCode}</span>
-                  <span className="text-slate-700 dark:text-slate-200">{eintrag.name}</span>
-                </div>
-                <div className="text-slate-400 dark:text-slate-500">{openPlzZusatz(eintrag)}</div>
-              </button>
-            ))
-          ) : isFetching ? (
+          {zeigePlzHinweis ? (
+            <div className="px-3 py-2.5 text-xs text-slate-400 dark:text-slate-500 italic">
+              Bitte zuerst die PLZ eingeben – Straßen werden je PLZ vorgeschlagen.
+            </div>
+          ) : trefferAnzahl > 0 ? (
+            aktiv === 'strasse'
+              ? strassen!.map((eintrag, idx) => (
+                <button
+                  key={`${eintrag.name}-${eintrag.postalCode}-${eintrag.borough ?? eintrag.suburb ?? ''}`}
+                  type="button"
+                  onMouseDown={(e) => { e.preventDefault(); waehleStrasse(eintrag) }}
+                  onMouseEnter={() => setHighlightIdx(idx)}
+                  className={`w-full text-left px-3 py-2 text-xs border-b border-slate-100 dark:border-slate-700 last:border-0 transition-colors ${
+                    idx === highlightIdx
+                      ? 'bg-blue-50 dark:bg-blue-950'
+                      : 'hover:bg-slate-50 dark:hover:bg-slate-700'
+                  }`}
+                >
+                  <div className="font-medium text-slate-800 dark:text-slate-100">{eintrag.name}</div>
+                  <div className="text-slate-400 dark:text-slate-500">{strasseZusatz(eintrag)}</div>
+                </button>
+              ))
+              : orte!.map((eintrag, idx) => (
+                <button
+                  key={`${eintrag.postalCode}-${eintrag.name}-${eintrag.municipality?.key ?? ''}`}
+                  type="button"
+                  onMouseDown={(e) => { e.preventDefault(); waehleOrt(eintrag) }}
+                  onMouseEnter={() => setHighlightIdx(idx)}
+                  className={`w-full text-left px-3 py-2 text-xs border-b border-slate-100 dark:border-slate-700 last:border-0 transition-colors ${
+                    idx === highlightIdx
+                      ? 'bg-blue-50 dark:bg-blue-950'
+                      : 'hover:bg-slate-50 dark:hover:bg-slate-700'
+                  }`}
+                >
+                  <div className="flex items-baseline gap-2">
+                    <span className="font-medium tabular-nums text-slate-800 dark:text-slate-100">{eintrag.postalCode}</span>
+                    <span className="text-slate-700 dark:text-slate-200">{eintrag.name}</span>
+                  </div>
+                  <div className="text-slate-400 dark:text-slate-500">{openPlzZusatz(eintrag)}</div>
+                </button>
+              ))
+          ) : laedt ? (
             <div className="px-3 py-2.5 text-xs text-slate-400 dark:text-slate-500 italic">Suche…</div>
           ) : (
             <div className="px-3 py-2.5 text-xs text-slate-400 dark:text-slate-500 italic">Keine Treffer</div>
