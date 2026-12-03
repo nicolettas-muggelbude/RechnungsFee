@@ -1160,7 +1160,7 @@ class Buchungsvorlage(Base):
     betrag: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     ist_brutto: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     ust_satz: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=0, nullable=False)
-    intervall: Mapped[str] = mapped_column(String(20), nullable=False)  # taeglich|alle7tage|woechentlich|monatlich|quartalsweise|jaehrlich
+    intervall: Mapped[str] = mapped_column(String(20), nullable=False)  # taeglich|alle4wochen|woechentlich|monatlich|quartalsweise|jaehrlich
     naechstes_datum: Mapped[date] = mapped_column(Date, nullable=False)
     aktiv: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     modus: Mapped[str] = mapped_column(String(20), default="direkt", nullable=False)  # direkt|beleg

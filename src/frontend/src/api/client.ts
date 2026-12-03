@@ -2868,7 +2868,7 @@ export type Buchungsvorlage = {
   betrag: string
   ist_brutto: boolean
   ust_satz: string
-  intervall: 'taeglich' | 'alle7tage' | 'woechentlich' | 'monatlich' | 'quartalsweise' | 'jaehrlich'
+  intervall: 'taeglich' | 'alle4wochen' | 'woechentlich' | 'monatlich' | 'quartalsweise' | 'jaehrlich'
   naechstes_datum: string
   aktiv: boolean
   modus: 'direkt' | 'beleg'
