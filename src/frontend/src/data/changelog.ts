@@ -23,6 +23,13 @@ export type ChangelogVersion = {
 
 export const CHANGELOG: ChangelogVersion[] = [
   {
+    version: 'v0.7.17',
+    datum: 'in Arbeit',
+    eintraege: [
+      { typ: 'fix', text: 'DATEV-Export mit SKR04: Ohne eigenes Kassenkonto unter Export gingen Barbuchungen auf Konto 1000 (Roh-, Hilfs- und Betriebsstoffe) statt auf die Kasse 1600. Wer unter Export kein Kassenkonto eingetragen hat und bereits exportiert hat, sollte die Barbuchungen in DATEV prüfen bzw. neu exportieren.' },
+    ],
+  },
+  {
     version: 'v0.7.16',
     datum: 'Dezember 2026',
     eintraege: [
