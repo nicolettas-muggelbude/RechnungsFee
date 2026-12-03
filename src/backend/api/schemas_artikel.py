@@ -1,6 +1,6 @@
 """Pydantic-Schemas für den Artikelstamm."""
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Optional
 from pydantic import BaseModel, field_validator, model_validator
@@ -175,3 +175,56 @@ class ArtikelRechnungKurz(BaseModel):
     kunde_id: Optional[int]
     kunde_name: Optional[str]
     model_config = {"from_attributes": True}
+
+
+class AbzugCreate(BaseModel):
+    """Manueller Lagerabzug mit Pflichtkommentar (Schwund, Bruch, Eigenverbrauch)."""
+    menge: Decimal
+    kommentar: str
+
+    @field_validator("menge")
+    @classmethod
+    def check_menge(cls, v: Decimal) -> Decimal:
+        if v <= 0:
+            raise ValueError("menge muss größer als 0 sein")
+        return v
+
+    @field_validator("kommentar")
+    @classmethod
+    def check_kommentar(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("Ein Abzug braucht einen Kommentar")
+        return v.strip()
+
+
+class ArtikelVerlaufEintrag(BaseModel):
+    """Eine Lagerbewegung im Artikelverlauf, mit Bestand nach der Buchung."""
+    id: int
+    datum: datetime
+    art: str
+    art_label: str
+    menge: Decimal
+    bestand_danach: Decimal
+    herkunft: Optional[str] = None
+    herkunft_id: Optional[int] = None
+    kommentar: Optional[str] = None
+    model_config = {"from_attributes": True}
+
+
+class ArtikelVerlaufResponse(BaseModel):
+    """Bestandsverlauf eines Artikels für einen Zeitraum.
+
+    anfangsbestand ist der Bestand vor dem ersten Eintrag des Zeitraums, endbestand der
+    Bestand nach dem letzten. bestand_aktuell wird mitgeliefert, damit die Seite eine
+    Abweichung (z. B. nach manueller Bestandskorrektur) sichtbar machen kann.
+    """
+    artikel_id: int
+    einheit: str
+    von: Optional[date] = None
+    bis: Optional[date] = None
+    anfangsbestand: Decimal
+    zugang: Decimal
+    abgang: Decimal
+    endbestand: Decimal
+    bestand_aktuell: Decimal
+    eintraege: list[ArtikelVerlaufEintrag]

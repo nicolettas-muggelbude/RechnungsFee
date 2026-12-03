@@ -2315,6 +2315,44 @@ export const updateArtikel = (id: number, data: ArtikelUpdate) =>
   request<Artikel>(`/artikel/${id}`, { method: 'PUT', body: JSON.stringify(data) })
 export const getArtikelRechnungen = (id: number) =>
   request<ArtikelRechnungKurz[]>(`/artikel/${id}/rechnungen`)
+
+// --- Artikel-Verlauf (Bestandsbewegungen mit laufendem Bestand) ---
+export type ArtikelVerlaufEintrag = {
+  id: number
+  datum: string
+  art: string
+  art_label: string
+  menge: string
+  bestand_danach: string
+  herkunft?: string | null
+  herkunft_id?: number | null
+  kommentar?: string | null
+}
+
+export type ArtikelVerlauf = {
+  artikel_id: number
+  einheit: string
+  von?: string | null
+  bis?: string | null
+  anfangsbestand: string
+  zugang: string
+  abgang: string
+  endbestand: string
+  bestand_aktuell: string
+  eintraege: ArtikelVerlaufEintrag[]
+}
+
+export const getArtikelVerlauf = (
+  id: number,
+  filter?: { von?: string; bis?: string; art?: string },
+) => {
+  const p = new URLSearchParams()
+  if (filter?.von) p.set('von', filter.von)
+  if (filter?.bis) p.set('bis', filter.bis)
+  if (filter?.art) p.set('art', filter.art)
+  const qs = p.toString()
+  return request<ArtikelVerlauf>(`/artikel/${id}/verlauf${qs ? `?${qs}` : ''}`)
+}
 export const deleteArtikel = (id: number) =>
   request<void>(`/artikel/${id}`, { method: 'DELETE' })
 export const archiviereArtikel = (id: number) =>
