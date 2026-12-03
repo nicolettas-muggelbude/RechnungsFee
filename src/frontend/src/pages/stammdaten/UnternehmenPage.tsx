@@ -6,6 +6,7 @@ import {
   getKontenAlle, helloCashTesten, STEUERBEFREIUNGEN_4, type Unternehmen, type HelloCashTestErgebnis,
 } from '../../api/client'
 import { InfoTooltip } from '../../components/InfoTooltip'
+import { AdressvorschlaegeDatenschutzDialog } from '../../components/AdressvorschlaegeDatenschutzDialog'
 import { GespeichertesPasswort } from '../../components/GespeichertesPasswort'
 import { passwortPlatzhalter } from '../../utils/passwortPlatzhalter'
 import { DateInput } from '../../components/DateInput'
@@ -202,6 +203,8 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
     staleTime: 1000 * 60 * 5,
   })
   const mehrereProfile = (profilListe?.profile.length ?? 0) > 1
+  // PR #640: Adressvorschläge erst nach bestätigtem Datenschutzhinweis einschalten
+  const [adressDatenschutz, setAdressDatenschutz] = useState(false)
   const [form, setForm] = useState<Partial<Unternehmen>>(() => {
     // logo_pfad gehört nicht ins Formular (eigener Upload-Weg)
     const rest: Partial<Unternehmen> = { ...data }
@@ -1200,7 +1203,7 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
             <input
               type="checkbox"
               checked={!!form.adressvorschlaege_aktiv}
-              onChange={ev => set('adressvorschlaege_aktiv', ev.target.checked)}
+              onChange={ev => ev.target.checked ? setAdressDatenschutz(true) : set('adressvorschlaege_aktiv', false)}
               className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600"
             />
             <div>
@@ -1208,10 +1211,16 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
                 Adressvorschläge beim Tippen (OpenPLZ)
               </span>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Straße, PLZ und Ort werden im Kunden- und Lieferantenformular beim Tippen vorgeschlagen. Dafür gehen PLZ, Ort und Straße (keine Namen) an openplzapi.org (Fremdanbieter). Passt der Ort nicht zur PLZ, erscheint ein Hinweis – speichern kannst du trotzdem.
+                Straße, PLZ und Ort werden im Kunden- und Lieferantenformular beim Tippen vorgeschlagen. Dafür gehen PLZ, Ort und Straße (keine Namen) an openplzapi.org (Fremdanbieter). Passt der Ort nicht zur PLZ, erscheint ein Hinweis – speichern kannst du trotzdem. Adressdaten: OpenPLZ API, Lizenz ODbL.
               </p>
             </div>
           </label>
+          {adressDatenschutz && (
+            <AdressvorschlaegeDatenschutzDialog onAntwort={(ja) => {
+              setAdressDatenschutz(false)
+              if (ja) set('adressvorschlaege_aktiv', true)
+            }} />
+          )}
 
           <label className="flex items-start gap-3 cursor-pointer">
             <input
