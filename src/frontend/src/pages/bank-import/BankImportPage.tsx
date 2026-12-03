@@ -1651,13 +1651,13 @@ function Transaktionsliste({ konto }: { konto: Konto }) {
       )}
 
       {!isLoading && txs.length > 0 && (
-      <div className="rounded-xl border border-slate-200 dark:border-slate-700">
-        <table className="w-full table-fixed text-sm">
+      <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-x-auto">
+        <table className="w-full min-w-[1040px] table-fixed text-sm">
           <thead>
             <tr className="bg-slate-50 dark:bg-slate-700/50 text-slate-500 dark:text-slate-400 text-xs">
               <th className="w-[88px] px-4 py-2.5 text-left">Datum</th>
               <th className="w-[112px] px-4 py-2.5 text-right">Bankbetrag</th>
-              <th className="px-4 py-2.5 text-left">Partner / Verwendungszweck</th>
+              <th className="min-w-[320px] px-4 py-2.5 text-left">Partner / Verwendungszweck</th>
               <th className="w-[186px] px-4 py-2.5 text-left">Art</th>
               <th className="w-[200px] px-4 py-2.5 text-left">Buchung / Zuordnung</th>
             </tr>
