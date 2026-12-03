@@ -106,8 +106,8 @@ def erstelle_pauschalen_pdf(unternehmen: dict, positionen: list[dict], summen: d
     for i, p in enumerate(positionen):
         _row(
             pdf,
-            p["name"][:38],
-            p["satz"][:34],
+            p["name"][:40],
+            p["satz"][:36],
             _fmt_euro(p["genutzt"]),
             _fmt_euro(p["moeglich"]) if p["moeglich"] else "—",
             _fmt_euro(p["potenzial"]) if p["potenzial"] else "—",

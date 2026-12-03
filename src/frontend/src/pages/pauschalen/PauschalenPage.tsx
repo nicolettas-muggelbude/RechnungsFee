@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   berechnePauschalen,
@@ -255,11 +255,20 @@ export function PauschalenPage() {
                 </tr>
               </thead>
               <tbody>
-                {ergebnis.positionen.map(p => {
+                {ergebnis.positionen.map((p, idx) => {
                   const felder = EINGEBBAR[p.id]
                   const betrag = felder ? vorschauBetrag(p.id, mengen) : null
+                  const neueGruppe = idx === 0 || ergebnis.positionen[idx - 1].gruppe !== p.gruppe
                   return (
-                    <tr key={p.id} className="border-b border-slate-100 dark:border-slate-700 align-top">
+                    <Fragment key={p.id}>
+                    {neueGruppe && (
+                      <tr className="bg-slate-100/70 dark:bg-slate-700/30">
+                        <td colSpan={6} className="px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                          {p.gruppe}
+                        </td>
+                      </tr>
+                    )}
+                    <tr className="border-b border-slate-100 dark:border-slate-700 align-top">
                       <td className="px-4 py-3">
                         <p className="font-medium text-slate-800 dark:text-slate-100">{p.name}</p>
                         <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -330,11 +339,12 @@ export function PauschalenPage() {
                           </div>
                         ) : (
                           <span className="text-xs text-slate-400 dark:text-slate-500">
-                            ergibt sich aus den Kosten
+                            {p.art === 'pruefung' ? 'keine Pauschale – Betrag aus dem Journal' : 'ergibt sich aus den Kosten'}
                           </span>
                         )}
                       </td>
                     </tr>
+                    </Fragment>
                   )
                 })}
               </tbody>

@@ -46,6 +46,7 @@ PAUSCHALEN: list[dict] = [
     {
         "id": "homeoffice",
         "name": "Homeoffice-Tagespauschale",
+        "gruppe": "Pauschalen",
         "art": "pauschale",
         "kategorien": ["Homeoffice-Tagespauschale"],
         "satz": "6,00 € je Tag",
@@ -58,9 +59,10 @@ PAUSCHALEN: list[dict] = [
     {
         "id": "verpflegung",
         "name": "Verpflegungsmehraufwand",
+        "gruppe": "Pauschalen",
         "art": "pauschale",
         "kategorien": ["Verpflegungsmehraufwand"],
-        "satz": "14 € je Tag (24 h), 28 € An-/Abreisetag",
+        "satz": "14 €/Tag (24 h), 28 € An-/Abreise",
         "maximum": None,
         "einheit": "Tag",
         "rechtsgrundlage": "§ 9 Abs. 4a EStG",
@@ -71,6 +73,7 @@ PAUSCHALEN: list[dict] = [
     {
         "id": "fahrtkosten",
         "name": "Fahrtkosten Privat-PKW (km-Pauschale)",
+        "gruppe": "Pauschalen",
         "art": "pauschale",
         "kategorien": ["Fahrtkosten Privat-PKW (0,10 €/km)", "Fahrtkosten (km-Pauschale)"],
         "satz": "0,30 € je km",
@@ -84,6 +87,7 @@ PAUSCHALEN: list[dict] = [
     {
         "id": "telefon",
         "name": "Telefon & Internet (Anteil)",
+        "gruppe": "Pauschalen",
         "art": "pauschale",
         "kategorien": ["Telefon & Internet"],
         "satz": "20 % der Kosten, max. 20 €/Monat",
@@ -97,6 +101,7 @@ PAUSCHALEN: list[dict] = [
     {
         "id": "bewirtung",
         "name": "Bewirtungskosten",
+        "gruppe": "Pauschalen",
         "art": "pauschale",
         "kategorien": ["Bewirtungskosten", "Bewirtungskosten (nicht abzugsfähig)"],
         "satz": "70 % des Nettoaufwands",
@@ -108,8 +113,132 @@ PAUSCHALEN: list[dict] = [
                    "Ort auf der Rechnung vermerkt sein.",
     },
     {
+        "id": "oepnv",
+        "name": "Reisekosten – ÖPNV",
+        "gruppe": "Reisekosten",
+        "art": "pruefung",
+        "kategorien": ["Reisekosten – ÖPNV"],
+        "satz": "voll abzugsfähig",
+        "maximum": None,
+        "einheit": "Buchung",
+        "rechtsgrundlage": "§ 9 Abs. 1 Nr. 4 EStG, § 35 UStDV",
+        "hinweis": "Bahnen, Busse, Taxi und Fahrausweise sind in voller Höhe Betriebsausgabe. "
+                   "Fahrausweise berechtigen zum Vorsteuerabzug – bei Bahnfahrten ermäßigt 7 %, "
+                   "beim Nahverkehr oft 7 %. Steht hier 0,00 €, fehlen Belege oder Buchungen.",
+    },
+    {
+        "id": "uebernachtung",
+        "name": "Reisekosten – Übernachtung",
+        "gruppe": "Reisekosten",
+        "art": "pruefung",
+        "kategorien": ["Reisekosten – Übernachtung"],
+        "satz": "voll abzugsfähig",
+        "maximum": None,
+        "einheit": "Buchung",
+        "rechtsgrundlage": "§ 9 Abs. 1 Nr. 5a EStG",
+        "hinweis": "Hotelrechnungen sind in voller Höhe absetzbar. Frühstück und andere Nebenleistungen "
+                   "gehören auf „Reisekosten – Nebenkosten“, weil sie den Verpflegungsmehraufwand "
+                   "kürzen.",
+    },
+    {
+        "id": "reisenebenkosten",
+        "name": "Reisekosten – Nebenkosten",
+        "gruppe": "Reisekosten",
+        "art": "pruefung",
+        "kategorien": ["Reisekosten – Nebenkosten"],
+        "satz": "voll abzugsfähig",
+        "maximum": None,
+        "einheit": "Buchung",
+        "rechtsgrundlage": "§ 9 Abs. 1 EStG",
+        "hinweis": "Gepäckaufbewahrung, Parkgebühren, Telefonate auf Reisen und Frühstücksanteile im "
+                   "Hotel. Ein im Hotelpreis enthaltener Frühstücksanteil kürzt den "
+                   "Verpflegungsmehraufwand um 20 %.",
+    },
+    {
+        "id": "arbeitszimmer",
+        "name": "Arbeitszimmer (anteilig)",
+        "gruppe": "Arbeitsmittel & Büro",
+        "art": "pruefung",
+        "kategorien": ["Arbeitszimmer (anteilig)"],
+        "satz": "anteilige Kosten",
+        "maximum": None,
+        "einheit": "Buchung",
+        "rechtsgrundlage": "§ 4 Abs. 5 Nr. 6b EStG",
+        "hinweis": "Anteilige Miete, Nebenkosten und Einrichtung für ein häusliches Arbeitszimmer. "
+                   "Seit 2023 ohne Höchstbetrag, wenn das Zimmer Mittelpunkt der gesamten Tätigkeit "
+                   "ist – sonst greift nur die Homeoffice-Tagespauschale.",
+    },
+    {
+        "id": "gwg",
+        "name": "Geringwertige Wirtschaftsgüter (GWG)",
+        "gruppe": "Arbeitsmittel & Büro",
+        "art": "pruefung",
+        "kategorien": ["Geringwertige Wirtschaftsgüter (GWG)"],
+        "satz": "bis 800 € netto sofort",
+        "maximum": None,
+        "einheit": "Buchung",
+        "rechtsgrundlage": "§ 6 Abs. 2 EStG",
+        "hinweis": "Anschaffungen bis 800 € netto sind im Jahr der Anschaffung voll absetzbar, ohne "
+                   "Abschreibung. Darüber gehört das Wirtschaftsgut ins Anlagenverzeichnis – dort "
+                   "rechnet das Cockpit die AfA.",
+    },
+    {
+        "id": "buromaterial",
+        "name": "Büromaterial & Büroausstattung",
+        "gruppe": "Arbeitsmittel & Büro",
+        "art": "pruefung",
+        "kategorien": ["Büromaterial", "Büroausstattung"],
+        "satz": "voll abzugsfähig",
+        "maximum": None,
+        "einheit": "Buchung",
+        "rechtsgrundlage": "§ 4 Abs. 4 EStG",
+        "hinweis": "Papier, Toner, Ordner und kleinere Ausstattung sind laufender Betriebsaufwand. "
+                   "Vorsteuer nur abziehen, wenn eine Rechnung auf den Betrieb lautet.",
+    },
+    {
+        "id": "porto",
+        "name": "Porto & Versand",
+        "gruppe": "Arbeitsmittel & Büro",
+        "art": "pruefung",
+        "kategorien": ["Porto & Versand"],
+        "satz": "voll abzugsfähig",
+        "maximum": None,
+        "einheit": "Buchung",
+        "rechtsgrundlage": "§ 4 Abs. 4 EStG",
+        "hinweis": "Porto, Paketmarken und Kurierdienste sind Betriebsausgabe. Bei Postwertzeichen "
+                   "über 50 € ist die Vorsteuer nur mit Einzelbeleg abziehbar.",
+    },
+    {
+        "id": "fortbildung",
+        "name": "Fortbildung & Fachliteratur",
+        "gruppe": "Arbeitsmittel & Büro",
+        "art": "pruefung",
+        "kategorien": ["Fortbildung & Fachliteratur"],
+        "satz": "voll abzugsfähig",
+        "maximum": None,
+        "einheit": "Buchung",
+        "rechtsgrundlage": "§ 4 Abs. 4 EStG",
+        "hinweis": "Seminare, Kurse und Fachbücher sind absetzbar, wenn sie den Betrieb betreffen. "
+                   "Bewirtung und Übernachtung im Rahmen der Fortbildung gehören auf die jeweilige "
+                   "Reisekosten-Kategorie.",
+    },
+    {
+        "id": "software",
+        "name": "Software & Abonnements",
+        "gruppe": "Arbeitsmittel & Büro",
+        "art": "pruefung",
+        "kategorien": ["Software & Abonnements"],
+        "satz": "voll abzugsfähig",
+        "maximum": None,
+        "einheit": "Buchung",
+        "rechtsgrundlage": "§ 4 Abs. 4 EStG",
+        "hinweis": "Laufende Lizenzen und Abos sind Betriebsausgabe. Eine dauerhaft genutzte "
+                   "Einmallizenz über 800 € netto gehört ins Anlagenverzeichnis.",
+    },
+    {
         "id": "bankgebuehren",
         "name": "Kontoführung (Bankgebühren)",
+        "gruppe": "Betriebsausgaben",
         "art": "pruefung",
         "kategorien": ["Bankgebühren"],
         "satz": "voll abzugsfähig",
@@ -118,6 +247,72 @@ PAUSCHALEN: list[dict] = [
         "rechtsgrundlage": "§ 4 Abs. 4 EStG",
         "hinweis": "Kontoführungs- und Kartengebühren sind in voller Höhe Betriebsausgabe. Steht hier "
                    "0,00 €, fehlen vermutlich Buchungen oder ein Kontoauszug-Import.",
+    },
+    {
+        "id": "versicherungen",
+        "name": "Betriebsversicherungen",
+        "gruppe": "Betriebsausgaben",
+        "art": "pruefung",
+        "kategorien": ["Betriebsversicherungen", "Berufsgenossenschaft"],
+        "satz": "voll abzugsfähig",
+        "maximum": None,
+        "einheit": "Buchung",
+        "rechtsgrundlage": "§ 4 Abs. 4 EStG",
+        "hinweis": "Betriebshaftpflicht, Inhalts- und Rechtsschutzversicherung sowie Beiträge zur "
+                   "Berufsgenossenschaft sind absetzbar. Private Versicherungen gehören nicht hierher.",
+    },
+    {
+        "id": "steuerberatung",
+        "name": "Steuerberatung & Buchführung",
+        "gruppe": "Betriebsausgaben",
+        "art": "pruefung",
+        "kategorien": ["Steuerberatung", "Buchführungskosten", "Rechts- & Beratungskosten"],
+        "satz": "voll abzugsfähig",
+        "maximum": None,
+        "einheit": "Buchung",
+        "rechtsgrundlage": "§ 4 Abs. 4 EStG",
+        "hinweis": "Honorare für Steuerberatung, Buchführung und Rechtsberatung sind Betriebsausgabe. "
+                   "Der auf das Privatvermögen entfallende Anteil (z. B. Einkommensteuererklärung) "
+                   "ist nicht abziehbar.",
+    },
+    {
+        "id": "mitgliedsbeitraege",
+        "name": "Mitgliedsbeiträge",
+        "gruppe": "Betriebsausgaben",
+        "art": "pruefung",
+        "kategorien": ["Mitgliedsbeiträge"],
+        "satz": "voll abzugsfähig",
+        "maximum": None,
+        "einheit": "Buchung",
+        "rechtsgrundlage": "§ 4 Abs. 4 EStG",
+        "hinweis": "Beiträge zu Berufsverbänden, IHK und Kammern sind absetzbar, soweit sie den Betrieb "
+                   "betreffen. Beiträge zu Parteien und Vereinen mit privatem Einschlag nicht.",
+    },
+    {
+        "id": "zinsen",
+        "name": "Zinsen & Darlehenskosten",
+        "gruppe": "Betriebsausgaben",
+        "art": "pruefung",
+        "kategorien": ["Zinsen & Darlehenskosten"],
+        "satz": "voll abzugsfähig",
+        "maximum": None,
+        "einheit": "Buchung",
+        "rechtsgrundlage": "§ 4 Abs. 4 EStG",
+        "hinweis": "Zinsen für betriebliche Darlehen und Kontokorrent sind Betriebsausgabe. Die "
+                   "Tilgung selbst ist keine Ausgabe – dafür gibt es die Kategorie „Kredittilgung“.",
+    },
+    {
+        "id": "spenden",
+        "name": "Spenden (betrieblich)",
+        "gruppe": "Betriebsausgaben",
+        "art": "pruefung",
+        "kategorien": ["Spenden (betrieblich)"],
+        "satz": "voll abzugsfähig",
+        "maximum": None,
+        "einheit": "Buchung",
+        "rechtsgrundlage": "§ 4 Abs. 4 EStG",
+        "hinweis": "Betriebliche Spenden sind absetzbar, wenn eine Zuwendungsbestätigung vorliegt. "
+                   "Der Vorsteuerabzug entfällt bei Spenden – die gezahlte USt ist Teil der Spende.",
     },
 ]
 
@@ -247,6 +442,7 @@ def _berechne(jahr: int, db: Session) -> dict:
         positionen.append({
             "id": p["id"],
             "name": p["name"],
+            "gruppe": p.get("gruppe", "Pauschalen"),
             "art": p["art"],
             "kategorien": p["kategorien"],
             "satz": p["satz"],

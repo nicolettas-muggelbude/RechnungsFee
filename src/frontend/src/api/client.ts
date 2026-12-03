@@ -3092,6 +3092,7 @@ export const getKontenuebersichtExportUrl = async (
 export type PauschalePosition = {
   id: string
   name: string
+  gruppe: string
   art: 'pauschale' | 'pruefung'
   kategorien: string[]
   satz: string
