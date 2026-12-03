@@ -8,6 +8,7 @@ import { useDetailBreite } from '../../hooks/useDetailBreite'
 import { DetailTrennlinie } from '../../components/DetailTrennlinie'
 import { WebseiteLink } from '../../components/WebseiteLink'
 import { UstIdnrPruefung } from '../../components/UstIdnrPruefung'
+import { TelefonQrCode } from '../../components/TelefonQrCode'
 import { LandCombobox } from '../../components/LandCombobox'
 import { DsgvoMailButton } from '../../components/DsgvoMailButton'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -479,13 +480,19 @@ function LieferantDetail({ lieferant, initialTab }: { lieferant: Lieferant; init
                   {lieferant.telefon && (
                     <div>
                       <p className="text-xs text-slate-400 dark:text-slate-500">Telefon</p>
-                      <p className="text-sm text-slate-700 dark:text-slate-200">{lieferant.telefon}</p>
+                      <div className="flex items-center gap-2">
+                        <a href={`tel:${lieferant.telefon}`} className="text-sm text-blue-600 dark:text-blue-400 hover:underline">{lieferant.telefon}</a>
+                        <TelefonQrCode telefon={lieferant.telefon} />
+                      </div>
                     </div>
                   )}
                   {lieferant.mobil && (
                     <div>
                       <p className="text-xs text-slate-400 dark:text-slate-500">Mobil</p>
-                      <p className="text-sm text-slate-700 dark:text-slate-200">{lieferant.mobil}</p>
+                      <div className="flex items-center gap-2">
+                        <a href={`tel:${lieferant.mobil}`} className="text-sm text-blue-600 dark:text-blue-400 hover:underline">{lieferant.mobil}</a>
+                        <TelefonQrCode telefon={lieferant.mobil} />
+                      </div>
                     </div>
                   )}
                   {lieferant.webseite && (
@@ -749,7 +756,22 @@ export function LieferantenPage() {
             </div>
             <div className="grid grid-cols-4 gap-2 text-xs">
               {selected.telefon && (
-                <div><span className="text-slate-400 dark:text-slate-500 block">Telefon</span><span className="text-slate-700 dark:text-slate-200">{selected.telefon}</span></div>
+                <div>
+                  <span className="text-slate-400 dark:text-slate-500 block">Telefon</span>
+                  <div className="flex items-center gap-1.5">
+                    <a href={`tel:${selected.telefon}`} className="text-blue-600 dark:text-blue-400 hover:underline">{selected.telefon}</a>
+                    <TelefonQrCode telefon={selected.telefon} />
+                  </div>
+                </div>
+              )}
+              {selected.mobil && (
+                <div>
+                  <span className="text-slate-400 dark:text-slate-500 block">Mobil</span>
+                  <div className="flex items-center gap-1.5">
+                    <a href={`tel:${selected.mobil}`} className="text-blue-600 dark:text-blue-400 hover:underline">{selected.mobil}</a>
+                    <TelefonQrCode telefon={selected.mobil} />
+                  </div>
+                </div>
               )}
               {selected.ust_idnr && (
                 <div><span className="text-slate-400 dark:text-slate-500 block">USt-IdNr.</span><span className="text-slate-700 dark:text-slate-200 font-mono">{selected.ust_idnr}</span></div>

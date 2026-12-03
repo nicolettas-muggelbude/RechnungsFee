@@ -26,6 +26,7 @@ export const CHANGELOG: ChangelogVersion[] = [
     version: 'v0.7.17',
     datum: 'in Arbeit',
     eintraege: [
+      { typ: 'neu', text: 'Kunden und Lieferanten: Neben Telefon- und Mobilnummer steht ein kleines QR-Symbol. Ein Klick zeigt einen QR-Code, den du mit der Handykamera scannst, und das Handy wählt die Nummer direkt. Bei Lieferanten sind die Nummern jetzt wie bei Kunden anklickbar. Danke an macer-projects (PR #645).' },
       { typ: 'neu', text: 'Kassensystem helloCash, erster Teil: Unter Einstellungen → Unternehmen → Funktionen lässt sich die helloCash-Kasse anbinden. Du trägst das API-Token aus helloCash ein (es liegt im Schlüsselbund deines Betriebssystems), testest die Verbindung und ordnest die Zahlungsarten der Kasse deinen Konten zu. Für die Ladenkasse gibt es dazu die neue Kontoart „Kasse“ mit eigener DATEV-Nummer (Nebenkasse), getrennt vom Kassenbuch deiner Handkasse. Das Abholen der Tagesumsätze folgt (Issue #647).' },
       { typ: 'fix', text: 'DATEV-Export mit SKR04: Ohne eigenes Kassenkonto unter Export gingen Barbuchungen auf Konto 1000 (Roh-, Hilfs- und Betriebsstoffe) statt auf die Kasse 1600. Wer unter Export kein Kassenkonto eingetragen hat und bereits exportiert hat, sollte die Barbuchungen in DATEV prüfen bzw. neu exportieren.' },
     ],
