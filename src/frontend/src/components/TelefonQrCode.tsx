@@ -4,16 +4,14 @@ import { telefonUri } from '../utils/telefon'
 
 interface Props {
   telefon: string
-  /** Kantenlänge des kleinen QR-Codes in px */
-  groesse?: number
   className?: string
 }
 
 /**
- * Kleiner QR-Code neben einer Telefonnummer. Ein Klick vergrößert ihn,
- * damit ihn die Handykamera zuverlässig erfassen kann.
+ * Kleines QR-Symbol neben einer Telefon- oder Mobilnummer. Erst ein Klick
+ * öffnet den großen QR-Code – so bleibt die Ansicht übersichtlich.
  */
-export function TelefonQrCode({ telefon, groesse = 64, className = '' }: Props) {
+export function TelefonQrCode({ telefon, className = '' }: Props) {
   const [offen, setOffen] = useState(false)
   const uri = telefonUri(telefon)
 
@@ -33,11 +31,11 @@ export function TelefonQrCode({ telefon, groesse = 64, className = '' }: Props) 
       <button
         type="button"
         onClick={() => setOffen(true)}
-        title="QR-Code vergrößern – mit der Handykamera scannen und direkt anrufen"
-        aria-label={`QR-Code für Telefonnummer ${telefon} vergrößern`}
-        className={`shrink-0 rounded bg-white p-0.5 ring-1 ring-slate-200 dark:ring-slate-600 hover:ring-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500 ${className}`}
+        title="QR-Code anzeigen – mit der Handykamera scannen und direkt anrufen"
+        aria-label={`QR-Code für Telefonnummer ${telefon} anzeigen`}
+        className={`shrink-0 rounded p-0.5 text-slate-400 dark:text-slate-500 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 ${className}`}
       >
-        <QRCodeSVG value={uri} size={groesse} level="M" marginSize={1} bgColor="#ffffff" fgColor="#0f172a" />
+        <span className="material-symbols-outlined text-[18px] leading-none block">qr_code_2</span>
       </button>
 
       {offen && (
