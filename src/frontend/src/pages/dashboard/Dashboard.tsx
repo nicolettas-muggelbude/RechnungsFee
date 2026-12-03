@@ -508,7 +508,7 @@ function LieferantenguthabenWidget() {
                     </optgroup>
                   )}
                 </select>
-                {gewaehltePrivat && (
+                {gewaehltePrivat && !f.ueber_verrechnungskonto && (
                   <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
                     Wird mit Datum und Bankkonto der ursprünglichen Zahlung gebucht.
                   </p>

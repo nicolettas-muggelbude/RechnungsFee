@@ -15,7 +15,9 @@ interface Props {
 function platzhalterErsetzen(vorlage: string, m: MahnungHistorieItem, unternehmen: Unternehmen | null | undefined): string {
   return vorlage
     .replace(/\{stufe\}/g, String(m.stufe ?? ''))
-    .replace(/\{mahnnummer\}/g, m.mahnnummer ?? '—')
+    // Issue #621: Entwürfe haben noch keine Nummer - der Platzhalter bleibt stehen und wird
+    // beim Senden ersetzt (api/mail.py), wenn die Nummer vergeben ist
+    .replace(/\{mahnnummer\}/g, m.mahnnummer ?? '{mahnnummer}')
     .replace(/\{bezeichnung\}/g, m.bezeichnung ?? 'Mahnung')
     .replace(/\{rechnungsnummer\}/g, m.rechnungsnummern || '—')
     .replace(/\{kunde\}/g, m.kunde_name)
@@ -121,6 +123,9 @@ export function MahnungMailDialog({ mahnung, unternehmen, mahnstufen, onClose, o
           <div className="text-xs text-slate-400 dark:text-slate-500">
             Anhang: <span className="font-medium text-slate-600 dark:text-slate-300">{mahnung.mahnnummer ?? 'Mahnung'}.pdf</span>
             <span className="ml-2 text-amber-600 dark:text-amber-400">Gilt nach dem Versand als zugestellt – kein Entwurf mehr.</span>
+            {!mahnung.mahnnummer && (
+              <span className="block mt-1">Die Mahnnummer wird beim Senden vergeben und für {'{mahnnummer}'} eingesetzt.</span>
+            )}
           </div>
 
           {fehler && (

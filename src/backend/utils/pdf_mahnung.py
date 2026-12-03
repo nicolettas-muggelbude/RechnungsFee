@@ -18,7 +18,7 @@ from fpdf import FPDF
 
 from utils.pdf_rechnung_base import (
     L_MARGIN, R_MARGIN, PAGE_W, ADRESS_Y, HEADER_LINE_Y, BLOCK_X, BLOCK_W, FOOTER_H,
-    GRAU_RAND, TEXT_GRAU, TEXT_DUNKEL,
+    GRAU_RAND, TEXT_GRAU, TEXT_DUNKEL, kopf_zeilenabstand,
     _find_dejavu_dir, _adresszeilen, _logo_abmessungen, _person_bezeichnung,
 )
 from utils.logo import logo_datei
@@ -108,22 +108,17 @@ class MahnungPDF(FPDF):
 
         self.set_font("DejaVu", "", 8)
         self.set_text_color(*TEXT_GRAU)
-        if berufsbezeichnung:
-            self.set_xy(BLOCK_X, y)
-            self.cell(BLOCK_W, 4.0, berufsbezeichnung, align="L")
-            y += 4.0
-        for zeile in filter(None, [strasse, plz_ort]):
-            self.set_xy(BLOCK_X, y)
-            self.cell(BLOCK_W, 4.0, zeile, align="L")
-            y += 4.0
-        for zeile in filter(None, [
+        kleine_zeilen = list(filter(None, [
+            berufsbezeichnung, strasse, plz_ort,
             f"Tel: {telefon}" if telefon else "",
             f"E-Mail: {email}" if email else "",
             f"Web: {webseite}" if webseite else "",
-        ]):
+        ]))
+        zeile_h = kopf_zeilenabstand(top, y - top, len(kleine_zeilen))  # Issue #623
+        for zeile in kleine_zeilen:
             self.set_xy(BLOCK_X, y)
-            self.cell(BLOCK_W, 4.0, zeile, align="L")
-            y += 4.0
+            self.cell(BLOCK_W, zeile_h, zeile, align="L")
+            y += zeile_h
 
         self.set_draw_color(*GRAU_RAND)
         self.line(L_MARGIN, HEADER_LINE_Y, PAGE_W - R_MARGIN, HEADER_LINE_Y)
@@ -269,6 +264,8 @@ def erstelle_mahnung_pdf(
     mahngebuehr,
     verzugszinsen,
     gebuehr_vorperioden=None,
+    zahlungen_bis: str | None = None,
+    weitere_offene: list[dict] | None = None,
 ) -> bytes:
     empfaenger_zeilen = _adresszeilen(kunde)
     rechnungsnummern = ", ".join(p["rechnungsnummer"] for p in positionen if p.get("rechnungsnummer"))
@@ -338,6 +335,29 @@ def erstelle_mahnung_pdf(
     pdf.set_draw_color(0, 0, 0)
     pdf.line(pdf.l_margin + COL_RENR + COL_RDAT, pdf.get_y(), pdf.l_margin + TAB_W, pdf.get_y())
     _summenzeile("Gesamtforderung", gesamt, bold=True)
+
+    # Issue #621: Stand der berücksichtigten Zahlungen - überschneidet sich eine Zahlung mit der
+    # Mahnung, sieht der Kunde, dass sie danach eingegangen ist
+    if zahlungen_bis:
+        pdf.ln(2)
+        pdf.set_font("DejaVu", "", 8)
+        pdf.cell(0, 5, f"Zahlungseingänge bis zum {_fmt_datum(zahlungen_bis)} sind berücksichtigt.",
+                 new_x="LMARGIN", new_y="NEXT")
+
+    # Issue #635: Hinweis auf weitere, bereits angemahnte offene Rechnungen (nicht in der Summe)
+    if weitere_offene:
+        pdf.ln(3)
+        pdf.set_font("DejaVu", "", 9)
+        teile = [
+            f"{w.get('rechnungsnummer') or ''} über {_fmt_euro(w.get('offener_betrag'))} "
+            f"({w.get('bezeichnung') or 'Mahnung'} vom {_fmt_datum(w.get('gemahnt_am'))})"
+            for w in weitere_offene
+        ]
+        pdf.multi_cell(
+            0, 5,
+            "Außerdem sind noch folgende bereits angemahnte Rechnungen offen: " + "; ".join(teile) + ".",
+            new_x="LMARGIN", new_y="NEXT", align="L",
+        )
 
     # Bankdaten + Giro-Code (Betrag = Gesamtforderung). Verwendungszweck bewusst die
     # Rechnungsnummer(n) statt der internen Mahnnummer - das ist die Referenz, die der

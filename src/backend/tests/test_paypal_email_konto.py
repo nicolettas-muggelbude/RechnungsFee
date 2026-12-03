@@ -76,7 +76,7 @@ def _csv(absender_spalte: str, empfaenger_spalte: str) -> bytes:
     return text.encode("utf-8")
 
 
-def test_eine_kennung_waehlt_dienstleister_nicht_bank(db):
+def test_eine_kennung_erkennt_auch_bankkonto(db):
     _paypal_template(db)
     bank = _bank(db)
     paypal = _dienstleister(db, "PayPal Geschäft", "fibu@musterfirma.de")
@@ -85,9 +85,9 @@ def test_eine_kennung_waehlt_dienstleister_nicht_bank(db):
     result = _vorschau_fuer_bytes(_csv('"Absender E-Mail-Adresse"', '"Empfänger E-Mail-Adresse"'), None, None, db)
 
     assert result.erkannte_email == "fibu@musterfirma.de"
-    assert result.erkanntes_konto_id == paypal.id
-    assert result.email_konto_ids == [paypal.id]
-    assert bank.id not in result.email_konto_ids
+    # Zwei Konten tragen dieselbe Kennung → mehrdeutig, die Auswahl bleibt offen
+    assert result.erkanntes_konto_id is None
+    assert set(result.email_konto_ids) == {bank.id, paypal.id}
     assert len(result.transaktionen) == 2
 
     # Manuell gewähltes Konto hat Vorrang vor der E-Mail.
@@ -112,7 +112,7 @@ def test_bindestrich_im_spaltennamen_trifft_dieselbe_adresse(db):
     assert result.erkanntes_konto_id == paypal.id
 
 
-def test_zwei_dienstleister_liefern_auswahlliste_ohne_bank(db):
+def test_zwei_dienstleister_liefern_auswahlliste_mit_bank(db):
     _paypal_template(db)
     bank = _bank(db)
     erster = _dienstleister(db, "PayPal Geschäft", "Fibu@Musterfirma.de")
@@ -123,5 +123,4 @@ def test_zwei_dienstleister_liefern_auswahlliste_ohne_bank(db):
 
     assert result.erkanntes_konto_id is None
     assert result.erkannte_email == "fibu@musterfirma.de"
-    assert set(result.email_konto_ids) == {erster.id, zweiter.id}
-    assert bank.id not in result.email_konto_ids
+    assert set(result.email_konto_ids) == {bank.id, erster.id, zweiter.id}

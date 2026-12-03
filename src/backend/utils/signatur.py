@@ -59,6 +59,9 @@ def signatur_journaleintrag(e: "Journaleintrag") -> str:
     # ohne Lieferant (auch sämtlicher Altbestand) unverändert gültig.
     if getattr(e, "lieferant_id", None) is not None:
         felder["lieferant_id"] = str(e.lieferant_id)
+    # Issue #503: ebenso nur, wenn gesetzt (privater Teil einer §13b-Buchung)
+    if getattr(e, "privatanteil_zu_id", None) is not None:
+        felder["privatanteil_zu_id"] = str(e.privatanteil_zu_id)
     return berechne_signatur(felder)
 
 

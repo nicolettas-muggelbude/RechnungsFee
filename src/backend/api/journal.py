@@ -26,6 +26,7 @@ from database.models import (
     BankTransaktion, Beleg, Journaleintrag, JournalAnhang, Kategorie, Tagesabschluss, Unternehmen, Nummernkreis,
 )
 from utils.signatur import signatur_journaleintrag
+from utils.aufteilung import aufteilung_abspalten, aufteilung_normalisieren, aufteilung_ziel_pruefen, partner_buchung
 from utils.konten import ist_ig_lieferung_konto
 from utils.zm_meldezeitraum import hinweis_freie_ig_buchung
 from utils.pdfa_konverter import konvertiere_zu_pdfa
@@ -443,6 +444,10 @@ def create_eintrag(data: JournalEintragCreate, db: Session = Depends(get_db)):
     journaleintrag = Journaleintrag(belegnr=belegnr, immutable=False, **felder)
     journaleintrag.signatur = signatur_journaleintrag(journaleintrag)
     db.add(journaleintrag)
+    # Issue #503/#617: Aufteilung - zweite Buchung auf der Zielkategorie (leer = Privatentnahme)
+    prozent = aufteilung_normalisieren(data.art, data.aufteilung_prozent)
+    if prozent:
+        aufteilung_abspalten(db, journaleintrag, prozent, aufteilung_ziel_pruefen(db, data.aufteilung_kategorie_id))
     db.commit()
     db.refresh(journaleintrag)
     return _mit_hinweis(JournalEintragResponse.from_orm_with_kunde(journaleintrag), journaleintrag)
@@ -475,6 +480,13 @@ def update_eintrag(eintrag_id: int, data: JournalEintragCreate, db: Session = De
     bereits_storniert = storno_zu(db, original)  # nur dieses Glied der Kette (Issue #601)
     if bereits_storniert:
         raise HTTPException(409, f"Diese Buchung wurde bereits storniert ({bereits_storniert.belegnr}).")
+    if partner_buchung(db, original) is not None:
+        # Issue #503: beide Teile hängen zusammen - eine Änderung nur eines Teils passt nicht mehr
+        raise HTTPException(
+            409,
+            "Diese Buchung ist mit einem privaten Anteil aufgeteilt. Bitte storniere sie (beide Teile "
+            "werden gemeinsam storniert) und buche sie neu.",
+        )
 
     delta = datetime.utcnow() - original.erstellt_am
     within_window = not original.immutable and delta.total_seconds() < KORREKTUR_FENSTER_SEKUNDEN
@@ -1249,45 +1261,54 @@ def storno_eintrag(eintrag_id: int, data: StornoRequest, db: Session = Depends(g
     # verfaelscht sowohl das Ursprungsjahr (bleibt unkorrigiert) als auch das laufende Jahr
     # (bekommt einen wirtschaftlich nicht zugehoerigen Betrag) (Issue #320). Ausnahme: eine
     # tatsaechliche Rueckabwicklung mit echtem Geldfluss heute kann explizit data.datum setzen.
-    storno_datum = data.datum or original.datum
-    belegnr = _naechste_belegnr(db, storno_datum)
-    if original.brutto_betrag >= 0:
-        storno_art = "Ausgabe" if original.art == "Einnahme" else "Einnahme"
-        s_netto  = original.netto_betrag
-        s_ust    = original.ust_betrag
-        s_brutto = original.brutto_betrag
-    else:
-        storno_art = original.art
-        s_netto  = -original.netto_betrag
-        s_ust    = -original.ust_betrag
-        s_brutto = -original.brutto_betrag
+    def _gegenbuchung(o: Journaleintrag) -> Journaleintrag:
+        storno_datum = data.datum or o.datum
+        belegnr = _naechste_belegnr(db, storno_datum)
+        if o.brutto_betrag >= 0:
+            storno_art = "Ausgabe" if o.art == "Einnahme" else "Einnahme"
+            s_netto  = o.netto_betrag
+            s_ust    = o.ust_betrag
+            s_brutto = o.brutto_betrag
+        else:
+            storno_art = o.art
+            s_netto  = -o.netto_betrag
+            s_ust    = -o.ust_betrag
+            s_brutto = -o.brutto_betrag
 
-    storno = Journaleintrag(
-        datum=storno_datum,
-        belegnr=belegnr,
-        beschreibung=f"STORNO {original.belegnr}: {data.grund}",
-        kategorie_id=original.kategorie_id,
-        konto_skr03=original.konto_skr03,
-        konto_skr04=original.konto_skr04,
-        konto_ust_skr03=original.konto_ust_skr03,
-        konto_ust_skr04=original.konto_ust_skr04,
-        zahlungsart=original.zahlungsart,
-        art=storno_art,
-        netto_betrag=s_netto,
-        ust_satz=original.ust_satz,
-        ust_betrag=s_ust,
-        vorsteuer_betrag=-original.vorsteuer_betrag,
-        brutto_betrag=s_brutto,
-        marge_25a_brutto=original.marge_25a_brutto,
-        vorsteuerabzug=original.vorsteuerabzug,
-        steuerbefreiung_grund=None,
-        ist_ig_erwerb=original.ist_ig_erwerb,
-        ust_sonderfall=original.ust_sonderfall,
-        gruppe_id=original.gruppe_id or original.id,
-        immutable=True,
-    )
-    storno.signatur = signatur_journaleintrag(storno)
-    db.add(storno)
+        storno = Journaleintrag(
+            datum=storno_datum,
+            belegnr=belegnr,
+            beschreibung=f"STORNO {o.belegnr}: {data.grund}",
+            kategorie_id=o.kategorie_id,
+            konto_skr03=o.konto_skr03,
+            konto_skr04=o.konto_skr04,
+            konto_ust_skr03=o.konto_ust_skr03,
+            konto_ust_skr04=o.konto_ust_skr04,
+            zahlungsart=o.zahlungsart,
+            art=storno_art,
+            netto_betrag=s_netto,
+            ust_satz=o.ust_satz,
+            ust_betrag=s_ust,
+            vorsteuer_betrag=-o.vorsteuer_betrag,
+            brutto_betrag=s_brutto,
+            marge_25a_brutto=o.marge_25a_brutto,
+            vorsteuerabzug=o.vorsteuerabzug,
+            steuerbefreiung_grund=None,
+            ist_ig_erwerb=o.ist_ig_erwerb,
+            ust_sonderfall=o.ust_sonderfall,
+            gruppe_id=o.gruppe_id or o.id,
+            immutable=True,
+        )
+        storno.signatur = signatur_journaleintrag(storno)
+        db.add(storno)
+        return storno
+
+    storno = _gegenbuchung(original)
+    # Issue #503: privater und betrieblicher Teil einer §13b-Buchung nur gemeinsam
+    partner = partner_buchung(db, original)
+    if partner is not None and storno_zu(db, partner) is None:
+        db.flush()
+        _gegenbuchung(partner)
     db.commit()
     db.refresh(storno)
     return JournalEintragResponse.from_orm_with_kunde(storno)

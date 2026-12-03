@@ -22,12 +22,18 @@ import { ArtikelAutocomplete } from '../../components/ArtikelAutocomplete'
 // ---------------------------------------------------------------------------
 
 const INTERVALL_LABEL: Record<string, string> = {
+  taeglich: 'Täglich',
+  woechentlich: 'Wöchentlich',
+  alle4wochen: 'Alle 4 Wochen',
   monatlich: 'Monatlich',
   quartalsweise: 'Quartalsweise',
   jaehrlich: 'Jährlich',
 }
 
 const INTERVALL_ICON: Record<string, string> = {
+  taeglich: '🕐',
+  woechentlich: '🔁',
+  alle4wochen: '🔂',
   monatlich: '📅',
   quartalsweise: '📆',
   jaehrlich: '🗓️',
@@ -396,7 +402,10 @@ function VorlageFormular({
       <div className="grid grid-cols-2 gap-4">
         <div>
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Intervall *</label>
-          <select value={intervall} onChange={e => setIntervall(e.target.value as 'monatlich' | 'quartalsweise' | 'jaehrlich')} className={selectCls}>
+          <select value={intervall} onChange={e => setIntervall(e.target.value as 'taeglich' | 'woechentlich' | 'alle4wochen' | 'monatlich' | 'quartalsweise' | 'jaehrlich')} className={selectCls}>
+            <option value="taeglich">Täglich</option>
+            <option value="woechentlich">Wöchentlich</option>
+            <option value="alle4wochen">Alle 4 Wochen</option>
             <option value="monatlich">Monatlich</option>
             <option value="quartalsweise">Quartalsweise</option>
             <option value="jaehrlich">Jährlich</option>
@@ -980,6 +989,9 @@ export function WiederkehrendePage() {
             <select value={intervallFilter} onChange={e => setIntervallFilter(e.target.value)}
               className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 bg-white dark:bg-slate-700">
               <option value="">Alle Intervalle</option>
+              <option value="taeglich">Täglich</option>
+              <option value="woechentlich">Wöchentlich</option>
+              <option value="alle4wochen">Alle 4 Wochen</option>
               <option value="monatlich">Monatlich</option>
               <option value="quartalsweise">Quartalsweise</option>
               <option value="jaehrlich">Jährlich</option>
