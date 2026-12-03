@@ -489,7 +489,10 @@ function LieferantDetail({ lieferant, initialTab }: { lieferant: Lieferant; init
                   {lieferant.mobil && (
                     <div>
                       <p className="text-xs text-slate-400 dark:text-slate-500">Mobil</p>
-                      <p className="text-sm text-slate-700 dark:text-slate-200">{lieferant.mobil}</p>
+                      <div className="flex items-center gap-2">
+                        <a href={`tel:${lieferant.mobil}`} className="text-sm text-blue-600 dark:text-blue-400 hover:underline">{lieferant.mobil}</a>
+                        <TelefonQrCode telefon={lieferant.mobil} />
+                      </div>
                     </div>
                   )}
                   {lieferant.webseite && (

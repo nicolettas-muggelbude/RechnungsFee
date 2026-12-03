@@ -1271,7 +1271,10 @@ export function KundenPage() {
                               {k.mobil && (
                                 <div>
                                   <span className="font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wide block mb-1">Mobil</span>
-                                  <a href={`tel:${k.mobil}`} className="text-blue-600 dark:text-blue-400 hover:underline">{k.mobil}</a>
+                                  <div className="flex items-center gap-2">
+                                    <a href={`tel:${k.mobil}`} className="text-blue-600 dark:text-blue-400 hover:underline">{k.mobil}</a>
+                                    <TelefonQrCode telefon={k.mobil} />
+                                  </div>
                                 </div>
                               )}
                               {k.webseite && (
