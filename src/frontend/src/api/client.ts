@@ -3242,8 +3242,22 @@ export type BankTransaktionVorschau = {
   waehrung: string
   saldo?: string | null
   referenz?: string | null
+  quell_konto?: string | null
+  quell_konto_name?: string | null
+  konto_id?: number | null
   dedupe_hash: string
   ist_duplikat: boolean
+}
+
+export type BankKontenGruppe = {
+  quell_konto: string
+  quell_konto_name: string | null
+  art: 'iban' | 'email' | 'id'
+  anzahl: number
+  konto_id: number | null
+  konto_name: string | null
+  erkannt_ueber: 'iban' | 'kennung' | 'name' | null
+  privat?: boolean  // als Privatkonto erkannt → Gruppe steht automatisch auf „Privat – nicht übernehmen"
 }
 
 export type BankVorschauResponse = {
@@ -3254,7 +3268,16 @@ export type BankVorschauResponse = {
   erkanntes_konto_id: number | null
   erkannte_email: string | null
   email_konto_ids: number[]
+  konten: BankKontenGruppe[]
   transaktionen: BankTransaktionVorschau[]
+}
+
+export type BankImportKontoErgebnis = {
+  konto_id: number
+  import_id: number
+  erfolg: number
+  duplikate: number
+  fehler: number
 }
 
 export type BankImportResult = {
@@ -3262,6 +3285,8 @@ export type BankImportResult = {
   erfolg: number
   duplikate: number
   fehler: number
+  konten: BankImportKontoErgebnis[]
+  nicht_gespeichert: string[]
 }
 
 export type RechnungKurzinfo = {
@@ -3344,10 +3369,11 @@ export async function vorschauBankImport(
 }
 
 export async function importiereBankTransaktionen(payload: {
-  konto_id: number
+  konto_id?: number
   template_id: string
   dateiname: string
   transaktionen: BankTransaktionVorschau[]
+  zuordnungen_speichern?: { quell_konto: string; konto_id: number }[]
 }): Promise<BankImportResult> {
   return request<BankImportResult>('/bank-import/importieren', {
     method: 'POST',

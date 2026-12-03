@@ -9,7 +9,7 @@ import csv
 import io
 import json
 import re
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Optional
 
@@ -221,6 +221,8 @@ def parse_csv(
             "waehrung": "EUR",
             "saldo": None,
             "referenz": None,
+            "quell_konto": None,
+            "quell_konto_name": None,
             "roh": dict(row),  # Originaldaten für Debugging
         }
 
@@ -349,6 +351,192 @@ def is_camt(raw: bytes) -> bool:
 
 def is_zip(raw: bytes) -> bool:
     return raw[:4] == b'PK\x03\x04'
+
+
+def is_xlsx(raw: bytes) -> bool:
+    """Erkennt ein Excel-Arbeitsbuch (.xlsx) an der ZIP-Struktur mit xl/workbook.xml.
+
+    Muss vor is_zip() geprüft werden: eine XLSX-Datei ist ebenfalls ein ZIP und würde
+    sonst im CAMT-ZIP-Pfad landen ("keine verwertbaren CAMT-XML-Dateien")."""
+    if not is_zip(raw):
+        return False
+    import zipfile, io as _io
+    try:
+        with zipfile.ZipFile(_io.BytesIO(raw)) as zf:
+            return "xl/workbook.xml" in zf.namelist()
+    except Exception:
+        return False
+
+
+# ---------------------------------------------------------------------------
+# XLSX -> CSV-Text
+# ---------------------------------------------------------------------------
+
+_XLSX_NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+_XLSX_REL_NS = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
+_XLSX_PKG_REL_NS = "{http://schemas.openxmlformats.org/package/2006/relationships}"
+# Excel zählt Serientage ab dem 30.12.1899 (inkl. des fiktiven 29.02.1900).
+_XLSX_DATUMS_OFFSET = date(1899, 12, 30)
+
+
+def _xlsx_spalten_index(ref: str) -> int:
+    """Wandelt eine Zellreferenz ("C7") in den nullbasierten Spaltenindex (2) um."""
+    m = re.match(r"([A-Z]+)", (ref or "").upper())
+    if not m:
+        return 0
+    idx = 0
+    for zeichen in m.group(1):
+        idx = idx * 26 + (ord(zeichen) - 64)
+    return idx - 1
+
+
+def _xlsx_ist_datumsformat(code: str) -> bool:
+    """Prüft einen Zahlenformatcode auf Datums-/Zeitanteile (y, m, d, h, s)."""
+    bereinigt = re.sub(r'"[^"]*"|\[[^\]]*\]|\\.', "", code or "").lower()
+    return bool(re.search(r"[ymdhs]", bereinigt))
+
+
+def _xlsx_zahlenformate(zf) -> list[str]:
+    """Gibt je Zellstil (cellXfs-Index) den Zahlenformatcode zurück."""
+    # defusedxml statt stdlib ET: XLSX ist eine Nutzerdatei aus dem Import (Bandit B314).
+    import defusedxml.ElementTree as ET
+    try:
+        root = ET.fromstring(zf.read("xl/styles.xml"))
+    except Exception:
+        return []
+    eigene: dict[int, str] = {}
+    for fmt in root.iter(f"{_XLSX_NS}numFmt"):
+        try:
+            eigene[int(fmt.get("numFmtId"))] = fmt.get("formatCode") or ""
+        except (TypeError, ValueError):
+            continue
+    formate: list[str] = []
+    xfs = root.find(f"{_XLSX_NS}cellXfs")
+    if xfs is not None:
+        for xf in xfs.findall(f"{_XLSX_NS}xf"):
+            try:
+                fid = int(xf.get("numFmtId") or 0)
+            except ValueError:
+                fid = 0
+            if fid in eigene:
+                formate.append(eigene[fid])
+            elif 14 <= fid <= 22 or 45 <= fid <= 47:
+                formate.append("dd.mm.yyyy")
+            else:
+                formate.append("")
+    return formate
+
+
+def _xlsx_shared_strings(zf) -> list[str]:
+    import defusedxml.ElementTree as ET
+    try:
+        root = ET.fromstring(zf.read("xl/sharedStrings.xml"))
+    except Exception:
+        return []
+    return [
+        "".join(t.text or "" for t in si.iter(f"{_XLSX_NS}t"))
+        for si in root.findall(f"{_XLSX_NS}si")
+    ]
+
+
+def _xlsx_erstes_sheet(zf) -> str:
+    """Pfad des ersten Arbeitsblatts innerhalb des Archivs."""
+    import defusedxml.ElementTree as ET
+    try:
+        wb = ET.fromstring(zf.read("xl/workbook.xml"))
+        sheet = wb.find(f"{_XLSX_NS}sheets/{_XLSX_NS}sheet")
+        rid = sheet.get(f"{_XLSX_REL_NS}id") if sheet is not None else None
+        rels = ET.fromstring(zf.read("xl/_rels/workbook.xml.rels"))
+        for rel in rels.findall(f"{_XLSX_PKG_REL_NS}Relationship"):
+            if rel.get("Id") == rid:
+                ziel = (rel.get("Target") or "").lstrip("/")
+                return ziel if ziel.startswith("xl/") else f"xl/{ziel.lstrip('./')}"
+    except Exception:
+        pass
+    return "xl/worksheets/sheet1.xml"
+
+
+def _xlsx_zellwert(cell, shared: list[str], formate: list[str]) -> tuple[str, bool]:
+    """Gibt (Text, ist_rohe_Zahl) einer Zelle zurück."""
+    typ = cell.get("t")
+    if typ == "inlineStr":
+        return "".join(t.text or "" for t in cell.iter(f"{_XLSX_NS}t")), False
+    v = cell.find(f"{_XLSX_NS}v")
+    if v is None or v.text is None:
+        return "", False
+    roh = v.text
+    if typ == "s":
+        try:
+            return shared[int(roh)], False
+        except (ValueError, IndexError):
+            return "", False
+    if typ in ("str", "e"):
+        return roh, False
+    if typ == "b":
+        return ("ja" if roh == "1" else "nein"), False
+    try:
+        stil = int(cell.get("s") or 0)
+    except ValueError:
+        stil = 0
+    code = formate[stil] if 0 <= stil < len(formate) else ""
+    if code and _xlsx_ist_datumsformat(code):
+        try:
+            return (_XLSX_DATUMS_OFFSET + timedelta(days=float(roh))).strftime("%d.%m.%Y"), False
+        except (ValueError, OverflowError):
+            return roh, False
+    return roh, True
+
+
+def _xlsx_zahl(wert: str, decimal_separator: str) -> str:
+    """Formatiert einen Excel-Zahlenwert ohne Tausendertrennzeichen und ohne
+    Fließkomma-Artefakte (-4.9000000000000004 -> -4,9)."""
+    try:
+        zahl = Decimal(wert)
+        if not zahl.is_finite():
+            return wert
+        zahl = zahl.quantize(Decimal("0.0000000001")).normalize()
+    except (InvalidOperation, ValueError):
+        return wert
+    text = format(zahl, "f")
+    return text.replace(".", decimal_separator) if decimal_separator != "." else text
+
+
+def _csv_feld(wert: str) -> str:
+    if any(zeichen in wert for zeichen in (';', '"', "\n", "\r")):
+        return '"' + wert.replace('"', '""') + '"'
+    return wert
+
+
+def xlsx_zu_csv_text(raw: bytes, decimal_separator: str = ",") -> str:
+    """Wandelt das erste Arbeitsblatt einer XLSX-Datei in CSV-Text (Delimiter ';') um.
+
+    Datumszellen werden als dd.mm.yyyy ausgegeben, Zahlen mit dem übergebenen
+    Dezimaltrennzeichen – so läuft dieselbe Template-Erkennung und derselbe
+    parse_csv()-Pfad wie bei einer CSV-Datei."""
+    import zipfile, io as _io
+    import defusedxml.ElementTree as ET
+    with zipfile.ZipFile(_io.BytesIO(raw)) as zf:
+        shared = _xlsx_shared_strings(zf)
+        formate = _xlsx_zahlenformate(zf)
+        root = ET.fromstring(zf.read(_xlsx_erstes_sheet(zf)))
+
+    zeilen: list[str] = []
+    daten = root.find(f"{_XLSX_NS}sheetData")
+    for row in (daten.findall(f"{_XLSX_NS}row") if daten is not None else []):
+        werte: dict[int, str] = {}
+        for cell in row.findall(f"{_XLSX_NS}c"):
+            wert, ist_zahl = _xlsx_zellwert(cell, shared, formate)
+            if ist_zahl and wert:
+                wert = _xlsx_zahl(wert, decimal_separator)
+            # Zeilenumbrüche in Zellwerten (z. B. mehrzeiliger Verwendungszweck) zu Leerzeichen:
+            # parse_csv() liest zeilenweise, ein Umbruch im Feld würde den Datensatz zerreißen.
+            wert = wert.replace("\r\n", " ").replace("\n", " ").replace("\r", " ")
+            werte[_xlsx_spalten_index(cell.get("r"))] = wert
+        if not any(werte.values()):
+            continue
+        breite = max(werte) + 1
+        zeilen.append(";".join(_csv_feld(werte.get(i, "")) for i in range(breite)))
+    return "\n".join(zeilen)
 
 
 def extract_xml_from_zip(raw: bytes) -> Optional[bytes]:
@@ -541,8 +729,11 @@ def parse_csv_mit_template(raw: bytes, template) -> tuple[list[dict], str]:
     Gibt (transaktionen, erkannte_encoding) zurück.
     """
     mapping = json.loads(template.column_mapping) if isinstance(template.column_mapping, str) else template.column_mapping
+    ist_excel = is_xlsx(raw)
+    if ist_excel:
+        raw = xlsx_zu_csv_text(raw, template.decimal_separator).encode("utf-8")
     enc = detect_encoding(raw)
-    effective_encoding = template.encoding or enc
+    effective_encoding = "UTF-8" if ist_excel else (template.encoding or enc)
     if getattr(template, "id", None) == "bunq":
         raw = _bunq_zeilen_reparieren(decode_csv_text(raw, effective_encoding)).encode("utf-8")
         effective_encoding = "UTF-8"
