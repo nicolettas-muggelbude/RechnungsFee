@@ -64,10 +64,16 @@ function normalisiereOrt(name: string): string {
   return name.trim().toLowerCase().replace(/\s+/g, ' ')
 }
 
-/** Prüft, ob der eingegebene Ort zu den Orten der PLZ passt. Solange der Ort ein Präfix eines
- *  Treffers ist, gilt er als passend - sonst würde schon beim Tippen ("Konst") gewarnt. */
-export function ortPasstZurPlz(orte: OpenPlzOrt[], ort: string): boolean {
+/** Prüft, ob der eingegebene Ort zu den Orten der PLZ passt. Drei Zustände: exakt passend,
+ *  unvollständig (der Ort ist ein Präfix eines Treffers, z. B. "K" zu "Konstanz") oder
+ *  Widerspruch (der Ort kommt zur PLZ nicht vor). */
+export type OrtPruefung = 'ok' | 'unvollstaendig' | 'widerspruch'
+
+export function pruefeOrtZurPlz(orte: OpenPlzOrt[], ort: string): OrtPruefung {
   const gesucht = normalisiereOrt(ort)
-  if (!gesucht) return true
-  return orte.some((eintrag) => normalisiereOrt(eintrag.name).startsWith(gesucht))
+  if (!gesucht) return 'ok'
+  const namen = orte.map((eintrag) => normalisiereOrt(eintrag.name))
+  if (namen.includes(gesucht)) return 'ok'
+  if (namen.some((name) => name.startsWith(gesucht))) return 'unvollstaendig'
+  return 'widerspruch'
 }

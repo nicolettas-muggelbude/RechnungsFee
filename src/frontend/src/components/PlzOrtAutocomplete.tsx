@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { sucheOrte, sucheStrassen, openPlzZusatz, strasseZusatz, ortPasstZurPlz, type OpenPlzOrt, type OpenPlzStrasse } from '../utils/openplz'
+import { sucheOrte, sucheStrassen, openPlzZusatz, strasseZusatz, pruefeOrtZurPlz, type OpenPlzOrt, type OpenPlzStrasse } from '../utils/openplz'
 
 interface Props {
   strasse: string
@@ -96,10 +96,10 @@ export function PlzOrtAutocomplete({
     retry: false,
   })
 
-  // Widerspruchsprüfung: passt der Ort zu den Orten dieser PLZ? Nur bei vollständiger PLZ und
-  // mindestens drei Ortszeichen, damit beim Tippen nicht dauernd gewarnt wird.
+  // Widerspruchsprüfung: passt der Ort zu den Orten dieser PLZ? Schon ab einem Ortszeichen,
+  // damit auch "K" zu "Konstanz" als unvollständig auffällt.
   const plzFuenfstellig = /^\d{5}$/.test(plz.trim())
-  const ortPruefbar = verfuegbar && plzFuenfstellig && ort.trim().length >= 3
+  const ortPruefbar = verfuegbar && plzFuenfstellig && ort.trim().length >= 1
   const { data: orteZurPlz } = useQuery({
     queryKey: ['openplz-plz-orte', plz.trim()],
     queryFn: () => sucheOrte(plz.trim(), 'plz'),
@@ -107,8 +107,15 @@ export function PlzOrtAutocomplete({
     staleTime: 1000 * 60 * 10,
     retry: false,
   })
-  const widerspruch = ortPruefbar && orteZurPlz?.length && !ortPasstZurPlz(orteZurPlz, ort)
-    ? `Zur PLZ ${plz.trim()} gehört ${orteZurPlz[0].name}${orteZurPlz.length > 1 ? ' (u. a.)' : ''} – bitte PLZ oder Ort prüfen.`
+  const ortStatus = ortPruefbar && orteZurPlz?.length ? pruefeOrtZurPlz(orteZurPlz, ort) : 'ok'
+  const plzOrte = orteZurPlz?.length
+    ? [...new Set(orteZurPlz.map((eintrag) => eintrag.name))].join(', ')
+    : ''
+  const widerspruch = ortStatus === 'widerspruch'
+    ? `Zur PLZ ${plz.trim()} gehört ${plzOrte} – bitte PLZ oder Ort prüfen.`
+    : null
+  const ortUnvollstaendig = ortStatus === 'unvollstaendig'
+    ? `Ort unvollständig – zur PLZ ${plz.trim()} gehört ${plzOrte}.`
     : null
 
   // Unvollständige Eingaben ebenfalls markieren: PLZ mit zu wenigen Ziffern und fehlender Ort
@@ -116,6 +123,7 @@ export function PlzOrtAutocomplete({
   const plzUnvollstaendig = verfuegbar && plz.trim().length > 0 && !plzFuenfstellig
   const ortFehlt = verfuegbar && plzFuenfstellig && ort.trim().length === 0
   const hinweis = widerspruch
+    ?? ortUnvollstaendig
     ?? (plzUnvollstaendig ? 'PLZ unvollständig – 5 Ziffern erwartet.' : null)
     ?? (ortFehlt ? `Ort fehlt zur PLZ ${plz.trim()}.` : null)
 
@@ -232,7 +240,7 @@ export function PlzOrtAutocomplete({
         onBlur={() => setTimeout(() => setOffen(false), 150)}
         onKeyDown={handleKeyDown}
         placeholder={ortPlaceholder}
-        className={`${ortClassName ?? ''} ${widerspruch || ortFehlt ? 'ring-2 ring-amber-400 dark:ring-amber-500' : ''}`}
+        className={`${ortClassName ?? ''} ${widerspruch || ortUnvollstaendig || ortFehlt ? 'ring-2 ring-amber-400 dark:ring-amber-500' : ''}`}
       />
       {hinweis && !zeigeDropdown && (
         <p className={`${dropdownClassName} text-amber-600 dark:text-amber-400 text-xs`}>{hinweis}</p>
