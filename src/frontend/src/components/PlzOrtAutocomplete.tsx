@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
-  sucheOrte, sucheStrassen, ladeStrassenZurPlz, openPlzZusatz, strasseZusatz,
-  pruefeOrtZurPlz, pruefeStrasseZurPlz, openPlzLand,
+  sucheOrte, sucheStrassen, openPlzZusatz, strasseZusatz,
+  pruefeOrtZurPlz, openPlzLand,
   type OpenPlzOrt, type OpenPlzStrasse,
 } from '../utils/openplz'
 
@@ -45,6 +45,10 @@ type Feld = 'strasse' | 'plz' | 'ort'
  * Unterstützt die vier Länder der API (DE, AT, CH, LI) mit jeweils eigenem Pfad und eigener
  * PLZ-Länge. Straßenvorschläge brauchen die PLZ - die Streets-Ressource antwortet ohne PLZ mit
  * 400 bzw. bundesweit -, deshalb wird sie erst ab vollständiger PLZ abgefragt.
+ *
+ * Bewusst nur Vorschläge für die Straße, kein Abgleich: fehlt eine neue Straße in den
+ * OpenPLZ-Daten, darf das keine Widerspruchsmeldung auslösen. PLZ und Ort werden dagegen
+ * weiterhin gegengeprüft.
  */
 export function PlzOrtAutocomplete({
   strasse,
@@ -109,8 +113,9 @@ export function PlzOrtAutocomplete({
     retry: false,
   })
 
-  // Widerspruchsprüfung: passt der Ort zu den Orten dieser PLZ? Schon ab einem Ortszeichen,
-  // damit auch "K" zu "Konstanz" als unvollständig auffällt.
+  // Ortsprüfung: passt der Ort zu den Orten dieser PLZ? Schon ab einem Ortszeichen, damit auch
+  // "K" zu "Konstanz" als unvollständig auffällt. Die Straße wird bewusst NICHT geprüft: fehlt
+  // eine neue Straße in den OpenPLZ-Daten, wäre das ein falscher Widerspruch.
   const plzExakt = new RegExp(`^\\d{${plzLaenge}}$`).test(plz.trim())
   const ortPruefbar = verfuegbar && plzExakt && ort.trim().length >= 1
   const { data: orteZurPlz } = useQuery({
@@ -137,30 +142,8 @@ export function PlzOrtAutocomplete({
   const plzUnvollstaendig = verfuegbar && plz.trim().length > 0 && !plzExakt
   const ortFehlt = verfuegbar && plzExakt && ort.trim().length === 0
 
-  // Straßenprüfung: alle Straßen der PLZ laden (gecacht) und lokal vergleichen, damit auch
-  // "Alfred-Wachtel-Straße" gegen "Alfred-Wachtel-Str." der API passt.
-  const strassePruefbar = verfuegbar && plzExakt && strasse.trim().length >= 1
-  const { data: strassenZurPlz } = useQuery({
-    queryKey: ['openplz-plz-strassen', pfad, plz.trim()],
-    queryFn: () => ladeStrassenZurPlz(plz.trim(), landKonfig!),
-    enabled: strassePruefbar,
-    staleTime: 1000 * 60 * 10,
-    retry: false,
-  })
-  const strasseStatus = strassePruefbar && strassenZurPlz?.length
-    ? pruefeStrasseZurPlz(strassenZurPlz, strasse)
-    : 'ok'
-  const strasseWiderspruch = strasseStatus === 'widerspruch'
-    ? `Diese Straße gibt es in ${plz.trim()} nicht – bitte PLZ oder Straße prüfen.`
-    : null
-  const strasseUnvollstaendig = strasseStatus === 'unvollstaendig'
-    ? 'Straße unvollständig – bitte aus den Vorschlägen wählen.'
-    : null
-
   const hinweis = widerspruch
     ?? ortUnvollstaendig
-    ?? strasseWiderspruch
-    ?? strasseUnvollstaendig
     ?? (plzUnvollstaendig ? `PLZ unvollständig – ${plzLaenge} Ziffern erwartet.` : null)
     ?? (ortFehlt ? `Ort fehlt zur PLZ ${plz.trim()}.` : null)
 
@@ -244,7 +227,7 @@ export function PlzOrtAutocomplete({
         onBlur={() => setTimeout(() => setOffen(false), 150)}
         onKeyDown={handleKeyDown}
         placeholder={strassePlaceholder}
-        className={`${strasseClassName ?? ''} ${strasseWiderspruch || strasseUnvollstaendig ? 'ring-2 ring-amber-400 dark:ring-amber-500' : ''}`}
+        className={strasseClassName}
       />
       <input
         type="text"

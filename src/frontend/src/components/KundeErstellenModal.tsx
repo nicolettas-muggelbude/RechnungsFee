@@ -1,14 +1,12 @@
 import { useEffect } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { createKunde, type Kunde } from '../api/client'
+import { createKunde, getUnternehmen, type Kunde } from '../api/client'
 import { istEuLand } from '../utils/laender'
 import { LandCombobox } from './LandCombobox'
 import { PlzOrtAutocomplete } from './PlzOrtAutocomplete'
-import { useAdressvorschlaege } from '../hooks/useAdressvorschlaege'
-import { hatAdressvorschlaege } from '../utils/openplz'
 
 const schema = z.object({
   firmenname: z.string().optional(),
@@ -70,7 +68,9 @@ export function KundeErstellenModal({ onSave, onClose }: Props) {
   const watchOrt = useWatch({ control, name: 'ort' })
   const watchStrasse = useWatch({ control, name: 'strasse' })
   const watchHausnummer = useWatch({ control, name: 'hausnummer' })
-  const [adressvorschlaege, setAdressvorschlaege] = useAdressvorschlaege()
+  const { data: unternehmenStamm } = useQuery({ queryKey: ['unternehmen'], queryFn: getUnternehmen, staleTime: 1000 * 60 * 5 })
+  // Adressvorschläge: Schalter unter Einstellungen → Unternehmen → Funktionen
+  const adressvorschlaege = !!unternehmenStamm?.adressvorschlaege_aktiv
   const zugferdAutoAktiv = !!(watchFirmenname?.trim() && watchUstIdnr?.trim())
   const zugferdOhneUstId = !!(watchZugferd && !watchUstIdnr?.trim())
   // EU-Ausland (nicht DE): ust_idnr fließt unverändert in die Zusammenfassende Meldung (zm.py) -
@@ -153,17 +153,6 @@ export function KundeErstellenModal({ onSave, onClose }: Props) {
                   <LandCombobox value={watchLand ?? ''} onChange={(code) => setValue('land', code)} />
                 </div>
               </div>
-              {hatAdressvorschlaege(watchLand ?? 'DE') && (
-                <label className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mt-1 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    className="rounded"
-                    checked={adressvorschlaege}
-                    onChange={(e) => setAdressvorschlaege(e.target.checked)}
-                  />
-                  Adressvorschläge von openplzapi.org (Fremdanbieter)
-                </label>
-              )}
               {(errors.strasse || errors.plz || errors.ort) && (
                 <p className="text-red-500 text-xs mt-0.5">Straße, PLZ und Ort sind für ZUGFeRD Pflichtfelder</p>
               )}

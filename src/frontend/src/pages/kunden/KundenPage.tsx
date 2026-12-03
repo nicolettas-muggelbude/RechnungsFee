@@ -13,8 +13,6 @@ import { UstIdnrPruefung } from '../../components/UstIdnrPruefung'
 import { istEuLand } from '../../utils/laender'
 import { LandCombobox } from '../../components/LandCombobox'
 import { PlzOrtAutocomplete } from '../../components/PlzOrtAutocomplete'
-import { useAdressvorschlaege } from '../../hooks/useAdressvorschlaege'
-import { hatAdressvorschlaege } from '../../utils/openplz'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { kontokorrentMailOhneSmtp } from '../../utils/mailOhneSmtp'
 import { useForm, useWatch } from 'react-hook-form'
@@ -1009,11 +1007,12 @@ export function KundenPage() {
   const watchOrt = useWatch({ control, name: 'ort' })
   const watchStrasse = useWatch({ control, name: 'strasse' })
   const watchHausnummer = useWatch({ control, name: 'hausnummer' })
-  const [adressvorschlaege, setAdressvorschlaege] = useAdressvorschlaege()
   const watchUstIdnrValidiert = useWatch({ control, name: 'ust_idnr_validiert' })
   const watchUstIdnrValidierungDatum = useWatch({ control, name: 'ust_idnr_validierung_datum' })
   const watchOeffentlich = useWatch({ control, name: 'oeffentlicher_auftraggeber' })
   const { data: unternehmenStamm } = useQuery({ queryKey: ['unternehmen'], queryFn: getUnternehmen, staleTime: 1000 * 60 * 5 })
+  // Adressvorschläge: Schalter unter Einstellungen → Unternehmen → Funktionen
+  const adressvorschlaege = !!unternehmenStamm?.adressvorschlaege_aktiv
   // Issue #530: Schalter nur sichtbar, wenn die Funktion an ist – oder der Kunde schon so markiert ist
   const zeigOeffentlich = !!unternehmenStamm?.oeffentliche_auftraggeber_aktiv || !!editKunde?.oeffentlicher_auftraggeber
   const zugferdAutoAktiv = !!(watchFirmenname?.trim() && watchUstIdnr?.trim()) || !!watchOeffentlich
@@ -1468,17 +1467,6 @@ export function KundenPage() {
                   </div>
                   {(errors.strasse || errors.plz || errors.ort) && (
                     <p className="text-red-500 text-xs mt-0.5">Straße, PLZ und Ort sind für ZUGFeRD Pflichtfelder</p>
-                  )}
-                  {hatAdressvorschlaege(watchLand ?? 'DE') && (
-                    <label className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mt-1 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        className="rounded"
-                        checked={adressvorschlaege}
-                        onChange={(e) => setAdressvorschlaege(e.target.checked)}
-                      />
-                      Adressvorschläge von openplzapi.org (Fremdanbieter)
-                    </label>
                   )}
                 </div>
                 <div>

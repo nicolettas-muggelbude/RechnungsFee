@@ -2,6 +2,9 @@
 // Gesendet wird nur der eingegebene Suchbegriff (PLZ-Fragment, Orts- oder Straßenname), nichts
 // aus dem übrigen Formular.
 //
+// Bewusst kein Abgleich der Straße gegen die Daten: fehlt eine neue Straße bei OpenPLZ, darf das
+// keine Widerspruchsmeldung auslösen. PLZ und Ort werden weiterhin geprüft.
+//
 // Die API deckt vier Länder ab: Deutschland, Österreich, Schweiz und Liechtenstein. Jedes Land
 // hat einen eigenen Pfad (/de, /at, /ch, /li), eigene PLZ-Längen (DE 5, AT/CH/LI 4) und andere
 // Feldnamen in der Antwort (federalState / federalProvince / canton / commune). Alles davon
@@ -54,11 +57,6 @@ export function openPlzLand(land: string | null | undefined): OpenPlzLand | null
   return OPENPLZ_LAENDER[land.toUpperCase()] ?? null
 }
 
-/** True, wenn für dieses Land Vorschläge möglich sind (steuert die Checkbox im Formular). */
-export function hatAdressvorschlaege(land: string | null | undefined): boolean {
-  return openPlzLand(land) !== null
-}
-
 const BASIS = 'https://openplzapi.org'
 
 /** Sucht Orte zu einer PLZ (auch Präfix, z. B. "7846") oder zu einem Ortsnamen (auch Präfix,
@@ -96,23 +94,6 @@ export function strasseZusatz(eintrag: OpenPlzStrasse): string {
   return [eintrag.postalCode, eintrag.locality, eintrag.borough ?? eintrag.suburb].filter(Boolean).join(' · ')
 }
 
-/** Lädt alle Straßen einer PLZ. Die API liefert höchstens 50 je Seite (78462 hat 132, Wien 1010
- *  hat 306), deshalb werden die Seiten nacheinander geholt - begrenzt auf 20 Seiten, damit ein
- *  Ausreißer nicht unbegrenzt Anfragen auslöst. Ein zu niedriges Limit würde Straßen abschneiden
- *  und sie fälschlich als Widerspruch melden. */
-export async function ladeStrassenZurPlz(plz: string, land: OpenPlzLand): Promise<OpenPlzStrasse[]> {
-  const alle: OpenPlzStrasse[] = []
-  for (let seite = 1; seite <= 20; seite++) {
-    const params = new URLSearchParams({ postalCode: plz, page: String(seite), pageSize: '50' })
-    const res = await fetch(`${BASIS}/${land.pfad}/Streets?${params.toString()}`)
-    if (!res.ok) throw new Error('OpenPLZ-Request fehlgeschlagen')
-    const seiteDaten = await res.json() as OpenPlzStrasse[]
-    alle.push(...seiteDaten)
-    if (seiteDaten.length < 50) break
-  }
-  return alle
-}
-
 /** Vergleichsform für Ortsnamen: Kleinschreibung, einfache Leerzeichen, ohne Satzzeichen am Rand. */
 function normalisiereOrt(name: string): string {
   return name.trim().toLowerCase().replace(/\s+/g, ' ')
@@ -142,32 +123,6 @@ export function pruefeOrtZurPlz(orte: OpenPlzOrt[], ort: string): OrtPruefung {
   const gesucht = normalisiereOrt(ort)
   if (!gesucht) return 'ok'
   const namen = orte.flatMap(ortsnamen)
-  if (namen.includes(gesucht)) return 'ok'
-  if (namen.some((name) => name.startsWith(gesucht))) return 'unvollstaendig'
-  return 'widerspruch'
-}
-
-/** Vergleichsform für Straßennamen: Kleinschreibung, "Straße"/"Strasse"/"Str." einheitlich auf
- *  "str", Bindestriche und Punkte als Trenner. So gilt "Alfred-Wachtel-Straße" wie
- *  "Alfred-Wachtel-Str." aus der API. */
-function normalisiereStrasse(name: string): string {
-  return name
-    .trim()
-    .toLowerCase()
-    .replace(/ß/g, 'ss')
-    .replace(/strasse/g, 'str')
-    .replace(/[.\-–]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-}
-
-/** Prüft, ob der eingegebene Straßenname zu den Straßen der PLZ passt. Drei Zustände: exakt
- *  passend, unvollständig (Präfix eines Treffers, z. B. "Markt" zu "Marktstätte") oder
- *  Widerspruch (die Straße kommt zur PLZ nicht vor). */
-export function pruefeStrasseZurPlz(strassen: OpenPlzStrasse[], strasse: string): OrtPruefung {
-  const gesucht = normalisiereStrasse(strasse)
-  if (!gesucht) return 'ok'
-  const namen = strassen.map((eintrag) => normalisiereStrasse(eintrag.name))
   if (namen.includes(gesucht)) return 'ok'
   if (namen.some((name) => name.startsWith(gesucht))) return 'unvollstaendig'
   return 'widerspruch'
