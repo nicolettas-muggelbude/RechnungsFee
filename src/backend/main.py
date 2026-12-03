@@ -42,7 +42,7 @@ from database.seed import (
 )
 from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf
 
-SCHEMA_VERSION = 216
+SCHEMA_VERSION = 217
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -4832,6 +4832,17 @@ def _run_migrations() -> None:
             conn.execute(text("PRAGMA user_version = 216"))
             conn.commit()
             print("[Migration] Schema auf Version 216 (Issue #617: Bewirtung 30 % nicht abzugsfähig voreingestellt)")
+
+    if version < 217:
+        with engine.connect() as conn:
+            # Issue #629-Nebenfund: Mobilnummer neben Telefon bei Kunden und Lieferanten
+            for tabelle in ("kunden", "lieferanten"):
+                _spalten = {r[1] for r in conn.execute(text(f"PRAGMA table_info({tabelle})")).fetchall()}
+                if _spalten and "mobil" not in _spalten:
+                    conn.execute(text(f"ALTER TABLE {tabelle} ADD COLUMN mobil VARCHAR(50)"))
+            conn.execute(text("PRAGMA user_version = 217"))
+            conn.commit()
+            print("[Migration] Schema auf Version 217 (Mobilnummer bei Kunden und Lieferanten)")
 
 
 def _repariere_vorlagen_positionen_634(conn) -> int:

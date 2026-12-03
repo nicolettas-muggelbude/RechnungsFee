@@ -724,6 +724,7 @@ class KundeBase(BaseModel):
     steuernummer_ausland: Optional[str] = None
     email: Optional[str] = None
     telefon: Optional[str] = None
+    mobil: Optional[str] = None  # Migration 217
     webseite: Optional[str] = None  # Issue #630
     ist_verein: bool = False
     ist_gemeinnuetzig: bool = False
@@ -739,7 +740,7 @@ class KundeBase(BaseModel):
     # Issue #633: eigenes Zahlungsziel (Tage), leer = Unternehmens-Standard
     zahlungsziel_tage: Optional[int] = Field(default=None, ge=0, le=365)
 
-    @field_validator("webseite")
+    @field_validator("webseite", "mobil")
     @classmethod
     def _webseite(cls, v):
         return _webseite_normalisieren(v)
@@ -789,13 +790,14 @@ class LieferantBase(BaseModel):
     ust_idnr_validierung_datum: Optional[date] = None
     email: Optional[str] = None
     telefon: Optional[str] = None
+    mobil: Optional[str] = None  # Migration 217
     webseite: Optional[str] = None  # Issue #630
     lieferantennummer: Optional[str] = None
     kreditor_nr: Optional[str] = None
     z_hd: Optional[str] = None
     notizen: Optional[str] = None
 
-    @field_validator("webseite")
+    @field_validator("webseite", "mobil")
     @classmethod
     def _webseite(cls, v):
         return _webseite_normalisieren(v)

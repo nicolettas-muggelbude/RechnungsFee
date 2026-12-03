@@ -246,6 +246,8 @@ def generate_dsgvo_pdf(
     pdf.key_value("Ort", _val(ort) if ort else "–")
     pdf.key_value("E-Mail", _val(stammdaten.get("email")))
     pdf.key_value("Telefon", _val(stammdaten.get("telefon")))
+    if stammdaten.get("mobil"):  # Migration 217
+        pdf.key_value("Mobil", _val(stammdaten.get("mobil")))
     if stammdaten.get("webseite"):  # Issue #630
         pdf.key_value("Webseite", _val(stammdaten.get("webseite")))
     pdf.key_value("USt-IdNr.", _val(stammdaten.get("ust_idnr")))

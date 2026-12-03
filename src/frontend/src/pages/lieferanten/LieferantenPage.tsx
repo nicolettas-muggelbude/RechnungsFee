@@ -37,6 +37,7 @@ const schema = z.object({
   ust_idnr_validierung_datum: z.string().nullable().optional(),
   email: z.string().email('Ungültige E-Mail').optional().or(z.literal('')),
   telefon: z.string().optional(),
+  mobil: z.string().optional(),
   webseite: z.string().optional(),
   lieferantennummer: z.string().optional(),
   z_hd: z.string().optional(),
@@ -48,7 +49,7 @@ type FormValues = z.infer<typeof schema>
 const EMPTY: FormValues = {
   firmenname: '', vorname: '', nachname: '', strasse: '', hausnummer: '',
   plz: '', ort: '', land: 'DE', ust_idnr: '', ust_idnr_validiert: false, ust_idnr_validierung_datum: null,
-  email: '', telefon: '', webseite: '',
+  email: '', telefon: '', mobil: '', webseite: '',
   lieferantennummer: '', z_hd: '', notizen: '',
 }
 
@@ -465,7 +466,7 @@ function LieferantDetail({ lieferant, initialTab }: { lieferant: Lieferant; init
             )}
 
             {/* Kontakt */}
-            {(lieferant.email || lieferant.telefon || lieferant.webseite) && (
+            {(lieferant.email || lieferant.telefon || lieferant.mobil || lieferant.webseite) && (
               <div>
                 <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wide mb-2">Kontakt</p>
                 <div className="grid grid-cols-1 gap-2">
@@ -479,6 +480,12 @@ function LieferantDetail({ lieferant, initialTab }: { lieferant: Lieferant; init
                     <div>
                       <p className="text-xs text-slate-400 dark:text-slate-500">Telefon</p>
                       <p className="text-sm text-slate-700 dark:text-slate-200">{lieferant.telefon}</p>
+                    </div>
+                  )}
+                  {lieferant.mobil && (
+                    <div>
+                      <p className="text-xs text-slate-400 dark:text-slate-500">Mobil</p>
+                      <p className="text-sm text-slate-700 dark:text-slate-200">{lieferant.mobil}</p>
                     </div>
                   )}
                   {lieferant.webseite && (
@@ -605,7 +612,7 @@ export function LieferantenPage() {
       strasse: l.strasse ?? '', hausnummer: l.hausnummer ?? '', plz: l.plz ?? '',
       ort: l.ort ?? '', land: l.land, ust_idnr: l.ust_idnr ?? '',
       ust_idnr_validiert: l.ust_idnr_validiert ?? false, ust_idnr_validierung_datum: l.ust_idnr_validierung_datum ?? null,
-      email: l.email ?? '', telefon: l.telefon ?? '', webseite: l.webseite ?? '',
+      email: l.email ?? '', telefon: l.telefon ?? '', mobil: l.mobil ?? '', webseite: l.webseite ?? '',
       lieferantennummer: l.lieferantennummer ?? '', z_hd: l.z_hd ?? '', notizen: l.notizen ?? '',
     })
     setShowForm(true)
@@ -622,7 +629,7 @@ export function LieferantenPage() {
   function onSubmit(values: FormValues) {
     const clean = Object.fromEntries(
       // Issue #630: Webseite als "" mitschicken, sonst ließe sie sich nicht mehr leeren
-      Object.entries(values).map(([k, v]) => [k, v === '' && k !== 'webseite' ? undefined : v])
+      Object.entries(values).map(([k, v]) => [k, v === '' && k !== 'webseite' && k !== 'mobil' ? undefined : v])
     ) as Partial<Lieferant>
     if (editLieferant?.id) {
       updateMutation.mutate({ id: editLieferant.id, data: clean })
@@ -835,7 +842,11 @@ export function LieferantenPage() {
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Telefon</label>
                   <input type="text" {...register('telefon')} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
                 </div>
-                <div className="col-span-2">
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Mobil</label>
+                  <input type="text" {...register('mobil')} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                </div>
+                <div>
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Webseite</label>
                   <input type="text" {...register('webseite')} placeholder="www.beispiel.de" className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
                 </div>

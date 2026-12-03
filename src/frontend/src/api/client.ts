@@ -907,6 +907,7 @@ export type Kunde = {
   steuernummer_ausland?: string
   email?: string
   telefon?: string
+  mobil?: string | null  // Migration 217
   webseite?: string | null  // Issue #630
   ist_verein: boolean
   ist_gemeinnuetzig: boolean
@@ -1125,6 +1126,7 @@ export type Lieferant = {
   ust_idnr_validierung_datum?: string | null
   email?: string
   telefon?: string
+  mobil?: string | null  // Migration 217
   webseite?: string | null  // Issue #630
   lieferantennummer?: string
   kreditor_nr?: string | null
