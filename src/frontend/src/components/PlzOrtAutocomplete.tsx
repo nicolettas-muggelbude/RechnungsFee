@@ -111,6 +111,14 @@ export function PlzOrtAutocomplete({
     ? `Zur PLZ ${plz.trim()} gehört ${orteZurPlz[0].name}${orteZurPlz.length > 1 ? ' (u. a.)' : ''} – bitte PLZ oder Ort prüfen.`
     : null
 
+  // Unvollständige Eingaben ebenfalls markieren: PLZ mit zu wenigen Ziffern und fehlender Ort
+  // bei vollständiger PLZ. Ein ganz leeres Feld bleibt unmarkiert, solange nichts eingegeben ist.
+  const plzUnvollstaendig = verfuegbar && plz.trim().length > 0 && !plzFuenfstellig
+  const ortFehlt = verfuegbar && plzFuenfstellig && ort.trim().length === 0
+  const hinweis = widerspruch
+    ?? (plzUnvollstaendig ? 'PLZ unvollständig – 5 Ziffern erwartet.' : null)
+    ?? (ortFehlt ? `Ort fehlt zur PLZ ${plz.trim()}.` : null)
+
   // Außerhalb-Klick schließt die Liste.
   useEffect(() => {
     function handleClick(e: MouseEvent) {
@@ -212,7 +220,7 @@ export function PlzOrtAutocomplete({
         onBlur={() => setTimeout(() => setOffen(false), 150)}
         onKeyDown={handleKeyDown}
         placeholder={plzPlaceholder}
-        className={plzClassName}
+        className={`${plzClassName ?? ''} ${plzUnvollstaendig ? 'ring-2 ring-amber-400 dark:ring-amber-500' : ''}`}
       />
       <input
         ref={ortRef}
@@ -224,10 +232,10 @@ export function PlzOrtAutocomplete({
         onBlur={() => setTimeout(() => setOffen(false), 150)}
         onKeyDown={handleKeyDown}
         placeholder={ortPlaceholder}
-        className={`${ortClassName ?? ''} ${widerspruch ? 'ring-2 ring-amber-400 dark:ring-amber-500' : ''}`}
+        className={`${ortClassName ?? ''} ${widerspruch || ortFehlt ? 'ring-2 ring-amber-400 dark:ring-amber-500' : ''}`}
       />
-      {widerspruch && !zeigeDropdown && (
-        <p className={`${dropdownClassName} text-amber-600 dark:text-amber-400 text-xs`}>{widerspruch}</p>
+      {hinweis && !zeigeDropdown && (
+        <p className={`${dropdownClassName} text-amber-600 dark:text-amber-400 text-xs`}>{hinweis}</p>
       )}
       {(zeigeDropdown || zeigePlzHinweis) && (
         <div
