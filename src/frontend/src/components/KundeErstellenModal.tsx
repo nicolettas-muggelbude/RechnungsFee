@@ -7,6 +7,7 @@ import { createKunde, type Kunde } from '../api/client'
 import { istEuLand } from '../utils/laender'
 import { LandCombobox } from './LandCombobox'
 import { PlzOrtAutocomplete } from './PlzOrtAutocomplete'
+import { useAdressvorschlaege } from '../hooks/useAdressvorschlaege'
 
 const schema = z.object({
   firmenname: z.string().optional(),
@@ -68,6 +69,7 @@ export function KundeErstellenModal({ onSave, onClose }: Props) {
   const watchOrt = useWatch({ control, name: 'ort' })
   const watchStrasse = useWatch({ control, name: 'strasse' })
   const watchHausnummer = useWatch({ control, name: 'hausnummer' })
+  const [adressvorschlaege, setAdressvorschlaege] = useAdressvorschlaege()
   const zugferdAutoAktiv = !!(watchFirmenname?.trim() && watchUstIdnr?.trim())
   const zugferdOhneUstId = !!(watchZugferd && !watchUstIdnr?.trim())
   // EU-Ausland (nicht DE): ust_idnr fließt unverändert in die Zusammenfassende Meldung (zm.py) -
@@ -143,14 +145,22 @@ export function KundeErstellenModal({ onSave, onClose }: Props) {
                   hausnummerClassName={inp}
                   plzClassName={errors.plz ? inpErr : inp}
                   ortClassName={`col-span-2 ${errors.ort ? inpErr : inp}`}
-                  verfuegbar={(watchLand ?? 'DE') === 'DE'}
+                  verfuegbar={(watchLand ?? 'DE') === 'DE' && adressvorschlaege}
                 />
                 <div className="col-span-3">
                   <LandCombobox value={watchLand ?? ''} onChange={(code) => setValue('land', code)} />
                 </div>
               </div>
               {(watchLand ?? 'DE') === 'DE' && (
-                <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">PLZ- und Ort-Vorschläge von openplzapi.org (Fremdanbieter)</p>
+                <label className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mt-1 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    className="rounded"
+                    checked={adressvorschlaege}
+                    onChange={(e) => setAdressvorschlaege(e.target.checked)}
+                  />
+                  Adressvorschläge von openplzapi.org (Fremdanbieter)
+                </label>
               )}
               {(errors.strasse || errors.plz || errors.ort) && (
                 <p className="text-red-500 text-xs mt-0.5">Straße, PLZ und Ort sind für ZUGFeRD Pflichtfelder</p>

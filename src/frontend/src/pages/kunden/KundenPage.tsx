@@ -12,6 +12,7 @@ import { UstIdnrPruefung } from '../../components/UstIdnrPruefung'
 import { istEuLand } from '../../utils/laender'
 import { LandCombobox } from '../../components/LandCombobox'
 import { PlzOrtAutocomplete } from '../../components/PlzOrtAutocomplete'
+import { useAdressvorschlaege } from '../../hooks/useAdressvorschlaege'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { kontokorrentMailOhneSmtp } from '../../utils/mailOhneSmtp'
 import { useForm, useWatch } from 'react-hook-form'
@@ -1003,6 +1004,7 @@ export function KundenPage() {
   const watchOrt = useWatch({ control, name: 'ort' })
   const watchStrasse = useWatch({ control, name: 'strasse' })
   const watchHausnummer = useWatch({ control, name: 'hausnummer' })
+  const [adressvorschlaege, setAdressvorschlaege] = useAdressvorschlaege()
   const watchUstIdnrValidiert = useWatch({ control, name: 'ust_idnr_validiert' })
   const watchUstIdnrValidierungDatum = useWatch({ control, name: 'ust_idnr_validierung_datum' })
   const watchOeffentlich = useWatch({ control, name: 'oeffentlicher_auftraggeber' })
@@ -1439,7 +1441,7 @@ export function KundenPage() {
                       hausnummerClassName="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
                       plzClassName={`border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 ${errors.plz ? 'border-red-400 dark:border-red-500' : 'border-slate-300 dark:border-slate-600'}`}
                       ortClassName={`col-span-2 border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 ${errors.ort ? 'border-red-400 dark:border-red-500' : 'border-slate-300 dark:border-slate-600'}`}
-                      verfuegbar={(watchLand ?? 'DE') === 'DE'}
+                      verfuegbar={(watchLand ?? 'DE') === 'DE' && adressvorschlaege}
                     />
                     <div className="col-span-3">
                       <LandCombobox value={watchLand ?? ''} onChange={(code) => setValue('land', code)} />
@@ -1449,7 +1451,15 @@ export function KundenPage() {
                     <p className="text-red-500 text-xs mt-0.5">Straße, PLZ und Ort sind für ZUGFeRD Pflichtfelder</p>
                   )}
                   {(watchLand ?? 'DE') === 'DE' && (
-                    <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">PLZ- und Ort-Vorschläge von openplzapi.org (Fremdanbieter)</p>
+                    <label className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mt-1 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        className="rounded"
+                        checked={adressvorschlaege}
+                        onChange={(e) => setAdressvorschlaege(e.target.checked)}
+                      />
+                      Adressvorschläge von openplzapi.org (Fremdanbieter)
+                    </label>
                   )}
                 </div>
                 <div>

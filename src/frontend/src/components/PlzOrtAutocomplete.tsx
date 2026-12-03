@@ -112,6 +112,7 @@ export function PlzOrtAutocomplete({
   }, [])
 
   function oeffne(feld: Feld) {
+    if (!verfuegbar) return
     setAktiv(feld)
     setOffen(true)
     setHighlightIdx(0)
@@ -156,10 +157,10 @@ export function PlzOrtAutocomplete({
     }
   }
 
-  const zeigeDropdown = offen && !!aktiv && (
+  const zeigeDropdown = verfuegbar && offen && !!aktiv && (
     aktiv === 'strasse' ? plzVollstaendig && suchtext.length >= 2 : suchtext.length >= 2
   )
-  const zeigePlzHinweis = offen && aktiv === 'strasse' && !plzVollstaendig
+  const zeigePlzHinweis = verfuegbar && offen && aktiv === 'strasse' && !plzVollstaendig
   const trefferAnzahl = aktiv === 'strasse' ? strassen?.length ?? 0 : orte?.length ?? 0
   const laedt = aktiv === 'strasse' ? strassenLaden : orteLaden
 
