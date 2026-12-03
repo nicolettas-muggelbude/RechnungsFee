@@ -43,6 +43,7 @@ import { StammdatenCombobox } from '../../components/StammdatenCombobox'
 import { LieferadresseAuswahl, RechnungsadresseAuswahl } from '../../components/EmpfaengerAuswahl'
 import { DateInput } from '../../components/DateInput'
 import { useRechnungsdatumFrage } from '../../hooks/useRechnungsdatumFrage'
+import { useNullbetragWarnung, istAbrechnungsdokument } from '../../hooks/useNullbetragWarnung'
 import { getKontorahmenModus, katLabel, KONTORAHMEN_LS_KEY, type KontorahmenModus } from '../../utils/kontorahmen'
 import { istEuLand } from '../../utils/laender'
 import { letzteZahlungsdatumWahl, merkeZahlungsdatumWahl } from '../../utils/zahlungsdatumWahl'
@@ -1440,6 +1441,7 @@ function RechnungDetail({
   }
 
   const [frageDatum, datumDialog] = useRechnungsdatumFrage()
+  const [warnungNullbetrag, nullbetragDialog] = useNullbetragWarnung()
   const finalisiereMutation = useMutation({
     mutationFn: (datumHeute: boolean) => finalisiereRechnung(rechnung.id, datumHeute),
     onSuccess: (updated) => {
@@ -1660,6 +1662,7 @@ function RechnungDetail({
   return (
     <div className="border-l border-slate-200 dark:border-slate-700 h-full overflow-auto flex flex-col">
       {datumDialog}
+      {nullbetragDialog}
       <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between">
         <div>
           <p className="font-semibold text-slate-800 dark:text-slate-100">{rechnung.rechnungsnummer ?? (rechnung.ist_entwurf ? 'Entwurf – Nummer beim Finalisieren' : '(keine Nummer)')}</p>
@@ -2117,6 +2120,9 @@ function RechnungDetail({
                 if (steuerIdFehlt && !window.confirm(
                   'Weder Steuernummer noch USt-IdNr. sind in den Unternehmensdaten hinterlegt. Beides zusammen ist eine Pflichtangabe auf Rechnungen (§14 Abs. 4 UStG) – ohne sie ist die Rechnung formal unvollständig und dem Kunden droht im Zweifel der Vorsteuerabzug verwehrt zu werden, bis eine berichtigte Fassung vorliegt.\n\nTrotzdem jetzt finalisieren?'
                 )) return
+                // 0-€-Rechnung: nach dem Finalisieren ist keine Korrektur mehr möglich
+                if (istAbrechnungsdokument(rechnung.dokument_typ) &&
+                    !(await warnungNullbetrag(rechnung.brutto_gesamt))) return
                 const datumHeute = rechnung.typ === 'ausgang' && !rechnung.import_quelle &&
                   rechnung.dokument_typ !== 'Lieferschein'
                   ? await frageDatum(rechnung.datum, rechnung.leistung_bis)
@@ -3854,6 +3860,7 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
   }
 
   const [frageDatum, datumDialog] = useRechnungsdatumFrage()
+  const [warnungNullbetrag, nullbetragDialog] = useNullbetragWarnung()
   const partnerFehlt = !partnerId && !partnerFreitext.trim()
   const positionenFehlen = positionen.every((p) => !p.beschreibung.trim())
 
@@ -3877,6 +3884,10 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
         'Weder Steuernummer noch USt-IdNr. sind in den Unternehmensdaten hinterlegt. Beides zusammen ist eine Pflichtangabe auf Rechnungen (§14 Abs. 4 UStG) – ohne sie ist die Rechnung formal unvollständig und dem Kunden droht im Zweifel der Vorsteuerabzug verwehrt zu werden, bis eine berichtigte Fassung vorliegt.\n\nTrotzdem jetzt finalisieren?'
       )) return
     }
+    // 0-€-Rechnung: nach dem Finalisieren ist keine Korrektur mehr möglich. Nur prüfen, wenn die
+    // Backend-Vorschau schon geladen ist – sonst wäre die 0 während des Ladens ein Fehlalarm.
+    if (!istEntwurf && vorschau && istAbrechnungsdokument(dokumentTyp) &&
+        !(await warnungNullbetrag(summenAusBackend.brutto))) return
     const daten = buildData(istEntwurf)
     // Issue #485: älteres Rechnungsdatum beim Finalisieren auf heute setzen (nur auf Nachfrage)
     const datumHeute = !istEntwurf && typ === 'ausgang' && !externErstellt && !initial?.import_quelle &&
@@ -3895,6 +3906,7 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
   return (
     <form onSubmit={(e) => e.preventDefault()} className="space-y-5">
       {datumDialog}
+      {nullbetragDialog}
       {/* Import-Warnungen */}
       {prefillFromAnalyse && prefillFromAnalyse.warnungen.some(w => w === 'TESSERACT_FEHLT') && (
         <OcrInstallHinweis />
