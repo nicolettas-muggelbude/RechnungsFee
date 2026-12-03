@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { createKunde, type Kunde } from '../api/client'
 import { istEuLand } from '../utils/laender'
 import { LandCombobox } from './LandCombobox'
+import { PlzOrtAutocomplete } from './PlzOrtAutocomplete'
 
 const schema = z.object({
   firmenname: z.string().optional(),
@@ -63,6 +64,8 @@ export function KundeErstellenModal({ onSave, onClose }: Props) {
   const watchUstIdnr = useWatch({ control, name: 'ust_idnr' })
   const watchZugferd = useWatch({ control, name: 'zugferd_aktiv' })
   const watchLand = useWatch({ control, name: 'land' })
+  const watchPlz = useWatch({ control, name: 'plz' })
+  const watchOrt = useWatch({ control, name: 'ort' })
   const zugferdAutoAktiv = !!(watchFirmenname?.trim() && watchUstIdnr?.trim())
   const zugferdOhneUstId = !!(watchZugferd && !watchUstIdnr?.trim())
   // EU-Ausland (nicht DE): ust_idnr fließt unverändert in die Zusammenfassende Meldung (zm.py) -
@@ -123,12 +126,26 @@ export function KundeErstellenModal({ onSave, onClose }: Props) {
               <div className="grid grid-cols-3 gap-2">
                 <input type="text" {...register('strasse')} placeholder="Straße" className={`col-span-2 ${errors.strasse ? inpErr : inp}`} />
                 <input type="text" {...register('hausnummer')} placeholder="Nr." className={inp} />
-                <input type="text" {...register('plz')} placeholder="PLZ" className={errors.plz ? inpErr : inp} />
-                <input type="text" {...register('ort')} placeholder="Ort" className={`col-span-2 ${errors.ort ? inpErr : inp}`} />
+                <PlzOrtAutocomplete
+                  plz={watchPlz ?? ''}
+                  ort={watchOrt ?? ''}
+                  onPlzChange={(v) => setValue('plz', v)}
+                  onOrtChange={(v) => setValue('ort', v)}
+                  onUebernehmen={(plz, ort) => {
+                    setValue('plz', plz, { shouldValidate: true })
+                    setValue('ort', ort, { shouldValidate: true })
+                  }}
+                  plzClassName={errors.plz ? inpErr : inp}
+                  ortClassName={`col-span-2 ${errors.ort ? inpErr : inp}`}
+                  verfuegbar={(watchLand ?? 'DE') === 'DE'}
+                />
                 <div className="col-span-3">
                   <LandCombobox value={watchLand ?? ''} onChange={(code) => setValue('land', code)} />
                 </div>
               </div>
+              {(watchLand ?? 'DE') === 'DE' && (
+                <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">PLZ- und Ort-Vorschläge von openplzapi.org (Fremdanbieter)</p>
+              )}
               {(errors.strasse || errors.plz || errors.ort) && (
                 <p className="text-red-500 text-xs mt-0.5">Straße, PLZ und Ort sind für ZUGFeRD Pflichtfelder</p>
               )}
