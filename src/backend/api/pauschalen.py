@@ -12,6 +12,7 @@ Jahr bereits gebucht wurde und welches Potenzial noch offen ist.
 
 import csv
 import io
+import re
 from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Optional
@@ -68,13 +69,13 @@ PAUSCHALEN: list[dict] = [
         "gruppe": "Pauschalen",
         "art": "pauschale",
         "kategorien": ["Verpflegungsmehraufwand"],
-        "satz": "14 €/Tag (24 h), 28 € An-/Abreise",
+        "satz": "28 €/Tag (24 h), 14 € An-/Abreise",
         "maximum": None,
         "einheit": "Tag",
         "rechtsgrundlage": "§ 9 Abs. 4a EStG",
-        "hinweis": "Pauschale je Reisetag: 14 € bei mehr als 8 Stunden Abwesenheit, 28 € am An- und "
-                   "Abreisetag, 14 € bei mehrtägigen Reisen für jeden vollen Tag. Kein Jahresdeckel, "
-                   "aber nur für Auswärtstätigkeiten mit Aufzeichnung.",
+        "hinweis": "28 € für jeden vollen 24-Stunden-Tag, 14 € am An- und Abreisetag sowie bei mehr "
+                   "als 8 Stunden Abwesenheit. Kein Jahresdeckel, aber nur für Auswärtstätigkeiten "
+                   "mit Aufzeichnung.",
     },
     {
         "id": "fahrtkosten",
@@ -96,13 +97,15 @@ PAUSCHALEN: list[dict] = [
         "gruppe": "Pauschalen",
         "art": "pauschale",
         "kategorien": ["Telefon & Internet"],
-        "satz": "20 % der Kosten, max. 20 €/Monat",
+        "satz": "20 % (Schätzung), max. 20 €/Monat",
         "maximum": None,
         "einheit": "Monat",
-        "rechtsgrundlage": "§ 4 Abs. 4 EStG (Schätzung bei gemischter Nutzung)",
-        "hinweis": "Ohne Einzelnachweis sind 20 % der Telefon-/Internetkosten als betrieblich "
-                   "anerkannt, höchstens 20 € je Monat. Mit Einzelnachweis ist der tatsächliche "
-                   "betriebliche Anteil absetzbar.",
+        "rechtsgrundlage": "§ 4 Abs. 4 EStG (Schätzung; 20-%-Regel nur für Arbeitnehmer, "
+                           "§ 9 Abs. 1 Nr. 7 EStG)",
+        "hinweis": "Für Selbstständige ist die 20-%-Grenze nicht gesetzlich festgeschrieben; sie "
+                   "stammt aus dem Lohnsteuerrecht und ist hier nur eine plausible Schätzung. "
+                   "Maßgeblich ist der nachweisbare betriebliche Anteil – mit Einzelnachweis ist "
+                   "der tatsächliche Anteil absetzbar.",
     },
     {
         "id": "bewirtung",
@@ -342,6 +345,39 @@ def _gilt_fuer(p: dict, rechtsform: Optional[str]) -> bool:
     return True
 
 
+def _normalisiere_kategorie(name: str) -> str:
+    """Kategoriename ohne abschließenden Klammerzusatz, kleingeschrieben.
+
+    „Fahrtkosten Privat-PKW (0,10 €/km)" und „Fahrtkosten Privat-PKW (km-Pauschale)"
+    ergeben denselben Schlüssel. Klammerzusätze mitten im Namen bleiben erhalten.
+    """
+    s = re.sub(r"\s*\([^()]*\)\s*$", "", name or "")
+    return " ".join(s.lower().replace("–", "-").split())
+
+
+def _kategorie_zuordnung(db: Session, namen: set[str]) -> dict[str, str]:
+    """Tatsächlicher Kategoriename → konfigurierter Name aus PAUSCHALEN.
+
+    Zuerst exakt. Ist ein konfigurierter Name nicht mehr vorhanden (umbenannt), greift
+    der normalisierte Vergleich ohne abschließenden Klammerzusatz – aber nur, wenn er
+    eindeutig ist. So bricht eine Umbenennung von „(0,10 €/km)" auf „(km-Pauschale)"
+    die Auswertung nicht mehr.
+    """
+    vorhanden = [k.name for k in db.query(Kategorie).all()]
+    vorhanden_set = set(vorhanden)
+    zuordnung = {n: n for n in namen if n in vorhanden_set}
+    offen = [n for n in namen if n not in vorhanden_set]
+    if offen:
+        nach_norm: dict[str, list[str]] = {}
+        for name in vorhanden:
+            nach_norm.setdefault(_normalisiere_kategorie(name), []).append(name)
+        for name in offen:
+            treffer = nach_norm.get(_normalisiere_kategorie(name), [])
+            if len(treffer) == 1:
+                zuordnung[treffer[0]] = name
+    return zuordnung
+
+
 def _r(v: Decimal) -> Decimal:
     return v.quantize(Q2, ROUND_HALF_UP)
 
@@ -398,20 +434,24 @@ def _berechne(jahr: int, db: Session) -> dict:
     werte: dict[str, dict] = {
         n: {"genutzt": ZERO, "anzahl": 0, "km": ZERO, "monate": set()} for n in namen
     }
+    zuordnung = _kategorie_zuordnung(db, namen)
 
     for e in _ohne_storno(eintraege, db):
         kat = e.kategorie
-        if not kat or kat.name not in werte:
+        if not kat:
+            continue
+        schluessel = zuordnung.get(kat.name)
+        if schluessel is None:
             continue
         _, beitrag = _euer_haupt_beitrag(e)
         if beitrag == ZERO:
             continue
-        w = werte[kat.name]
+        w = werte[schluessel]
         w["genutzt"] += beitrag
         w["anzahl"] += 1
-        if kat.name in _KM_KATEGORIEN and e.km_anzahl:
+        if schluessel in _KM_KATEGORIEN and e.km_anzahl:
             w["km"] += Decimal(str(e.km_anzahl))
-        if kat.name == "Telefon & Internet":
+        if schluessel == "Telefon & Internet":
             w["monate"].add((e.datum.year, e.datum.month))
 
     positionen: list[dict] = []
@@ -473,8 +513,20 @@ def _berechne(jahr: int, db: Session) -> dict:
             menge_einheit = "Monate"
         elif p["id"] == "bewirtung":
             if genutzt > ZERO:
-                moeglich = _r(genutzt * BEWIRTUNG_ANTEIL)
-                zusatz = f"70 % von {genutzt:.2f} € abzugsfähig, 30 % nicht"
+                nicht_abzugsfaehig = sum(
+                    (werte[n]["genutzt"] for n in p["kategorien"]
+                     if n != "Bewirtungskosten"),
+                    ZERO,
+                )
+                if nicht_abzugsfaehig > ZERO:
+                    # Die Buchung ist bereits 70/30 geteilt: der abzugsfähige Anteil steht
+                    # auf „Bewirtungskosten". Nicht noch einmal 70 % darauf rechnen.
+                    moeglich = _r(genutzt - nicht_abzugsfaehig)
+                    zusatz = (f"bereits geteilt gebucht: {moeglich:.2f} € abzugsfähig, "
+                              f"{nicht_abzugsfaehig:.2f} € nicht abzugsfähig")
+                else:
+                    moeglich = _r(genutzt * BEWIRTUNG_ANTEIL)
+                    zusatz = f"70 % von {genutzt:.2f} € abzugsfähig, 30 % nicht"
         elif p["id"] == "verpflegung":
             menge_einheit = "Buchungen"
             menge = Decimal(anzahl)
@@ -542,18 +594,18 @@ def get_pauschalen(jahr: int = Query(...), db: Session = Depends(get_db)):
 # Telefon, Bewirtung und Kontoführung hängen an tatsächlichen Kosten und werden nicht geschätzt.
 EINGEBBAR = {"homeoffice", "verpflegung", "fahrtkosten"}
 
-# Verpflegungsmehraufwand (§ 9 Abs. 4a EStG): 14 € für jeden vollen Tag mit 24 Stunden
-# Abwesenheit, 28 € am An- und am Abreisetag. Beides wird getrennt erfasst, weil sich die
+# Verpflegungsmehraufwand (§ 9 Abs. 4a EStG): 28 € für jeden vollen Tag mit 24 Stunden
+# Abwesenheit, 14 € am An- und am Abreisetag. Beides wird getrennt erfasst, weil sich die
 # Tagessätze unterscheiden – ein fester Satz je Tag wäre falsch.
-VERPFLEGUNG_SATZ_TAG = Decimal("14.00")
-VERPFLEGUNG_SATZ_AN_ABREISE = Decimal("28.00")
+VERPFLEGUNG_SATZ_TAG = Decimal("28.00")
+VERPFLEGUNG_SATZ_AN_ABREISE = Decimal("14.00")
 
 
 class PauschaleBuchen(BaseModel):
     jahr: int
     pauschale_id: str
     menge: Decimal
-    # Nur Verpflegung: An- und Abreisetage zum erhöhten Satz von 28 €
+    # Nur Verpflegung: An- und Abreisetage zum Satz von 14 €
     menge_an_abreise: Optional[Decimal] = None
     datum: Optional[date] = None
     trotzdem: bool = False
@@ -577,7 +629,7 @@ def _menge_und_betrag(
 ) -> tuple[Decimal, Decimal, str]:
     """(menge, betrag, beschreibung) – Menge wird auf die gesetzliche Obergrenze gekappt."""
     if pauschale_id == "verpflegung":
-        # Zwei Tagessätze: volle Tage 14 €, An-/Abreisetage 28 €
+        # Zwei Tagessätze: volle Tage 28 €, An-/Abreisetage 14 €
         an_ab = Decimal(menge_an_abreise or ZERO)
         if menge < ZERO or an_ab < ZERO:
             raise HTTPException(status_code=422, detail="Die Anzahl der Tage darf nicht negativ sein.")
@@ -589,9 +641,9 @@ def _menge_und_betrag(
         betrag = _r(menge * VERPFLEGUNG_SATZ_TAG + an_ab * VERPFLEGUNG_SATZ_AN_ABREISE)
         teile = []
         if menge > ZERO:
-            teile.append(f"{menge:.0f} volle Tag(e) × 14,00 €")
+            teile.append(f"{menge:.0f} volle Tag(e) × 28,00 €")
         if an_ab > ZERO:
-            teile.append(f"{an_ab:.0f} An-/Abreisetag(e) × 28,00 €")
+            teile.append(f"{an_ab:.0f} An-/Abreisetag(e) × 14,00 €")
         return menge + an_ab, betrag, " + ".join(teile)
 
     if menge <= ZERO:
@@ -630,12 +682,18 @@ def buche_pauschale(data: PauschaleBuchen, db: Session = Depends(get_db)):
     if not _gilt_fuer(p, unt.rechtsform if unt else None):
         raise HTTPException(status_code=422, detail=p.get("grund_rechtsform", ""))
 
-    kat = (
-        db.query(Kategorie)
-        .filter(Kategorie.name.in_(p["kategorien"]))
-        .order_by(Kategorie.id)
-        .first()
-    )
+    zuordnung = _kategorie_zuordnung(db, set(p["kategorien"]))
+    kat = None
+    for konfiguriert in p["kategorien"]:
+        tatsaechlich = next(
+            (name for name, schluessel in zuordnung.items() if schluessel == konfiguriert),
+            None,
+        )
+        if tatsaechlich is None:
+            continue
+        kat = db.query(Kategorie).filter(Kategorie.name == tatsaechlich).first()
+        if kat is not None:
+            break
     if kat is None:
         raise HTTPException(
             status_code=404,

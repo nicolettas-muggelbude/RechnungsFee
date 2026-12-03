@@ -69,10 +69,16 @@ const AUSGANG_KATEGORIEN_NICHT_WAEHLBAR = new Set([
 // Pauschalen entstehen aus der Pauschalen-Auswertung als Jahresbuchung (Tage bzw. km) und
 // gehören nicht in Ein-/Ausgangsrechnungen - dort gibt es keine Menge, aus der sich der
 // Betrag ableiten ließe. Gegenstück im Backend: api/pauschalen.py PAUSCHALEN.
-const PAUSCHALEN_KATEGORIEN = new Set([
+const PAUSCHALEN_KATEGORIEN = [
   'Homeoffice-Tagespauschale', 'Verpflegungsmehraufwand',
-  'Fahrtkosten Privat-PKW (0,10 €/km)', 'Fahrtkosten (km-Pauschale)',
-])
+  'Fahrtkosten Privat-PKW', 'Fahrtkosten',
+]
+
+/** Klammerzusatz am Ende ignorieren, damit eine Umbenennung die Filterung nicht bricht. */
+function istPauschaleKategorie(name: string): boolean {
+  const basis = name.replace(/\s*\([^()]*\)\s*$/, '').trim().toLowerCase()
+  return PAUSCHALEN_KATEGORIEN.some(p => p.toLowerCase() === basis)
+}
 
 function formatMenge(v: string | number): string {
   const n = parseFloat(String(v).replace(',', '.'))
@@ -626,7 +632,7 @@ function ZahlungsDialog({
   const kassenstand = parseFloat(kassenstandData?.kassenstand ?? '0')
   // Eingangs-Gutschrift per Bar ist ein Kassenzufluss (keine Ausgabe) - keine Kassenstand-Prüfung
   const istBarAusgabe = rechnung.typ === 'eingang' && !istGutschrift && zahlungsart === 'Bar'
-  const aufwandKat = (kategorien ?? []).filter((k) => k.kontenart === 'Aufwand' && !PAUSCHALEN_KATEGORIEN.has(k.name))
+  const aufwandKat = (kategorien ?? []).filter((k) => k.kontenart === 'Aufwand' && !istPauschaleKategorie(k.name))
   const anlageKat  = (kategorien ?? []).filter((k) => k.kontenart === 'Anlage')
 
   const mutation = useMutation({
@@ -3582,7 +3588,7 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
 
   // Kategorie-Gruppen analog BuchungForm
   const alle = kategorien ?? []
-  const aufwandKat = alle.filter((k) => k.kontenart === 'Aufwand' && !PAUSCHALEN_KATEGORIEN.has(k.name))
+  const aufwandKat = alle.filter((k) => k.kontenart === 'Aufwand' && !istPauschaleKategorie(k.name))
   const anlageKat  = alle.filter((k) => k.kontenart === 'Anlage')
   // Issue #567: Ausgangsrechnungen bekommen eine Erlös-Kategorie je Position (leer = automatisch).
   // Bei Sonderfällen legt das Backend die Kategorie fest (ausgangs_positionskategorie_gesperrt) -
@@ -4796,7 +4802,7 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
                           className="w-full border-0 outline-none bg-transparent text-slate-700 dark:text-slate-200 text-xs"
                         >
                           <option value="">— Hauptkategorie —</option>
-                          {(kategorien ?? []).filter((k) => (k.kontenart === 'Aufwand' || k.kontenart === 'Anlage') && !PAUSCHALEN_KATEGORIEN.has(k.name)).map((k) => (
+                          {(kategorien ?? []).filter((k) => (k.kontenart === 'Aufwand' || k.kontenart === 'Anlage') && !istPauschaleKategorie(k.name)).map((k) => (
                             <option key={k.id} value={String(k.id)}>{katLabel(k, katModus)}</option>
                           ))}
                         </select>

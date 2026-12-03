@@ -46,10 +46,10 @@ type Feld = {
 /** Pauschalen mit einer Menge, die sich als Jahresbuchung eintragen lassen. */
 const EINGEBBAR: Record<string, Feld[]> = {
   homeoffice: [{ key: 'menge', label: 'Tage', satz: 6, einheit: 'Tage', schritt: '1', max: 210 }],
-  // § 9 Abs. 4a EStG: 14 € für jeden vollen 24-Stunden-Tag, 28 € am An- und am Abreisetag
+  // § 9 Abs. 4a EStG: 28 € für jeden vollen 24-Stunden-Tag, 14 € am An- und am Abreisetag
   verpflegung: [
-    { key: 'menge', label: 'volle Tage (24 h)', satz: 14, einheit: 'Tage', schritt: '1' },
-    { key: 'menge_an_abreise', label: 'An-/Abreisetage', satz: 28, einheit: 'Tage', schritt: '1' },
+    { key: 'menge', label: 'volle Tage (24 h)', satz: 28, einheit: 'Tage', schritt: '1' },
+    { key: 'menge_an_abreise', label: 'An-/Abreisetage', satz: 14, einheit: 'Tage', schritt: '1' },
   ],
   fahrtkosten: [{ key: 'menge', label: 'km', satz: 0.3, einheit: 'km', schritt: '0.1' }],
 }

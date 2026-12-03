@@ -13,7 +13,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from api.journal import create_eintrag
-from api.pauschalen import _berechne
+from api.pauschalen import PAUSCHALEN, _berechne
 from api.schemas import JournalEintragCreate
 from database.connection import Base
 from database.models import Journaleintrag, Kategorie, Unternehmen
@@ -88,6 +88,23 @@ def test_fahrtkosten_km_pauschale(db):
     assert f["status"] == "ausgeschoepft"
 
 
+def test_umbenannte_fahrtkosten_kategorie_wird_gefunden(db):
+    """Umbenennung „(0,10 €/km)" → „(km-Pauschale)" bricht die Auswertung nicht."""
+    _kat(db, "Fahrtkosten Privat-PKW (0,10 €/km)").name = "Fahrtkosten Privat-PKW (km-Pauschale)"
+    db.commit()
+    _buche(db, "Fahrtkosten Privat-PKW (km-Pauschale)", "30.00", km="100")
+    f = _pos(_berechne(2026, db), "fahrtkosten")
+    assert f["genutzt"] == "30.00"
+    assert f["menge"] == "100.00"
+
+
+def test_jede_pauschale_hat_eine_seed_kategorie():
+    """Schutznetz: eine Umbenennung im Seed fällt im Test auf, statt still 0,00 € zu zeigen."""
+    seed = {k["name"] for k in STANDARD_KATEGORIEN}
+    for p in PAUSCHALEN:
+        assert seed & set(p["kategorien"]), p["id"]
+
+
 def test_telefon_anteil_und_monatsdeckel(db):
     # 200 € in einem Monat: 20 % = 40 €, gedeckelt auf 20 €
     _buche(db, "Telefon & Internet", "200.00", ust="19", monat=3)
@@ -103,6 +120,25 @@ def test_bewirtung_siebzig_prozent(db):
     assert b["genutzt"] == "100.00"
     assert b["moeglich"] == "70.00"
     assert b["potenzial"] == "0.00"
+
+
+def test_bewirtung_geteilte_buchung_wird_nicht_nochmal_gekuerzt(db):
+    """70/30 geteilt gebucht: „möglich" folgt der Buchung, nicht erneut 70 %."""
+    _buche(db, "Bewirtungskosten", "70.00")
+    _buche(db, "Bewirtungskosten (nicht abzugsfähig)", "30.00")
+    b = _pos(_berechne(2026, db), "bewirtung")
+    assert b["genutzt"] == "100.00"
+    assert b["moeglich"] == "70.00"
+    assert b["potenzial"] == "0.00"
+    assert "bereits geteilt gebucht" in b["zusatz"]
+
+
+def test_bewirtung_folgt_auch_einer_anderen_aufteilung(db):
+    """Die Auswertung rechnet nicht fest 70 %, sondern übernimmt die gebuchte Aufteilung."""
+    _buche(db, "Bewirtungskosten", "80.00")
+    _buche(db, "Bewirtungskosten (nicht abzugsfähig)", "20.00")
+    b = _pos(_berechne(2026, db), "bewirtung")
+    assert b["moeglich"] == "80.00"
 
 
 def test_storno_hebt_genutzt_auf(db):
@@ -211,14 +247,22 @@ def test_jahresbuchung_fahrtkosten_setzt_km(db):
     assert e.kategorie.name == "Fahrtkosten Privat-PKW (0,10 €/km)"
 
 
+def test_jahresbuchung_findet_umbenannte_fahrtkosten_kategorie(db):
+    _kat(db, "Fahrtkosten Privat-PKW (0,10 €/km)").name = "Fahrtkosten Privat-PKW (km-Pauschale)"
+    db.commit()
+    r = _buchen(db, "fahrtkosten", "100")
+    assert r["betrag"] == "30.00"
+    assert db.query(Journaleintrag).one().kategorie.name == "Fahrtkosten Privat-PKW (km-Pauschale)"
+
+
 def test_jahresbuchung_verpflegung(db):
     r = _buchen(db, "verpflegung", "10")
-    assert r["betrag"] == "140.00"
+    assert r["betrag"] == "280.00"
     assert db.query(Journaleintrag).one().kategorie.name == "Verpflegungsmehraufwand"
 
 
 def test_jahresbuchung_verpflegung_mit_an_abreisetagen(db):
-    """§ 9 Abs. 4a EStG: 14 € je vollem Tag, 28 € am An- und am Abreisetag."""
+    """§ 9 Abs. 4a EStG: 28 € je vollem Tag, 14 € am An- und am Abreisetag."""
     from api.pauschalen import PauschaleBuchen, buche_pauschale
 
     r = buche_pauschale(
@@ -226,10 +270,10 @@ def test_jahresbuchung_verpflegung_mit_an_abreisetagen(db):
                         menge_an_abreise=Decimal("2")),
         db=db,
     )
-    assert r["betrag"] == "196.00"  # 10 × 14 + 2 × 28
-    assert r["rechenweg"] == "10 volle Tag(e) × 14,00 € + 2 An-/Abreisetag(e) × 28,00 €"
+    assert r["betrag"] == "308.00"  # 10 × 28 + 2 × 14
+    assert r["rechenweg"] == "10 volle Tag(e) × 28,00 € + 2 An-/Abreisetag(e) × 14,00 €"
     assert r["menge"] == "12"
-    assert db.query(Journaleintrag).one().brutto_betrag == Decimal("196.00")
+    assert db.query(Journaleintrag).one().brutto_betrag == Decimal("308.00")
 
 
 def test_jahresbuchung_verpflegung_nur_an_abreisetage(db):
@@ -240,8 +284,8 @@ def test_jahresbuchung_verpflegung_nur_an_abreisetage(db):
                         menge_an_abreise=Decimal("3")),
         db=db,
     )
-    assert r["betrag"] == "84.00"
-    assert r["rechenweg"] == "3 An-/Abreisetag(e) × 28,00 €"
+    assert r["betrag"] == "42.00"
+    assert r["rechenweg"] == "3 An-/Abreisetag(e) × 14,00 €"
 
 
 def test_jahresbuchung_verpflegung_ohne_tage_abgelehnt(db):
@@ -351,7 +395,7 @@ def test_jahresbuchung_homeoffice_bei_gmbh_abgelehnt(db):
 def test_jahresbuchung_verpflegung_bei_gmbh_erlaubt(db):
     _rechtsform(db, "GmbH")
     r = _buchen(db, "verpflegung", "10")
-    assert r["betrag"] == "140.00"
+    assert r["betrag"] == "280.00"
 
 
 def test_rechtsformwechsel_im_jahr_zeigt_gebuchte_homeoffice_tage(db):
