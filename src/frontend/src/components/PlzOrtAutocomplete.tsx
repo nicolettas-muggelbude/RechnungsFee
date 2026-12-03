@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { sucheOrte, sucheStrassen, openPlzZusatz, strasseZusatz, pruefeOrtZurPlz, type OpenPlzOrt, type OpenPlzStrasse } from '../utils/openplz'
+import { sucheOrte, sucheStrassen, ladeStrassenZurPlz, openPlzZusatz, strasseZusatz, pruefeOrtZurPlz, pruefeStrasseZurPlz, type OpenPlzOrt, type OpenPlzStrasse } from '../utils/openplz'
 
 interface Props {
   strasse: string
@@ -122,8 +122,31 @@ export function PlzOrtAutocomplete({
   // bei vollständiger PLZ. Ein ganz leeres Feld bleibt unmarkiert, solange nichts eingegeben ist.
   const plzUnvollstaendig = verfuegbar && plz.trim().length > 0 && !plzFuenfstellig
   const ortFehlt = verfuegbar && plzFuenfstellig && ort.trim().length === 0
+
+  // Straßenprüfung: alle Straßen der PLZ laden (gecacht) und lokal vergleichen, damit auch
+  // "Alfred-Wachtel-Straße" gegen "Alfred-Wachtel-Str." der API passt.
+  const strassePruefbar = verfuegbar && plzFuenfstellig && strasse.trim().length >= 1
+  const { data: strassenZurPlz } = useQuery({
+    queryKey: ['openplz-plz-strassen', plz.trim()],
+    queryFn: () => ladeStrassenZurPlz(plz.trim()),
+    enabled: strassePruefbar,
+    staleTime: 1000 * 60 * 10,
+    retry: false,
+  })
+  const strasseStatus = strassePruefbar && strassenZurPlz?.length
+    ? pruefeStrasseZurPlz(strassenZurPlz, strasse)
+    : 'ok'
+  const strasseWiderspruch = strasseStatus === 'widerspruch'
+    ? `Diese Straße gibt es in ${plz.trim()} nicht – bitte PLZ oder Straße prüfen.`
+    : null
+  const strasseUnvollstaendig = strasseStatus === 'unvollstaendig'
+    ? 'Straße unvollständig – bitte aus den Vorschlägen wählen.'
+    : null
+
   const hinweis = widerspruch
     ?? ortUnvollstaendig
+    ?? strasseWiderspruch
+    ?? strasseUnvollstaendig
     ?? (plzUnvollstaendig ? 'PLZ unvollständig – 5 Ziffern erwartet.' : null)
     ?? (ortFehlt ? `Ort fehlt zur PLZ ${plz.trim()}.` : null)
 
@@ -207,7 +230,7 @@ export function PlzOrtAutocomplete({
         onBlur={() => setTimeout(() => setOffen(false), 150)}
         onKeyDown={handleKeyDown}
         placeholder={strassePlaceholder}
-        className={strasseClassName}
+        className={`${strasseClassName ?? ''} ${strasseWiderspruch || strasseUnvollstaendig ? 'ring-2 ring-amber-400 dark:ring-amber-500' : ''}`}
       />
       <input
         type="text"

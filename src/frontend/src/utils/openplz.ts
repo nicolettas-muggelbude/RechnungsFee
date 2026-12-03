@@ -59,6 +59,48 @@ export function strasseZusatz(eintrag: OpenPlzStrasse): string {
   return [eintrag.postalCode, eintrag.locality, eintrag.borough ?? eintrag.suburb].filter(Boolean).join(' · ')
 }
 
+/** Vergleichsform für Straßennamen: Kleinschreibung, "Straße"/"Strasse"/"Str." einheitlich auf
+ *  "str", Bindestriche und Punkte als Trenner. So gilt "Alfred-Wachtel-Straße" wie
+ *  "Alfred-Wachtel-Str." aus der API. */
+function normalisiereStrasse(name: string): string {
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/ß/g, 'ss')
+    .replace(/strasse/g, 'str')
+    .replace(/[.\-–]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/** Prüft, ob der eingegebene Straßenname zu den Straßen der PLZ passt. Drei Zustände: exakt
+ *  passend, unvollständig (Präfix eines Treffers, z. B. "Markt" zu "Marktstätte") oder
+ *  Widerspruch (die Straße kommt zur PLZ nicht vor). */
+export function pruefeStrasseZurPlz(strassen: OpenPlzStrasse[], strasse: string): OrtPruefung {
+  const gesucht = normalisiereStrasse(strasse)
+  if (!gesucht) return 'ok'
+  const namen = strassen.map((eintrag) => normalisiereStrasse(eintrag.name))
+  if (namen.includes(gesucht)) return 'ok'
+  if (namen.some((name) => name.startsWith(gesucht))) return 'unvollstaendig'
+  return 'widerspruch'
+}
+
+/** Lädt alle Straßen einer PLZ. Die API liefert höchstens 50 je Seite (78462 hat 132), deshalb
+ *  werden die Seiten nacheinander geholt - begrenzt auf sechs Seiten, damit ein Ausreißer nicht
+ *  unbegrenzt Anfragen auslöst. */
+export async function ladeStrassenZurPlz(plz: string): Promise<OpenPlzStrasse[]> {
+  const alle: OpenPlzStrasse[] = []
+  for (let seite = 1; seite <= 6; seite++) {
+    const params = new URLSearchParams({ postalCode: plz, page: String(seite), pageSize: '50' })
+    const res = await fetch(`${STRASSEN_BASIS}?${params.toString()}`)
+    if (!res.ok) throw new Error('OpenPLZ-Request fehlgeschlagen')
+    const seite_daten = await res.json() as OpenPlzStrasse[]
+    alle.push(...seite_daten)
+    if (seite_daten.length < 50) break
+  }
+  return alle
+}
+
 /** Vergleichsform für Ortsnamen: Kleinschreibung, einfache Leerzeichen, ohne Satzzeichen am Rand. */
 function normalisiereOrt(name: string): string {
   return name.trim().toLowerCase().replace(/\s+/g, ' ')
