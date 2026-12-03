@@ -13,6 +13,7 @@ import { istEuLand } from '../../utils/laender'
 import { LandCombobox } from '../../components/LandCombobox'
 import { PlzOrtAutocomplete } from '../../components/PlzOrtAutocomplete'
 import { useAdressvorschlaege } from '../../hooks/useAdressvorschlaege'
+import { hatAdressvorschlaege } from '../../utils/openplz'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { kontokorrentMailOhneSmtp } from '../../utils/mailOhneSmtp'
 import { useForm, useWatch } from 'react-hook-form'
@@ -1441,7 +1442,8 @@ export function KundenPage() {
                       hausnummerClassName="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
                       plzClassName={`border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 ${errors.plz ? 'border-red-400 dark:border-red-500' : 'border-slate-300 dark:border-slate-600'}`}
                       ortClassName={`col-span-2 border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 ${errors.ort ? 'border-red-400 dark:border-red-500' : 'border-slate-300 dark:border-slate-600'}`}
-                      verfuegbar={(watchLand ?? 'DE') === 'DE' && adressvorschlaege}
+                      land={watchLand ?? 'DE'}
+                      vorschlaegeAktiv={adressvorschlaege}
                     />
                     <div className="col-span-3">
                       <LandCombobox value={watchLand ?? ''} onChange={(code) => setValue('land', code)} />
@@ -1450,7 +1452,7 @@ export function KundenPage() {
                   {(errors.strasse || errors.plz || errors.ort) && (
                     <p className="text-red-500 text-xs mt-0.5">Straße, PLZ und Ort sind für ZUGFeRD Pflichtfelder</p>
                   )}
-                  {(watchLand ?? 'DE') === 'DE' && (
+                  {hatAdressvorschlaege(watchLand ?? 'DE') && (
                     <label className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mt-1 cursor-pointer">
                       <input
                         type="checkbox"

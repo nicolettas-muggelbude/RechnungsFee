@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { sucheOrte, sucheStrassen, ladeStrassenZurPlz, openPlzZusatz, strasseZusatz, pruefeOrtZurPlz, pruefeStrasseZurPlz, type OpenPlzOrt, type OpenPlzStrasse } from '../utils/openplz'
+import {
+  sucheOrte, sucheStrassen, ladeStrassenZurPlz, openPlzZusatz, strasseZusatz,
+  pruefeOrtZurPlz, pruefeStrasseZurPlz, openPlzLand,
+  type OpenPlzOrt, type OpenPlzStrasse,
+} from '../utils/openplz'
 
 interface Props {
   strasse: string
@@ -13,6 +17,10 @@ interface Props {
   onOrtChange: (v: string) => void
   /** Auswahl eines Ortsvorschlags: setzt PLZ und Ort gemeinsam. */
   onUebernehmen: (plz: string, ort: string) => void
+  /** Ländercode (DE/AT/CH/LI) - bestimmt API-Pfad und PLZ-Länge. */
+  land?: string
+  /** Checkbox im Formular: ohne Häkchen keine Abfrage an den Fremdanbieter. */
+  vorschlaegeAktiv?: boolean
   strasseClassName?: string
   hausnummerClassName?: string
   plzClassName?: string
@@ -23,8 +31,6 @@ interface Props {
   ortPlaceholder?: string
   /** Rasterzelle der Vorschlagsliste im umgebenden grid-cols-3 des Adressblocks. */
   dropdownClassName?: string
-  /** OpenPLZ kennt nur deutsche Orte - bei anderem Land keine Abfrage. */
-  verfuegbar?: boolean
 }
 
 type Feld = 'strasse' | 'plz' | 'ort'
@@ -36,8 +42,9 @@ type Feld = 'strasse' | 'plz' | 'ort'
  * bleibt. Die Vorschlagsliste ist bewusst KEIN Overlay, sondern eine eigene Rasterzelle unter
  * der Adresszeile: sie schiebt die folgenden Felder nach unten, statt sie zu verdecken.
  *
- * Straßenvorschläge brauchen die PLZ - die Streets-Ressource der API antwortet ohne PLZ mit 400
- * bzw. bundesweit, deshalb wird sie erst ab vier PLZ-Zeichen abgefragt.
+ * Unterstützt die vier Länder der API (DE, AT, CH, LI) mit jeweils eigenem Pfad und eigener
+ * PLZ-Länge. Straßenvorschläge brauchen die PLZ - die Streets-Ressource antwortet ohne PLZ mit
+ * 400 bzw. bundesweit -, deshalb wird sie erst ab vollständiger PLZ abgefragt.
  */
 export function PlzOrtAutocomplete({
   strasse,
@@ -49,6 +56,8 @@ export function PlzOrtAutocomplete({
   onPlzChange,
   onOrtChange,
   onUebernehmen,
+  land,
+  vorschlaegeAktiv = false,
   strasseClassName,
   hausnummerClassName,
   plzClassName,
@@ -58,7 +67,6 @@ export function PlzOrtAutocomplete({
   plzPlaceholder = 'PLZ',
   ortPlaceholder = 'Ort',
   dropdownClassName = 'col-span-3',
-  verfuegbar = true,
 }: Props) {
   const [aktiv, setAktiv] = useState<Feld | null>(null)
   const [offen, setOffen] = useState(false)
@@ -69,8 +77,13 @@ export function PlzOrtAutocomplete({
   const ortRef = useRef<HTMLInputElement>(null)
   const dropdownRef = useRef<HTMLDivElement>(null)
 
+  const landKonfig = openPlzLand(land)
+  const verfuegbar = !!landKonfig && vorschlaegeAktiv
+  const plzLaenge = landKonfig?.plzLaenge ?? 5
+  const pfad = landKonfig?.pfad ?? 'de'
+
   const query = aktiv === 'strasse' ? strasse : aktiv === 'plz' ? plz : aktiv === 'ort' ? ort : ''
-  const plzVollstaendig = plz.trim().length >= 4
+  const plzVollstaendig = plz.trim().length >= plzLaenge
 
   // Tippen entprellen, damit nicht jeder Tastendruck eine Anfrage an den Fremdanbieter auslöst.
   useEffect(() => {
@@ -81,16 +94,16 @@ export function PlzOrtAutocomplete({
 
   const orteAktiv = aktiv === 'plz' || aktiv === 'ort'
   const { data: orte, isFetching: orteLaden } = useQuery({
-    queryKey: ['openplz-orte', aktiv, suchtext],
-    queryFn: () => sucheOrte(suchtext, aktiv === 'plz' ? 'plz' : 'ort'),
+    queryKey: ['openplz-orte', pfad, aktiv, suchtext],
+    queryFn: () => sucheOrte(suchtext, aktiv === 'plz' ? 'plz' : 'ort', landKonfig!),
     enabled: verfuegbar && orteAktiv && offen && suchtext.length >= 2,
     staleTime: 1000 * 60 * 10,
     retry: false,
   })
 
   const { data: strassen, isFetching: strassenLaden } = useQuery({
-    queryKey: ['openplz-strassen', plz.trim(), suchtext],
-    queryFn: () => sucheStrassen(plz.trim(), suchtext),
+    queryKey: ['openplz-strassen', pfad, plz.trim(), suchtext],
+    queryFn: () => sucheStrassen(plz.trim(), suchtext, landKonfig!),
     enabled: verfuegbar && aktiv === 'strasse' && offen && plzVollstaendig && suchtext.length >= 2,
     staleTime: 1000 * 60 * 10,
     retry: false,
@@ -98,19 +111,20 @@ export function PlzOrtAutocomplete({
 
   // Widerspruchsprüfung: passt der Ort zu den Orten dieser PLZ? Schon ab einem Ortszeichen,
   // damit auch "K" zu "Konstanz" als unvollständig auffällt.
-  const plzFuenfstellig = /^\d{5}$/.test(plz.trim())
-  const ortPruefbar = verfuegbar && plzFuenfstellig && ort.trim().length >= 1
+  const plzExakt = new RegExp(`^\\d{${plzLaenge}}$`).test(plz.trim())
+  const ortPruefbar = verfuegbar && plzExakt && ort.trim().length >= 1
   const { data: orteZurPlz } = useQuery({
-    queryKey: ['openplz-plz-orte', plz.trim()],
-    queryFn: () => sucheOrte(plz.trim(), 'plz'),
+    queryKey: ['openplz-plz-orte', pfad, plz.trim()],
+    queryFn: () => sucheOrte(plz.trim(), 'plz', landKonfig!),
     enabled: ortPruefbar,
     staleTime: 1000 * 60 * 10,
     retry: false,
   })
   const ortStatus = ortPruefbar && orteZurPlz?.length ? pruefeOrtZurPlz(orteZurPlz, ort) : 'ok'
-  const plzOrte = orteZurPlz?.length
-    ? [...new Set(orteZurPlz.map((eintrag) => eintrag.name))].join(', ')
-    : ''
+  const alleOrte = orteZurPlz?.length ? [...new Set(orteZurPlz.map((eintrag) => eintrag.name))] : []
+  const plzOrte = alleOrte.length > 3
+    ? `${alleOrte.slice(0, 3).join(', ')} u. a.`
+    : alleOrte.join(', ')
   const widerspruch = ortStatus === 'widerspruch'
     ? `Zur PLZ ${plz.trim()} gehört ${plzOrte} – bitte PLZ oder Ort prüfen.`
     : null
@@ -120,15 +134,15 @@ export function PlzOrtAutocomplete({
 
   // Unvollständige Eingaben ebenfalls markieren: PLZ mit zu wenigen Ziffern und fehlender Ort
   // bei vollständiger PLZ. Ein ganz leeres Feld bleibt unmarkiert, solange nichts eingegeben ist.
-  const plzUnvollstaendig = verfuegbar && plz.trim().length > 0 && !plzFuenfstellig
-  const ortFehlt = verfuegbar && plzFuenfstellig && ort.trim().length === 0
+  const plzUnvollstaendig = verfuegbar && plz.trim().length > 0 && !plzExakt
+  const ortFehlt = verfuegbar && plzExakt && ort.trim().length === 0
 
   // Straßenprüfung: alle Straßen der PLZ laden (gecacht) und lokal vergleichen, damit auch
   // "Alfred-Wachtel-Straße" gegen "Alfred-Wachtel-Str." der API passt.
-  const strassePruefbar = verfuegbar && plzFuenfstellig && strasse.trim().length >= 1
+  const strassePruefbar = verfuegbar && plzExakt && strasse.trim().length >= 1
   const { data: strassenZurPlz } = useQuery({
-    queryKey: ['openplz-plz-strassen', plz.trim()],
-    queryFn: () => ladeStrassenZurPlz(plz.trim()),
+    queryKey: ['openplz-plz-strassen', pfad, plz.trim()],
+    queryFn: () => ladeStrassenZurPlz(plz.trim(), landKonfig!),
     enabled: strassePruefbar,
     staleTime: 1000 * 60 * 10,
     retry: false,
@@ -147,7 +161,7 @@ export function PlzOrtAutocomplete({
     ?? ortUnvollstaendig
     ?? strasseWiderspruch
     ?? strasseUnvollstaendig
-    ?? (plzUnvollstaendig ? 'PLZ unvollständig – 5 Ziffern erwartet.' : null)
+    ?? (plzUnvollstaendig ? `PLZ unvollständig – ${plzLaenge} Ziffern erwartet.` : null)
     ?? (ortFehlt ? `Ort fehlt zur PLZ ${plz.trim()}.` : null)
 
   // Außerhalb-Klick schließt die Liste.
@@ -297,7 +311,7 @@ export function PlzOrtAutocomplete({
               ))
               : orte!.map((eintrag, idx) => (
                 <button
-                  key={`${eintrag.postalCode}-${eintrag.name}-${eintrag.municipality?.key ?? ''}`}
+                  key={`${eintrag.postalCode}-${eintrag.name}-${eintrag.municipality?.key ?? eintrag.commune?.key ?? ''}`}
                   type="button"
                   onMouseDown={(e) => { e.preventDefault(); waehleOrt(eintrag) }}
                   onMouseEnter={() => setHighlightIdx(idx)}

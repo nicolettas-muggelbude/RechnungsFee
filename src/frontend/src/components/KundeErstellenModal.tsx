@@ -8,6 +8,7 @@ import { istEuLand } from '../utils/laender'
 import { LandCombobox } from './LandCombobox'
 import { PlzOrtAutocomplete } from './PlzOrtAutocomplete'
 import { useAdressvorschlaege } from '../hooks/useAdressvorschlaege'
+import { hatAdressvorschlaege } from '../utils/openplz'
 
 const schema = z.object({
   firmenname: z.string().optional(),
@@ -145,13 +146,14 @@ export function KundeErstellenModal({ onSave, onClose }: Props) {
                   hausnummerClassName={inp}
                   plzClassName={errors.plz ? inpErr : inp}
                   ortClassName={`col-span-2 ${errors.ort ? inpErr : inp}`}
-                  verfuegbar={(watchLand ?? 'DE') === 'DE' && adressvorschlaege}
-                />
+                  land={watchLand ?? 'DE'}
+                  vorschlaegeAktiv={adressvorschlaege}
+                                />
                 <div className="col-span-3">
                   <LandCombobox value={watchLand ?? ''} onChange={(code) => setValue('land', code)} />
                 </div>
               </div>
-              {(watchLand ?? 'DE') === 'DE' && (
+              {hatAdressvorschlaege(watchLand ?? 'DE') && (
                 <label className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mt-1 cursor-pointer">
                   <input
                     type="checkbox"
