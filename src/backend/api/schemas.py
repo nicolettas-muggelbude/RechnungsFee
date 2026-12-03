@@ -740,7 +740,7 @@ class KundeBase(BaseModel):
     # Issue #633: eigenes Zahlungsziel (Tage), leer = Unternehmens-Standard
     zahlungsziel_tage: Optional[int] = Field(default=None, ge=0, le=365)
 
-    @field_validator("webseite", "mobil")
+    @field_validator("webseite", "mobil", "telefon")
     @classmethod
     def _webseite(cls, v):
         return _webseite_normalisieren(v)
@@ -797,7 +797,7 @@ class LieferantBase(BaseModel):
     z_hd: Optional[str] = None
     notizen: Optional[str] = None
 
-    @field_validator("webseite", "mobil")
+    @field_validator("webseite", "mobil", "telefon")
     @classmethod
     def _webseite(cls, v):
         return _webseite_normalisieren(v)

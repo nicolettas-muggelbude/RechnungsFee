@@ -61,3 +61,12 @@ def test_migration_217(tmp_path: Path, monkeypatch):
         for tabelle in ("kunden", "lieferanten"):
             assert "mobil" in {r[1] for r in con.execute(text(f"PRAGMA table_info({tabelle})"))}
         assert con.execute(text("PRAGMA user_version")).scalar() == main.SCHEMA_VERSION
+
+
+def test_telefon_leeren(db):
+    """Nebenfund: ein geleertes Telefon-Feld blieb beim Speichern stehen."""
+    l = create_lieferant(LieferantCreate(firmenname="Papier GmbH", telefon="030 123"), db=db)
+    assert update_lieferant(l.id, LieferantUpdate(firmenname="Papier GmbH"), db=db).telefon == "030 123"
+    assert update_lieferant(l.id, LieferantUpdate(telefon=""), db=db).telefon is None
+    k = create_kunde(KundeCreate(firmenname="Kunde AG", telefon="040 99"), db=db)
+    assert update_kunde(k.id, KundeUpdate(firmenname="Kunde AG", telefon=""), db=db).telefon is None

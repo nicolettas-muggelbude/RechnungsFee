@@ -523,7 +523,7 @@ def update_lieferant(lieferant_id: int, data: LieferantUpdate, db: Session = Dep
     if not lieferant:
         raise HTTPException(status_code=404, detail="Lieferant nicht gefunden.")
     dump = data.model_dump(exclude_none=True)
-    for _feld in ("webseite", "mobil"):  # Issue #630: geleertes Feld ("" → None) auch speichern
+    for _feld in ("webseite", "mobil", "telefon"):  # Issue #630: geleertes Feld ("" → None) auch speichern
         if _feld in data.model_fields_set:
             dump[_feld] = getattr(data, _feld)
     neue_nr = dump.get("lieferantennummer")

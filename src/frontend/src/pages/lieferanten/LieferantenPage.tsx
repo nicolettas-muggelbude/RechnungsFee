@@ -629,7 +629,7 @@ export function LieferantenPage() {
   function onSubmit(values: FormValues) {
     const clean = Object.fromEntries(
       // Issue #630: Webseite als "" mitschicken, sonst ließe sie sich nicht mehr leeren
-      Object.entries(values).map(([k, v]) => [k, v === '' && k !== 'webseite' && k !== 'mobil' ? undefined : v])
+      Object.entries(values).map(([k, v]) => [k, v === '' && k !== 'webseite' && k !== 'mobil' && k !== 'telefon' ? undefined : v])
     ) as Partial<Lieferant>
     if (editLieferant?.id) {
       updateMutation.mutate({ id: editLieferant.id, data: clean })

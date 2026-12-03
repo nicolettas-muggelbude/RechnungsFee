@@ -1058,7 +1058,7 @@ export function KundenPage() {
     // Issue #440: Anrede-Felder bewusst als "" mitschicken, sonst ließe sich eine einmal
     // gesetzte Anrede nicht mehr leeren (Backend verwirft fehlende Felder beim Update)
     const clean = Object.fromEntries(
-      Object.entries(values).map(([k, v]) => [k, v === '' && k !== 'anrede' && k !== 'anrede_individuell' && k !== 'webseite' && k !== 'mobil' ? undefined : v])
+      Object.entries(values).map(([k, v]) => [k, v === '' && k !== 'anrede' && k !== 'anrede_individuell' && k !== 'webseite' && k !== 'mobil' && k !== 'telefon' ? undefined : v])
     ) as Partial<Kunde>
     if (editKunde?.id) {
       updateMutation.mutate({ id: editKunde.id, data: clean })
