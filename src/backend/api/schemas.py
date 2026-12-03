@@ -150,6 +150,7 @@ class UnternehmenBase(BaseModel):
     profilmanager_aktiv: bool = False
     abschlagsrechnungen_aktiv: bool = False
     bt22_bemerkung_aktiv: bool = False
+    adressvorschlaege_aktiv: bool = False
     backup_extern_pfad_1:   Optional[str] = None
     backup_extern_pfad_2:   Optional[str] = None
     backup_smb_benutzer:    Optional[str] = None

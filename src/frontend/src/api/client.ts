@@ -435,6 +435,7 @@ export type Unternehmen = {
   wiederkehrend_aktiv?: boolean
   abschlagsrechnungen_aktiv?: boolean
   bt22_bemerkung_aktiv?: boolean
+  adressvorschlaege_aktiv?: boolean
   buchungsvorlagen_aktiv?: boolean
   lagerführung_aktiv?: boolean
   profilmanager_aktiv?: boolean

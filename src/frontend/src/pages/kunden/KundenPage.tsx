@@ -13,6 +13,7 @@ import { UstIdnrPruefung } from '../../components/UstIdnrPruefung'
 import { TelefonQrCode } from '../../components/TelefonQrCode'
 import { istEuLand } from '../../utils/laender'
 import { LandCombobox } from '../../components/LandCombobox'
+import { PlzOrtAutocomplete } from '../../components/PlzOrtAutocomplete'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { kontokorrentMailOhneSmtp } from '../../utils/mailOhneSmtp'
 import { useForm, useWatch } from 'react-hook-form'
@@ -1003,10 +1004,16 @@ export function KundenPage() {
   const watchFirmenname = useWatch({ control, name: 'firmenname' })
   const watchUstIdnr = useWatch({ control, name: 'ust_idnr' })
   const watchLand = useWatch({ control, name: 'land' })
+  const watchPlz = useWatch({ control, name: 'plz' })
+  const watchOrt = useWatch({ control, name: 'ort' })
+  const watchStrasse = useWatch({ control, name: 'strasse' })
+  const watchHausnummer = useWatch({ control, name: 'hausnummer' })
   const watchUstIdnrValidiert = useWatch({ control, name: 'ust_idnr_validiert' })
   const watchUstIdnrValidierungDatum = useWatch({ control, name: 'ust_idnr_validierung_datum' })
   const watchOeffentlich = useWatch({ control, name: 'oeffentlicher_auftraggeber' })
   const { data: unternehmenStamm } = useQuery({ queryKey: ['unternehmen'], queryFn: getUnternehmen, staleTime: 1000 * 60 * 5 })
+  // Adressvorschläge: Schalter unter Einstellungen → Unternehmen → Funktionen
+  const adressvorschlaege = !!unternehmenStamm?.adressvorschlaege_aktiv
   // Issue #530: Schalter nur sichtbar, wenn die Funktion an ist – oder der Kunde schon so markiert ist
   const zeigOeffentlich = !!unternehmenStamm?.oeffentliche_auftraggeber_aktiv || !!editKunde?.oeffentlicher_auftraggeber
   const zugferdAutoAktiv = !!(watchFirmenname?.trim() && watchUstIdnr?.trim()) || !!watchOeffentlich
@@ -1441,10 +1448,26 @@ export function KundenPage() {
                 <div className="col-span-2">
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Adresse</label>
                   <div className="grid grid-cols-3 gap-2">
-                    <input type="text" {...register('strasse')} placeholder="Straße" className={`col-span-2 border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 ${errors.strasse ? 'border-red-400 dark:border-red-500' : 'border-slate-300 dark:border-slate-600'}`} />
-                    <input type="text" {...register('hausnummer')} placeholder="Nr." className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
-                    <input type="text" {...register('plz')} placeholder="PLZ" className={`border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 ${errors.plz ? 'border-red-400 dark:border-red-500' : 'border-slate-300 dark:border-slate-600'}`} />
-                    <input type="text" {...register('ort')} placeholder="Ort" className={`col-span-2 border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 ${errors.ort ? 'border-red-400 dark:border-red-500' : 'border-slate-300 dark:border-slate-600'}`} />
+                    <PlzOrtAutocomplete
+                      strasse={watchStrasse ?? ''}
+                      hausnummer={watchHausnummer ?? ''}
+                      plz={watchPlz ?? ''}
+                      ort={watchOrt ?? ''}
+                      onStrasseChange={(v) => setValue('strasse', v)}
+                      onHausnummerChange={(v) => setValue('hausnummer', v)}
+                      onPlzChange={(v) => setValue('plz', v)}
+                      onOrtChange={(v) => setValue('ort', v)}
+                      onUebernehmen={(plz, ort) => {
+                        setValue('plz', plz, { shouldValidate: true })
+                        setValue('ort', ort, { shouldValidate: true })
+                      }}
+                      strasseClassName={`col-span-2 border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 ${errors.strasse ? 'border-red-400 dark:border-red-500' : 'border-slate-300 dark:border-slate-600'}`}
+                      hausnummerClassName="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
+                      plzClassName={`border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 ${errors.plz ? 'border-red-400 dark:border-red-500' : 'border-slate-300 dark:border-slate-600'}`}
+                      ortClassName={`col-span-2 border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 ${errors.ort ? 'border-red-400 dark:border-red-500' : 'border-slate-300 dark:border-slate-600'}`}
+                      land={watchLand ?? 'DE'}
+                      vorschlaegeAktiv={adressvorschlaege}
+                    />
                     <div className="col-span-3">
                       <LandCombobox value={watchLand ?? ''} onChange={(code) => setValue('land', code)} />
                     </div>

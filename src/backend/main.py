@@ -42,7 +42,7 @@ from database.seed import (
 )
 from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf, hellocash
 
-SCHEMA_VERSION = 219
+SCHEMA_VERSION = 220
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -4868,6 +4868,16 @@ def _run_migrations() -> None:
             conn.execute(text("PRAGMA user_version = 219"))
             conn.commit()
             print("[Migration] Schema auf Version 219 (Issue #647: helloCash-Anbindung)")
+
+    if version < 220:
+        with engine.connect() as conn:
+            # PR #640 (macer-projects, im PR als 219, beim Merge auf 220 verschoben): Adressvorschläge (OpenPLZ) als Einstellung statt Häkchen je Kundenformular
+            _u220 = {r[1] for r in conn.execute(text("PRAGMA table_info(unternehmen)")).fetchall()}
+            if _u220 and "adressvorschlaege_aktiv" not in _u220:
+                conn.execute(text("ALTER TABLE unternehmen ADD COLUMN adressvorschlaege_aktiv BOOLEAN NOT NULL DEFAULT 0"))
+            conn.execute(text("PRAGMA user_version = 220"))
+            conn.commit()
+            print("[Migration] Schema auf Version 220 (PR #640: Adressvorschläge als Einstellung)")
 
 
 def _repariere_vorlagen_positionen_634(conn) -> int:
