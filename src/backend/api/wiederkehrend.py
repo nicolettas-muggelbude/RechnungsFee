@@ -37,7 +37,7 @@ from api.nummernkreise import naechste_nummer
 router = APIRouter(prefix="/api/wiederkehrend", tags=["Wiederkehrend"])
 
 Q = Decimal("0.01")
-INTERVALLE = {"monatlich", "quartalsweise", "jaehrlich"}
+INTERVALLE = {"taeglich", "woechentlich", "alle4wochen", "monatlich", "quartalsweise", "jaehrlich"}
 
 
 # ---------------------------------------------------------------------------
@@ -133,6 +133,12 @@ class VorlageResponse(BaseModel):
 
 def _naechstes_datum(von: date, intervall: str) -> date:
     """Rückt naechstes_datum um ein Intervall vor (ohne dateutil-Abhängigkeit)."""
+    if intervall == "taeglich":
+        return von + timedelta(days=1)
+    if intervall == "woechentlich":
+        return von + timedelta(days=7)
+    if intervall == "alle4wochen":
+        return von + timedelta(days=28)
     if intervall in ("monatlich", "quartalsweise"):
         monate = 1 if intervall == "monatlich" else 3
         total = von.month + monate
