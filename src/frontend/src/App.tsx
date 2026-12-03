@@ -32,6 +32,7 @@ import { JahresUStPage } from './pages/ustva/JahresUStPage'
 import { ZMPage } from './pages/zm/ZMPage'
 import { EUERPage } from './pages/euer/EUERPage'
 import { CockpitPage } from './pages/cockpit/CockpitPage'
+import { PauschalenPage } from './pages/pauschalen/PauschalenPage'
 import { GUVPage } from './pages/guv/GUVPage'
 import { KontenuebersichtPage } from './pages/kontenuebersicht/KontenuebersichtPage'
 import { InventurlistePage } from './pages/inventurliste/InventurlistePage'
@@ -160,6 +161,7 @@ function AppRoutes() {
           <Route path="/zm" element={<ZMPage />} />
           <Route path="/euer" element={<EUERPage />} />
           <Route path="/cockpit" element={<CockpitPage />} />
+          <Route path="/pauschalen" element={<PauschalenPage />} />
           <Route path="/guv" element={<GUVPage />} />
           <Route path="/kontenuebersicht" element={<KontenuebersichtPage />} />
           <Route path="/inventurliste" element={<InventurlistePage />} />

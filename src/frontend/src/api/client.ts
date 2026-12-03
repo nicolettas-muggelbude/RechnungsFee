@@ -3086,6 +3086,47 @@ export const getKontenuebersichtExportUrl = async (
 
 
 // ---------------------------------------------------------------------------
+// Pauschalen
+// ---------------------------------------------------------------------------
+
+export type PauschalePosition = {
+  id: string
+  name: string
+  art: 'pauschale' | 'pruefung'
+  kategorien: string[]
+  satz: string
+  rechtsgrundlage: string
+  hinweis: string
+  genutzt: string
+  anzahl: number
+  moeglich: string | null
+  potenzial: string | null
+  maximum: string | null
+  menge: string | null
+  menge_einheit: string | null
+  zusatz: string | null
+  status: 'ungenutzt' | 'gebucht' | 'teilweise' | 'ausgeschoepft' | 'ueber'
+}
+
+export type PauschalenErgebnis = {
+  jahr: number
+  von: string
+  bis: string
+  positionen: PauschalePosition[]
+  summen: { genutzt: string; moeglich: string; potenzial: string }
+}
+
+export const berechnePauschalen = (jahr: number) =>
+  request<PauschalenErgebnis>(`/pauschalen?jahr=${jahr}`)
+
+export const getPauschalenExportUrl = async (jahr: number, format: 'pdf' | 'csv'): Promise<string> => {
+  const base = await getApiBase()
+  const url = `${base}/pauschalen/export?jahr=${jahr}&format=${format}`
+  return format === 'pdf' ? mitDateiname(url, `Pauschalen_${jahr}`) : url
+}
+
+
+// ---------------------------------------------------------------------------
 // Inventurliste
 // ---------------------------------------------------------------------------
 

@@ -23,6 +23,13 @@ export type ChangelogVersion = {
 
 export const CHANGELOG: ChangelogVersion[] = [
   {
+    version: 'v0.7.16',
+    datum: 'Dezember 2026',
+    eintraege: [
+      { typ: 'neu', text: 'Pauschalen (Auswertungen): neue Seite stellt je Jahr gegenüber, welche Pauschalen und Absetzungen du genutzt hast und welches Potenzial noch offen ist – Homeoffice-Tagespauschale, Verpflegungsmehraufwand, Fahrtkosten mit dem privaten PKW, Telefon & Internet, Bewirtungskosten und Kontoführung. „Genutzt" sind die tatsächlich gebuchten Beträge, exakt wie in der EÜR (inklusive Storno und nicht abziehbarer Umsatzsteuer), „Möglich" die rechnerische Obergrenze: 1.260 € bei Homeoffice, 20 % bzw. höchstens 20 € je Monat bei Telefon, 70 % bei Bewirtung, 0,30 € je Kilometer bei Fahrtkosten. Es wird nichts automatisch gebucht; die Seite ist als PDF oder CSV exportierbar.' },
+    ],
+  },
+  {
     version: 'v0.7.15',
     datum: 'November 2026',
     eintraege: [

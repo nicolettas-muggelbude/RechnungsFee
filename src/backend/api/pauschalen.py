@@ -1,0 +1,320 @@
+"""
+Pauschalen-Auswertung – genutzte und mögliche Absetzungen je Wirtschaftsjahr
+
+Stellt je Pauschale gegenüber:
+  genutzt  = tatsächlich gebuchter Betrag, exakt wie in der EÜR-Zeile (inkl. Storno-
+             Gegenbuchungen und nicht abziehbarer USt) über api.euer._euer_haupt_beitrag
+  möglich  = rechnerische Obergrenze bzw. abzugsfähiger Anteil
+
+Die Auswertung bucht nichts und verändert keine EÜR-/GuV-Zahl – sie zeigt nur, was im
+Jahr bereits gebucht wurde und welches Potenzial noch offen ist.
+"""
+
+import csv
+import io
+from datetime import date
+from decimal import Decimal, ROUND_HALF_UP
+from typing import Optional
+
+from fastapi import APIRouter, Depends, Query
+from fastapi.responses import Response
+from sqlalchemy.orm import Session
+
+from api.euer import _euer_haupt_beitrag
+from database.connection import get_db
+from database.models import Journaleintrag, Unternehmen
+from utils.wirtschaftsjahr import wirtschaftsjahr_zeitraum
+
+router = APIRouter(prefix="/api/pauschalen", tags=["Pauschalen"])
+
+ZERO = Decimal("0.00")
+Q2 = Decimal("0.01")
+
+# Homeoffice: 6 €/Tag, höchstens 1.260 €/Jahr (210 Tage) – § 4 Abs. 5 Nr. 6c EStG
+HOME_OFFICE_SATZ = Decimal("6.00")
+HOME_OFFICE_MAX = Decimal("1260.00")
+# Telefon/Internet bei gemischter Nutzung ohne Einzelnachweis: 20 % der Kosten, max. 20 €/Monat
+TELEFON_ANTEIL = Decimal("0.20")
+TELEFON_MAX_MONAT = Decimal("20.00")
+# Bewirtung: 70 % des Nettoaufwands abzugsfähig – § 4 Abs. 5 Nr. 2 EStG
+BEWIRTUNG_ANTEIL = Decimal("0.70")
+# Fahrtkosten Privat-PKW: 0,30 €/km – § 9 Abs. 1 Nr. 4 EStG
+FAHRT_SATZ_KM = Decimal("0.30")
+
+PAUSCHALEN: list[dict] = [
+    {
+        "id": "homeoffice",
+        "name": "Homeoffice-Tagespauschale",
+        "art": "pauschale",
+        "kategorien": ["Homeoffice-Tagespauschale"],
+        "satz": "6,00 € je Tag",
+        "maximum": HOME_OFFICE_MAX,
+        "einheit": "Tag",
+        "rechtsgrundlage": "§ 4 Abs. 5 Nr. 6c EStG",
+        "hinweis": "6 € für jeden Kalendertag mit ausschließlich häuslicher Tätigkeit, höchstens "
+                   "1.260 € im Jahr (210 Tage). Kein Zahlungsfluss – als Buchung ohne Beleg erfassen.",
+    },
+    {
+        "id": "verpflegung",
+        "name": "Verpflegungsmehraufwand",
+        "art": "pauschale",
+        "kategorien": ["Verpflegungsmehraufwand"],
+        "satz": "14 € je Tag (24 h), 28 € An-/Abreisetag",
+        "maximum": None,
+        "einheit": "Tag",
+        "rechtsgrundlage": "§ 9 Abs. 4a EStG",
+        "hinweis": "Pauschale je Reisetag: 14 € bei mehr als 8 Stunden Abwesenheit, 28 € am An- und "
+                   "Abreisetag, 14 € bei mehrtägigen Reisen für jeden vollen Tag. Kein Jahresdeckel, "
+                   "aber nur für Auswärtstätigkeiten mit Aufzeichnung.",
+    },
+    {
+        "id": "fahrtkosten",
+        "name": "Fahrtkosten Privat-PKW (km-Pauschale)",
+        "art": "pauschale",
+        "kategorien": ["Fahrtkosten Privat-PKW (0,10 €/km)", "Fahrtkosten (km-Pauschale)"],
+        "satz": "0,30 € je km",
+        "maximum": None,
+        "einheit": "km",
+        "rechtsgrundlage": "§ 9 Abs. 1 Nr. 4 EStG",
+        "hinweis": "0,30 € je betrieblich gefahrenem Kilometer mit dem privaten PKW. Die Kilometerzahl "
+                   "wird beim Buchen im Feld „km-Anzahl“ erfasst; die EKS rechnet davon abweichend "
+                   "0,10 €/km.",
+    },
+    {
+        "id": "telefon",
+        "name": "Telefon & Internet (Anteil)",
+        "art": "pauschale",
+        "kategorien": ["Telefon & Internet"],
+        "satz": "20 % der Kosten, max. 20 €/Monat",
+        "maximum": None,
+        "einheit": "Monat",
+        "rechtsgrundlage": "§ 4 Abs. 4 EStG (Schätzung bei gemischter Nutzung)",
+        "hinweis": "Ohne Einzelnachweis sind 20 % der Telefon-/Internetkosten als betrieblich "
+                   "anerkannt, höchstens 20 € je Monat. Mit Einzelnachweis ist der tatsächliche "
+                   "betriebliche Anteil absetzbar.",
+    },
+    {
+        "id": "bewirtung",
+        "name": "Bewirtungskosten",
+        "art": "pauschale",
+        "kategorien": ["Bewirtungskosten", "Bewirtungskosten (nicht abzugsfähig)"],
+        "satz": "70 % des Nettoaufwands",
+        "maximum": None,
+        "einheit": "Buchung",
+        "rechtsgrundlage": "§ 4 Abs. 5 Nr. 2 EStG",
+        "hinweis": "Nur 70 % des Nettoaufwands sind abzugsfähig, 30 % nicht. Die Vorsteuer ist "
+                   "dagegen zu 100 % abziehbar. Bewirtungen müssen mit Anlass, Teilnehmern und "
+                   "Ort auf der Rechnung vermerkt sein.",
+    },
+    {
+        "id": "bankgebuehren",
+        "name": "Kontoführung (Bankgebühren)",
+        "art": "pruefung",
+        "kategorien": ["Bankgebühren"],
+        "satz": "voll abzugsfähig",
+        "maximum": None,
+        "einheit": "Buchung",
+        "rechtsgrundlage": "§ 4 Abs. 4 EStG",
+        "hinweis": "Kontoführungs- und Kartengebühren sind in voller Höhe Betriebsausgabe. Steht hier "
+                   "0,00 €, fehlen vermutlich Buchungen oder ein Kontoauszug-Import.",
+    },
+]
+
+# Kategorien, deren Betrag in die km-Summe einfließt (journal.km_anzahl)
+_KM_KATEGORIEN = {"Fahrtkosten Privat-PKW (0,10 €/km)", "Fahrtkosten (km-Pauschale)"}
+
+
+def _r(v: Decimal) -> Decimal:
+    return v.quantize(Q2, ROUND_HALF_UP)
+
+
+def _status(genutzt: Decimal, moeglich: Optional[Decimal]) -> str:
+    if genutzt <= ZERO:
+        return "ungenutzt"
+    if moeglich is None:
+        return "gebucht"
+    if genutzt > moeglich:
+        return "ueber"
+    if genutzt >= moeglich:
+        return "ausgeschoepft"
+    return "teilweise"
+
+
+def _berechne(jahr: int, db: Session) -> dict:
+    unt = db.query(Unternehmen).first()
+    von, bis = wirtschaftsjahr_zeitraum(unt, jahr) if unt else (date(jahr, 1, 1), date(jahr, 12, 31))
+
+    eintraege = (
+        db.query(Journaleintrag)
+        .filter(Journaleintrag.datum >= von, Journaleintrag.datum <= bis)
+        .all()
+    )
+
+    # Kategorie-Name → (genutzt, anzahl, km, monate)
+    namen = {n for p in PAUSCHALEN for n in p["kategorien"]}
+    werte: dict[str, dict] = {
+        n: {"genutzt": ZERO, "anzahl": 0, "km": ZERO, "monate": set()} for n in namen
+    }
+
+    for e in eintraege:
+        kat = e.kategorie
+        if not kat or kat.name not in werte:
+            continue
+        _, beitrag = _euer_haupt_beitrag(e)
+        if beitrag == ZERO:
+            continue
+        w = werte[kat.name]
+        w["genutzt"] += beitrag
+        w["anzahl"] += 1
+        if kat.name in _KM_KATEGORIEN and e.km_anzahl:
+            vz = Decimal("1") if e.art == "Ausgabe" else Decimal("-1")
+            w["km"] += vz * Decimal(str(e.km_anzahl))
+        if kat.name == "Telefon & Internet":
+            w["monate"].add((e.datum.year, e.datum.month))
+
+    positionen: list[dict] = []
+    summe_genutzt = ZERO
+    summe_moeglich = ZERO
+    summe_potenzial = ZERO
+
+    for p in PAUSCHALEN:
+        genutzt = ZERO
+        anzahl = 0
+        km = ZERO
+        monate: set = set()
+        for name in p["kategorien"]:
+            w = werte[name]
+            genutzt += w["genutzt"]
+            anzahl += w["anzahl"]
+            km += w["km"]
+            monate |= w["monate"]
+        genutzt = _r(genutzt)
+        km = _r(km)
+
+        moeglich: Optional[Decimal] = None
+        menge: Optional[Decimal] = None
+        menge_einheit: Optional[str] = None
+        zusatz: Optional[str] = None
+
+        if p["id"] == "homeoffice":
+            moeglich = HOME_OFFICE_MAX
+            menge = _r(genutzt / HOME_OFFICE_SATZ) if genutzt > ZERO else ZERO
+            menge_einheit = "Tage"
+            zusatz = f"{menge:.0f} von 210 Tagen ausgeschöpft"
+        elif p["id"] == "fahrtkosten":
+            menge = km
+            menge_einheit = "km"
+            moeglich = _r(km * FAHRT_SATZ_KM) if km > ZERO else None
+            zusatz = f"{km:.1f} km × 0,30 €" if km > ZERO else None
+        elif p["id"] == "telefon":
+            if genutzt > ZERO:
+                monats_deckel = TELEFON_MAX_MONAT * len(monate)
+                moeglich = _r(min(genutzt * TELEFON_ANTEIL, monats_deckel))
+                zusatz = f"20 % von {genutzt:.2f} €, gedeckelt auf 20 € × {len(monate)} Monat(e)"
+            menge = Decimal(len(monate)) if monate else ZERO
+            menge_einheit = "Monate"
+        elif p["id"] == "bewirtung":
+            if genutzt > ZERO:
+                moeglich = _r(genutzt * BEWIRTUNG_ANTEIL)
+                zusatz = f"70 % von {genutzt:.2f} € abzugsfähig, 30 % nicht"
+        elif p["id"] == "verpflegung":
+            menge_einheit = "Buchungen"
+            menge = Decimal(anzahl)
+        elif p["id"] == "bankgebuehren":
+            menge_einheit = "Buchungen"
+            menge = Decimal(anzahl)
+
+        potenzial: Optional[Decimal] = None
+        if moeglich is not None:
+            potenzial = _r(max(ZERO, moeglich - genutzt))
+
+        summe_genutzt += genutzt
+        if moeglich is not None:
+            summe_moeglich += moeglich
+        if potenzial is not None:
+            summe_potenzial += potenzial
+
+        positionen.append({
+            "id": p["id"],
+            "name": p["name"],
+            "art": p["art"],
+            "kategorien": p["kategorien"],
+            "satz": p["satz"],
+            "rechtsgrundlage": p["rechtsgrundlage"],
+            "hinweis": p["hinweis"],
+            "genutzt": str(genutzt),
+            "anzahl": anzahl,
+            "moeglich": str(moeglich) if moeglich is not None else None,
+            "potenzial": str(potenzial) if potenzial is not None else None,
+            "maximum": str(_r(p["maximum"])) if p["maximum"] is not None else None,
+            "menge": str(menge) if menge is not None else None,
+            "menge_einheit": menge_einheit,
+            "zusatz": zusatz,
+            "status": _status(genutzt, moeglich),
+        })
+
+    return {
+        "jahr": jahr,
+        "von": von.isoformat(),
+        "bis": bis.isoformat(),
+        "positionen": positionen,
+        "summen": {
+            "genutzt": str(_r(summe_genutzt)),
+            "moeglich": str(_r(summe_moeglich)),
+            "potenzial": str(_r(summe_potenzial)),
+        },
+    }
+
+
+@router.get("")
+def get_pauschalen(jahr: int = Query(...), db: Session = Depends(get_db)):
+    return _berechne(jahr, db)
+
+
+@router.get("/export")
+def pauschalen_export(
+    jahr: int = Query(...),
+    format: str = Query("pdf", description="pdf oder csv"),
+    db: Session = Depends(get_db),
+):
+    ergebnis = _berechne(jahr, db)
+    positionen = ergebnis["positionen"]
+
+    if format == "csv":
+        out = io.StringIO()
+        writer = csv.writer(out, delimiter=";")
+        writer.writerow(["Pauschale", "Satz", "Genutzt (EUR)", "Möglich (EUR)", "Potenzial (EUR)", "Status", "Hinweis"])
+        for p in positionen:
+            writer.writerow([
+                p["name"], p["satz"],
+                f"{Decimal(p['genutzt']):.2f}".replace(".", ","),
+                f"{Decimal(p['moeglich']):.2f}".replace(".", ",") if p["moeglich"] else "",
+                f"{Decimal(p['potenzial']):.2f}".replace(".", ",") if p["potenzial"] else "",
+                p["status"], p["hinweis"],
+            ])
+        csv_bytes = ("\ufeff" + out.getvalue()).encode("utf-8")
+        return Response(
+            content=csv_bytes,
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="Pauschalen_{jahr}.csv"'},
+        )
+
+    unt = db.query(Unternehmen).filter(Unternehmen.id == 1).first()
+    unt_dict = {
+        "firmenname": unt.firmenname if unt else "",
+        "vorname": unt.vorname if unt else "",
+        "nachname": unt.nachname if unt else "",
+        "strasse": unt.strasse if unt else "",
+        "hausnummer": unt.hausnummer if unt else "",
+        "plz": unt.plz if unt else "",
+        "ort": unt.ort if unt else "",
+        "steuernummer": unt.steuernummer if unt else "",
+    }
+
+    from utils.pdf_pauschalen import erstelle_pauschalen_pdf
+    pdf_bytes = erstelle_pauschalen_pdf(unt_dict, positionen, ergebnis["summen"], jahr)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="Pauschalen_{jahr}.pdf"'},
+    )
