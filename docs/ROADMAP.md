@@ -392,6 +392,19 @@ Paketformate geprüft – beide haben grundlegend unterschiedliche Hürden.
 
 ---
 
+## 🧾 0.7.x – helloCash-Kasse anbinden (Issue #647), Ziel Jahreswechsel 2026/27
+
+helloCash bleibt führend für Bons, Z-Bon, TSE und das Kassenbuch der POS-Kasse; RechnungsFee
+übernimmt Tagesumsätze, Kassenbuch-Transfers und führt das Lager. Opt-in. Details im Issue.
+
+- [ ] Stufe 1 (bis 01.01.): Token im Schlüsselbund, POS-Kasse als eigenes Konto/Zahlungsart
+  (getrennt von der Handkasse), Zuordnung Zahlungsarten → Konten (Bar, SumUp, Mollie),
+  Übernahme Artikel/Dienstleistungen/Kunden/Anfangsbestände
+- [ ] Stufe 2 (Januar, rückwirkend): Tagessummen je Steuersatz und Zahlungsart, Lagerabgang aus
+  Bon-Positionen, Kassenbuch-Transfers POS ↔ Handkasse als Umbuchung, Saldo-Kontrolle,
+  Gebührenrechnung über das Konto des Zahlungsdienstleisters bezahlen
+- [ ] Später: laufender Abgleich, Bons im Kundenverlauf, SumUp/Mollie-Abrechnungen per API
+
 ## ♿ v0.8.0 – Barrierefreiheit & Tastatur (Pflicht vor 1.0)
 
 Die App ist bisher **nicht barrierefrei**: Screenreader-Unterstützung fehlt weitgehend, vieles ist
