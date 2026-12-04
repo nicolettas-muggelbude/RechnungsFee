@@ -286,7 +286,9 @@ Verallgemeinerung des privaten Anteils aus #503 (noch vor dessen Release).
   Journal, gilt für alle Positionen und Steuersätze (Migration 215)
 - [x] Voreinstellung je Kategorie, ab Werk Bewirtungskosten 30 % auf „nicht abzugsfähig“ (Migration 216)
 - [x] Nebenfund EÜR Zeile 63: nicht abziehbare Bewirtung (Kz 165) nur nachrichtlich, nicht in der Summe
-- [ ] Buchungsvorlagen, Schnellbuchungen und Skonto-Eintrag kennen die Aufteilung noch nicht
+- [x] Buchungsvorlagen (direkt) übernehmen die Voreinstellung der Kategorie (v0.7.17); Schnellbuchungen
+  und Beleg-Vorlagen öffnen das normale Formular und hatten sie schon. Skonto-Eintrag bleibt bewusst
+  beim Hauptteil (Betrag klein, kein Mehrwert für Nutzende)
 - [ ] Cockpit/GuV zeigen nicht abziehbare Bewirtung weiter als Aufwand
 
 ## 📋 v0.7.8 – vorgemerkt
