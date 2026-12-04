@@ -86,6 +86,8 @@ class Unternehmen(Base):
     abschlagsrechnungen_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     bt22_bemerkung_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)  # Issue #474
     adressvorschlaege_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    # Migration 221: Reverse Charge im Inland (§ 13b Abs. 5 UStG) - Opt-in, Default aus
+    rc_inland_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     # Buchführung
     versteuerungsart: Mapped[str] = mapped_column(String(4), default="ist", nullable=False)  # ist|soll
     kontenrahmen: Mapped[str] = mapped_column(String(10), default="SKR03", nullable=False)  # SKR03|SKR04|SKR49
@@ -583,6 +585,9 @@ class Kunde(Base):
     # Steuer-/Unternehmens-ID für Drittland-Kunden (z.B. Schweizer UID CHE-xxx.xxx.xxx MWST) -
     # bewusst getrennt von ust_idnr, das für die EU-USt-IdNr. reserviert bleibt (Issue #315)
     steuernummer_ausland: Mapped[str | None] = mapped_column(String(50))
+    # Migration 221: Kunde schuldet die Steuer nach § 13b Abs. 5 UStG (Bescheinigung USt 1 TG, gültig bis)
+    rc_inland: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    rc_inland_gueltig_bis: Mapped[date | None] = mapped_column(Date)
     email: Mapped[str | None] = mapped_column(String(200))
     telefon: Mapped[str | None] = mapped_column(String(50))
     mobil: Mapped[str | None] = mapped_column(String(50))  # Migration 217
@@ -907,6 +912,8 @@ class Rechnung(Base):
     ist_reverse_charge: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     # Drittland-Dienstleistung (§3a Abs. 2 UStG) - z.B. Schweiz, GB, USA (Issue #315)
     ist_drittland_leistung: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # Migration 221: Reverse Charge im Inland (§ 13b Abs. 5 UStG) - Kunde schuldet die Steuer, UStVA KZ 60
+    ist_rc_inland: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     # Ausfuhrlieferung - Warenlieferung ins Drittland (§4 Nr. 1a i.V.m. §6 UStG, Issue #323)
     ist_ausfuhrlieferung: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     # Dateianhang

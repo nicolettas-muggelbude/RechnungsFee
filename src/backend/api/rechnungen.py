@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 from collections import defaultdict
 
 from database.connection import get_db, APP_DATA_DIR
+from database.seed import RC_INLAND_KATEGORIE
 from database.models import (
     BankTransaktion, Beleg, Forderung, Kunde, Lieferant, Rechnung, RechnungZugferdAnhang, Rechnungsposition,
     Journaleintrag, Kategorie, Unternehmen, Nummernkreis, Artikel, VorsteuerAnspruch, Lagerbewegung,
@@ -283,6 +284,13 @@ def _erloes_kategorie(db: Session, rechnung: "Rechnung") -> tuple[int | None, "K
         ).first()
         if kat_drittland:
             return kat_drittland.id, kat_drittland
+    if getattr(rechnung, "ist_rc_inland", False):
+        # Migration 221: § 13b im Inland - Erlöskonto 8337/4337, EÜR Zeile 16, UStVA KZ 60
+        kat_rc = db.query(Kategorie).filter(
+            Kategorie.name == RC_INLAND_KATEGORIE["name"], Kategorie.aktiv == True  # noqa: E712
+        ).first()
+        if kat_rc:
+            return kat_rc.id, kat_rc
     if getattr(rechnung, "ist_ausfuhrlieferung", False):
         kat_ausfuhr = db.query(Kategorie).filter(
             Kategorie.name == "Steuerfreie Ausfuhrlieferungen (Drittland)", Kategorie.aktiv == True
@@ -1393,6 +1401,7 @@ def auftrag_erstellen(data: "RechnungCreate", db: Session = Depends(get_db)):
         data.ist_reverse_charge or data.ist_eu_lieferung
         or data.ist_drittland_leistung or data.ist_ausfuhrlieferung
         or data.steuerfrei_4  # Issue #492: steuerfrei nach § 4 UStG - ebenfalls 0 %
+        or data.ist_rc_inland  # Migration 221: § 13b im Inland, Kunde schuldet die Steuer
     )
     auftrag.eingabemodus = data.eingabemodus
     auftrag.rabatt_prozent = getattr(data, "rabatt_prozent", Decimal("0")) or Decimal("0")
@@ -1538,6 +1547,7 @@ def rechnung_vorschau(data: RechnungVorschauRequest, db: Session = Depends(get_d
         data.ist_reverse_charge or data.ist_eu_lieferung
         or data.ist_drittland_leistung or data.ist_ausfuhrlieferung
         or data.steuerfrei_4  # Issue #492: steuerfrei nach § 4 UStG - ebenfalls 0 %
+        or data.ist_rc_inland  # Migration 221
     )
     positionen, ust_additiv = _reverse_charge_positionen(db, data.typ, data.positionen, data.kategorie_id)
     summen = _berechne_rechnung(
@@ -1717,6 +1727,8 @@ def _create_rechnung(data: RechnungCreate, db: Session, import_quelle: str | Non
         ist_drittland_leistung=data.ist_drittland_leistung,
         ist_ausfuhrlieferung=data.ist_ausfuhrlieferung,
         steuerfrei_4=bool(data.steuerfrei_4) and data.typ == "ausgang",
+        # Migration 221: § 13b im Inland - nie bei Kleinunternehmern (§ 13b Abs. 5 letzter Satz UStG)
+        ist_rc_inland=bool(data.ist_rc_inland) and data.typ == "ausgang" and not ist_kleinunternehmer,
         bezahlt=False,
         bezahlt_betrag=Decimal("0.00"),
         zahlungsstatus="offen",
@@ -1735,6 +1747,7 @@ def _create_rechnung(data: RechnungCreate, db: Session, import_quelle: str | Non
         data.ist_reverse_charge or data.ist_eu_lieferung
         or data.ist_drittland_leistung or data.ist_ausfuhrlieferung
         or data.steuerfrei_4  # Issue #492: steuerfrei nach § 4 UStG - ebenfalls 0 %
+        or rechnung.ist_rc_inland  # Migration 221
     )
     rc_positionen, ust_additiv = _reverse_charge_positionen(db, data.typ, data.positionen, data.kategorie_id)  # Issue #459
     override_summen = None
@@ -1852,10 +1865,12 @@ def update_rechnung(rechnung_id: int, data: RechnungUpdate, db: Session = Depend
                   "kategorie_id", "externe_belegnr", "kunden_bestellnummer",
                   "skonto_prozent", "skonto_tage", "gueltig_bis",
                   "ist_reverse_charge", "ist_eu_lieferung", "ist_drittland_leistung", "ist_ausfuhrlieferung", "steuerfrei_4",
-                  "eingabemodus"):
+                  "ist_rc_inland", "eingabemodus"):
         val = getattr(data, field, None)
         if val is not None:
             setattr(rechnung, field, val)
+    if rechnung.ist_rc_inland and (rechnung.typ != "ausgang" or ist_kleinunternehmer):
+        rechnung.ist_rc_inland = False  # Migration 221: nur Ausgang, nie bei § 19 UStG
     if data.aufteilung_prozent is not None:  # Issue #503/#617 (0 = entfernen)
         rechnung.aufteilung_prozent = aufteilung_normalisieren(rechnung.typ, data.aufteilung_prozent)
         rechnung.aufteilung_kategorie_id = (
@@ -1919,18 +1934,20 @@ def update_rechnung(rechnung_id: int, data: RechnungUpdate, db: Session = Depend
     if sum([
         rechnung.ist_reverse_charge, rechnung.ist_eu_lieferung,
         rechnung.ist_drittland_leistung, rechnung.ist_ausfuhrlieferung, rechnung.steuerfrei_4,
+        rechnung.ist_rc_inland,
     ]) > 1:
         raise HTTPException(status_code=422, detail=(
             "Reverse Charge (EU-Dienstleistung), innergemeinschaftliche Lieferung (EU-Ware), "
-            "Drittland-Dienstleistung, Ausfuhrlieferung (Drittland-Ware) und steuerfreie Leistung "
-            "nach § 4 UStG schließen sich gegenseitig aus - bei gemischten Rechnungen bitte zwei "
-            "Rechnungen erstellen."
+            "Drittland-Dienstleistung, Ausfuhrlieferung (Drittland-Ware), § 13b im Inland und "
+            "steuerfreie Leistung nach § 4 UStG schließen sich gegenseitig aus - bei gemischten "
+            "Rechnungen bitte zwei Rechnungen erstellen."
         ))
 
     ist_steuerfrei_ausland = (
         rechnung.ist_reverse_charge or rechnung.ist_eu_lieferung
         or rechnung.ist_drittland_leistung or rechnung.ist_ausfuhrlieferung
         or rechnung.steuerfrei_4  # Issue #492
+        or rechnung.ist_rc_inland  # Migration 221
     )
 
     if data.positionen is not None:
@@ -3383,6 +3400,7 @@ def _kette_gruppe_id(rechnung: "Rechnung", db: Session) -> int | None:
 
 AUSGANG_FESTE_KATEGORIE_FLAGS = (
     "steuerfrei_4", "ist_eu_lieferung", "ist_drittland_leistung", "ist_ausfuhrlieferung", "ist_reverse_charge",
+    "ist_rc_inland",
 )
 
 # Issue #567: Erlös-Kategorien, die RechnungsFee selbst wählt (Steuersatz bzw. Steuerfall-Haken)
@@ -3393,7 +3411,7 @@ AUSGANG_KATEGORIEN_NICHT_WAEHLBAR = frozenset({
     "Betriebseinnahmen", "Betriebseinnahmen (7%)", "Betriebseinnahmen (0%)",
     "Betriebseinnahmen (Kleinunternehmer)", "Differenzbesteuerung (§25a)",
     "Innergemeinschaftliche Lieferungen", "Nicht steuerbare Auslandsumsätze (Drittland)",
-    "Steuerfreie Ausfuhrlieferungen (Drittland)",
+    "Steuerfreie Ausfuhrlieferungen (Drittland)", RC_INLAND_KATEGORIE["name"],
     "Gewährte Skonti", "Umsatzsteuer-Erstattung FA", "Vorsteuererstattung FA",
 })
 
@@ -4912,6 +4930,7 @@ def rechnung_duplizieren(rechnung_id: int, mit_positionen: bool = True, db: Sess
         ist_reverse_charge=bool(quelle.ist_reverse_charge), ist_eu_lieferung=bool(quelle.ist_eu_lieferung),
         ist_drittland_leistung=bool(quelle.ist_drittland_leistung),
         ist_ausfuhrlieferung=bool(quelle.ist_ausfuhrlieferung), steuerfrei_4=bool(quelle.steuerfrei_4),
+        ist_rc_inland=bool(quelle.ist_rc_inland),
         skonto_prozent=quelle.skonto_prozent, skonto_tage=quelle.skonto_tage,
         rabatt_prozent=quelle.rabatt_prozent or Decimal("0"), rabatt_betrag=quelle.rabatt_betrag,
         positionen=positionen,
@@ -4981,6 +5000,7 @@ def ersatzrechnung_erstellen(rechnung_id: int, db: Session = Depends(get_db)):
         ist_eu_lieferung=original.ist_eu_lieferung,
         ist_drittland_leistung=original.ist_drittland_leistung,
         ist_ausfuhrlieferung=original.ist_ausfuhrlieferung,
+        ist_rc_inland=bool(original.ist_rc_inland),
         ist_entwurf=True,
         bezahlt=False,
         bezahlt_betrag=Decimal("0.00"),
@@ -5184,6 +5204,7 @@ def create_gutschrift(rechnung_id: int, db: Session = Depends(get_db)):
         ist_drittland_leistung=original.ist_drittland_leistung,
         ist_ausfuhrlieferung=original.ist_ausfuhrlieferung,
         steuerfrei_4=bool(original.steuerfrei_4),
+        ist_rc_inland=bool(original.ist_rc_inland),
         bezahlt=False,
         bezahlt_betrag=Decimal("0.00"),
         zahlungsstatus="offen",
@@ -6063,7 +6084,7 @@ def _neu_berechnen(rechnung: "Rechnung", db: Session) -> None:
     ist_ku = bool(unternehmen and unternehmen.ist_kleinunternehmer)
     steuerfrei = bool(
         rechnung.ist_reverse_charge or rechnung.ist_eu_lieferung or rechnung.ist_drittland_leistung
-        or rechnung.ist_ausfuhrlieferung or rechnung.steuerfrei_4
+        or rechnung.ist_ausfuhrlieferung or rechnung.steuerfrei_4 or rechnung.ist_rc_inland
     )
     positionen = sorted(rechnung.positionen, key=lambda p: p.position_nr or 0)
     summen = _berechne_rechnung(
@@ -6212,6 +6233,7 @@ def abschlag_aus_dokument(dok_id: int, data: AbschlagAusDokumentRequest, db: Ses
         ist_reverse_charge=dok.ist_reverse_charge, ist_eu_lieferung=dok.ist_eu_lieferung,
         ist_drittland_leistung=dok.ist_drittland_leistung, ist_ausfuhrlieferung=dok.ist_ausfuhrlieferung,
         steuerfrei_4=bool(getattr(dok, "steuerfrei_4", False)),
+        ist_rc_inland=bool(getattr(dok, "ist_rc_inland", False)),
         ist_entwurf=True, dokument_typ="Abschlagsrechnung",
         bezahlt=False, bezahlt_betrag=Decimal("0.00"), zahlungsstatus="offen",
         eingabemodus=dok.eingabemodus or "netto",

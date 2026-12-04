@@ -151,6 +151,7 @@ class UnternehmenBase(BaseModel):
     abschlagsrechnungen_aktiv: bool = False
     bt22_bemerkung_aktiv: bool = False
     adressvorschlaege_aktiv: bool = False
+    rc_inland_aktiv: bool = False  # Migration 221: § 13b im Inland
     backup_extern_pfad_1:   Optional[str] = None
     backup_extern_pfad_2:   Optional[str] = None
     backup_smb_benutzer:    Optional[str] = None
@@ -760,6 +761,9 @@ class KundeBase(BaseModel):
     skonto_tage: Optional[int] = None
     # Issue #633: eigenes Zahlungsziel (Tage), leer = Unternehmens-Standard
     zahlungsziel_tage: Optional[int] = Field(default=None, ge=0, le=365)
+    # Migration 221: schuldet die Steuer nach § 13b Abs. 5 UStG (Bescheinigung USt 1 TG)
+    rc_inland: bool = False
+    rc_inland_gueltig_bis: Optional[date] = None
 
     @field_validator("webseite", "mobil", "telefon")
     @classmethod

@@ -886,6 +886,8 @@ const schema = z.object({
   skonto_prozent: z.number().min(0).max(100).nullable().optional(),
   skonto_tage: z.number().int().min(1).max(365).nullable().optional(),
   zahlungsziel_tage: z.number().int().min(0).max(365).nullable().optional(),  // Issue #633
+  rc_inland: z.boolean().optional(),  // Migration 221
+  rc_inland_gueltig_bis: z.string().nullable().optional(),
 }).superRefine((data, ctx) => {
   // Issue #530: Pflichtangaben für die XRechnung an öffentliche Auftraggeber
   if (data.oeffentlicher_auftraggeber) {
@@ -914,6 +916,7 @@ const EMPTY: FormValues = {
   kundennummer: '', z_hd: '', notizen: '', ist_verein: false, ist_gemeinnuetzig: false, zugferd_aktiv: false,
   oeffentlicher_auftraggeber: false, leitweg_id: '',
   skonto_prozent: null, skonto_tage: null, zahlungsziel_tage: null,
+  rc_inland: false, rc_inland_gueltig_bis: null,
 }
 
 // ---------------------------------------------------------------------------
@@ -1016,6 +1019,9 @@ export function KundenPage() {
   const adressvorschlaege = !!unternehmenStamm?.adressvorschlaege_aktiv
   // Issue #530: Schalter nur sichtbar, wenn die Funktion an ist – oder der Kunde schon so markiert ist
   const zeigOeffentlich = !!unternehmenStamm?.oeffentliche_auftraggeber_aktiv || !!editKunde?.oeffentlicher_auftraggeber
+  // Migration 221: § 13b im Inland - nur mit Schalter unter Funktionen (oder schon markiertem Kunden)
+  const zeigRcInland = !!unternehmenStamm?.rc_inland_aktiv || !!editKunde?.rc_inland
+  const watchRcInland = useWatch({ control, name: 'rc_inland' })
   const zugferdAutoAktiv = !!(watchFirmenname?.trim() && watchUstIdnr?.trim()) || !!watchOeffentlich
   // Drittland: weder Deutschland noch EU-Mitglied (Issue #315) - dort gilt keine USt-IdNr.,
   // sondern je nach Land eine andere Steuer-/Unternehmens-ID
@@ -1053,6 +1059,7 @@ export function KundenPage() {
       skonto_prozent: (k as any).skonto_prozent ?? null,
       skonto_tage: (k as any).skonto_tage ?? null,
       zahlungsziel_tage: k.zahlungsziel_tage ?? null,
+      rc_inland: k.rc_inland ?? false, rc_inland_gueltig_bis: k.rc_inland_gueltig_bis ?? null,
     })
     setShowForm(true)
   }
@@ -1068,6 +1075,8 @@ export function KundenPage() {
     const clean = Object.fromEntries(
       Object.entries(values).map(([k, v]) => [k, v === '' && k !== 'anrede' && k !== 'anrede_individuell' && k !== 'webseite' && k !== 'mobil' && k !== 'telefon' ? undefined : v])
     ) as Partial<Kunde>
+    // Migration 221: leeres Datum als null schicken, damit es sich wieder entfernen lässt
+    clean.rc_inland_gueltig_bis = values.rc_inland ? (values.rc_inland_gueltig_bis || null) : null
     if (editKunde?.id) {
       updateMutation.mutate({ id: editKunde.id, data: clean })
     } else {
@@ -1591,6 +1600,25 @@ export function KundenPage() {
                         {errors.leitweg_id
                           ? <p className="text-red-500 text-xs mt-1">{errors.leitweg_id.message}</p>
                           : <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Teilt dir der Auftraggeber mit (meist in der Bestellung). E-Mail-Adresse ist ebenfalls Pflicht.</p>}
+                      </div>
+                    )}
+                  </div>
+                )}
+                {zeigRcInland && (
+                  <div className="col-span-2 space-y-2">
+                    <label className="flex items-start gap-2 text-sm text-slate-600 dark:text-slate-300 cursor-pointer">
+                      <input type="checkbox" {...register('rc_inland')} className="rounded mt-0.5" />
+                      <span>
+                        Schuldet die Steuer nach § 13b UStG
+                        <span className="ml-1 text-xs text-slate-400 dark:text-slate-500">Bauleistungen, Gebäudereinigung u. a. – Kunde hat dir die Bescheinigung USt 1 TG vorgelegt</span>
+                      </span>
+                    </label>
+                    {watchRcInland && (
+                      <div className="ml-6">
+                        <label htmlFor="kunde-rc-inland-bis" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Bescheinigung gültig bis</label>
+                        <input id="kunde-rc-inland-bis" type="date" {...register('rc_inland_gueltig_bis', { setValueAs: v => v || null })}
+                          className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                        <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Steht auf der Bescheinigung (höchstens drei Jahre). Für die E-Rechnung bitte die USt-IdNr. des Kunden eintragen.</p>
                       </div>
                     )}
                   </div>

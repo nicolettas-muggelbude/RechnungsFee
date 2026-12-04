@@ -64,7 +64,7 @@ const AUSGANG_KATEGORIEN_NICHT_WAEHLBAR = new Set([
   'Betriebseinnahmen', 'Betriebseinnahmen (7%)', 'Betriebseinnahmen (0%)',
   'Betriebseinnahmen (Kleinunternehmer)', 'Differenzbesteuerung (§25a)',
   'Innergemeinschaftliche Lieferungen', 'Nicht steuerbare Auslandsumsätze (Drittland)',
-  'Steuerfreie Ausfuhrlieferungen (Drittland)',
+  'Steuerfreie Ausfuhrlieferungen (Drittland)', 'Erlöse § 13b UStG (Kunde schuldet die Steuer)',
   'Gewährte Skonti', 'Umsatzsteuer-Erstattung FA', 'Vorsteuererstattung FA',
 ])
 
@@ -3513,6 +3513,8 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
   const [istEuLieferung, setIstEuLieferung] = useState(initial?.ist_eu_lieferung ?? false)
   const [istDrittlandLeistung, setIstDrittlandLeistung] = useState(initial?.ist_drittland_leistung ?? false)
   const [istAusfuhrlieferung, setIstAusfuhrlieferung] = useState(initial?.ist_ausfuhrlieferung ?? false)
+  // Migration 221: § 13b im Inland (Bauleistungen, Gebäudereinigung) - Kunde schuldet die Steuer
+  const [istRcInland, setIstRcInland] = useState(initial?.ist_rc_inland ?? false)
   const [sonderfallManuell, setSonderfallManuell] = useState(false)
   // Issue #492: steuerfreie Leistung nach § 4 UStG - bei neuen Rechnungen vorbelegt, wenn in den
   // Stammdaten ein Befreiungsgrund steht (Unternehmensdaten laden asynchron → per Effekt)
@@ -3672,19 +3674,33 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
   // automatisch) aktiv wird, auf 0% nachziehen, damit die Live-Anzeige nicht von dem abweicht, was
   // beim Speichern ohnehin passiert (das Backend erzwingt 0% serverseitig unabhaengig davon).
   useEffect(() => {
-    if (typ !== 'ausgang' || !(istReverseCharge || istEuLieferung || istDrittlandLeistung || istAusfuhrlieferung || steuerfrei4)) return
+    if (typ !== 'ausgang' || !(istReverseCharge || istEuLieferung || istDrittlandLeistung || istAusfuhrlieferung || steuerfrei4 || istRcInland)) return
     setPositionen((prev) => {
       const geaendert = prev.some((p) => p.ust_satz !== '0')
       if (!geaendert) return prev
       return prev.map((p) => (p.ust_satz === '0' ? p : { ...p, ust_satz: '0' }))
     })
-  }, [istReverseCharge, istEuLieferung, istDrittlandLeistung, istAusfuhrlieferung, steuerfrei4, typ])
+  }, [istReverseCharge, istEuLieferung, istDrittlandLeistung, istAusfuhrlieferung, steuerfrei4, istRcInland, typ])
 
   // Issue #492: die Auslands-Sonderfälle schließen „steuerfrei nach § 4“ aus (auch wenn sie
   // automatisch für einen EU-/Drittlandkunden gesetzt werden)
   useEffect(() => {
-    if (istReverseCharge || istEuLieferung || istDrittlandLeistung || istAusfuhrlieferung) setSteuerfrei4(false)
-  }, [istReverseCharge, istEuLieferung, istDrittlandLeistung, istAusfuhrlieferung])
+    if (istReverseCharge || istEuLieferung || istDrittlandLeistung || istAusfuhrlieferung || istRcInland) setSteuerfrei4(false)
+    // Migration 221: ein Auslands-Sonderfall schließt § 13b im Inland aus
+    if (istReverseCharge || istEuLieferung || istDrittlandLeistung || istAusfuhrlieferung) setIstRcInland(false)
+  }, [istReverseCharge, istEuLieferung, istDrittlandLeistung, istAusfuhrlieferung, istRcInland])
+
+  // Migration 221: § 13b im Inland - bei neuen Rechnungen aus dem Kunden vorbelegen, wenn seine
+  // Bescheinigung USt 1 TG am Rechnungsdatum gilt (ohne Datum: gilt). Nie bei Kleinunternehmern.
+  const rcInlandAktiv = typ === 'ausgang' && !istKleinunternehmer && !!unternehmen?.rc_inland_aktiv
+  const kundeRc = kunden?.find((c) => String(c.id) === partnerId)
+  const rcBescheinigungAbgelaufen = !!kundeRc?.rc_inland && !!kundeRc.rc_inland_gueltig_bis && kundeRc.rc_inland_gueltig_bis < datum
+  const kundeRcInland = rcInlandAktiv && !!kundeRc?.rc_inland && !rcBescheinigungAbgelaufen
+  useEffect(() => {
+    if (initial || sonderfallManuell || !rcInlandAktiv) return
+    setIstRcInland(kundeRcInland)
+    if (kundeRcInland) { setIstReverseCharge(false); setIstEuLieferung(false); setIstDrittlandLeistung(false); setIstAusfuhrlieferung(false) }
+  }, [kundeRcInland, rcInlandAktiv, initial, sonderfallManuell])
 
   // Leistungsdatum synchron mit Rechnungsdatum halten (solange nicht manuell geändert)
   useEffect(() => {
@@ -3718,7 +3734,7 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
   // dann keine Auswahl anzeigen und keine Kategorie mitschicken.
   const erloesKat = alle.filter((k) => k.kontenart === 'Erlös' && !AUSGANG_KATEGORIEN_NICHT_WAEHLBAR.has(k.name))
   const ausgangKatGesperrt = typ === 'ausgang' && (
-    istReverseCharge || istEuLieferung || istDrittlandLeistung || istAusfuhrlieferung || steuerfrei4
+    istReverseCharge || istEuLieferung || istDrittlandLeistung || istAusfuhrlieferung || steuerfrei4 || istRcInland
     || positionen.some((p) => p.differenzbesteuerung || p.abschlag_rechnung_id)
   )
   const zeigeKatSpalte = typ === 'eingang' || !ausgangKatGesperrt
@@ -3758,6 +3774,7 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
     ist_drittland_leistung: typ === 'ausgang' ? istDrittlandLeistung : undefined,
     ist_ausfuhrlieferung: typ === 'ausgang' ? istAusfuhrlieferung : undefined,
     steuerfrei_4: typ === 'ausgang' ? steuerfrei4 : undefined,
+    ist_rc_inland: typ === 'ausgang' ? istRcInland : undefined,
   } : null
   const { vorschau } = useRechnungVorschau(vorschauRequest)
 
@@ -3869,7 +3886,7 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
     const letztePos = positionen[positionen.length - 1]
     // Steuerfälle ohne USt-Ausweis: neue Zeile gleich mit 0 % anzeigen – gespeichert wurde
     // ohnehin 0 % (Payload), nur das Formular zeigte bisher den Standardsatz.
-    const steuerfallOhneUst = istReverseCharge || istEuLieferung || istDrittlandLeistung || istAusfuhrlieferung || steuerfrei4
+    const steuerfallOhneUst = istReverseCharge || istEuLieferung || istDrittlandLeistung || istAusfuhrlieferung || steuerfrei4 || istRcInland
     const defaultUst = steuerfallOhneUst
       ? '0'
       : typ === 'ausgang'
@@ -3888,7 +3905,7 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
   function fillPositionFromArtikel(i: number, a: ArtikelSuche) {
     // §25a: kein USt-Ausweis, VK brutto = VK netto
     const istDiff = a.differenzbesteuerung
-    const ust_satz = (sperreUstAufNull || istDiff || istReverseCharge || istEuLieferung || istDrittlandLeistung || istAusfuhrlieferung || steuerfrei4) ? '0' : String(parseInt(a.steuersatz))
+    const ust_satz = (sperreUstAufNull || istDiff || istReverseCharge || istEuLieferung || istDrittlandLeistung || istAusfuhrlieferung || steuerfrei4 || istRcInland) ? '0' : String(parseInt(a.steuersatz))
     const preis = istDiff ? a.vk_brutto : (eingabeModus === 'netto' ? a.vk_netto : a.vk_brutto)
     setPositionen((prev) => prev.map((p, idx) =>
       idx === i
@@ -3952,6 +3969,7 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
       ist_reverse_charge: typ === 'ausgang' ? istReverseCharge : undefined,
       ist_eu_lieferung: typ === 'ausgang' ? istEuLieferung : undefined,
       ist_drittland_leistung: typ === 'ausgang' ? istDrittlandLeistung : undefined,
+      ist_rc_inland: typ === 'ausgang' ? istRcInland : undefined,
       ist_ausfuhrlieferung: typ === 'ausgang' ? istAusfuhrlieferung : undefined,
       steuerfrei_4: typ === 'ausgang' ? steuerfrei4 : undefined,
       eingabemodus: eingabeModus,
@@ -3972,7 +3990,7 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
       // oben (Issue #332: keine zweite, abweichende Umrechnung mehr im Frontend).
       positionen: positionen.map((p) => {
         const istDiff = p.differenzbesteuerung ?? false
-        const ust_satz = (sperreUstAufNull || istDiff || istReverseCharge || istEuLieferung || istDrittlandLeistung || istAusfuhrlieferung || steuerfrei4) ? '0' : (p.ust_satz || '0')
+        const ust_satz = (sperreUstAufNull || istDiff || istReverseCharge || istEuLieferung || istDrittlandLeistung || istAusfuhrlieferung || steuerfrei4 || istRcInland) ? '0' : (p.ust_satz || '0')
         const rabatt = parseFloat((p.rabatt_prozent ?? '').replace(',', '.')) || 0
         return {
           beschreibung: p.beschreibung,
@@ -4471,6 +4489,7 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
               setSteuerfrei4Manuell(true)
               if (e.target.checked) {
                 setIstReverseCharge(false); setIstEuLieferung(false); setIstDrittlandLeistung(false); setIstAusfuhrlieferung(false)
+                setIstRcInland(false)
               }
             }}
             className="mt-0.5 rounded border-slate-300 dark:border-slate-600"
@@ -4480,6 +4499,38 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
             <InfoTooltip text="Die Rechnung wird ohne Umsatzsteuer gestellt und trägt den Pflichthinweis auf die Steuerbefreiung. Steuerpflichtige Leistungen – z. B. ein Gutachten – bitte auf einer eigenen Rechnung ohne diesen Haken abrechnen." side="bottom" />
           </span>
         </label>
+      )}
+
+      {/* Migration 221: § 13b im Inland - nur mit Schalter unter Funktionen und bei Kunden mit
+          Bescheinigung USt 1 TG (oder wenn das Kennzeichen an dieser Rechnung schon gesetzt ist) */}
+      {typ === 'ausgang' && dokumentTyp !== 'Lieferschein' && ((rcInlandAktiv && !!kundeRc?.rc_inland) || istRcInland) && (
+        <div className="space-y-2">
+          <label className="flex items-start gap-2 text-sm cursor-pointer">
+            <input
+              type="checkbox"
+              checked={istRcInland}
+              onChange={(e) => {
+                setIstRcInland(e.target.checked)
+                if (e.target.checked) {
+                  setIstReverseCharge(false); setIstEuLieferung(false); setIstDrittlandLeistung(false); setIstAusfuhrlieferung(false)
+                  setSteuerfrei4(false)
+                }
+                setSonderfallManuell(true)
+              }}
+              className="mt-0.5 rounded border-slate-300 dark:border-slate-600"
+            />
+            <span className="text-slate-600 dark:text-slate-300">
+              Kunde schuldet die Steuer (§ 13b UStG im Inland)
+              <InfoTooltip text="Für Bauleistungen, Gebäudereinigung, Schrott- und Edelmetalllieferungen oder Handys ab 5.000 € an Unternehmer, die die Steuer selbst schulden. Bei Bau und Reinigung weist der Kunde das mit der Bescheinigung USt 1 TG nach. Die Rechnung wird ohne Umsatzsteuer gestellt, mit Hinweis auf die Steuerschuldnerschaft des Leistungsempfängers; in der UStVA steht der Betrag in Kennzahl 60." side="bottom" />
+            </span>
+          </label>
+          {rcBescheinigungAbgelaufen && (
+            <div className="flex items-start gap-2 bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 rounded-lg px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+              <span className="shrink-0">⚠</span>
+              <span>Die Bescheinigung USt 1 TG dieses Kunden ist am {formatDatum(kundeRc?.rc_inland_gueltig_bis ?? '')} abgelaufen. Lass dir eine neue geben, bevor du ohne Umsatzsteuer abrechnest.</span>
+            </div>
+          )}
+        </div>
       )}
 
       {/* Einmalkunde/Freitext-Lieferant-Adresse – nur wenn kein Stammdatensatz gewählt (Freitext-Modus) */}
@@ -5058,7 +5109,7 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
           onSaveArtikel={(neu) => {
             setShowNeuArtikel(false)
             const istDiff = neu.differenzbesteuerung
-            const ust_satz = (sperreUstAufNull || istDiff || istReverseCharge || istEuLieferung || istDrittlandLeistung || istAusfuhrlieferung || steuerfrei4) ? '0' : String(parseInt(neu.steuersatz))
+            const ust_satz = (sperreUstAufNull || istDiff || istReverseCharge || istEuLieferung || istDrittlandLeistung || istAusfuhrlieferung || steuerfrei4 || istRcInland) ? '0' : String(parseInt(neu.steuersatz))
             const preis = istDiff ? neu.vk_brutto : (eingabeModus === 'netto' ? neu.vk_netto : neu.vk_brutto)
             setPositionen(prev => {
               const letzteIdx = prev.length - 1

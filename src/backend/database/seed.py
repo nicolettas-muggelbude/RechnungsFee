@@ -27,6 +27,17 @@ GELDTRANSIT_BESCHREIBUNG = (
 # Guthaben aus Überzahlungen (Kunden- und Lieferantenguthaben, Nebenfund Issue #502): der
 # Überschuss liegt bis zur Verrechnung oder Rückzahlung auf diesem Konto. DATEV-Kontenrahmen 2026:
 # SKR03 1371 / SKR04 1486 „Verrechnungskonto Gewinnermittlung § 4 Abs. 3 EStG, nicht ergebniswirksam“.
+# Reverse Charge im Inland (§ 13b Abs. 2 Nr. 4/8 u. a., Abs. 5 UStG): Erlöskonto laut DATEV-Kontenrahmen 2026
+# „Erlöse aus Leistungen, für die der Leistungsempfänger die Steuer nach § 13b UStG schuldet“,
+# EÜR Zeile 16, UStVA KZ 60
+RC_INLAND_KATEGORIE = {
+    "name": "Erlöse § 13b UStG (Kunde schuldet die Steuer)", "kontenart": "Erlös",
+    "konto_skr03": "8337", "konto_skr04": "4337", "eks_kategorie": "A1", "euer_zeile": 16,
+    "vorsteuer_prozent": 0, "ust_satz_standard": 0,
+    "beschreibung": "Bauleistungen, Gebäudereinigung u. a. an Unternehmer, die selbst die Steuer schulden "
+                    "(§ 13b UStG) – wird bei Rechnungen mit dem Haken „§ 13b im Inland“ automatisch verwendet.",
+}
+
 VERRECHNUNGSKONTO_NAME = "Verrechnungskonto Guthaben"
 VERRECHNUNGSKONTO_KONTEN = {"SKR03": "1371", "SKR04": "1486"}
 VERRECHNUNGSKONTO_BESCHREIBUNG = (
@@ -56,6 +67,7 @@ STANDARD_KATEGORIEN = [
      "beschreibung": "Umsatzsteuerfreie (§ 4 UStG) oder nicht steuerbare Umsätze, 0 % nach § 12 Abs. 3 UStG (z. B. Photovoltaik), Reverse Charge. Als Kleinunternehmer „Betriebseinnahmen (Kleinunternehmer)“ verwenden."},
     {"name": "Betriebseinnahmen (Kleinunternehmer)", "kontenart": "Erlös", "konto_skr03": "8192", "konto_skr04": "4184", "eks_kategorie": "A1",  "euer_zeile": 12,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0,
      "beschreibung": "Einnahmen als Kleinunternehmer (§ 19 Abs. 1 UStG) – wird bei Rechnungen automatisch verwendet."},
+    RC_INLAND_KATEGORIE,
     {"name": "Privatentnahme",                 "kontenart": "Privat",  "konto_skr03": "1800", "konto_skr04": "2100", "eks_kategorie": None,    "euer_zeile": 106,  "vorsteuer_prozent": 0,   "ust_satz_standard": 0},
     {"name": "Eigenverbrauch von Waren (19%)", "kontenart": "Erlös",   "konto_skr03": "8910", "konto_skr04": "4620", "eks_kategorie": "A2",    "euer_zeile": 21,   "vorsteuer_prozent": 0,   "ust_satz_standard": 19},
     {"name": "Eigenverbrauch von Waren (7%)",  "kontenart": "Erlös",   "konto_skr03": "8915", "konto_skr04": "4610", "eks_kategorie": "A2",    "euer_zeile": 21,   "vorsteuer_prozent": 0,   "ust_satz_standard": 7},

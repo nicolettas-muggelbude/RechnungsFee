@@ -36,13 +36,13 @@ logging.root.addHandler(_log_handler)
 # ─────────────────────────────────────────────────────────────────────────────
 from database.seed import (
     run_all_seeds, DURCHLAUFENDE_POSTEN_BESCHREIBUNG, GELDTRANSIT_NAME, GELDTRANSIT_BESCHREIBUNG,
-    VERRECHNUNGSKONTO_NAME, VERRECHNUNGSKONTO_BESCHREIBUNG,
+    VERRECHNUNGSKONTO_NAME, VERRECHNUNGSKONTO_BESCHREIBUNG, RC_INLAND_KATEGORIE,
     FAHRTKOSTEN_PKW_NAME, FAHRTKOSTEN_PKW_ALTNAMEN, FAHRTKOSTEN_PKW_ALTBESCHREIBUNG,
     FAHRTKOSTEN_PKW_BESCHREIBUNG,
 )
 from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf, hellocash
 
-SCHEMA_VERSION = 220
+SCHEMA_VERSION = 221
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -4879,6 +4879,23 @@ def _run_migrations() -> None:
             conn.commit()
             print("[Migration] Schema auf Version 220 (PR #640: Adressvorschläge als Einstellung)")
 
+    if version < 221:
+        with engine.connect() as conn:
+            # Reverse Charge im Inland (§ 13b Abs. 2 Nr. 4/8 u. a., Abs. 5 UStG): Opt-in am Unternehmen,
+            # Kennzeichen + Gültigkeit der Bescheinigung USt 1 TG am Kunden, Kennzeichen an der Rechnung
+            for tabelle, spalten in [
+                ("unternehmen", [("rc_inland_aktiv", "BOOLEAN NOT NULL DEFAULT 0")]),
+                ("kunden", [("rc_inland", "BOOLEAN NOT NULL DEFAULT 0"), ("rc_inland_gueltig_bis", "DATE")]),
+                ("rechnungen", [("ist_rc_inland", "BOOLEAN NOT NULL DEFAULT 0")]),
+            ]:
+                vorhanden = {r[1] for r in conn.execute(text(f"PRAGMA table_info({tabelle})")).fetchall()}
+                for name, typ in spalten:
+                    if vorhanden and name not in vorhanden:
+                        conn.execute(text(f"ALTER TABLE {tabelle} ADD COLUMN {name} {typ}"))
+            conn.execute(text("PRAGMA user_version = 221"))
+            conn.commit()
+            print("[Migration] Schema auf Version 221 (Reverse Charge im Inland, § 13b UStG)")
+
 
 def _repariere_vorlagen_positionen_634(conn) -> int:
     """Issue #634: Der Generator für wiederkehrende Rechnungen speicherte ust_betrag/brutto der
@@ -5338,6 +5355,8 @@ def _migrate_kategorien() -> None:
             # DATEV-Automatikkonto "Erloese aus im Drittland steuerbaren Leistungen, im
             # Inland nicht steuerbare Umsaetze", gegengeprueft am DATEV-Kontenrahmen.
             {"name": "Nicht steuerbare Auslandsumsätze (Drittland)", "kontenart": "Erlös", "konto_skr03": "8338", "konto_skr04": "4338", "eks_kategorie": "A1", "euer_zeile": 16, "vorsteuer_prozent": 0, "ust_satz_standard": 0},
+            # Reverse Charge im Inland (§ 13b Abs. 5 UStG, Bauleistungen/Gebäudereinigung u. a.)
+            dict(RC_INLAND_KATEGORIE),
             # Ausfuhrlieferung - Warenlieferung ins Drittland (§4 Nr. 1a i.V.m. §6 UStG, Issue #323)
             # Anders als bei der ig. Lieferung (EU) gilt hier KEINE Unternehmer-Voraussetzung -
             # auch Privatkunden im Drittland koennen steuerfrei beliefert werden, wenn ein

@@ -100,6 +100,7 @@ def _kunde_name(kunde) -> str:
 # Rechnung. Vorher bekam jede 0-%-Position "Z" (Nullsatz) - formal gültig, inhaltlich falsch.
 _SONDERFALL_KATEGORIE = {
     "ist_reverse_charge":     ("AE", "VATEX-EU-AE", "Steuerschuldnerschaft des Leistungsempfängers"),
+    "ist_rc_inland":          ("AE", "VATEX-EU-AE", "Steuerschuldnerschaft des Leistungsempfängers"),  # Migration 221
     "ist_eu_lieferung":       ("K",  "VATEX-EU-IC", "Steuerfreie innergemeinschaftliche Lieferung"),
     "ist_ausfuhrlieferung":   ("G",  "VATEX-EU-G",  "Steuerfreie Ausfuhrlieferung"),
     "ist_drittland_leistung": ("O",  "VATEX-EU-O",  "Nicht im Inland steuerbare Leistung"),

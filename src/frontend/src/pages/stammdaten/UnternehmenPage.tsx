@@ -1182,6 +1182,26 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
             </div>
           </label>
 
+          {/* Migration 221: § 13b im Inland - gilt nie für Kleinunternehmer (§ 13b Abs. 5 UStG) */}
+          {(!form.ist_kleinunternehmer || form.rc_inland_aktiv) && (
+            <label className="flex items-start gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={!!form.rc_inland_aktiv}
+                onChange={ev => set('rc_inland_aktiv', ev.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600"
+              />
+              <div>
+                <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
+                  Reverse Charge im Inland (Bauleistungen, Gebäudereinigung)
+                </span>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Für Rechnungen ohne Umsatzsteuer an Kunden, die die Steuer nach § 13b UStG selbst schulden. Am Kunden markierst du, ob er dir die Bescheinigung USt 1 TG vorgelegt hat.
+                </p>
+              </div>
+            </label>
+          )}
+
           <label className="flex items-start gap-3 cursor-pointer">
             <input
               type="checkbox"

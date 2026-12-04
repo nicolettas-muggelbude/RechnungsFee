@@ -436,6 +436,7 @@ export type Unternehmen = {
   abschlagsrechnungen_aktiv?: boolean
   bt22_bemerkung_aktiv?: boolean
   adressvorschlaege_aktiv?: boolean
+  rc_inland_aktiv?: boolean  // Migration 221: § 13b im Inland
   buchungsvorlagen_aktiv?: boolean
   lagerführung_aktiv?: boolean
   profilmanager_aktiv?: boolean
@@ -929,6 +930,8 @@ export type Kunde = {
   skonto_tage?: number | null
   /** Issue #633: eigenes Zahlungsziel in Tagen, leer = Unternehmens-Standard */
   zahlungsziel_tage?: number | null
+  rc_inland?: boolean  // Migration 221: schuldet die Steuer nach § 13b (USt 1 TG)
+  rc_inland_gueltig_bis?: string | null
   ust_idnr_validiert?: boolean
   ust_idnr_validierung_datum?: string | null
   aktiv?: boolean
@@ -1787,6 +1790,7 @@ export type Rechnung = {
   ist_drittland_leistung: boolean
   ist_ausfuhrlieferung: boolean
   steuerfrei_4?: boolean  // Issue #492
+  ist_rc_inland?: boolean  // Migration 221
   aufteilung_prozent?: string | null  // Issue #503/#617
   aufteilung_kategorie_id?: number | null
 }
@@ -1828,6 +1832,7 @@ export type RechnungCreate = {
   ist_drittland_leistung?: boolean
   ist_ausfuhrlieferung?: boolean
   steuerfrei_4?: boolean  // Issue #492
+  ist_rc_inland?: boolean  // Migration 221
   aufteilung_prozent?: number  // Issue #503/#617: nur Eingang, 0 = keine
   aufteilung_kategorie_id?: number | null  // leer = Privatentnahme
   positionen: RechnungspositionCreate[]
@@ -2093,6 +2098,7 @@ export type RechnungVorschauRequest = {
   ist_drittland_leistung?: boolean
   ist_ausfuhrlieferung?: boolean
   steuerfrei_4?: boolean  // Issue #492
+  ist_rc_inland?: boolean  // Migration 221
 }
 export type RechnungVorschauPosition = {
   ust_satz: string
@@ -2455,6 +2461,7 @@ export type UStVAErgebnis = {
   kz_48?: string  // Issue #492: steuerfreie Umsätze ohne Vorsteuerabzug
   // Nicht im Inland steuerbare Umsätze
   kz_21: string; kz_45: string
+  kz_60?: string  // Migration 221: § 13b im Inland, Kunde schuldet die Steuer
   // C – ig. Erwerb
   kz_89: string; kz_93: string
   kz_90: string; kz_95: string; kz_98: string
@@ -2529,6 +2536,7 @@ export type JahresUStVAErgebnis = {
   ist_kleinunternehmer: boolean
   kz_81: string; kz_83: string; kz_86: string; kz_88: string
   kz_41: string; kz_43: string; kz_87: string; kz_21: string; kz_45: string
+  kz_60?: string  // Migration 221
   kz_89: string; kz_93: string
   kz_90: string; kz_95: string; kz_98: string
   kz_46: string; kz_47: string; kz_84: string; kz_85: string

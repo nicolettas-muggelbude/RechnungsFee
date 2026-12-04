@@ -1074,6 +1074,14 @@ class RechnungPDFBase(FPDF):
                             "Steuerschuldnerschaft des Leistungsempfängers (§13b UStG). "
                             "Diese Rechnung enthält keine Umsatzsteuer.",
                             new_x="LMARGIN", new_y="NEXT", align="L")
+        # Migration 221: § 13b im Inland (Bauleistungen, Gebäudereinigung u. a.) - Pflichthinweis
+        # nach § 14a Abs. 5 UStG, die USt-IdNr. des Kunden ist hier keine Pflichtangabe
+        ist_rc_inland = bool(getattr(r, "ist_rc_inland", False))
+        if ist_rc_inland:
+            self.multi_cell(0, 4.5,
+                            "Steuerschuldnerschaft des Leistungsempfängers (§13b Abs. 2 und 5 UStG). "
+                            "Diese Rechnung enthält keine Umsatzsteuer.",
+                            new_x="LMARGIN", new_y="NEXT", align="L")
         # §4 Nr. 1b UStG: innergemeinschaftliche Lieferung (Ware) an Unternehmer im EU-Ausland
         ist_eu_lieferung = bool(getattr(r, "ist_eu_lieferung", False))
         if ist_eu_lieferung:
@@ -1112,7 +1120,7 @@ class RechnungPDFBase(FPDF):
                             "Differenzbesteuerung (Gebrauchtgegenstände). "
                             "Der Umsatzsteuerbetrag wird nicht gesondert ausgewiesen.",
                             new_x="LMARGIN", new_y="NEXT", align="L")
-        if unt.get("ist_kleinunternehmer") or steuerfrei_4 or ist_reverse_charge or ist_eu_lieferung or ist_drittland_leistung or ist_ausfuhrlieferung or hat_diff:
+        if unt.get("ist_kleinunternehmer") or steuerfrei_4 or ist_reverse_charge or ist_rc_inland or ist_eu_lieferung or ist_drittland_leistung or ist_ausfuhrlieferung or hat_diff:
             self.ln(self._ln_nach_19)
 
     def _render_zahlungsblock(self):

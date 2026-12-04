@@ -1006,7 +1006,7 @@ def update_kunde(kunde_id: int, data: KundeUpdate, db: Session = Depends(get_db)
     if not kunde:
         raise HTTPException(status_code=404, detail="Kunde nicht gefunden.")
     dump = data.model_dump(exclude_none=True)
-    for _feld in ("webseite", "mobil", "telefon"):  # Issue #630: geleertes Feld ("" → None) auch speichern
+    for _feld in ("webseite", "mobil", "telefon", "rc_inland_gueltig_bis"):  # Issue #630: geleertes Feld ("" → None) auch speichern
         if _feld in data.model_fields_set:
             dump[_feld] = getattr(data, _feld)
     if "zahlungsziel_tage" in data.model_fields_set:  # Issue #633: leer = zurück zum Standard

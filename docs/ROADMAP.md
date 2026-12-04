@@ -129,8 +129,9 @@ kommen Rechnungen überwiegend per Mail. Zwei Zugangswege mit gemeinsamem Kern
 - [x] **Lesbare Backend-Fehler statt „Failed to fetch“** (Issue #537, v0.7.11) – Fehler-Middleware
   innerhalb von CORS, Traceback in backend.log
 - [ ] **StrEnums für Dokumenttyp/Rechnungstyp** (Issue #528) – nach 1.0 im Refactoring-Durchgang
-- [ ] **Reverse Charge für Bauleistungen im Inland** (§13b Abs. 2 Nr. 4 / Abs. 5 UStG, Anfrage
-  Handwerksbetriebe) – Ausgangsrechnung eines Handwerkers an einen deutschen Bauunternehmer ohne USt mit
+- [x] **Reverse Charge für Bauleistungen im Inland** (§13b Abs. 2 Nr. 4 / Abs. 5 UStG, Anfrage
+  Handwerksbetriebe; v0.7.17, Migration 221 – Opt-in, Kunde mit Bescheinigung USt 1 TG und Ablaufdatum,
+  auch Gebäudereinigung u. a., Konto 8337/4337, EÜR Zeile 16, UStVA KZ 60) – Ausgangsrechnung eines Handwerkers an einen deutschen Bauunternehmer ohne USt mit
   Hinweis „Steuerschuldnerschaft des Leistungsempfängers“; bisher nur für EU-Kunden möglich
   (`kundeEuFaehig`). Eigener Haken nur sichtbar, wenn sinnvoll (keine Überfrachtung des Formulars),
   passende Steuerkategorie AE in der E-Rechnung (siehe #467), UStVA-Kennzahl für eigene §13b-Umsätze prüfen.
