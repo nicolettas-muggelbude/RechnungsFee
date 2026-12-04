@@ -1057,10 +1057,14 @@ class RechnungPDFBase(FPDF):
         # Issue #492: Pflichthinweis auf die Steuerbefreiung (§ 14 Abs. 4 Nr. 8 UStG) - ersetzt bei
         # Kleinunternehmern den § 19-Hinweis, die Befreiung nach § 4 geht vor
         steuerfrei_4 = bool(getattr(r, "steuerfrei_4", False))
+        # Folge Issue #464: Dienstleistung eines Kleinunternehmers an einen Unternehmer im Ausland
+        # (§ 3a Abs. 2 UStG) ist in Deutschland nicht steuerbar - § 19 betrifft den Umsatz nicht,
+        # es gilt nur der Hinweis des Sonderfalls unten (Reverse Charge bzw. Drittland)
+        leistungsort_ausland = bool(getattr(r, "ist_reverse_charge", False) or getattr(r, "ist_drittland_leistung", False))
         if steuerfrei_4:
             self.cell(0, 5, steuerfrei_4_hinweis(unt.get("steuerbefreiung_4")),
                       new_x="LMARGIN", new_y="NEXT")
-        elif unt.get("ist_kleinunternehmer"):
+        elif unt.get("ist_kleinunternehmer") and not leistungsort_ausland:
             self.cell(0, 5, "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.",
                       new_x="LMARGIN", new_y="NEXT")
         # §13b Reverse Charge: innergemeinschaftliche Dienstleistung an Unternehmer im EU-Ausland

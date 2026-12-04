@@ -3529,17 +3529,19 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
   // Ausnahme: ist eines der Flags bereits aktiv (z.B. Kunde nachträglich geändert), bleibt es
   // sichtbar, damit man es sieht/abwählen kann statt dass es "unsichtbar" aktiv bleibt.
   const kunde = kunden?.find((k) => String(k.id) === partnerId)
-  const kundeEuFaehig = !!(
+  // Folge Issue #464: Dienstleistungen an Unternehmer im Ausland (Reverse Charge EU, Drittland)
+  // sind auch für Kleinunternehmer möglich - Leistungsort beim Empfänger, § 19 betrifft sie nicht.
+  // Steuerfreie Lieferungen (ig. Lieferung, Ausfuhr) gibt es bei § 19 dagegen nicht.
+  const kundeEuDienstleistungFaehig = !!(
     unternehmen?.ust_idnr?.trim() &&
-    !istKleinunternehmer &&
     kunde?.ust_idnr?.trim() &&
     kunde.land && kunde.land !== 'DE' && istEuLand(kunde.land)
   )
+  const kundeEuFaehig = kundeEuDienstleistungFaehig && !istKleinunternehmer
   // Drittland-Dienstleistung (§3a Abs. 2 UStG, Issue #315): anders als bei EU keine USt-IdNr./
   // VIES-Prüfung möglich - stattdessen genügt die im Kundenstamm hinterlegte ausländische
   // Steuer-/Unternehmens-ID (steuernummer_ausland) als Signal "Kunde ist Unternehmer".
   const kundeDrittlandFaehig = !!(
-    !istKleinunternehmer &&
     kunde?.steuernummer_ausland?.trim() &&
     kunde.land && kunde.land !== 'DE' && !istEuLand(kunde.land)
   )
@@ -3618,14 +3620,14 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
     const hatDienstleistung = artikelTypen.some((t) => t === 'dienstleistung' || t === 'fremdleistung')
     if (artikelTypen.length === 0 && letzterSteuerfall) {
       // nur übernehmen, was beim aktuellen Kunden weiterhin zulässig ist
-      setIstReverseCharge(kundeEuFaehig && letzterSteuerfall.ist_reverse_charge)
+      setIstReverseCharge(kundeEuDienstleistungFaehig && letzterSteuerfall.ist_reverse_charge)
       setIstEuLieferung(kundeEuFaehig && letzterSteuerfall.ist_eu_lieferung)
       setIstDrittlandLeistung(kundeDrittlandFaehig && letzterSteuerfall.ist_drittland_leistung)
       setIstAusfuhrlieferung(kundeAusfuhrFaehig && letzterSteuerfall.ist_ausfuhrlieferung)
       return
     }
-    if (kundeEuFaehig) {
-      setIstEuLieferung(hatWare && !hatDienstleistung)
+    if (kundeEuDienstleistungFaehig) {
+      setIstEuLieferung(kundeEuFaehig && hatWare && !hatDienstleistung)
       setIstReverseCharge(hatDienstleistung && !hatWare)
       setIstDrittlandLeistung(false)
       setIstAusfuhrlieferung(false)
@@ -3642,7 +3644,7 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
     setIstEuLieferung(false)
     setIstDrittlandLeistung(false)
     setIstAusfuhrlieferung(false)
-  }, [kundeEuFaehig, kundeDrittlandFaehig, kundeAusfuhrFaehig, initial, typ, sonderfallManuell, positionen, letzterSteuerfall])
+  }, [kundeEuDienstleistungFaehig, kundeEuFaehig, kundeDrittlandFaehig, kundeAusfuhrFaehig, initial, typ, sonderfallManuell, positionen, letzterSteuerfall])
 
   // Warnung bei Reverse Charge/ig. Lieferung/Drittland-Dienstleistung/Ausfuhrlieferung, wenn die
   // Artikel-Typen der Positionen nicht dazu passen - nur relevant wenn eines der vier Flags aktiv
@@ -4327,7 +4329,7 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
         )}
       </div>
 
-      {typ === 'ausgang' && !istKleinunternehmer && (kundeEuFaehig || istReverseCharge || istEuLieferung) && (
+      {typ === 'ausgang' && (kundeEuDienstleistungFaehig || istReverseCharge || istEuLieferung) && (
         <div className="space-y-2">
           <label className="flex items-start gap-2 text-sm cursor-pointer">
             <input
@@ -4342,9 +4344,10 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
             />
             <span className="text-slate-600 dark:text-slate-300">
               Innergemeinschaftliche Dienstleistung – Reverse Charge (§13b UStG)
-              <InfoTooltip text="Für Dienstleistungen an Unternehmer mit gültiger USt-IdNr. in einem anderen EU-Land. Die Rechnung wird ohne USt gestellt (Rechnungsbetrag = Nettobetrag), mit Hinweis auf die Steuerschuldnerschaft des Leistungsempfängers. Wird automatisch vorgeschlagen, wenn sowohl du als auch der Kunde eine USt-IdNr. hinterlegt haben, der Kunde in einem EU-Land außer Deutschland sitzt und die Positionen als Dienstleistung erkannt werden." side="bottom" />
+              <InfoTooltip text="Für Dienstleistungen an Unternehmer mit gültiger USt-IdNr. in einem anderen EU-Land. Die Rechnung wird ohne USt gestellt (Rechnungsbetrag = Nettobetrag), mit Hinweis auf die Steuerschuldnerschaft des Leistungsempfängers. Wird automatisch vorgeschlagen, wenn sowohl du als auch der Kunde eine USt-IdNr. hinterlegt haben, der Kunde in einem EU-Land außer Deutschland sitzt und die Positionen als Dienstleistung erkannt werden. Auch als Kleinunternehmer möglich – dann steht der Reverse-Charge-Hinweis statt des § 19-Satzes auf der Rechnung, eine Zusammenfassende Meldung gibst du nicht ab." side="bottom" />
             </span>
           </label>
+          {(!istKleinunternehmer || istEuLieferung) && (
           <label className="flex items-start gap-2 text-sm cursor-pointer">
             <input
               type="checkbox"
@@ -4361,6 +4364,7 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
               <InfoTooltip text="Für Warenlieferungen an Unternehmer mit gültiger USt-IdNr. in einem anderen EU-Land. Die Rechnung wird ohne USt gestellt (Rechnungsbetrag = Nettobetrag). Voraussetzung ist eine Gelangensbestätigung als Nachweis, dass die Ware tatsächlich ins EU-Ausland transportiert wurde. Wird automatisch vorgeschlagen, wenn sowohl du als auch der Kunde eine USt-IdNr. hinterlegt haben, der Kunde in einem EU-Land außer Deutschland sitzt und die Positionen als Ware erkannt werden. Schließt sich mit Reverse Charge gegenseitig aus – bei gemischten Rechnungen (Ware + Dienstleistung) bitte zwei Rechnungen erstellen." side="bottom" />
             </span>
           </label>
+          )}
           {zeigeMischwarnung && (istReverseCharge || istEuLieferung) && (
             <div className="flex items-start gap-2 bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 rounded-lg px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
               <span className="shrink-0">⚠</span>
@@ -4389,7 +4393,7 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
         </div>
       )}
 
-      {typ === 'ausgang' && !istKleinunternehmer && (kundeDrittlandFaehig || istDrittlandLeistung) && (
+      {typ === 'ausgang' && (kundeDrittlandFaehig || istDrittlandLeistung) && (
         <div className="space-y-2">
           <label className="flex items-start gap-2 text-sm cursor-pointer">
             <input

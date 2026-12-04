@@ -134,7 +134,9 @@ kommen Rechnungen überwiegend per Mail. Zwei Zugangswege mit gemeinsamem Kern
   Hinweis „Steuerschuldnerschaft des Leistungsempfängers“; bisher nur für EU-Kunden möglich
   (`kundeEuFaehig`). Eigener Haken nur sichtbar, wenn sinnvoll (keine Überfrachtung des Formulars),
   passende Steuerkategorie AE in der E-Rechnung (siehe #467), UStVA-Kennzahl für eigene §13b-Umsätze prüfen.
-- [ ] **Kleinunternehmer: Dienstleistungen an EU-Unternehmer** (Folge aus Issue #464) – das
+- [x] **Kleinunternehmer: Dienstleistungen an EU-Unternehmer** (Folge aus Issue #464, v0.7.17 – auch
+  Drittland; Reverse-Charge-/Drittland-Hinweis statt § 19-Satz, EÜR Zeile 12 + 13, ZM bleibt gesperrt
+  nach § 18a Abs. 4, ig. Lieferung/Ausfuhr bleiben für § 19 ausgeblendet) – das
   Rechnungsformular blendet Reverse Charge/ig. Lieferung/Drittland/Ausfuhr bei §19 komplett aus
   (`kundeEuFaehig` u. a. verlangen `!istKleinunternehmer`). Auch ein Kleinunternehmer erbringt eine
   B2B-Dienstleistung an EU-Unternehmer aber im Empfängerland (§3a Abs. 2 UStG): Hinweis
