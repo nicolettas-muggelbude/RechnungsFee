@@ -1292,6 +1292,17 @@ function RechnungMahnungenSection({ rechnung, navigate }: { rechnung: Rechnung; 
   )
 }
 
+// Migration 221: Die E-Rechnung mit Kategorie AE braucht die USt-IdNr. des Kunden (BR-AE-02).
+// Die Rechnung selbst ist ohne sie gültig (§ 14a Abs. 5 UStG), daher nur Warnung, keine Sperre.
+function rcInlandErechnungOhneUstIdnr(
+  istRcInland: boolean | undefined,
+  kunde: { zugferd_aktiv?: boolean; ust_idnr?: string | null } | undefined,
+): boolean {
+  return !!istRcInland && !!kunde?.zugferd_aktiv && !kunde.ust_idnr?.trim()
+}
+const RC_INLAND_USTIDNR_WARNUNG =
+  'Für die E-Rechnung fehlt die USt-IdNr. des Kunden. Die Rechnung ist gültig, die E-Rechnung kann bei der Prüfung abgelehnt werden.\n\nTrotzdem jetzt finalisieren?'
+
 function RechnungDetail({
   rechnung,
   onClose,
@@ -1318,6 +1329,7 @@ function RechnungDetail({
   onZahlungErfasst?: (r: Rechnung) => void
 }) {
   const navigate = useNavigate()
+  const { data: kundenListe } = useQuery({ queryKey: ['kunden'], queryFn: getKunden, enabled: !!rechnung.ist_rc_inland })
   const [zahlungsDialog, setZahlungsDialog] = useState(false)
   const [zeigStornoEingabe, setZeigStornoEingabe] = useState(false)
   const [stornoGrund, setStornoGrund] = useState<string | null>(null)
@@ -2199,6 +2211,9 @@ function RechnungDetail({
                 if (steuerIdFehlt && !window.confirm(
                   'Weder Steuernummer noch USt-IdNr. sind in den Unternehmensdaten hinterlegt. Beides zusammen ist eine Pflichtangabe auf Rechnungen (§14 Abs. 4 UStG) – ohne sie ist die Rechnung formal unvollständig und dem Kunden droht im Zweifel der Vorsteuerabzug verwehrt zu werden, bis eine berichtigte Fassung vorliegt.\n\nTrotzdem jetzt finalisieren?'
                 )) return
+                if (rcInlandErechnungOhneUstIdnr(rechnung.ist_rc_inland,
+                    kundenListe?.find((k) => k.id === rechnung.kunde_id)) &&
+                  !window.confirm(RC_INLAND_USTIDNR_WARNUNG)) return
                 // 0-€-Rechnung: nach dem Finalisieren ist keine Korrektur mehr möglich
                 if (istAbrechnungsdokument(rechnung.dokument_typ) &&
                     !(await warnungNullbetrag(rechnung.brutto_gesamt))) return
@@ -4036,6 +4051,8 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
         'Weder Steuernummer noch USt-IdNr. sind in den Unternehmensdaten hinterlegt. Beides zusammen ist eine Pflichtangabe auf Rechnungen (§14 Abs. 4 UStG) – ohne sie ist die Rechnung formal unvollständig und dem Kunden droht im Zweifel der Vorsteuerabzug verwehrt zu werden, bis eine berichtigte Fassung vorliegt.\n\nTrotzdem jetzt finalisieren?'
       )) return
     }
+    if (!istEntwurf && typ === 'ausgang' && rcInlandErechnungOhneUstIdnr(istRcInland, kundeRc) &&
+        !window.confirm(RC_INLAND_USTIDNR_WARNUNG)) return
     // 0-€-Rechnung: nach dem Finalisieren ist keine Korrektur mehr möglich. Nur prüfen, wenn die
     // Backend-Vorschau schon geladen ist – sonst wäre die 0 während des Ladens ein Fehlalarm.
     if (!istEntwurf && vorschau && istAbrechnungsdokument(dokumentTyp) &&
