@@ -6730,53 +6730,76 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
               <h3 className="font-semibold text-slate-800 dark:text-slate-100">Lieferschein erstellen</h3>
               <button onClick={() => setLsAusRechnungId(null)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 text-xl">×</button>
             </div>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              Wähle die Mengen, die jetzt geliefert werden. Offene Mengen bleiben für weitere Lieferscheine erhalten.
-            </p>
-            <div className="space-y-2">
-              {(lsOffenePositionen ?? []).map(p => {
-                const offen = Number(p.offen)
-                const wert = lsMengen[p.position_id] ?? p.offen
-                return (
-                  <div key={p.position_id} className="flex items-center gap-3 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2">
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm text-slate-800 dark:text-slate-100 truncate">{p.beschreibung}</p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Gesamt {p.menge} {p.einheit} · offen {p.offen} {p.einheit}
-                      </p>
-                    </div>
-                    <input
-                      type="number" min="0" max={p.offen} step="0.001" value={wert}
-                      disabled={offen <= 0}
-                      onChange={e => setLsMengen(m => ({ ...m, [p.position_id]: e.target.value }))}
-                      className="w-24 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 text-sm text-right focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 disabled:opacity-50"
-                    />
-                  </div>
-                )
-              })}
-            </div>
-            {lieferscheinAusRechnungMutation.isError && (
-              <p className="text-sm text-red-600 dark:text-red-400">{(lieferscheinAusRechnungMutation.error as Error).message}</p>
+            {lsOffenePositionen == null ? (
+              <p className="text-sm text-slate-500 dark:text-slate-400">Offene Mengen werden geladen …</p>
+            ) : lsOffenePositionen.every(p => Number(p.offen) <= 0) ? (
+              <>
+                <div className="rounded-xl border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-950 px-4 py-3">
+                  <p className="text-sm font-medium text-green-800 dark:text-green-300">
+                    Alle Positionen sind bereits geliefert
+                  </p>
+                  <p className="text-sm text-green-700 dark:text-green-400 mt-1">
+                    Für jede Position dieser Rechnung liegt schon ein Lieferschein vor. Ein weiterer
+                    Lieferschein ist deshalb nicht möglich.
+                  </p>
+                </div>
+                <div className="flex justify-end pt-1">
+                  <button onClick={() => setLsAusRechnungId(null)}
+                    className="px-4 py-2 border border-slate-300 dark:border-slate-600 text-sm rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">
+                    Schließen
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="text-sm text-slate-500 dark:text-slate-400">
+                  Trage je Position ein, wie viel jetzt mitgeht. Was offen bleibt, kannst du später
+                  mit einem weiteren Lieferschein nachliefern.
+                </p>
+                <div className="space-y-2">
+                  {lsOffenePositionen.filter(p => Number(p.offen) > 0).map(p => {
+                    const wert = lsMengen[p.position_id] ?? p.offen
+                    return (
+                      <div key={p.position_id} className="flex items-center gap-3 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2">
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm text-slate-800 dark:text-slate-100 truncate">{p.beschreibung}</p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">
+                            Gesamt {p.menge} {p.einheit} · noch offen {p.offen} {p.einheit}
+                          </p>
+                        </div>
+                        <input
+                          type="number" min="0" max={p.offen} step="0.001" value={wert}
+                          onChange={e => setLsMengen(m => ({ ...m, [p.position_id]: e.target.value }))}
+                          className="w-24 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 text-sm text-right focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
+                        />
+                      </div>
+                    )
+                  })}
+                </div>
+                {lieferscheinAusRechnungMutation.isError && (
+                  <p className="text-sm text-red-600 dark:text-red-400">{(lieferscheinAusRechnungMutation.error as Error).message}</p>
+                )}
+                <div className="flex gap-2 pt-1">
+                  <button
+                    onClick={() => {
+                      const positionen = lsOffenePositionen
+                        .map(p => ({ position_id: p.position_id, menge: lsMengen[p.position_id] ?? p.offen }))
+                        .filter(p => Number(p.menge) > 0)
+                      lieferscheinAusRechnungMutation.mutate({ id: lsAusRechnungId, data: { positionen } })
+                    }}
+                    disabled={lieferscheinAusRechnungMutation.isPending
+                      || !lsOffenePositionen.some(p => Number(lsMengen[p.position_id] ?? p.offen) > 0)}
+                    className="flex-1 py-2 bg-teal-600 text-white text-sm font-medium rounded-xl hover:bg-teal-700 disabled:opacity-50"
+                  >
+                    {lieferscheinAusRechnungMutation.isPending ? '...' : 'Lieferschein erstellen'}
+                  </button>
+                  <button onClick={() => setLsAusRechnungId(null)}
+                    className="px-4 py-2 border border-slate-300 dark:border-slate-600 text-sm rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">
+                    Abbrechen
+                  </button>
+                </div>
+              </>
             )}
-            <div className="flex gap-2 pt-1">
-              <button
-                onClick={() => {
-                  const positionen = (lsOffenePositionen ?? [])
-                    .map(p => ({ position_id: p.position_id, menge: lsMengen[p.position_id] ?? p.offen }))
-                    .filter(p => Number(p.menge) > 0)
-                  lieferscheinAusRechnungMutation.mutate({ id: lsAusRechnungId, data: { positionen } })
-                }}
-                disabled={lieferscheinAusRechnungMutation.isPending
-                  || !(lsOffenePositionen ?? []).some(p => Number(lsMengen[p.position_id] ?? p.offen) > 0)}
-                className="flex-1 py-2 bg-teal-600 text-white text-sm font-medium rounded-xl hover:bg-teal-700 disabled:opacity-50"
-              >
-                {lieferscheinAusRechnungMutation.isPending ? '...' : 'Lieferschein erstellen'}
-              </button>
-              <button onClick={() => setLsAusRechnungId(null)}
-                className="px-4 py-2 border border-slate-300 dark:border-slate-600 text-sm rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">
-                Abbrechen
-              </button>
-            </div>
           </div>
         </div>
       )}
