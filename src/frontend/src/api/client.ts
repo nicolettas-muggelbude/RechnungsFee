@@ -1616,6 +1616,7 @@ export type Rechnungsposition = {
   artikelcode: string | null
   abschlag_rechnung_id?: number | null
   leistungsdatum?: string | null  // Issue #594
+  quelle_position_id?: number | null  // Teillieferscheine: Herkunft in der Rechnung
 }
 
 export type RechnungspositionCreate = {
@@ -1835,6 +1836,7 @@ export type RechnungCreate = {
 export type SammelrechnungCreate = {
   lieferschein_ids: number[]
   datum: string
+  rechnung_id?: number  // bestehenden Rechnungsentwurf ergänzen statt neue Rechnung
   leistung_von?: string
   leistung_bis?: string
   faellig_am?: string
@@ -1972,8 +1974,28 @@ export const rechnungAusLieferschein = (lsId: number) =>
 export const sammelrechnungErstellen = (data: SammelrechnungCreate) =>
   request<Rechnung>('/rechnungen/sammelrechnung', { method: 'POST', body: JSON.stringify(data) })
 
-export const lieferscheinAusRechnung = (rechnungId: number) =>
-  request<Rechnung>(`/rechnungen/${rechnungId}/lieferschein-erstellen`, { method: 'POST' })
+export type LieferscheinOffenePosition = {
+  position_id: number
+  position_nr: number
+  beschreibung: string
+  einheit: string
+  menge: string
+  offen: string
+}
+
+export type LieferscheinAusRechnungCreate = {
+  positionen?: { position_id: number; menge: string }[]
+  datum?: string
+}
+
+export const getLieferscheinOffen = (rechnungId: number) =>
+  request<LieferscheinOffenePosition[]>(`/rechnungen/${rechnungId}/lieferschein-offen`)
+
+export const lieferscheinAusRechnung = (rechnungId: number, data?: LieferscheinAusRechnungCreate) =>
+  request<Rechnung>(`/rechnungen/${rechnungId}/lieferschein-erstellen`, {
+    method: 'POST',
+    body: data ? JSON.stringify(data) : undefined,
+  })
 
 export const getOffeneRechnungen = () => request<Rechnung[]>('/rechnungen/offene')
 export const getFaelligeRechnungen = (tage = 7) => request<Rechnung[]>(`/rechnungen/faellig?tage=${tage}`)

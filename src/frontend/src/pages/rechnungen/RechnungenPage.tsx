@@ -11,6 +11,7 @@ import {
   stornoRechnung, finalisiereRechnung, createGutschrift, ersatzrechnungErstellen, rechnungDuplizieren, forderungsausbuchenRechnung,
   getKundenguthaben, getLieferantenguthaben, forderungVerrechnen, gutschriftVerrechnen, type Forderung,
   getLieferscheine, rechnungAusLieferschein, sammelrechnungErstellen, lieferscheinAusRechnung,
+  getLieferscheinOffen, type LieferscheinAusRechnungCreate,
   getLieferadressen, getOffeneAbschlaege, type OffenerAbschlag,
   getKunden, getLieferanten, getKategorien, getUnternehmen, getApiBase, isTauri, openUrl, openInPdfWindow, downloadPdfForMail,
   getXRechnungUrl, speichereXRechnung, speichereBeleg, getEInvoiceAnsichtUrl, istXmlDatei,
@@ -1874,14 +1875,22 @@ function RechnungDetail({
           )}
           {!rechnung.ist_entwurf && !rechnung.storniert && rechnung.typ === 'ausgang' && rechnung.dokument_typ !== 'Gutschrift' && rechnung.dokument_typ !== 'Lieferschein' && !zeigStornoEingabe && onLieferscheinAusRechnung && (
             rechnung.hat_lieferschein ? (
-              <button
-                onClick={() => onSelectId?.(rechnung.id, true, rechnung.id)}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-teal-200 dark:border-teal-800 rounded-lg hover:bg-teal-50 dark:hover:bg-teal-950 text-teal-700 dark:text-teal-400"
-              >
-                → {rechnung.lieferschein_anzahl === 1 && rechnung.linked_lieferschein_nr
-                  ? rechnung.linked_lieferschein_nr
-                  : `${rechnung.lieferschein_anzahl} Lieferschein${rechnung.lieferschein_anzahl !== 1 ? 'e' : ''}`}
-              </button>
+              <>
+                <button
+                  onClick={() => onSelectId?.(rechnung.id, true, rechnung.id)}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-teal-200 dark:border-teal-800 rounded-lg hover:bg-teal-50 dark:hover:bg-teal-950 text-teal-700 dark:text-teal-400"
+                >
+                  → {rechnung.lieferschein_anzahl === 1 && rechnung.linked_lieferschein_nr
+                    ? rechnung.linked_lieferschein_nr
+                    : `${rechnung.lieferschein_anzahl} Lieferschein${rechnung.lieferschein_anzahl !== 1 ? 'e' : ''}`}
+                </button>
+                <button
+                  onClick={() => onLieferscheinAusRechnung(rechnung.id)}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-teal-200 dark:border-teal-800 rounded-lg hover:bg-teal-50 dark:hover:bg-teal-950 text-teal-700 dark:text-teal-400"
+                >
+                  + Weiterer Lieferschein
+                </button>
+              </>
             ) : (
               <button
                 onClick={() => onLieferscheinAusRechnung(rechnung.id)}
@@ -5857,6 +5866,9 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
   const [srDatum, setSrDatum] = useState(heuteIso())
   const [srLeistungVon, setSrLeistungVon] = useState('')
   const [srLeistungBis, setSrLeistungBis] = useState('')
+  const [srZielRechnungId, setSrZielRechnungId] = useState<number | null>(null)
+  const [lsAusRechnungId, setLsAusRechnungId] = useState<number | null>(null)
+  const [lsMengen, setLsMengen] = useState<Record<number, string>>({})
   const [lsFilterRechnungId, setLsFilterRechnungId] = useState<number | null>(null)
   const [lsFilterLabel, setLsFilterLabel] = useState<string>('')
   const [exportLaedt, setExportLaedt] = useState(false)
@@ -5915,6 +5927,13 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
           ? getRechnungen({ typ: 'ausgang', dokument_typ: 'Abschlagsrechnung', zahlungsstatus: zahlungsstatus.length ? zahlungsstatus : undefined, ...filterParams })
           : getRechnungen({ typ, zahlungsstatus: zahlungsstatus.length ? zahlungsstatus : undefined, ...filterParams }),
   })
+
+  const sammelKundeId = selectedLsIds.size > 0
+    ? (rechnungen ?? []).find(r => selectedLsIds.has(r.id))?.kunde_id ?? null
+    : null
+  const sammelEntwuerfe = (rechnungen ?? []).filter(r =>
+    r.ist_entwurf && !r.storniert && r.typ === 'ausgang' && r.dokument_typ === 'Rechnung'
+    && (sammelKundeId == null || r.kunde_id === sammelKundeId))
 
   const _fromQuery = rechnungen?.find((r) => r.id === selectedId) ?? null
   const _fromPending = (pendingEditRechnung?.id === selectedId ? pendingEditRechnung : null)
@@ -5988,10 +6007,19 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
     onError: (e: Error) => setFehler(e.message),
   })
 
+  const { data: lsOffenePositionen } = useQuery({
+    queryKey: ['lieferschein-offen', lsAusRechnungId],
+    queryFn: () => getLieferscheinOffen(lsAusRechnungId!),
+    enabled: lsAusRechnungId != null,
+  })
+
   const lieferscheinAusRechnungMutation = useMutation({
-    mutationFn: lieferscheinAusRechnung,
+    mutationFn: ({ id, data }: { id: number; data?: LieferscheinAusRechnungCreate }) =>
+      lieferscheinAusRechnung(id, data),
     onSuccess: (ls) => {
       qc.invalidateQueries({ queryKey: ['rechnungen'] })
+      setLsAusRechnungId(null)
+      setLsMengen({})
       // Auf Lieferscheine-Seite navigieren statt Modus intern wechseln
       navigate(`/lieferscheine?id=${ls.id}`)
     },
@@ -6396,6 +6424,7 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
                   setSrDatum(heuteIso())
                   setSrLeistungVon(dates[0] ?? '')
                   setSrLeistungBis(dates[dates.length - 1] ?? '')
+                  setSrZielRechnungId(null)
                   setZeigSammelrechnung(true)
                 }}
                 className="px-3 py-1.5 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 font-medium">
@@ -6688,8 +6717,67 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
                   setSelectedId(id)
                 }
               }}
-              onLieferscheinAusRechnung={lieferscheinAktiv ? (id) => lieferscheinAusRechnungMutation.mutate(id) : undefined}
+              onLieferscheinAusRechnung={lieferscheinAktiv ? (id) => { setLsMengen({}); setLsAusRechnungId(id) } : undefined}
             />
+        </div>
+      )}
+
+      {/* Teillieferschein-Dialog: offene Mengen der Rechnung auswählen */}
+      {lsAusRechnungId != null && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
+          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl w-full max-w-lg mx-4 p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <h3 className="font-semibold text-slate-800 dark:text-slate-100">Lieferschein erstellen</h3>
+              <button onClick={() => setLsAusRechnungId(null)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 text-xl">×</button>
+            </div>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              Wähle die Mengen, die jetzt geliefert werden. Offene Mengen bleiben für weitere Lieferscheine erhalten.
+            </p>
+            <div className="space-y-2">
+              {(lsOffenePositionen ?? []).map(p => {
+                const offen = Number(p.offen)
+                const wert = lsMengen[p.position_id] ?? p.offen
+                return (
+                  <div key={p.position_id} className="flex items-center gap-3 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2">
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm text-slate-800 dark:text-slate-100 truncate">{p.beschreibung}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Gesamt {p.menge} {p.einheit} · offen {p.offen} {p.einheit}
+                      </p>
+                    </div>
+                    <input
+                      type="number" min="0" max={p.offen} step="0.001" value={wert}
+                      disabled={offen <= 0}
+                      onChange={e => setLsMengen(m => ({ ...m, [p.position_id]: e.target.value }))}
+                      className="w-24 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 text-sm text-right focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 disabled:opacity-50"
+                    />
+                  </div>
+                )
+              })}
+            </div>
+            {lieferscheinAusRechnungMutation.isError && (
+              <p className="text-sm text-red-600 dark:text-red-400">{(lieferscheinAusRechnungMutation.error as Error).message}</p>
+            )}
+            <div className="flex gap-2 pt-1">
+              <button
+                onClick={() => {
+                  const positionen = (lsOffenePositionen ?? [])
+                    .map(p => ({ position_id: p.position_id, menge: lsMengen[p.position_id] ?? p.offen }))
+                    .filter(p => Number(p.menge) > 0)
+                  lieferscheinAusRechnungMutation.mutate({ id: lsAusRechnungId, data: { positionen } })
+                }}
+                disabled={lieferscheinAusRechnungMutation.isPending
+                  || !(lsOffenePositionen ?? []).some(p => Number(lsMengen[p.position_id] ?? p.offen) > 0)}
+                className="flex-1 py-2 bg-teal-600 text-white text-sm font-medium rounded-xl hover:bg-teal-700 disabled:opacity-50"
+              >
+                {lieferscheinAusRechnungMutation.isPending ? '...' : 'Lieferschein erstellen'}
+              </button>
+              <button onClick={() => setLsAusRechnungId(null)}
+                className="px-4 py-2 border border-slate-300 dark:border-slate-600 text-sm rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">
+                Abbrechen
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -6702,9 +6790,26 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
               <button onClick={() => setZeigSammelrechnung(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 text-xl">×</button>
             </div>
             <p className="text-sm text-slate-500 dark:text-slate-400">
-              Aus {selectedLsIds.size} Lieferschein{selectedLsIds.size !== 1 ? 'en' : ''} wird eine Sammelrechnung (Entwurf) erstellt.
+              {srZielRechnungId
+                ? `Die Positionen aus ${selectedLsIds.size} Lieferschein${selectedLsIds.size !== 1 ? 'en' : ''} werden an den gewählten Rechnungsentwurf angehängt.`
+                : `Aus ${selectedLsIds.size} Lieferschein${selectedLsIds.size !== 1 ? 'en' : ''} wird eine Sammelrechnung (Entwurf) erstellt.`}
             </p>
             <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Ziel</label>
+                <select
+                  value={srZielRechnungId ?? ''}
+                  onChange={e => setSrZielRechnungId(e.target.value ? Number(e.target.value) : null)}
+                  className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
+                >
+                  <option value="">Neue Sammelrechnung (Entwurf)</option>
+                  {sammelEntwuerfe.map(r => (
+                    <option key={r.id} value={r.id}>
+                      {r.rechnungsnummer ?? `Entwurf #${r.id}`} ergänzen
+                    </option>
+                  ))}
+                </select>
+              </div>
               <div>
                 <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Rechnungsdatum *</label>
                 <DateInput value={srDatum} onChange={setSrDatum} required
@@ -6731,13 +6836,14 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
                 onClick={() => sammelrechnungMutation.mutate({
                   lieferschein_ids: Array.from(selectedLsIds),
                   datum: srDatum,
+                  rechnung_id: srZielRechnungId ?? undefined,
                   leistung_von: srLeistungVon || undefined,
                   leistung_bis: srLeistungBis || undefined,
                 })}
                 disabled={!srDatum || sammelrechnungMutation.isPending}
                 className="flex-1 py-2 bg-blue-600 text-white text-sm font-medium rounded-xl hover:bg-blue-700 disabled:opacity-50"
               >
-                {sammelrechnungMutation.isPending ? '…' : 'Sammelrechnung erstellen'}
+                {sammelrechnungMutation.isPending ? '...' : srZielRechnungId ? 'Rechnung ergänzen' : 'Sammelrechnung erstellen'}
               </button>
               <button onClick={() => setZeigSammelrechnung(false)}
                 className="px-4 py-2 border border-slate-300 dark:border-slate-600 text-sm rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">

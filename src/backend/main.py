@@ -42,7 +42,7 @@ from database.seed import (
 )
 from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf
 
-SCHEMA_VERSION = 218
+SCHEMA_VERSION = 219
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -691,10 +691,28 @@ def _prüfe_wiederherstellung() -> None:
         marker_db.unlink(missing_ok=True)
 
 
+def _migration_teil_lieferscheine() -> None:
+    """Teillieferscheine: Lieferscheinposition merkt sich ihre Rechnungsposition.
+
+    Zustandsbasiert und vor dem Fast-Path, weil die DB eine höhere user_version tragen kann als
+    dieser Code (siehe Migrationen 207/211/213/214/215) - sonst fehlt die Spalte still."""
+    with engine.connect() as conn:
+        spalten = {r[1] for r in conn.execute(text("PRAGMA table_info(rechnungspositionen)")).fetchall()}
+        if spalten and "quelle_position_id" not in spalten:
+            conn.execute(text(
+                "ALTER TABLE rechnungspositionen ADD COLUMN quelle_position_id INTEGER "
+                "REFERENCES rechnungspositionen(id)"
+            ))
+            conn.commit()
+            print("[Migration] rechnungspositionen.quelle_position_id ergänzt (Teillieferscheine)")
+
+
 def _run_migrations() -> None:
     """Versionierte DB-Migrationen für SQLite (ohne Alembic)."""
     with engine.connect() as conn:
         version = conn.execute(text("PRAGMA user_version")).scalar()
+
+    _migration_teil_lieferscheine()
 
     if version >= SCHEMA_VERSION:
         return  # Fast-Path: DB ist aktuell
@@ -4854,6 +4872,13 @@ def _run_migrations() -> None:
             conn.execute(text("PRAGMA user_version = 218"))
             conn.commit()
             print("[Migration] Schema auf Version 218 (PR #638: Notiz an Bank-Transaktionen)")
+
+    if version < 219:
+        with engine.connect() as conn:
+            # Teillieferscheine: Spalte legt _migration_teil_lieferscheine() zustandsbasiert an.
+            conn.execute(text("PRAGMA user_version = 219"))
+            conn.commit()
+            print("[Migration] Schema auf Version 219 (Teillieferscheine)")
 
 
 def _repariere_vorlagen_positionen_634(conn) -> int:
