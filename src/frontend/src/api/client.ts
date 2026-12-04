@@ -3541,12 +3541,6 @@ export const createForderung = (data: {
   notiz?: string
 }) => request<Forderung>('/forderungen', { method: 'POST', body: JSON.stringify(data) })
 
-export const forderungAusgleichen = (forderungId: number, journalId: number) =>
-  request<Forderung>(`/forderungen/${forderungId}/ausgleichen`, {
-    method: 'PATCH',
-    body: JSON.stringify({ journal_id: journalId }),
-  })
-
 export const forderungAusbuchen = (forderungId: number, kategorieId: number, notiz?: string) =>
   request<Forderung>(`/forderungen/${forderungId}/ausbuchen`, {
     method: 'PATCH',

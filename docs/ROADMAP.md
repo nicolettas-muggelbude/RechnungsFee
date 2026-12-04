@@ -249,8 +249,9 @@ offener Posten in `forderungen`, nicht im Journal. Folgen im DATEV-Export:
 - [x] Übergang: Guthaben ohne Entstehungsbuchung laufen auf dem alten Weg
 - [x] Nebenfund: Überzahlung einer Abschlagsrechnung wird beim Finalisieren der Schlussrechnung
   Einnahme (fehlte vorher in der EÜR), Storno bucht zurück
-- [ ] `PATCH /forderungen/{id}/ausgleichen` (manuelles Verknüpfen mit einer Journalbuchung, ohne
-  Oberfläche) kennt das Verrechnungskonto noch nicht
+- [x] `PATCH /forderungen/{id}/ausgleichen` (manuelles Verknüpfen mit einer Journalbuchung, ohne
+  Oberfläche) kannte das Verrechnungskonto nicht – in v0.7.17 entfernt; Ausgleich nur über
+  Verrechnen, Ausbuchen und Rückzahlung im Bank-Import
 - Eigenes Release, da Geldflüsse an vielen Stellen betroffen; Backend-lastig, daher nicht von der
   Oberflächen-Zurückstellung bis v0.8.0 erfasst
 
