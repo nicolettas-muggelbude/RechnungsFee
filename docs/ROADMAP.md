@@ -35,8 +35,12 @@ Vollständige Übersicht und Verwaltung offener Forderungen gegenüber Kunden un
 - [x] Zahlungsvorschlag: welche Eingangsrechnungen sind diese Woche fällig?
 
 ### Auswertung
-- [ ] Debitorenliste / Kreditorenliste: Summe offener Posten pro Kunde / Lieferant
-- [ ] Forderungsspiegel: Altersgliederung (0–30 / 31–60 / 61–90 / > 90 Tage)
+- [x] Debitorenliste / Kreditorenliste: Summe offener Posten pro Kunde / Lieferant – in der
+  Kontokorrent-Übersicht (Saldo je Partner, seit v0.7.17 mit Debitor-/Kreditornummer), keine eigene Seite
+- [x] Forderungsspiegel: Altersgliederung (nicht fällig / 1–30 / 31–60 / 61–90 / > 90 Tage seit
+  Fälligkeit) als Schalter „Nach Fälligkeit aufteilen“ in der Kontokorrent-Übersicht (v0.7.17)
+- [ ] Offene Posten zum Stichtag (z. B. 31.12.) mit CSV-/PDF-Export – erst bei Bedarf
+  (Bilanzierer/Jahresabschluss); Saldo müsste zu beliebigem Datum zurückgerechnet werden
 
 ---
 

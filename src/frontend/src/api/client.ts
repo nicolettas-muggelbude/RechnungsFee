@@ -1077,12 +1077,22 @@ export const getNaechsteDebitorNr = () =>
 export const getNaechsteKreditorNr = () =>
   request<{ naechste_nr: string | null }>('/lieferanten/naechste-kreditor-nr')
 
+/** Offener Rechnungsbetrag nach Tagen seit Fälligkeit (Forderungsspiegel) */
+export type Altersgliederung = {
+  nicht_faellig: number
+  tage_1_30: number
+  tage_31_60: number
+  tage_61_90: number
+  ueber_90: number
+}
 export type PartnerSaldo = {
   partner_typ: 'kunde' | 'lieferant'
   partner_id: number
   name: string
+  nummer: string | null  // Debitor- bzw. Kreditornummer
   saldo: number
   status: 'offen' | 'guthaben'
+  alter: Altersgliederung
 }
 export const getKontokorrentUebersicht = () =>
   request<PartnerSaldo[]>('/kontokorrent/uebersicht')
