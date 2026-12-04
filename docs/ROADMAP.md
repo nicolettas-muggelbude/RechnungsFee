@@ -57,8 +57,8 @@ Schlussrechnung. Nicht vorher geplant, kam während der Entwicklung über Issue 
 - [x] ZUGFeRD BT-113 für Abzugszeilen (Issue #600): Positionen = ganze Leistung, Abschläge als
   TotalPrepaidAmount, Aufstellung je Steuersatz in BT-22, bei genau einem Abschlag Verweis BG-3;
   im PDF eigener Abzugsblock unter der Summe
-- [ ] Bank-Import erkennt eine Rückzahlung auf eine negative Schlussrechnung noch nicht
-  automatisch (manuelle Buchung funktioniert)
+- [x] Bank-Import erkennt eine Rückzahlung auf eine negative Schlussrechnung (v0.7.17, gebucht wie
+  eine Kundengutschrift)
 
 ---
 
