@@ -54,7 +54,9 @@ Schlussrechnung. Nicht vorher geplant, kam während der Entwicklung über Issue 
 - [x] Verrechnete Abschlagsrechnung: eigener Status, keine weitere Zahlung/Storno/Gutschrift,
   fällt aus Mahnwesen/Fälligkeitslisten heraus, Freigabe bei Storno der Schlussrechnung
 - [x] Kontokorrent zeigt bei Überzahlung den tatsächlich gezahlten Betrag statt des gekappten
-- [ ] ZUGFeRD BT-113 (Vorauszahlungsreferenz) für Abzugszeilen – siehe „Ideen" unten
+- [x] ZUGFeRD BT-113 für Abzugszeilen (Issue #600): Positionen = ganze Leistung, Abschläge als
+  TotalPrepaidAmount, Aufstellung je Steuersatz in BT-22, bei genau einem Abschlag Verweis BG-3;
+  im PDF eigener Abzugsblock unter der Summe
 - [ ] Bank-Import erkennt eine Rückzahlung auf eine negative Schlussrechnung noch nicht
   automatisch (manuelle Buchung funktioniert)
 
@@ -643,13 +645,6 @@ Wenn eine Beta-Funktion sich bei der Testgruppe bewährt hat, wird **nicht der g
 - **Konfigurierbarer Speicherort für archivierte Original-PDFs** (Issue #390) – Dateiname nach Rechnungsnummer statt interner DB-ID (z. B. `RE-260103_42.pdf`) ist seit v0.6.12 erledigt. Offen bleibt: selbst wählbarer Speicherort statt fest `uploads/rechnungen/` im Profil-Datenordner. Setzt eine Lösung für bereits archivierte Bestandsdateien voraus (alte Pfade bleiben in `rechnung.original_pdf_pfad` referenziert).
 
 - **Zeiterfassungssystem** (Issue #395) – optional aktivierbares Zeiterfassungs-Modul mit eigenem Dashboard: Start/Stopp-Zeiterfassung, Zuordnung zu Kunde (idealerweise Projekt), Notizen/Tätigkeitsbeschreibung pro Eintrag; am Periodenende unberechnete Zeiten pro Kunde auswerten und direkt in eine Rechnung mit Stunden-/Projekt-Aufschlüsselung überführen. Größerer Scope (eigenes Datenmodell für Zeiteinträge/Projekte, neue Seite, Rechnungs-Workflow-Integration), kein fester Zeitplan.
-
-- **Abschlagsrechnungen: eigener PDF-Abzugs-Block + ZUGFeRD BT-113** (Folge-Issue nach v0.7.0) –
-  aktuell erscheint der Abzug einer verrechneten Abschlagsrechnung als normale (read-only)
-  Positionszeile. Denkbar: ein eigener Abzugs-Block zwischen Summenblock und 19-Hinweis (Muster:
-  bestehende Rabatt-Zwischensumme). Zusätzlich die Vorauszahlungsreferenz BT-113/
-  `PrecedingInvoiceReference` im ZUGFeRD-Export korrekt befüllen, falls XRechnung-pflichtige
-  Kunden das brauchen – `utils/zugferd.py` hat dafür aktuell keine Unterstützung.
 
 - **Sammelposten / Sammelabschreibung (§6 Abs. 2a EStG)** – Wahlrecht für bewegliche Wirtschaftsgüter zwischen 250 € und 1.000 € netto: Pool pro Wirtschaftsjahr, pauschale Auflösung über 5 Jahre à 20 % (Anlage EÜR Zeile 37, Hilfsblatt Zeilen 63–81). Braucht eigene mehrjährige Pool-Verwaltung (ähnlich Anlagenverzeichnis, aber pro Jahrgang statt pro Einzelgut) – deutlich aufwändiger als die übrige EÜR/AVEÜR-Logik. Zurückgestellt bis explizit nachgefragt (Issue #265, Diskussion 2026-07).
 
