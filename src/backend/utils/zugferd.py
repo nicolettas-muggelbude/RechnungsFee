@@ -450,6 +450,11 @@ def generate_zugferd_xml(rechnung, unternehmen: dict) -> bytes:
         li = LineItem()
         li.document.line_id._text = str(pos.position_nr)
         li.product.name = pos.beschreibung or "-"
+        # Migration 222: Formularfelder des Artikels (wie auf dem PDF) als Artikelbeschreibung BT-154
+        from utils.zusatzfelder import positionszeile
+        _angaben = positionszeile(pos, rechnung)
+        if _angaben:
+            li.product.description = _angaben
 
         netto_gesamt = _d(pos.brutto or 0) - _d(pos.ust_betrag or 0)
 

@@ -65,6 +65,11 @@ def create_unternehmen(data: UnternehmenCreate, db: Session = Depends(get_db)):
     unternehmen = Unternehmen(**data.model_dump(exclude=GEHEIMNIS_EINGABE_FELDER))
     _geheimnisse_uebernehmen(unternehmen, data)
     db.add(unternehmen)
+    if unternehmen.branche:
+        # Migration 222: im Wizard gewählte Branche → Formularfelder der Vorlage anlegen
+        from .formularfelder import branche_uebernehmen
+        db.flush()
+        branche_uebernehmen(db, unternehmen.branche)
     db.commit()
     db.refresh(unternehmen)
     return unternehmen

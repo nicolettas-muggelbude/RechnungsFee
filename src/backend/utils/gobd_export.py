@@ -300,8 +300,9 @@ def export_kunden_csv(db: Session) -> tuple[bytes, int]:
         "Straße", "Hausnummer", "PLZ", "Ort", "Land",
         "USt-IdNr.", "E-Mail", "Telefon", "Mobil",
         "Ist Verein", "Ist gemeinnützig",
-        "Aktiv", "Erstellt am",
+        "Aktiv", "Erstellt am", "Zusatzfelder",
     ]
+    from utils.zusatzfelder import lesbare_werte  # Migration 222
     rows = []
     for k in kunden:
         rows.append([
@@ -323,6 +324,7 @@ def export_kunden_csv(db: Session) -> tuple[bytes, int]:
             _fmt_bool(k.ist_gemeinnuetzig),
             _fmt_bool(k.aktiv),
             _fmt_datetime(k.erstellt_am),
+            "; ".join(f"{b}: {w}" for b, w in lesbare_werte(db, "kunde", k.zusatzfelder).items()),
         ])
 
     return _make_csv(header, rows), len(rows)

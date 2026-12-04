@@ -1,0 +1,15 @@
+{
+  "schluessel": "text",
+  "name": "Text / Journalismus",
+  "symbol": "✍️",
+  "reihenfolge": 30,
+  "berufsbezeichnung": "Journalist/in",
+  "kammer": null,
+  "gewerbe": false,
+  "steuerbefreiung_4": null,
+  "felder": {
+    "kunde": [],
+    "artikel": [],
+    "dienstleistung": []
+  }
+}

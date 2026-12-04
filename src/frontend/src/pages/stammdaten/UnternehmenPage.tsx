@@ -15,6 +15,7 @@ import { LandCombobox } from '../../components/LandCombobox'
 import { useMxAuto } from '../../hooks/useAnsicht'
 import { validiereIban, ladeOpenIbanDaten, OPEN_IBAN_BANK_FALLBACK, OPEN_IBAN_BIC_FALLBACK, openIbanBankdatenFehlgeschlagen, OPEN_IBAN_LAND_TOOLTIP } from '../../utils/iban'
 import MarkdownTextfeld from '../../components/MarkdownTextfeld'
+import { BrancheFelderSektion } from './BrancheFelderSektion'
 
 // ---------------------------------------------------------------------------
 // Hilfskomponenten
@@ -42,13 +43,14 @@ const ZAHLUNGSHINWEIS_STANDARD ="Bitte überweisen Sie {betrag} bis {faellig_am}
 // Tab-Navigation
 // ---------------------------------------------------------------------------
 
-type TabId = 'firma' | 'steuer' | 'rechnungen' | 'artikel' | 'email' | 'unterschrift'
+type TabId = 'firma' | 'steuer' | 'rechnungen' | 'artikel' | 'felder' | 'email' | 'unterschrift'
 
 const TABS: { id: TabId; label: string }[] = [
   { id: 'firma',        label: 'Firma' },
   { id: 'steuer',       label: 'Steuer & Recht' },
   { id: 'rechnungen',   label: 'Funktionen' },
   { id: 'artikel',      label: 'Artikel' },
+  { id: 'felder',       label: 'Branche & Felder' },  // Migration 222
   { id: 'email',        label: 'E-Mail' },
   { id: 'unterschrift', label: 'Unterschrift' },
 ]
@@ -2712,6 +2714,7 @@ export function UnternehmenPage() {
             </div>
           )}
 
+          {activeTab === 'felder' && <BrancheFelderSektion data={data} />}
           {activeTab === 'email' && <EmailSektion data={data} />}
           {activeTab === 'unterschrift' && <UnterschriftSektion data={data} />}
         </div>

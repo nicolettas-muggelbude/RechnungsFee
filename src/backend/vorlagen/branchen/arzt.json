@@ -1,0 +1,15 @@
+{
+  "schluessel": "arzt",
+  "name": "Arzt / Ärztin",
+  "symbol": "🩺",
+  "reihenfolge": 100,
+  "berufsbezeichnung": "Ärztin",
+  "kammer": "Ärztekammer",
+  "gewerbe": false,
+  "steuerbefreiung_4": "4_nr_14",
+  "felder": {
+    "kunde": [],
+    "artikel": [],
+    "dienstleistung": []
+  }
+}

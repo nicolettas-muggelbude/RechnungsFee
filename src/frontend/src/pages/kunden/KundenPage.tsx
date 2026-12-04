@@ -5,6 +5,10 @@ import { useSplitterBreite } from '../../hooks/useSplitterBreite'
 import { useDetailBreite } from '../../hooks/useDetailBreite'
 import { DetailTrennlinie } from '../../components/DetailTrennlinie'
 import { WebseiteLink } from '../../components/WebseiteLink'
+import {
+  ZusatzfelderAnzeige, ZusatzfelderEingabe, fehlendePflichtfelder, useFormularfelder, zusatzfelderFuerSpeichern,
+} from '../../components/Zusatzfelder'
+import type { Zusatzfelder } from '../../api/client'
 import { DsgvoMailButton } from '../../components/DsgvoMailButton'
 import { PartnerVerlauf } from '../../components/DokumentVerlauf'
 import { leitwegIdFehler } from '../../utils/leitwegId'
@@ -1022,6 +1026,10 @@ export function KundenPage() {
   // Migration 221: § 13b im Inland - nur mit Schalter unter Funktionen (oder schon markiertem Kunden)
   const zeigRcInland = !!unternehmenStamm?.rc_inland_aktiv || !!editKunde?.rc_inland
   const watchRcInland = useWatch({ control, name: 'rc_inland' })
+  // Migration 222: Formularfelder der Branche bzw. eigene Felder
+  const { data: zusatzDefinitionen } = useFormularfelder('kunde')
+  const [zusatz, setZusatz] = useState<Zusatzfelder>({})
+  const [zusatzFehler, setZusatzFehler] = useState<string | null>(null)
   const zugferdAutoAktiv = !!(watchFirmenname?.trim() && watchUstIdnr?.trim()) || !!watchOeffentlich
   // Drittland: weder Deutschland noch EU-Mitglied (Issue #315) - dort gilt keine USt-IdNr.,
   // sondern je nach Land eine andere Steuer-/Unternehmens-ID
@@ -1041,10 +1049,12 @@ export function KundenPage() {
     if (zugferdAutoAktiv) setValue('zugferd_aktiv', true)
   }, [zugferdAutoAktiv, setValue])
 
-  function openCreate() { setEditKunde(null); reset(EMPTY); setShowForm(true) }
+  function openCreate() { setEditKunde(null); reset(EMPTY); setZusatz({}); setZusatzFehler(null); setShowForm(true) }
 
   function openEdit(k: Kunde) {
     setEditKunde(k)
+    setZusatz(k.zusatzfelder ?? {})
+    setZusatzFehler(null)
     reset({
       firmenname: k.firmenname ?? '', anrede: k.anrede ?? '', anrede_individuell: k.anrede_individuell ?? '',
       vorname: k.vorname ?? '', nachname: k.nachname ?? '',
@@ -1077,6 +1087,11 @@ export function KundenPage() {
     ) as Partial<Kunde>
     // Migration 221: leeres Datum als null schicken, damit es sich wieder entfernen lässt
     clean.rc_inland_gueltig_bis = values.rc_inland ? (values.rc_inland_gueltig_bis || null) : null
+    // Migration 222: Formularfelder (Pflichtfelder nur hier geprüft, das Backend prüft Typ und Werte)
+    const fehlend = fehlendePflichtfelder(zusatzDefinitionen, zusatz)
+    setZusatzFehler(fehlend.length ? `Bitte ausfüllen: ${fehlend.join(', ')}` : null)
+    if (fehlend.length) return
+    clean.zusatzfelder = zusatzfelderFuerSpeichern(zusatzDefinitionen, zusatz)
     if (editKunde?.id) {
       updateMutation.mutate({ id: editKunde.id, data: clean })
     } else {
@@ -1335,6 +1350,11 @@ export function KundenPage() {
                                   </div>
                                 </div>
                               )}
+                              <ZusatzfelderAnzeige
+                                bereich="kunde" werte={k.zusatzfelder}
+                                labelKlasse="font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wide mb-1"
+                                wertKlasse="text-slate-700 dark:text-slate-200"
+                              />
                               {k.notizen && (
                                 <div className="col-span-2">
                                   <span className="font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wide block mb-1">Notizen</span>
@@ -1534,6 +1554,10 @@ export function KundenPage() {
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">z.Hd. von</label>
                   <input type="text" {...register('z_hd')} placeholder="z.B. Max Mustermann oder Buchhaltung" className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
                 </div>
+                {/* Migration 222: Felder aus der Branchenvorlage / eigene Felder */}
+                <div className="col-span-2">
+                  <ZusatzfelderEingabe bereich="kunde" werte={zusatz} onChange={setZusatz} />
+                </div>
                 <div className="col-span-2">
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Notizen</label>
                   <textarea {...register('notizen')} rows={2} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
@@ -1626,6 +1650,7 @@ export function KundenPage() {
               </div>
 
               {mutationError && <p className="text-red-600 text-sm">{(mutationError as Error).message}</p>}
+              {zusatzFehler && <p className="text-red-600 text-sm">{zusatzFehler}</p>}
 
               {/* Lieferadressen – nur bei bestehendem Kunden */}
               {editKunde?.id && (

@@ -1,0 +1,61 @@
+{
+  "schluessel": "fahrradwerkstatt",
+  "name": "Fahrradwerkstatt",
+  "symbol": "🚲",
+  "reihenfolge": 120,
+  "berufsbezeichnung": "Zweiradmechaniker/in",
+  "kammer": "Handwerkskammer",
+  "gewerbe": true,
+  "bezeichnung_des_gewerbes": "Fahrradwerkstatt und -handel",
+  "steuerbefreiung_4": null,
+  "felder": {
+    "kunde": [],
+    "dienstleistung": [],
+    "artikel": [
+      {
+        "schluessel": "modell",
+        "bezeichnung": "Modell",
+        "typ": "text",
+        "auf_rechnung": true
+      },
+      {
+        "schluessel": "ausstattung",
+        "bezeichnung": "Ausstattung",
+        "typ": "text"
+      },
+      {
+        "schluessel": "rahmenform",
+        "bezeichnung": "Rahmenform",
+        "typ": "auswahl",
+        "optionen": [
+          "Diamant",
+          "Trapez",
+          "Tiefeinsteiger",
+          "Mixte",
+          "Sonstige"
+        ]
+      },
+      {
+        "schluessel": "rahmengroesse",
+        "bezeichnung": "Rahmengröße",
+        "typ": "text"
+      },
+      {
+        "schluessel": "rahmennummer",
+        "bezeichnung": "Rahmennummer",
+        "typ": "text",
+        "auf_rechnung": true
+      },
+      {
+        "schluessel": "farbe",
+        "bezeichnung": "Farbe",
+        "typ": "text"
+      },
+      {
+        "schluessel": "gewicht_kg",
+        "bezeichnung": "Gewicht (kg)",
+        "typ": "zahl"
+      }
+    ]
+  }
+}

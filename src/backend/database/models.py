@@ -8,7 +8,7 @@ GoBD-relevante Tabellen sind unveränderbar (immutable=True + Signatur).
 from datetime import date, datetime
 from decimal import Decimal
 from sqlalchemy import (
-    Boolean, Date, DateTime, ForeignKey, Integer, Numeric,
+    JSON, Boolean, Date, DateTime, ForeignKey, Integer, Numeric,
     String, Text, UniqueConstraint, func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -88,6 +88,8 @@ class Unternehmen(Base):
     adressvorschlaege_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     # Migration 221: Reverse Charge im Inland (§ 13b Abs. 5 UStG) - Opt-in, Default aus
     rc_inland_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    # Migration 222: Branche (Schlüssel einer Vorlage in vorlagen/branchen/, NULL = keine)
+    branche: Mapped[str | None] = mapped_column(String(40))
     # Buchführung
     versteuerungsart: Mapped[str] = mapped_column(String(4), default="ist", nullable=False)  # ist|soll
     kontenrahmen: Mapped[str] = mapped_column(String(10), default="SKR03", nullable=False)  # SKR03|SKR04|SKR49
@@ -603,6 +605,8 @@ class Kunde(Base):
     debitor_nr: Mapped[str | None] = mapped_column(String(20), unique=True)
     z_hd: Mapped[str | None] = mapped_column(String(200))
     notizen: Mapped[str | None] = mapped_column(Text)
+    # Migration 222: Werte der Formularfelder ({schluessel: wert}, Definition in formularfelder)
+    zusatzfelder: Mapped[dict | None] = mapped_column(JSON)
     zugferd_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     # Issue #530: öffentlicher Auftraggeber → Rechnung ist die XRechnung-XML (PDF nur Sichtkopie)
     oeffentlicher_auftraggeber: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
@@ -763,6 +767,8 @@ class Artikel(Base):
     mindestbestand: Mapped[Decimal] = mapped_column(Numeric(10, 3), default=0, server_default="0", nullable=False)
     minusbestand_erlaubt: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     aktiv: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1", nullable=False)
+    # Migration 222: Werte der Formularfelder ({schluessel: wert}, Bereich artikel bzw. dienstleistung)
+    zusatzfelder: Mapped[dict | None] = mapped_column(JSON)
     erstellt_am: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     aktualisiert_am: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
 
@@ -782,6 +788,30 @@ class Lagerbewegung(Base):
     menge: Mapped[Decimal] = mapped_column(Numeric(10, 3), nullable=False)  # < 0 = Abgang, > 0 = Zugang
     art: Mapped[str] = mapped_column(String(20), nullable=False)            # abgang | storno
     erstellt_am: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class Formularfeld(Base):
+    """Migration 222: zusätzliches Feld im Kunden- bzw. Artikelformular. Kommt aus der
+    Branchenvorlage (herkunft = Schlüssel der Branche, beim Übernehmen kopiert) oder ist selbst
+    angelegt (herkunft = "eigen"). Die Werte stehen in kunden/artikel.zusatzfelder unter `schluessel`."""
+    __tablename__ = "formularfelder"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    bereich: Mapped[str] = mapped_column(String(20), nullable=False)       # kunde | artikel | dienstleistung
+    schluessel: Mapped[str] = mapped_column(String(60), nullable=False)
+    bezeichnung: Mapped[str] = mapped_column(String(100), nullable=False)
+    typ: Mapped[str] = mapped_column(String(10), nullable=False, default="text")  # text | zahl | datum | auswahl
+    optionen: Mapped[list | None] = mapped_column(JSON)                    # nur bei auswahl
+    pflicht: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    auf_rechnung: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    ausgeblendet: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    sortierung: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    herkunft: Mapped[str] = mapped_column(String(40), default="eigen", server_default="eigen", nullable=False)
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    __table_args__ = (
+        UniqueConstraint("bereich", "schluessel", name="uq_formularfeld_bereich_schluessel"),
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -1071,6 +1101,9 @@ class Rechnungsposition(Base):
     # Issue #594: Leistungsdatum der einzelnen Position (Sammelrechnung); leer = Leistungsdatum
     # bzw. -zeitraum der Rechnung
     leistungsdatum: Mapped[date | None] = mapped_column(Date)
+    # Migration 222: beim Finalisieren eingefrorene Formularfelder des Artikels, die auf die Rechnung
+    # gehören ([{"bezeichnung", "wert"}], GoBD). NULL = nicht eingefroren (Entwurf oder Altbestand)
+    zusatzfelder: Mapped[list | None] = mapped_column(JSON)
 
     rechnung: Mapped["Rechnung"] = relationship(back_populates="positionen", foreign_keys=[rechnung_id])
     abschlag_rechnung: Mapped["Rechnung | None"] = relationship(foreign_keys=[abschlag_rechnung_id])
@@ -1591,3 +1624,7 @@ class EksEinstellungen(Base):
     mehraufwand_verpflegung: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     arbeitstage_verpflegung: Mapped[str | None] = mapped_column(String(5))
     aktualisiert_am: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+
+
+# Migration 222: Formularfelder beim Finalisieren einfrieren (before_flush-Listener)
+import utils.zusatzfelder  # noqa: E402,F401

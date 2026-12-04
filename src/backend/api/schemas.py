@@ -5,7 +5,7 @@ Getrennt von den SQLAlchemy-Models (database/models.py).
 
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Literal, Optional, List
+from typing import Any, Literal, Optional, List
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from .schemas_rechnungen import BelegResponse
@@ -152,6 +152,8 @@ class UnternehmenBase(BaseModel):
     bt22_bemerkung_aktiv: bool = False
     adressvorschlaege_aktiv: bool = False
     rc_inland_aktiv: bool = False  # Migration 221: § 13b im Inland
+    # Migration 222: Schlüssel der Branchenvorlage (utils/branchen.py), None = keine
+    branche: Optional[str] = None
     backup_extern_pfad_1:   Optional[str] = None
     backup_extern_pfad_2:   Optional[str] = None
     backup_smb_benutzer:    Optional[str] = None
@@ -259,6 +261,16 @@ class UnternehmenBase(BaseModel):
         # Issue #537: unsichtbare Zeichen aus kopierten Zugangsdaten (sonst UnicodeEncodeError)
         from utils.mailfelder import bereinige_mailfeld
         return bereinige_mailfeld(v)
+
+    @field_validator("branche")
+    @classmethod
+    def check_branche(cls, v: Optional[str]) -> Optional[str]:
+        if not v:
+            return None
+        from utils.branchen import branche
+        if branche(v) is None:
+            raise ValueError(f"Unbekannte Branche: {v}")
+        return v
 
     @model_validator(mode="after")
     def erzwinge_kalenderjahr_wenn_inaktiv(self):
@@ -764,6 +776,8 @@ class KundeBase(BaseModel):
     # Migration 221: schuldet die Steuer nach § 13b Abs. 5 UStG (Bescheinigung USt 1 TG)
     rc_inland: bool = False
     rc_inland_gueltig_bis: Optional[date] = None
+    # Migration 222: Werte der Formularfelder {schluessel: wert}, geprüft in kunden.py
+    zusatzfelder: Optional[dict[str, Any]] = None
 
     @field_validator("webseite", "mobil", "telefon")
     @classmethod

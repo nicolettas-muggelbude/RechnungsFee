@@ -1,0 +1,15 @@
+{
+  "schluessel": "handwerk",
+  "name": "Handwerk / Gewerbe",
+  "symbol": "🔧",
+  "reihenfolge": 110,
+  "berufsbezeichnung": "Gewerbetreibende/r",
+  "kammer": null,
+  "gewerbe": true,
+  "steuerbefreiung_4": null,
+  "felder": {
+    "kunde": [],
+    "artikel": [],
+    "dienstleistung": []
+  }
+}

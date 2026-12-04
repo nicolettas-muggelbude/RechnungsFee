@@ -1,0 +1,15 @@
+{
+  "schluessel": "rechtsanwalt",
+  "name": "Rechtsanwalt/-anwältin",
+  "symbol": "⚖️",
+  "reihenfolge": 70,
+  "berufsbezeichnung": "Rechtsanwältin",
+  "kammer": "Rechtsanwaltskammer",
+  "gewerbe": false,
+  "steuerbefreiung_4": null,
+  "felder": {
+    "kunde": [],
+    "artikel": [],
+    "dienstleistung": []
+  }
+}

@@ -21,6 +21,28 @@ Laufendes Konto pro Geschäftspartner: alle Vorgänge (Rechnungen, Zahlungen, Gu
 
 ---
 
+## 📋 Branchenvorlagen – alles als Vorlage je Branche (Anlass Issue #651)
+
+Grundsatz: Was je Branche verschieden ist, wird als Vorlage gebaut. Die im Setup-Wizard gewählte
+Branche konfiguriert vor, nachträglich änderbar unter Einstellungen → Unternehmen → Branche & Felder.
+Neue Branche = neue Datei in `src/backend/vorlagen/branchen/`, auch Mitwirkende können welche beisteuern.
+
+- [x] **Stufe 1 (v0.7.17, Migration 222):** Branche gespeichert (`unternehmen.branche`), Wizard-Liste aus
+  den Vorlagendateien statt fest im Code; Formularfelder für Kunden, Waren und Dienstleistungen aus der
+  Vorlage plus eigene Felder (Text, Zahl, Datum, Auswahl; umbenennen, ausblenden, Pflicht, Reihenfolge);
+  Angaben von Waren/Leistungen auf Rechnung und E-Rechnung, beim Finalisieren eingefroren; erste
+  Vorlage mit Feldern: Fahrradwerkstatt
+- [ ] **Stufe 2 (nach 0.8.0, neues Design):** Vorlage blendet vorhandene Standardfelder aus, die die
+  Branche nicht braucht; Formulare werden aus der Vorlage aufgebaut; Kundenfelder auf der Rechnung
+- [ ] **Stufe 3:** Objektlisten beim Kunden (z. B. „Fahrräder des Kunden“ mit denselben Feldern),
+  auswählbar an Rechnung und Auftrag, auf dem PDF (Issue #651)
+- [ ] **Stufe 4:** Dokumentvorlagen je Branche, z. B. Werkstattauftrag/Annahmeschein
+- [ ] Offen: Vorlage schaltet passende Funktionen ein (Lager, Angebote, Aufträge, Differenzbesteuerung)?
+  Bisher bewusst nicht – nur Felder
+- [ ] Felder im CSV-Import und in der REST-API (0.9)
+
+---
+
 ## 📋 v0.5.x – Forderungsmanagement
 
 Vollständige Übersicht und Verwaltung offener Forderungen gegenüber Kunden und Verbindlichkeiten gegenüber Lieferanten – über den bereits vorhandenen Guthaben-Mechanismus hinaus.

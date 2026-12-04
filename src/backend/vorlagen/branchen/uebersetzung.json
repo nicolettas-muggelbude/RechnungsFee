@@ -1,0 +1,15 @@
+{
+  "schluessel": "uebersetzung",
+  "name": "Übersetzung",
+  "symbol": "🔤",
+  "reihenfolge": 60,
+  "berufsbezeichnung": "Übersetzer/in",
+  "kammer": null,
+  "gewerbe": false,
+  "steuerbefreiung_4": null,
+  "felder": {
+    "kunde": [],
+    "artikel": [],
+    "dienstleistung": []
+  }
+}

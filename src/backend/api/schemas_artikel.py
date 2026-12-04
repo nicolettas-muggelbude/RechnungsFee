@@ -2,7 +2,7 @@
 
 from datetime import datetime
 from decimal import Decimal, ROUND_HALF_UP
-from typing import Optional
+from typing import Any, Optional
 from pydantic import BaseModel, field_validator, model_validator
 
 
@@ -30,6 +30,8 @@ class ArtikelCreate(BaseModel):
     bestand_aktuell: Optional[Decimal] = None
     mindestbestand: Decimal = Decimal("0")
     minusbestand_erlaubt: bool = False
+    # Migration 222: Werte der Formularfelder {schluessel: wert}, geprüft in artikel.py
+    zusatzfelder: Optional[dict[str, Any]] = None
 
     @field_validator("typ")
     @classmethod
@@ -81,6 +83,7 @@ class ArtikelUpdate(BaseModel):
     bestand_aktuell: Optional[Decimal] = None
     mindestbestand: Optional[Decimal] = None
     minusbestand_erlaubt: Optional[bool] = None  # None = nicht geändert
+    zusatzfelder: Optional[dict[str, Any]] = None  # Migration 222; nur gesendet = ersetzt
 
     @field_validator("typ")
     @classmethod
@@ -136,6 +139,7 @@ class ArtikelResponse(BaseModel):
     bestand_aktuell: Decimal = Decimal("0")
     mindestbestand: Decimal = Decimal("0")
     minusbestand_erlaubt: bool = False
+    zusatzfelder: Optional[dict[str, Any]] = None  # Migration 222
     aktiv: bool
     erstellt_am: datetime
     aktualisiert_am: datetime

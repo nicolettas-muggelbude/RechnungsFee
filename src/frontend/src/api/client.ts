@@ -437,6 +437,7 @@ export type Unternehmen = {
   bt22_bemerkung_aktiv?: boolean
   adressvorschlaege_aktiv?: boolean
   rc_inland_aktiv?: boolean  // Migration 221: § 13b im Inland
+  branche?: string | null  // Migration 222: Schlüssel der Branchenvorlage
   buchungsvorlagen_aktiv?: boolean
   lagerführung_aktiv?: boolean
   profilmanager_aktiv?: boolean
@@ -932,6 +933,8 @@ export type Kunde = {
   zahlungsziel_tage?: number | null
   rc_inland?: boolean  // Migration 221: schuldet die Steuer nach § 13b (USt 1 TG)
   rc_inland_gueltig_bis?: string | null
+  /** Migration 222: Werte der Formularfelder {schluessel: wert} */
+  zusatzfelder?: Zusatzfelder | null
   ust_idnr_validiert?: boolean
   ust_idnr_validierung_datum?: string | null
   aktiv?: boolean
@@ -2261,6 +2264,7 @@ export type Artikel = {
   bestand_aktuell: string
   mindestbestand: string
   minusbestand_erlaubt: boolean
+  zusatzfelder?: Zusatzfelder | null  // Migration 222
   aktiv: boolean
   erstellt_am: string
   aktualisiert_am: string
@@ -2317,9 +2321,61 @@ export type ArtikelCreate = {
   bestand_aktuell?: string
   mindestbestand?: string
   minusbestand_erlaubt?: boolean
+  zusatzfelder?: Zusatzfelder | null  // Migration 222
 }
 
 export type ArtikelUpdate = Partial<ArtikelCreate> & { aktiv?: boolean }
+
+// --- Branchenvorlagen und Formularfelder (Migration 222) ---
+export type Zusatzfelder = Record<string, string>
+export type FormularBereich = 'kunde' | 'artikel' | 'dienstleistung'
+export type FeldTyp = 'text' | 'zahl' | 'datum' | 'auswahl'
+export type Formularfeld = {
+  id: number
+  bereich: FormularBereich
+  schluessel: string
+  bezeichnung: string
+  typ: FeldTyp
+  optionen: string[] | null
+  pflicht: boolean
+  auf_rechnung: boolean
+  ausgeblendet: boolean
+  sortierung: number
+  herkunft: string  // Schlüssel der Branche oder "eigen"
+  genutzt: boolean
+}
+export type Branche = {
+  schluessel: string
+  name: string
+  symbol: string
+  berufsbezeichnung: string
+  kammer: string | null
+  gewerbe: boolean
+  bezeichnung_des_gewerbes: string
+  steuerbefreiung_4: string | null
+  felder: Record<FormularBereich, { schluessel: string; bezeichnung: string; typ: FeldTyp }[]>
+}
+export type BrancheUebernehmenErgebnis = {
+  branche: string
+  neue_felder: { bereich: FormularBereich; bezeichnung: string }[]
+}
+/** Waren haben eigene Felder, eigene und Fremdleistungen gemeinsame (wie utils/zusatzfelder.py) */
+export const bereichFuerArtikel = (typ: string): FormularBereich => (typ === 'artikel' ? 'artikel' : 'dienstleistung')
+export const getBranchen = () => request<Branche[]>('/branchen')
+export const brancheUebernehmen = (schluessel: string, vorschau = false) =>
+  request<BrancheUebernehmenErgebnis>(
+    `/branchen/${encodeURIComponent(schluessel)}/uebernehmen${vorschau ? '?vorschau=true' : ''}`, { method: 'POST' })
+export const getFormularfelder = (bereich?: FormularBereich) =>
+  request<Formularfeld[]>(`/formularfelder${toQuery({ bereich })}`)
+export const createFormularfeld = (data: {
+  bereich: FormularBereich; bezeichnung: string; typ: FeldTyp; optionen?: string[] | null
+  pflicht?: boolean; auf_rechnung?: boolean
+}) => request<Formularfeld>('/formularfelder', { method: 'POST', body: JSON.stringify(data) })
+export const updateFormularfeld = (id: number, data: Partial<Pick<Formularfeld,
+  'bezeichnung' | 'typ' | 'optionen' | 'pflicht' | 'auf_rechnung' | 'ausgeblendet' | 'sortierung'>>) =>
+  request<Formularfeld>(`/formularfelder/${id}`, { method: 'PUT', body: JSON.stringify(data) })
+export const deleteFormularfeld = (id: number) =>
+  request<void>(`/formularfelder/${id}`, { method: 'DELETE' })
 
 export const getLagerwarnungListe = () =>
   request<Artikel[]>('/artikel/lagerwarnung/liste')

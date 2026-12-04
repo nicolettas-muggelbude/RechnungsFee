@@ -12,9 +12,12 @@ import {
   getLieferanten, getUstSaetze, type Artikel, type ArtikelTyp,
   getArtikelGruppen, createArtikelGruppe, updateArtikelGruppe,
   toggleArtikelGruppeAktiv, deleteArtikelGruppe, getUnternehmen,
-  archiviereArtikel, deleteArtikel,
+  archiviereArtikel, deleteArtikel, bereichFuerArtikel, type Zusatzfelder,
 } from '../../api/client'
 import { artikelNrAnzeige } from '../../utils/artikelnummer'
+import {
+  ZusatzfelderAnzeige, ZusatzfelderEingabe, fehlendePflichtfelder, useFormularfelder, zusatzfelderFuerSpeichern,
+} from '../../components/Zusatzfelder'
 
 // ---------------------------------------------------------------------------
 // Typen-Config
@@ -369,6 +372,12 @@ export function ArtikelFormModal({
     queryFn: () => getArtikelGruppen(typ, true),
   })
 
+  // Migration 222: Formularfelder der Branche bzw. eigene Felder (Ware und Leistung getrennt)
+  const zusatzBereich = bereichFuerArtikel(typ)
+  const { data: zusatzDefinitionen } = useFormularfelder(zusatzBereich)
+  const [zusatz, setZusatz] = useState<Zusatzfelder>(initial?.zusatzfelder ?? {})
+  const [zusatzFehler, setZusatzFehler] = useState<string | null>(null)
+
   // Hilfswerte für die jeweils berechnete Seite (nicht im RHF-Schema)
   const [vkNetto, setVkNetto] = useState(
     initial?.vk_netto ? String(parseFloat(initial.vk_netto)) : ''
@@ -468,6 +477,7 @@ export function ArtikelFormModal({
         ...(v.lager_aktiv ? { bestand_aktuell: v.bestand_aktuell || '0' } : {}),
         mindestbestand: v.mindestbestand || '0',
         minusbestand_erlaubt: v.minusbestand_erlaubt,
+        zusatzfelder: zusatzfelderFuerSpeichern(zusatzDefinitionen, zusatz),
       }
       return initial ? updateArtikel(initial.id, payload) : createArtikel(payload)
     },
@@ -710,6 +720,9 @@ export function ArtikelFormModal({
             </div>
           </div>
 
+          {/* Migration 222: Felder aus der Branchenvorlage / eigene Felder */}
+          <ZusatzfelderEingabe bereich={zusatzBereich} werte={zusatz} onChange={setZusatz} />
+
           {/* Gruppe */}
           <div>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">{GRUPPE_LABELS[typ]}</label>
@@ -782,6 +795,7 @@ export function ArtikelFormModal({
           {mutation.isError && (
             <p className="text-red-600 dark:text-red-400 text-sm">{(mutation.error as Error).message}</p>
           )}
+          {zusatzFehler && <p className="text-red-600 dark:text-red-400 text-sm">{zusatzFehler}</p>}
 
           <div className="flex gap-3 pt-2">
             <button type="button" onClick={onClose} className="flex-1 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-700">
@@ -790,7 +804,11 @@ export function ArtikelFormModal({
             <button
               type="button"
               disabled={mutation.isPending}
-              onClick={() => handleSubmit(v => mutation.mutate(v))()}
+              onClick={() => handleSubmit(v => {
+                const fehlend = fehlendePflichtfelder(zusatzDefinitionen, zusatz)
+                setZusatzFehler(fehlend.length ? `Bitte ausfüllen: ${fehlend.join(', ')}` : null)
+                if (!fehlend.length) mutation.mutate(v)
+              })()}
               className="flex-1 bg-blue-600 text-white rounded-lg py-2 text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
             >
               {mutation.isPending ? 'Speichert…' : initial ? 'Speichern' : 'Anlegen'}
@@ -988,6 +1006,7 @@ function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => vo
                 <p className="text-sm text-slate-700 dark:text-slate-200 font-mono">{artikel.artikelcode}</p>
               </div>
             )}
+            <ZusatzfelderAnzeige bereich={bereichFuerArtikel(artikel.typ)} werte={artikel.zusatzfelder} />
           </div>
         </div>
 

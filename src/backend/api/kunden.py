@@ -22,6 +22,7 @@ from database.models import Beleg, Forderung, Kunde, KundeBeleg, KundeLieferadre
 from .schemas import KundeCreate, KundeUpdate, KundeResponse
 from .schemas_rechnungen import BelegResponse
 from utils.pdf_dsgvo import generate_dsgvo_pdf
+from utils.zusatzfelder import lesbare_werte
 from utils.pdf_kontokorrent import erstelle_kontokorrent_pdf
 from utils.leitweg_id import leitweg_id_fehler, normalisiere_leitweg_id
 
@@ -86,6 +87,8 @@ def create_kunde(data: KundeCreate, db: Session = Depends(get_db)):
             if not db.query(Kunde).filter(Kunde.debitor_nr == kandidat).first():
                 kunde_data["debitor_nr"] = kandidat
                 break
+    from utils.zusatzfelder import bereinige_werte  # Migration 222
+    kunde_data["zusatzfelder"] = bereinige_werte(db, "kunde", kunde_data.get("zusatzfelder"))
     kunde = Kunde(**kunde_data)
     db.add(kunde)
     db.commit()
@@ -156,6 +159,7 @@ def dsgvo_export(kunde_id: int, db: Session = Depends(get_db)):
             "ist_verein": kunde.ist_verein,
             "ist_gemeinnuetzig": kunde.ist_gemeinnuetzig,
             "notizen": kunde.notizen,
+            "zusatzfelder": lesbare_werte(db, "kunde", kunde.zusatzfelder),  # Migration 222
         },
         "journal": [
             {
@@ -245,6 +249,7 @@ def dsgvo_pdf_kunde(kunde_id: int, db: Session) -> tuple[bytes, str]:
         "ort": kunde.ort, "land": kunde.land, "email": kunde.email,
         "telefon": kunde.telefon, "mobil": kunde.mobil, "webseite": kunde.webseite, "ust_idnr": kunde.ust_idnr,
         "notizen": kunde.notizen,
+        "zusatzfelder": lesbare_werte(db, "kunde", kunde.zusatzfelder),  # Migration 222
     }
     rechnungen_dicts = [
         {
@@ -276,6 +281,7 @@ _PERSONENFELDER_KUNDE = (
     "ust_idnr", "ust_idnr_validierung_datum", "steuernummer_ausland", "email", "telefon", "mobil", "webseite",
     "bescheinigung_paragraph", "bescheinigung_nummer", "bescheinigung_behoerde",
     "bescheinigung_gueltig_bis", "z_hd", "notizen", "leitweg_id", "mahnsperre_bis", "mahnsperre_grund",
+    "zusatzfelder",  # Migration 222: frei definierte Felder können Personendaten enthalten
 )
 
 
@@ -1011,6 +1017,10 @@ def update_kunde(kunde_id: int, data: KundeUpdate, db: Session = Depends(get_db)
             dump[_feld] = getattr(data, _feld)
     if "zahlungsziel_tage" in data.model_fields_set:  # Issue #633: leer = zurück zum Standard
         dump["zahlungsziel_tage"] = data.zahlungsziel_tage
+    dump.pop("zusatzfelder", None)
+    if "zusatzfelder" in data.model_fields_set:  # Migration 222: gesendet = ersetzt (Leeren möglich)
+        from utils.zusatzfelder import bereinige_werte
+        dump["zusatzfelder"] = bereinige_werte(db, "kunde", data.zusatzfelder, kunde.zusatzfelder)
     neue_nr = dump.get("kundennummer")
     if neue_nr and neue_nr != kunde.kundennummer:
         if db.query(Kunde).filter(Kunde.kundennummer == neue_nr, Kunde.id != kunde_id).first():

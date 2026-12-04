@@ -40,9 +40,9 @@ from database.seed import (
     FAHRTKOSTEN_PKW_NAME, FAHRTKOSTEN_PKW_ALTNAMEN, FAHRTKOSTEN_PKW_ALTBESCHREIBUNG,
     FAHRTKOSTEN_PKW_BESCHREIBUNG,
 )
-from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf, hellocash
+from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf, hellocash, formularfelder
 
-SCHEMA_VERSION = 221
+SCHEMA_VERSION = 222
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -145,6 +145,7 @@ app.include_router(mahnwesen.router)
 app.include_router(rechnungen_import.router)
 app.include_router(verlauf.router)
 app.include_router(hellocash.router)
+app.include_router(formularfelder.router)
 
 
 @app.post("/api/shutdown")
@@ -4896,6 +4897,24 @@ def _run_migrations() -> None:
             conn.commit()
             print("[Migration] Schema auf Version 221 (Reverse Charge im Inland, § 13b UStG)")
 
+    if version < 222:
+        with engine.connect() as conn:
+            # Branchenvorlagen Stufe 1: Branche am Unternehmen, Formularfelder (Tabelle formularfelder
+            # per create_all) mit Werten je Kunde/Artikel, eingefrorene Werte je Rechnungsposition
+            for tabelle, spalten in [
+                ("unternehmen", [("branche", "VARCHAR(40)")]),
+                ("kunden", [("zusatzfelder", "JSON")]),
+                ("artikel", [("zusatzfelder", "JSON")]),
+                ("rechnungspositionen", [("zusatzfelder", "JSON")]),
+            ]:
+                vorhanden = {r[1] for r in conn.execute(text(f"PRAGMA table_info({tabelle})")).fetchall()}
+                for name, typ in spalten:
+                    if vorhanden and name not in vorhanden:
+                        conn.execute(text(f"ALTER TABLE {tabelle} ADD COLUMN {name} {typ}"))
+            conn.execute(text("PRAGMA user_version = 222"))
+            conn.commit()
+            print("[Migration] Schema auf Version 222 (Branchenvorlagen und Formularfelder)")
+
 
 def _repariere_vorlagen_positionen_634(conn) -> int:
     """Issue #634: Der Generator für wiederkehrende Rechnungen speicherte ust_betrag/brutto der
@@ -5722,7 +5741,10 @@ if __name__ == "__main__":
             import certifi
             assert Path(certifi.where()).exists(), "certifi-Bundle fehlt"
             import pypdf, pdfplumber, fpdf, facturx, segno, pytesseract, resvg_py  # noqa: F401
-            print(f"[Selbsttest] ok (PyMuPDF {fitz.VersionBind})")
+            # Migration 222: Branchenvorlagen sind Datendateien (--add-data vorlagen)
+            from utils.branchen import lade_branchen
+            assert lade_branchen(), "Branchenvorlagen fehlen"
+            print(f"[Selbsttest] ok (PyMuPDF {fitz.VersionBind}, {len(lade_branchen())} Branchenvorlagen)")
             sys.exit(0)
         except Exception:
             traceback.print_exc()

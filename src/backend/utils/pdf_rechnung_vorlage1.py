@@ -22,6 +22,7 @@ from utils.pdf_rechnung_base import (
 )
 from utils.pdf_shared import epc_qr_bytes
 from utils.kontoinhaber import zahlungsempfaenger
+from utils.zusatzfelder import positionstext
 
 # Vorlage-Farben: Grüntöne passend zu #eff4ef
 GRUEN_HELL = (239, 244, 239)
@@ -179,7 +180,7 @@ class RechnungPDFVorlage1(RechnungPDFBase):
             if ist_abschlag_abzug(pos):
                 continue  # Issue #600: Abzug steht im Summenblock
             # Issue #462: Position vollständig auf die nächste Seite, wenn sie nicht mehr passt
-            _beschr = [(col_w[desc_col], pos.beschreibung)]
+            _beschr = [(col_w[desc_col], positionstext(pos, r))]
             _art_nr = None
             if hat_artikelcode and getattr(pos, "artikel", None):
                 _art_nr = (col_w[code_idx], art_nr_anzeige(pos, self._unt))
@@ -233,7 +234,7 @@ class RechnungPDFVorlage1(RechnungPDFBase):
             self.set_xy(self.get_x(), row_y + DESC_OFFSET)
             if hat_artikelcode:
                 self._art_nr_zelle(col_w[code_idx], DESC_H, art_nr_anzeige(pos, self._unt))
-            self.multi_cell(col_w[desc_col], DESC_H, pos.beschreibung or "",
+            self.multi_cell(col_w[desc_col], DESC_H, positionstext(pos, r),
                             new_x="LMARGIN", new_y="NEXT", align="L")
 
             # Rabatt-Unterzeile

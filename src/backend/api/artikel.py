@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from database.connection import get_db
 from database.models import Artikel, Lieferant, Nummernkreis, Rechnung, Rechnungsposition, Kunde, UstSatz, Unternehmen
 from utils.belegnummer import belegnr_aus_format
+from utils.zusatzfelder import bereich_fuer_artikel, bereinige_werte, felder as zusatzfelder_von
 from .schemas_artikel import ArtikelCreate, ArtikelUpdate, ArtikelResponse, ArtikelSucheResponse, ArtikelRechnungKurz
 
 router = APIRouter(prefix="/api/artikel", tags=["Artikel"])
@@ -190,6 +191,7 @@ def create_artikel(data: ArtikelCreate, db: Session = Depends(get_db)):
         bestand_aktuell=data.bestand_aktuell if data.bestand_aktuell is not None else Decimal("0"),
         mindestbestand=data.mindestbestand,
         minusbestand_erlaubt=data.minusbestand_erlaubt,
+        zusatzfelder=bereinige_werte(db, bereich_fuer_artikel(data.typ), data.zusatzfelder),
     )
     db.add(artikel)
     db.commit()
@@ -240,6 +242,17 @@ def update_artikel(artikel_id: int, data: ArtikelUpdate, db: Session = Depends(g
     update["vk_eingabe"] = vk_eingabe
     if ek_brutto is not None or "ek_netto" in update:
         update["ek_brutto"] = ek_brutto
+
+    # Migration 222: Formularfelder – Ware und Leistung haben eigene Felder, bei Typwechsel bleiben
+    # nur Werte, deren Feld es im neuen Bereich auch gibt
+    alter_bereich = bereich_fuer_artikel(artikel.typ)
+    neuer_bereich = bereich_fuer_artikel(update.get("typ", artikel.typ))
+    alt = artikel.zusatzfelder if alter_bereich == neuer_bereich else None
+    if "zusatzfelder" in update:
+        update["zusatzfelder"] = bereinige_werte(db, neuer_bereich, update["zusatzfelder"], alt)
+    elif alter_bereich != neuer_bereich and artikel.zusatzfelder:
+        bekannt = {f.schluessel for f in zusatzfelder_von(db, neuer_bereich)}
+        update["zusatzfelder"] = {k: v for k, v in artikel.zusatzfelder.items() if k in bekannt} or None
 
     for k, v in update.items():
         setattr(artikel, k, v)
