@@ -85,8 +85,19 @@ class RechnungspositionResponse(BaseModel):
     artikelcode: Optional[str] = None
     abschlag_rechnung_id: Optional[int] = None
     leistungsdatum: Optional[date] = None  # Issue #594
+    quelle_position_id: Optional[int] = None  # Teillieferscheine: Herkunft in der Rechnung
 
     model_config = {"from_attributes": True}
+
+
+class LieferscheinOffenePosition(BaseModel):
+    """Noch nicht per Lieferschein gelieferte Menge einer Rechnungsposition."""
+    position_id: int
+    position_nr: int
+    beschreibung: str
+    einheit: str
+    menge: Decimal
+    offen: Decimal
 
 
 # ---------------------------------------------------------------------------

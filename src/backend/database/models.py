@@ -1054,6 +1054,9 @@ class Rechnungsposition(Base):
     # Issue #594: Leistungsdatum der einzelnen Position (Sammelrechnung); leer = Leistungsdatum
     # bzw. -zeitraum der Rechnung
     leistungsdatum: Mapped[date | None] = mapped_column(Date)
+    # Teillieferscheine: Position eines Lieferscheins merkt sich, aus welcher Rechnungsposition
+    # sie stammt. Darüber wird je Rechnungsposition die bereits gelieferte Menge ermittelt.
+    quelle_position_id: Mapped[int | None] = mapped_column(ForeignKey("rechnungspositionen.id"))
 
     rechnung: Mapped["Rechnung"] = relationship(back_populates="positionen", foreign_keys=[rechnung_id])
     abschlag_rechnung: Mapped["Rechnung | None"] = relationship(foreign_keys=[abschlag_rechnung_id])

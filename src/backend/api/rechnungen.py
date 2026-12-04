@@ -49,7 +49,7 @@ from .schemas_rechnungen import (
     BelegResponse, LieferantVorschlag, RechnungCreate, RechnungUpdate, RechnungResponse,
     BarZahlungCreate, BarZahlungResult, ZahlungKompakt, AnalyseResponse, ZahlungSplitPosition,
     RechnungVorschauRequest, RechnungVorschauResponse, RechnungVorschauPosition, RechnungspositionCreate,
-    ZahlungsGruppe,
+    ZahlungsGruppe, LieferscheinOffenePosition,
 )
 from .schemas import StornoRequest
 from .nummernkreise import naechste_nummer
@@ -5620,6 +5620,19 @@ class SammelrechnungCreate(BaseModel):
     leistung_bis: Optional[date] = None
     faellig_am: Optional[date] = None
     notizen: Optional[str] = None
+    # Teillieferscheine: statt einer neuen Sammelrechnung einen bestehenden Entwurf ergänzen
+    rechnung_id: Optional[int] = None
+
+
+class LieferscheinPositionMenge(BaseModel):
+    position_id: int
+    menge: Decimal
+
+
+class LieferscheinAusRechnungCreate(BaseModel):
+    """Auswahl für einen (Teil-)Lieferschein. Ohne positionen werden alle offenen Mengen geliefert."""
+    positionen: Optional[List[LieferscheinPositionMenge]] = None
+    datum: Optional[date] = None
 
 
 def _skonto_vorgabe(db: Session, kunde_id: Optional[int]) -> tuple[Optional[Decimal], Optional[int]]:
@@ -5870,9 +5883,35 @@ def rechnung_aus_lieferschein(ls_id: int, db: Session = Depends(get_db)):
     return RechnungResponse.from_orm_extended(rechnung)
 
 
-@router.post("/{rechnung_id}/lieferschein-erstellen", response_model=RechnungResponse, status_code=201)
-def lieferschein_aus_rechnung(rechnung_id: int, db: Session = Depends(get_db)):
-    """Erstellt einen Lieferschein aus einer bestehenden Ausgangsrechnung (Vorkasse-Workflow)."""
+def _lieferschein_offene_mengen(rechnung: "Rechnung", db: Session) -> dict[int, Decimal]:
+    """Je Rechnungsposition die noch nicht per Lieferschein gelieferte Menge."""
+    geliefert: dict[int, Decimal] = {}
+    lieferscheine = db.query(Rechnung).filter(
+        Rechnung.lieferschein_zu_rechnung_id == rechnung.id,
+        Rechnung.dokument_typ == "Lieferschein",
+        Rechnung.storniert == False,
+    ).all()
+    for ls in lieferscheine:
+        quellen = [pos for pos in ls.positionen if pos.quelle_position_id]
+        if quellen:
+            for pos in quellen:
+                geliefert[pos.quelle_position_id] = (
+                    geliefert.get(pos.quelle_position_id, Decimal("0")) + Decimal(pos.menge)
+                )
+        else:
+            # Altdokument vor den Teillieferscheinen: ein Lieferschein aus der Rechnung enthielt
+            # immer alle Positionen - er gilt deshalb weiterhin als vollständig geliefert.
+            for pos in rechnung.positionen:
+                geliefert[pos.id] = geliefert.get(pos.id, Decimal("0")) + Decimal(pos.menge)
+    return {
+        p.id: max(Decimal(p.menge) - geliefert.get(p.id, Decimal("0")), Decimal("0"))
+        for p in rechnung.positionen
+    }
+
+
+@router.get("/{rechnung_id}/lieferschein-offen", response_model=List[LieferscheinOffenePosition])
+def lieferschein_offene_positionen(rechnung_id: int, db: Session = Depends(get_db)):
+    """Offene Liefermengen einer Ausgangsrechnung für Teillieferscheine."""
     r = db.query(Rechnung).filter(
         Rechnung.id == rechnung_id,
         Rechnung.typ == "ausgang",
@@ -5881,19 +5920,60 @@ def lieferschein_aus_rechnung(rechnung_id: int, db: Session = Depends(get_db)):
     ).first()
     if not r:
         raise HTTPException(status_code=404, detail="Rechnung nicht gefunden.")
-    bereits = db.query(Rechnung).filter(
-        Rechnung.lieferschein_zu_rechnung_id == rechnung_id,
-        Rechnung.dokument_typ == "Lieferschein",
+    offen = _lieferschein_offene_mengen(r, db)
+    return [
+        LieferscheinOffenePosition(
+            position_id=p.id, position_nr=p.position_nr, beschreibung=p.beschreibung,
+            einheit=p.einheit, menge=p.menge, offen=offen[p.id],
+        )
+        for p in r.positionen
+    ]
+
+
+@router.post("/{rechnung_id}/lieferschein-erstellen", response_model=RechnungResponse, status_code=201)
+def lieferschein_aus_rechnung(
+    rechnung_id: int,
+    db: Session = Depends(get_db),
+    data: Optional[LieferscheinAusRechnungCreate] = None,
+):
+    """Erstellt einen (Teil-)Lieferschein aus einer bestehenden Ausgangsrechnung (Vorkasse-Workflow).
+
+    Ohne Auswahl werden alle noch offenen Mengen geliefert; mit positionen nur die gewählten
+    Mengen. Weitere Lieferscheine sind möglich, solange noch Mengen offen sind."""
+    r = db.query(Rechnung).filter(
+        Rechnung.id == rechnung_id,
+        Rechnung.typ == "ausgang",
+        Rechnung.dokument_typ == "Rechnung",
         Rechnung.storniert == False,
     ).first()
-    if bereits:
-        raise HTTPException(status_code=409, detail="Zu dieser Rechnung existiert bereits ein Lieferschein.")
+    if not r:
+        raise HTTPException(status_code=404, detail="Rechnung nicht gefunden.")
+
+    offen = _lieferschein_offene_mengen(r, db)
+    if not any(m > 0 for m in offen.values()):
+        raise HTTPException(status_code=409, detail="Alle Positionen dieser Rechnung sind bereits per Lieferschein geliefert.")
+
+    if data and data.positionen:
+        gewaehlt: dict[int, Decimal] = {}
+        for wahl in data.positionen:
+            if wahl.position_id not in offen:
+                raise HTTPException(status_code=422, detail=f"Position {wahl.position_id} gehört nicht zu dieser Rechnung.")
+            if wahl.menge <= 0:
+                raise HTTPException(status_code=422, detail="Mengen müssen größer als 0 sein.")
+            if wahl.menge > offen[wahl.position_id]:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Position {wahl.position_id}: nur noch {offen[wahl.position_id]} offen.",
+                )
+            gewaehlt[wahl.position_id] = wahl.menge
+    else:
+        gewaehlt = {pid: m for pid, m in offen.items() if m > 0}
 
     ls_nr = _naechste_lieferscheinnummer(date.today(), db)
     ls = Rechnung(
         typ="ausgang",
         rechnungsnummer=ls_nr,
-        datum=date.today(),
+        datum=(data.datum if data and data.datum else date.today()),
         kunde_id=r.kunde_id,
         partner_freitext=r.partner_freitext,
         partner_strasse=r.partner_strasse,
@@ -5917,13 +5997,54 @@ def lieferschein_aus_rechnung(rechnung_id: int, db: Session = Depends(get_db)):
         rabatt_betrag=r.rabatt_betrag,
         # Werte werden mittransportiert (nicht angezeigt) - der Lieferschein kann später zu einer
         # Rechnung werden und braucht dann die korrekten, bereits berechneten Preise (Issue #332).
-        netto_gesamt=r.netto_gesamt,
-        ust_gesamt=r.ust_gesamt,
-        brutto_gesamt=r.brutto_gesamt,
+        netto_gesamt=Decimal("0.00"),
+        ust_gesamt=Decimal("0.00"),
+        brutto_gesamt=Decimal("0.00"),
     )
     db.add(ls)
     db.flush()
-    _kopiere_positionen(r, ls, db)
+
+    Q = Decimal("0.01")
+    netto_sum = Decimal("0.00")
+    ust_sum = Decimal("0.00")
+    pos_nr = 1
+    for pos in r.positionen:
+        menge = gewaehlt.get(pos.id)
+        if menge is None or menge <= 0:
+            continue
+        if menge == Decimal(pos.menge):
+            ust_betrag = Decimal(pos.ust_betrag)
+            brutto = Decimal(pos.brutto)
+        else:
+            faktor = menge / Decimal(pos.menge)
+            ust_betrag = (Decimal(pos.ust_betrag) * faktor).quantize(Q, ROUND_HALF_UP)
+            brutto = (Decimal(pos.brutto) * faktor).quantize(Q, ROUND_HALF_UP)
+        db.add(Rechnungsposition(
+            rechnung_id=ls.id,
+            artikel_id=pos.artikel_id,
+            kategorie_id=pos.kategorie_id,
+            position_nr=pos_nr,
+            beschreibung=pos.beschreibung,
+            menge=menge,
+            einheit=pos.einheit,
+            netto=pos.netto,
+            rabatt_prozent=pos.rabatt_prozent,
+            ust_satz=pos.ust_satz,
+            ust_betrag=ust_betrag,
+            brutto=brutto,
+            differenzbesteuerung=pos.differenzbesteuerung,
+            ek_netto_25a=pos.ek_netto_25a,
+            ust_satz_25a=pos.ust_satz_25a,
+            leistungsdatum=pos.leistungsdatum,
+            quelle_position_id=pos.id,
+        ))
+        netto_sum += brutto - ust_betrag
+        ust_sum += ust_betrag
+        pos_nr += 1
+
+    ls.netto_gesamt = netto_sum.quantize(Q, ROUND_HALF_UP)
+    ls.ust_gesamt = ust_sum.quantize(Q, ROUND_HALF_UP)
+    ls.brutto_gesamt = (ls.netto_gesamt + ls.ust_gesamt).quantize(Q, ROUND_HALF_UP)
     db.flush()
     db.expire(ls, ["positionen"])
     # Issue #505: bucht nur, was die Rechnung (Vorkasse) nicht schon abgebucht hat – meist nichts
@@ -6873,9 +6994,53 @@ def auftrag_status_setzen(auftrag_id: int, data: AuftragStatusUpdate, db: Sessio
 
 
 
+def _lieferscheine_an_rechnung_anhaengen(ziel: "Rechnung", lieferscheine: list, db: Session) -> None:
+    """Hängt die Positionen weiterer Lieferscheine an einen bestehenden Rechnungsentwurf."""
+    Q = Decimal("0.01")
+    pos_nr = max((p.position_nr for p in ziel.positionen), default=0) + 1
+    netto_sum = Decimal(ziel.netto_gesamt or 0)
+    ust_sum = Decimal(ziel.ust_gesamt or 0)
+    for ls in lieferscheine:
+        for pos in ls.positionen:
+            db.add(Rechnungsposition(
+                rechnung_id=ziel.id,
+                artikel_id=pos.artikel_id,
+                kategorie_id=pos.kategorie_id,
+                position_nr=pos_nr,
+                beschreibung=pos.beschreibung,
+                menge=pos.menge,
+                einheit=pos.einheit,
+                netto=pos.netto,
+                rabatt_prozent=pos.rabatt_prozent,
+                ust_satz=pos.ust_satz,
+                ust_betrag=pos.ust_betrag,
+                brutto=pos.brutto,
+                differenzbesteuerung=pos.differenzbesteuerung,
+                ek_netto_25a=pos.ek_netto_25a,
+                ust_satz_25a=pos.ust_satz_25a,
+                leistungsdatum=pos.leistungsdatum,
+            ))
+            netto_sum += Decimal(pos.brutto) - Decimal(pos.ust_betrag)
+            ust_sum += Decimal(pos.ust_betrag)
+            pos_nr += 1
+        ls.lieferschein_zu_rechnung_id = ziel.id
+    ziel.netto_gesamt = netto_sum.quantize(Q, ROUND_HALF_UP)
+    ziel.ust_gesamt = ust_sum.quantize(Q, ROUND_HALF_UP)
+    ziel.brutto_gesamt = (ziel.netto_gesamt + ziel.ust_gesamt).quantize(Q, ROUND_HALF_UP)
+    ls_nummern = ", ".join(ls.rechnungsnummer for ls in lieferscheine if ls.rechnungsnummer)
+    if ls_nummern:
+        vermerk = f"Lieferscheine: {ls_nummern}"
+        ziel.notizen = f"{ziel.notizen}\n{vermerk}" if ziel.notizen else vermerk
+    db.flush()
+    db.expire(ziel, ["positionen"])
+    ziel.steuerfrei_4 = steuerfrei_4_vorgabe(db, bool(ziel.steuerfrei_4), ziel.positionen)
+    db.commit()
+    db.refresh(ziel)
+
+
 @router.post("/sammelrechnung", response_model=RechnungResponse, status_code=201)
 def sammelrechnung_erstellen(data: SammelrechnungCreate, db: Session = Depends(get_db)):
-    """Erstellt eine Sammelrechnung aus mehreren Lieferscheinen."""
+    """Erstellt eine Sammelrechnung aus mehreren Lieferscheinen - oder ergänzt einen Entwurf."""
     if not data.lieferschein_ids:
         raise HTTPException(status_code=422, detail="Mindestens ein Lieferschein erforderlich.")
     lieferscheine = db.query(Rechnung).filter(
@@ -6890,6 +7055,24 @@ def sammelrechnung_erstellen(data: SammelrechnungCreate, db: Session = Depends(g
     kunden = {ls.kunde_id for ls in lieferscheine}
     if len(kunden) > 1:
         raise HTTPException(status_code=422, detail="Sammelrechnung nur für Lieferscheine desselben Kunden möglich.")
+
+    if data.rechnung_id:
+        ziel = db.query(Rechnung).filter(
+            Rechnung.id == data.rechnung_id,
+            Rechnung.typ == "ausgang",
+            Rechnung.dokument_typ == "Rechnung",
+        ).first()
+        if not ziel:
+            raise HTTPException(status_code=404, detail="Rechnung nicht gefunden.")
+        if ziel.storniert:
+            raise HTTPException(status_code=409, detail="Eine stornierte Rechnung kann nicht ergänzt werden.")
+        if not ziel.ist_entwurf:
+            raise HTTPException(status_code=409, detail="Nur ein Rechnungsentwurf kann ergänzt werden.")
+        if ziel.kunde_id not in kunden:
+            raise HTTPException(status_code=422, detail="Die Lieferscheine gehören zu einem anderen Kunden.")
+        _lieferscheine_an_rechnung_anhaengen(ziel, lieferscheine, db)
+        return RechnungResponse.from_orm_extended(ziel)
+
     rechnungsnummer = None  # Issue #465/#551: Nummer erst beim Finalisieren
     rechnung = _lieferschein_zu_rechnung_konvertieren(
         lieferscheine=lieferscheine,
