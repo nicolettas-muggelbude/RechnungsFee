@@ -2182,8 +2182,8 @@ const MD_CHEATSHEET = [
   { syntax: '`code`',           ergebnis: 'code' },
   { syntax: '[Text](URL)',       ergebnis: 'Link' },
   { syntax: '![alt](bild-url)', ergebnis: 'Bild aus dem Netz' },
-  { syntax: '![Firmenlogo](logo)', ergebnis: 'Firmenlogo, eingebettet (Knopf 🏢)' },
-  { syntax: '![name](bild:datei.png)', ergebnis: 'eigenes Bild, eingebettet (Knopf 🖼️)' },
+  { syntax: '![Firmenlogo](logo)', ergebnis: 'Firmenlogo, eingebettet (Gebäude-Symbol)' },
+  { syntax: '![name](bild:datei.png)', ergebnis: 'eigenes Bild, eingebettet (Bild-Symbol)' },
 ]
 
 function SignaturSektion({ data }: { data: Unternehmen }) {

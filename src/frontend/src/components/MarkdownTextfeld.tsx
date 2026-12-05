@@ -19,7 +19,39 @@ type Props = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChan
   bildHochladen?: (datei: File) => Promise<string>
 }
 
-const KNOPF = 'min-w-7 h-7 px-1.5 text-xs rounded border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500'
+const KNOPF = 'min-w-7 h-7 px-1.5 text-xs rounded border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 inline-flex items-center justify-center'
+
+/** Einfarbige Symbole in Schriftfarbe (statt Emoji, die jedes System anders und bunt zeichnet) */
+function Symbol({ children }: { children: ReactNode }) {
+  return (
+    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5"
+         strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {children}
+    </svg>
+  )
+}
+const SYMBOL_LINK = (
+  <Symbol>
+    <path d="M6.5 9.5l3-3" />
+    <path d="M7 4.5l1.2-1.2a2.5 2.5 0 0 1 3.5 3.5L10.5 8" />
+    <path d="M9 11.5l-1.2 1.2a2.5 2.5 0 0 1-3.5-3.5L5.5 8" />
+  </Symbol>
+)
+const SYMBOL_FIRMA = (
+  <Symbol>
+    <path d="M3 14V3.5L9 2v12" />
+    <path d="M9 6h4v8" />
+    <path d="M2 14h12" />
+    <path d="M5 5.5h1.5M5 8h1.5M5 10.5h1.5M11 8.5h0.5M11 11h0.5" />
+  </Symbol>
+)
+const SYMBOL_BILD = (
+  <Symbol>
+    <rect x="2" y="3" width="12" height="10" rx="1.5" />
+    <circle cx="5.75" cy="6.25" r="1.1" />
+    <path d="M2.5 12l3.5-3.5 2.5 2.5 2-2 3 3" />
+  </Symbol>
+)
 
 export default function MarkdownTextfeld({
   value, onChange, links = false, vorschau = false, logo = false, bildHochladen, onKeyDown, ...rest
@@ -111,16 +143,16 @@ export default function MarkdownTextfeld({
           onMouseDown={e => e.preventDefault()} onClick={() => umschliessen('*', 'kursiv')}>K</button>
         {links && (
           <button type="button" className={KNOPF} title="Link (Strg+K)" aria-label="Link"
-            onMouseDown={e => e.preventDefault()} onClick={link}>🔗</button>
+            onMouseDown={e => e.preventDefault()} onClick={link}>{SYMBOL_LINK}</button>
         )}
         {logo && (
           <button type="button" className={KNOPF} title="Firmenlogo einfügen (wird in die Mail eingebettet)" aria-label="Firmenlogo einfügen"
-            onMouseDown={e => e.preventDefault()} onClick={() => einfuegen('![Firmenlogo](logo)')}>🏢</button>
+            onMouseDown={e => e.preventDefault()} onClick={() => einfuegen('![Firmenlogo](logo)')}>{SYMBOL_FIRMA}</button>
         )}
         {bildHochladen && (
           <>
             <button type="button" className={KNOPF} disabled={laedt} title="Bild von deinem Rechner einfügen (wird in die Mail eingebettet)" aria-label="Bild einfügen"
-              onMouseDown={e => e.preventDefault()} onClick={() => dateiRef.current?.click()}>{laedt ? '…' : '🖼️'}</button>
+              onMouseDown={e => e.preventDefault()} onClick={() => dateiRef.current?.click()}>{laedt ? '…' : SYMBOL_BILD}</button>
             <input ref={dateiRef} type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" className="hidden"
               onChange={e => bildGewaehlt(e.target.files?.[0])} />
           </>
