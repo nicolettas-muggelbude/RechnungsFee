@@ -14,7 +14,7 @@ from io import BytesIO
 
 from utils.pdf_rechnung_base import (
     RechnungPDFBase,
-    _fmt_euro, _fmt_ust_satz, _fmt_zahl, _iso_zu_de, _adresszeilen, _md, anrede_zeile, dokument_text,
+    _fmt_abzug, _fmt_euro, _fmt_ust_satz, _fmt_zahl, _iso_zu_de, _adresszeilen, _md, anrede_zeile, dokument_text,
     art_nr_spalte, art_nr_anzeige, ohne_ust_spalte, ist_abschlag_abzug,
     pos_datum_spalten, positionsdatum,
     TEXT_GRAU, TEXT_DUNKEL,
@@ -248,7 +248,7 @@ class RechnungPDFVorlage1(RechnungPDFBase):
                     rabatt_abs = brutto_ges_vor - brutto_ges_eff
                 self.set_x(L_MARGIN)
                 self.cell(pre_total_w, 5, f"  {_fmt_zahl(pos_rabatt)} % Rabatt", align="L")
-                self.cell(col_w[-1], 5, f"− {_fmt_euro(rabatt_abs)}", align="R",
+                self.cell(col_w[-1], 5, _fmt_abzug(rabatt_abs, "−"), align="R",
                           new_x="LMARGIN", new_y="NEXT")
                 self.set_font("DejaVu", "", 8.5)
                 self.set_text_color(*TEXT_DUNKEL)

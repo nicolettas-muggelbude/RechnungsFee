@@ -765,7 +765,9 @@ def _berechne_rechnung(
 
     if rabatt_betrag:
         gesamt_brutto = netto_sum + ust_sum
-        faktor = (1 - rabatt_betrag / gesamt_brutto) if gesamt_brutto else Decimal("1")
+        # Betrag immer Richtung null mindern - auch bei einer Gutschrift (negative Summe), die
+        # den Euro-Rabatt der Rechnung positiv übernimmt
+        faktor = (1 - abs(rabatt_betrag) / abs(gesamt_brutto)) if gesamt_brutto else Decimal("1")
     elif rabatt_prozent:
         faktor = 1 - rabatt_prozent / 100
     else:
@@ -5189,6 +5191,12 @@ def create_gutschrift(rechnung_id: int, db: Session = Depends(get_db)):
         bemerkung_erechnung=original.bemerkung_erechnung,
         skonto_prozent=None,
         skonto_tage=None,
+        # Rabatt und Eingabeart wie im Original, damit eine spätere Neuberechnung (Formular)
+        # dieselben Beträge ergibt; der Euro-Rabatt bleibt positiv (_berechne_rechnung mindert
+        # immer Richtung null)
+        eingabemodus=original.eingabemodus,
+        rabatt_prozent=original.rabatt_prozent,
+        rabatt_betrag=original.rabatt_betrag,
         ist_entwurf=True,
         ist_reverse_charge=original.ist_reverse_charge,
         ist_eu_lieferung=original.ist_eu_lieferung,
@@ -5205,9 +5213,6 @@ def create_gutschrift(rechnung_id: int, db: Session = Depends(get_db)):
     )
     db.add(gutschrift)
     db.flush()
-
-    netto_sum = Decimal("0.00")
-    ust_sum = Decimal("0.00")
 
     for nr_pos, pos in enumerate(
         sorted(original.positionen, key=lambda p: p.position_nr), start=1
@@ -5227,6 +5232,7 @@ def create_gutschrift(rechnung_id: int, db: Session = Depends(get_db)):
             menge=menge_neg,
             einheit=pos.einheit,
             netto=pos.netto,
+            rabatt_prozent=pos.rabatt_prozent,
             ust_satz=pos.ust_satz,
             ust_betrag=-pos.ust_betrag,
             brutto=-pos.brutto,
@@ -5237,14 +5243,14 @@ def create_gutschrift(rechnung_id: int, db: Session = Depends(get_db)):
             leistungsdatum=pos.leistungsdatum,
         )
         db.add(neue_pos)
-        netto_sum += pos.netto * menge_neg
-        # Reverse Charge (Issue #459): USt läuft nur nebenher, gehört nicht in den Gutschriftsbetrag
-        if not _ist_additive_position(pos):
-            ust_sum += -pos.ust_betrag
 
-    gutschrift.netto_gesamt = netto_sum.quantize(Decimal("0.01"), ROUND_HALF_UP)
-    gutschrift.ust_gesamt = ust_sum.quantize(Decimal("0.01"), ROUND_HALF_UP)
-    gutschrift.brutto_gesamt = (netto_sum + ust_sum).quantize(Decimal("0.01"), ROUND_HALF_UP)
+    # Summen gespiegelt statt aus netto × Menge nachgerechnet: das ignorierte Rechnungs- und
+    # Positionsrabatt und las den Einzelpreis bei Brutto-Eingabe als Netto - die Gutschrift
+    # war dann höher als die Rechnung und ließ sich nicht finalisieren. Die gespeicherten
+    # Summen des Originals berücksichtigen auch Reverse Charge (#459) und XML-Import-Summen.
+    gutschrift.netto_gesamt = -(original.netto_gesamt or Decimal("0"))
+    gutschrift.ust_gesamt = -(original.ust_gesamt or Decimal("0"))
+    gutschrift.brutto_gesamt = -(original.brutto_gesamt or Decimal("0"))
 
     db.commit()
     db.refresh(gutschrift)

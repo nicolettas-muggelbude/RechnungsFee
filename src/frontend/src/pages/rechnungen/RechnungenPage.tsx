@@ -2468,9 +2468,12 @@ function RechnungDetail({
                   const rabattNetto = reRabattBetrag != null
                     ? posSumNetto - parseFloat(rechnung.netto_gesamt)
                     : posSumNetto * reRabattProz / 100
+                  // Euro-Rabatt ist immer positiv gespeichert; in einer Gutschrift mindert er den negativen Betrag
                   const rabattBrutto = reRabattBetrag != null
-                    ? reRabattBetrag
+                    ? (posSumBrutto < 0 ? -reRabattBetrag : reRabattBetrag)
                     : posSumBrutto * reRabattProz / 100
+                  // Gutschrift: negativer Rabatt → „+ 9,99 €“ statt „− -9,99 €“
+                  const abzug = (v: number) => v < 0 ? `+ ${formatEuro((-v).toFixed(2))}` : `− ${formatEuro(v.toFixed(2))}`
                   const ustGesamt = parseFloat(rechnung.ust_gesamt)
                   // Netto/USt je Steuersatz gruppiert (Positionssummen, Issue #332) - für die
                   // Netto-nach-Satz-Zeile der Bruttorechnung (Nutzer-Feedback 2026-08-05).
@@ -2498,7 +2501,7 @@ function RechnungDetail({
                       {hatRabatt && (
                         <tr>
                           <td colSpan={4} className="px-3 py-2 text-right text-slate-400 dark:text-slate-500 text-xs">{rabattLbl}</td>
-                          <td className="px-3 py-2 text-right text-slate-400 dark:text-slate-500 text-xs">− {formatEuro(rabattNetto.toFixed(2))}</td>
+                          <td className="px-3 py-2 text-right text-slate-400 dark:text-slate-500 text-xs">{abzug(rabattNetto)}</td>
                         </tr>
                       )}
                       <tr>
@@ -2525,7 +2528,7 @@ function RechnungDetail({
                       {hatRabatt && (
                         <tr>
                           <td colSpan={4} className="px-3 py-2 text-right text-slate-400 dark:text-slate-500 text-xs">{rabattLbl}</td>
-                          <td className="px-3 py-2 text-right text-slate-400 dark:text-slate-500 text-xs">− {formatEuro(rabattBrutto.toFixed(2))}</td>
+                          <td className="px-3 py-2 text-right text-slate-400 dark:text-slate-500 text-xs">{abzug(rabattBrutto)}</td>
                         </tr>
                       )}
                       {!unternehmen?.ist_kleinunternehmer && (
@@ -5073,9 +5076,13 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
                     {rechnungRabattModus === 'betrag' ? 'Abzug' : `Rabatt ${rechnungRabattNum} %`}
                   </td>
                   <td colSpan={2} className="px-3 py-2 text-right text-slate-400 dark:text-slate-500 text-xs">
-                    − {formatEuro(rechnungRabattModus === 'betrag'
-                      ? rechnungRabattNum.toFixed(2)
-                      : (summen.brutto * rechnungRabattNum / 100).toFixed(2))}
+                    {(() => {
+                      // Gutschrift (negative Summe): Rabatt mindert Richtung null → „+ 9,99 €“
+                      const v = rechnungRabattModus === 'betrag'
+                        ? (summen.brutto < 0 ? -rechnungRabattNum : rechnungRabattNum)
+                        : summen.brutto * rechnungRabattNum / 100
+                      return v < 0 ? `+ ${formatEuro((-v).toFixed(2))}` : `− ${formatEuro(v.toFixed(2))}`
+                    })()}
                   </td>
                 </tr>
               )}

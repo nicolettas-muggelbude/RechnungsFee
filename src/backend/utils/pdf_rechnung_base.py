@@ -281,6 +281,16 @@ def _fmt_euro(val: Any) -> str:
     return f"{sign}{formatted} €"
 
 
+def _fmt_abzug(val: Any, strich: str = "-") -> str:
+    """Rabattzeile: „- 9,99 €“. In einer Gutschrift (negative Beträge) ist der Rabatt negativ und
+    erhöht den Betrag Richtung null – dann „+ 9,99 €“ statt „- -9,99 €“."""
+    try:
+        n = Decimal(str(val))
+    except Exception:
+        n = Decimal("0")
+    return f"+ {_fmt_euro(-n)}" if n < 0 else f"{strich} {_fmt_euro(n)}"
+
+
 def _fmt_zahl(val: Any) -> str:
     """Menge oder Prozentwert im deutschen Format ohne überflüssige Nachkommastellen:
     1.5 → "1,5", 10.00 → "10", 1250 → "1.250", -1.5 → "-1,5".
@@ -943,7 +953,8 @@ class RechnungPDFBase(FPDF):
             ).quantize(_Q4)
             pos_brutto_sum = (pos_netto_sum + pos_ust_sum).quantize(_Q4)
             if re_rabatt_betrag:
-                rabatt_brutto = Decimal(str(re_rabatt_betrag)).quantize(_Q2)
+                # gespeichert immer positiv; in einer Gutschrift mindert er den negativen Betrag
+                rabatt_brutto = abs(Decimal(str(re_rabatt_betrag))).quantize(_Q2).copy_sign(pos_brutto_sum or Decimal("1"))
                 rabatt_netto  = (pos_netto_sum - r.netto_gesamt).quantize(_Q2)
                 rabatt_lbl = "Abzug"
             else:
@@ -954,7 +965,7 @@ class RechnungPDFBase(FPDF):
         if self._ist_netto:
             if hat_rabatt:
                 _sum_row("Zwischensumme", _fmt_euro(pos_netto_sum * _s))
-                _sum_row(rabatt_lbl, f"- {_fmt_euro(rabatt_netto)}", grau=True)
+                _sum_row(rabatt_lbl, _fmt_abzug(rabatt_netto * _s), grau=True)
             _sum_row("Nettobetrag", _fmt_euro(r.netto_gesamt * _s))
             if len(aufschluesselung) > 1:
                 ust_lbl = "  |  ".join(
@@ -967,7 +978,7 @@ class RechnungPDFBase(FPDF):
         else:
             if hat_rabatt:
                 _sum_row("Zwischensumme", _fmt_euro(pos_brutto_sum * _s))
-                _sum_row(rabatt_lbl, f"- {_fmt_euro(rabatt_brutto)}", grau=True)
+                _sum_row(rabatt_lbl, _fmt_abzug(rabatt_brutto * _s), grau=True)
             if not unt.get("ist_kleinunternehmer"):
                 # Netto nach Steuersatz + Nettobetrag + USt - auch auf einer Bruttorechnung
                 # Pflichtangabe (§14 Abs. 4 Nr. 7/8 UStG: Entgelt je Steuersatz, Steuersatz,
