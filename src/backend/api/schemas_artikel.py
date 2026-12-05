@@ -220,7 +220,7 @@ class ArtikelVerlaufResponse(BaseModel):
     Bestand nach dem letzten. bestand_aktuell wird mitgeliefert, damit die Seite eine
     Abweichung (z. B. nach manueller Bestandskorrektur) sichtbar machen kann.
 
-    zugang/abgang enthalten nur wirksame Bewegungen. Stornierte Abgänge stehen getrennt in
+    abgang enthält nur wirksame Bewegungen. Stornierte Abgänge stehen getrennt in
     storno_abgang (als Betrag), damit ein Storno den Abgang nicht künstlich aufbläht.
     korrektur ist die Summe der Bestandskorrekturen über den Bestandszähler (vorzeichenbehaftet).
     """

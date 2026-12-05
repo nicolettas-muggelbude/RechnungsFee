@@ -237,14 +237,12 @@ def test_manueller_abzug_zaehlt_als_abgang(db):
 # Migration 223: Kommentar ergänzen, rechnung_id nullable machen
 # ---------------------------------------------------------------------------
 
-def _alte_lagerbewegungen(conn, mit_wareneingang: bool = False) -> None:
-    we = "wareneingang_anlieferung_position_id INTEGER," if mit_wareneingang else ""
-    conn.execute(text(f"""
+def _alte_lagerbewegungen(conn) -> None:
+    conn.execute(text("""
         CREATE TABLE lagerbewegungen (
             id INTEGER NOT NULL PRIMARY KEY,
             artikel_id INTEGER NOT NULL,
             rechnung_id INTEGER NOT NULL,
-            {we}
             menge NUMERIC(10, 3) NOT NULL,
             art VARCHAR(20) NOT NULL,
             erstellt_am DATETIME DEFAULT CURRENT_TIMESTAMP
@@ -272,26 +270,6 @@ def test_migration_223_macht_rechnung_id_nullable():
             "SELECT artikel_id, rechnung_id, menge, art FROM lagerbewegungen"
         )).one()
         assert tuple(zeile) == (7, 3, -2, "abgang")
-
-
-def test_migration_223_erhaelt_wareneingang_spalte():
-    """#644 legt wareneingang_anlieferung_position_id an – der Rebuild darf sie nicht verlieren."""
-    from main import _migration_223
-
-    engine = create_engine("sqlite:///:memory:")
-    with engine.connect() as conn:
-        _alte_lagerbewegungen(conn, mit_wareneingang=True)
-        conn.execute(text(
-            "UPDATE lagerbewegungen SET wareneingang_anlieferung_position_id = 42 WHERE id = 1"
-        ))
-        _migration_223(conn)
-
-        spalten = {r[1] for r in conn.execute(text("PRAGMA table_info(lagerbewegungen)"))}
-        assert "wareneingang_anlieferung_position_id" in spalten
-        wert = conn.execute(text(
-            "SELECT wareneingang_anlieferung_position_id FROM lagerbewegungen WHERE id = 1"
-        )).scalar()
-        assert wert == 42
 
 
 # ---------------------------------------------------------------------------

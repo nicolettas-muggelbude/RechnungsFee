@@ -25,7 +25,7 @@ def _prüfe_lagerfuehrung(lager_aktiv: bool, unternehmen) -> None:
     """Lagerführung je Artikel nur, wenn das Unternehmen sie aktiviert hat.
 
     Ohne diese Prüfung ließe sich über die API ein bestandsführender Artikel anlegen,
-    obwohl die Lagerführung aus ist – der Wareneingang würde dann buchen, ohne dass die
+    obwohl die Lagerführung aus ist – der Bestand würde dann gebucht, ohne dass die
     Inventurliste oder das Lager-Dashboard verfügbar wären.
     """
     if lager_aktiv and not (unternehmen and unternehmen.lagerführung_aktiv):

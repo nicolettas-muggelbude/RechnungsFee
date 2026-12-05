@@ -695,9 +695,7 @@ def _migration_223(conn) -> None:
     """Lagerbewegungen für den Artikel-Verlauf: Kommentar und rechnung_id nullable
     (ein manueller Abzug hat keine Rechnung).
 
-    SQLite kann NOT NULL nicht per ALTER ändern, also Rebuild. Eine bereits vorhandene
-    Spalte wareneingang_anlieferung_position_id (Wareneingang, #644) wird übernommen,
-    damit dieser Stand sie nicht wieder entfernt.
+    SQLite kann NOT NULL nicht per ALTER ändern, also Rebuild.
     """
     _l223 = {r[1] for r in conn.execute(text("PRAGMA table_info(lagerbewegungen)")).fetchall()}
     if not _l223:
@@ -705,26 +703,21 @@ def _migration_223(conn) -> None:
     if "kommentar" in _l223:
         return
 
-    hat_we = "wareneingang_anlieferung_position_id" in _l223
-    we_spalte = "wareneingang_anlieferung_position_id INTEGER," if hat_we else ""
-    we_felder = ", wareneingang_anlieferung_position_id" if hat_we else ""
-
-    conn.execute(text(f"""
+    conn.execute(text("""
         CREATE TABLE lagerbewegungen_neu (
             id INTEGER NOT NULL PRIMARY KEY,
             artikel_id INTEGER NOT NULL REFERENCES artikel(id) ON DELETE CASCADE,
             rechnung_id INTEGER REFERENCES rechnungen(id) ON DELETE CASCADE,
-            {we_spalte}
             menge NUMERIC(10, 3) NOT NULL,
             art VARCHAR(20) NOT NULL,
             kommentar TEXT,
             erstellt_am DATETIME DEFAULT CURRENT_TIMESTAMP
         )
     """))
-    conn.execute(text(f"""
+    conn.execute(text("""
         INSERT INTO lagerbewegungen_neu
-            (id, artikel_id, rechnung_id, menge, art, erstellt_am{we_felder})
-        SELECT id, artikel_id, rechnung_id, menge, art, erstellt_am{we_felder} FROM lagerbewegungen
+            (id, artikel_id, rechnung_id, menge, art, erstellt_am)
+        SELECT id, artikel_id, rechnung_id, menge, art, erstellt_am FROM lagerbewegungen
     """))
     conn.execute(text("DROP TABLE lagerbewegungen"))
     conn.execute(text("ALTER TABLE lagerbewegungen_neu RENAME TO lagerbewegungen"))
