@@ -7,6 +7,8 @@ import {
   buttonVariants as shadcnButtonVariants,
 } from "@/components/ui/button";
 
+import { useKlassisch } from "@/hooks/useAnsicht";
+
 import { ButtonContent } from "./button-content";
 
 const depthVariants = cva("relative", {
@@ -27,6 +29,41 @@ const depthVariants = cva("relative", {
   },
   defaultVariants: {
     variant: "default",
+  },
+});
+
+/** Design „Klassisch“: flache Knöpfe wie vor dem Redesign (blau gefüllt, grau umrandet). */
+const klassischVariants = cva("rounded-lg shadow-none bg-none", {
+  variants: {
+    variant: {
+      default:
+        "border-transparent bg-primary text-primary-foreground hover:bg-[color-mix(in_oklab,var(--primary),black_12%)]",
+      outline:
+        "border-slate-300 bg-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-700 dark:border-slate-600 dark:bg-transparent dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-slate-100",
+      secondary:
+        "border-transparent bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-200 dark:hover:bg-slate-600",
+      ghost:
+        "text-slate-600 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-slate-100",
+      "ghost-muted":
+        "text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200",
+      destructive:
+        "border-red-300 bg-transparent text-red-600 hover:bg-red-50 dark:border-red-800 dark:bg-transparent dark:text-red-400 dark:hover:bg-red-950",
+      link: "text-blue-600 hover:underline dark:text-blue-400",
+    },
+    size: {
+      default: "px-3",
+      xs: "",
+      sm: "h-8 px-3 text-sm",
+      lg: "px-4",
+      icon: "",
+      "icon-xs": "",
+      "icon-sm": "",
+      "icon-lg": "",
+    },
+  },
+  defaultVariants: {
+    variant: "default",
+    size: "default",
   },
 });
 
@@ -83,6 +120,7 @@ function Button({
   const hasProgress = progress !== undefined;
   const busy = loading || hasProgress;
   const progressTextId = useId();
+  const klassisch = useKlassisch();
 
   return (
     <ShadcnButton
@@ -91,7 +129,7 @@ function Button({
         hasProgress ? [ariaDescribedBy, progressTextId].filter(Boolean).join(" ") : ariaDescribedBy
       }
       className={cn(
-        depthVariants({ variant }),
+        klassisch ? klassischVariants({ variant, size }) : depthVariants({ variant }),
         "has-data-[clip]:overflow-hidden",
         busy && "cursor-progress",
         className,

@@ -5,7 +5,8 @@ import { type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 import { ToggleGroup as ToggleGroupPrimitive } from "radix-ui"
 
-import { toggleVariants } from "@/components/ui/toggle"
+import { toggleKlassischClass, toggleVariants } from "@/components/ui/toggle"
+import { useKlassisch } from "@/hooks/useAnsicht"
 
 const ToggleGroupContext = React.createContext<
   VariantProps<typeof toggleVariants> & {
@@ -64,6 +65,7 @@ function ToggleGroupItem({
 }: React.ComponentProps<typeof ToggleGroupPrimitive.Item> &
   VariantProps<typeof toggleVariants>) {
   const context = React.useContext(ToggleGroupContext)
+  const klassisch = useKlassisch()
 
   return (
     <ToggleGroupPrimitive.Item
@@ -77,6 +79,7 @@ function ToggleGroupItem({
           variant: context.variant || variant,
           size: context.size || size,
         }),
+        klassisch && toggleKlassischClass,
         className
       )}
       {...props}

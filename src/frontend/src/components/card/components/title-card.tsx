@@ -1,5 +1,6 @@
 import { cn } from "cn";
 
+import { useKlassisch } from "@/hooks/useAnsicht";
 import type { TitleCardProps } from "../types/card";
 
 export function TitleCard({
@@ -19,6 +20,46 @@ export function TitleCard({
   children,
   ...props
 }: TitleCardProps) {
+  const klassisch = useKlassisch();
+  if (klassisch) {
+    // Design „Klassisch“: weiße Karte mit grauem Rand und Kopfzeile wie vor dem Redesign
+    return (
+      <Root
+        aria-disabled={disabled || undefined}
+        className={cn(
+          "flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800",
+          disabled && "cursor-not-allowed",
+          className
+        )}
+        {...props}
+      >
+        <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-4 py-2.5 dark:border-slate-700">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            {icon ? (
+              <div className="flex shrink-0 items-center justify-center text-slate-400 dark:text-slate-500 [&_svg]:size-4">
+                {icon}
+              </div>
+            ) : null}
+            <Heading className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-700 dark:text-slate-200">
+              {heading}
+            </Heading>
+          </div>
+          {action ? <div className="flex shrink-0 items-center gap-2">{action}</div> : null}
+        </div>
+        <div className={cn("flex-1 px-4 py-3", contentClassName)}>{children}</div>
+        {footer ? (
+          <div
+            className={cn(
+              "flex items-center justify-between gap-4 border-t border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-700 dark:bg-slate-700/40",
+              footerClassName
+            )}
+          >
+            {footer}
+          </div>
+        ) : null}
+      </Root>
+    );
+  }
   return (
     <Root
       aria-disabled={disabled || undefined}

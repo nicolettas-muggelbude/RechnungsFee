@@ -3,6 +3,7 @@ import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react'
 import { InboxIcon } from '@hugeicons/core-free-icons'
 import { cn } from 'cn'
 import { Spinner } from '@/components/ui/spinner'
+import { useKlassisch } from '@/hooks/useAnsicht'
 
 interface LeerZustandProps {
   /** z. B. „Noch keine Bestellungen.“ */
@@ -24,6 +25,18 @@ const KARTE =
  * Für leere Tabellen über TabelleLeer, sonst direkt.
  */
 export function LeerZustand({ text, icon = InboxIcon, laedt = false, aktion, className }: LeerZustandProps) {
+  const klassisch = useKlassisch()
+  if (klassisch) {
+    // Design „Klassisch“: nur der Text, grau und zentriert
+    return (
+      <div aria-busy={laedt || undefined} aria-live={laedt ? 'polite' : undefined}
+        className={cn('flex flex-col items-center justify-center gap-3 px-4 py-10 text-center', className)}>
+        {laedt && <Spinner className="text-slate-400" />}
+        <p className="max-w-sm text-sm text-slate-500 dark:text-slate-400">{text}</p>
+        {aktion && !laedt ? <div>{aktion}</div> : null}
+      </div>
+    )
+  }
   return (
     <div
       aria-busy={laedt || undefined}

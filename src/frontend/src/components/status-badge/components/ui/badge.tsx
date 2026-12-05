@@ -3,6 +3,7 @@ import { useRender } from "@base-ui/react/use-render";
 import { cva, type VariantProps } from "class-variance-authority";
 
 import { cn } from "cn";
+import { useKlassisch } from "@/hooks/useAnsicht";
 
 const badgeVariants = cva(
   "group/badge inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden whitespace-nowrap border border-transparent font-medium transition-colors duration-fast ease-out focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none",
@@ -53,11 +54,17 @@ function Badge({
   render,
   ...props
 }: useRender.ComponentProps<"span"> & VariantProps<typeof badgeVariants>) {
+  const klassisch = useKlassisch();
   return useRender({
     defaultTagName: "span",
     props: mergeProps<"span">(
       {
-        className: cn(badgeVariants({ className, size, shape, variant })),
+        className: cn(
+          badgeVariants({ size, shape, variant }),
+          // Design „Klassisch“: kleine, kräftig getönte Plakette wie vor dem Redesign
+          klassisch && "h-5 rounded-full px-2 text-xs [&>svg]:size-3!",
+          className
+        ),
       },
       props
     ),

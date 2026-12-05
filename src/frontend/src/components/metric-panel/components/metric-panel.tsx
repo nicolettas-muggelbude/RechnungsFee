@@ -8,6 +8,7 @@ import { cva } from "class-variance-authority";
 import { createContext, use } from "react";
 
 import { cn } from "cn";
+import { useKlassisch } from "@/hooks/useAnsicht";
 
 import type {
   MetricPanelGridContextValue,
@@ -32,6 +33,12 @@ const METRIC_PANEL_FRAME_CLASS =
  */
 const METRIC_PANEL_CHART_CLASS =
   "relative -mt-5 rounded-[14px] border border-table-card-border bg-table-card p-4 shadow-table-card first:mt-0.5 [[data-variant=tiles]+&]:mt-0.5";
+
+/** Design „Klassisch“: eine weiße Karte mit Rand, ohne graue Einfassung. */
+const KLASSISCH_FRAME_CLASS =
+  "@container/metric-panel min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800";
+const KLASSISCH_CHART_CLASS =
+  "relative border-t border-slate-200 p-4 first:border-t-0 dark:border-slate-700";
 
 const metricPanelGridVariants = cva("group/metric-panel-grid grid", {
   variants: {
@@ -114,10 +121,11 @@ function MetricPanel({
   render,
   ...props
 }: useRender.ComponentProps<"div">) {
+  const klassisch = useKlassisch();
   return useRender({
     defaultTagName: "div",
     props: mergeProps<"div">(
-      { className: cn(METRIC_PANEL_FRAME_CLASS, className) },
+      { className: cn(klassisch ? KLASSISCH_FRAME_CLASS : METRIC_PANEL_FRAME_CLASS, className) },
       props
     ),
     render,
@@ -211,10 +219,17 @@ function MetricPanelLabel({
   ...props
 }: useRender.ComponentProps<"div">) {
   const { variant } = use(MetricPanelGridContext);
+  const klassisch = useKlassisch();
   return useRender({
     defaultTagName: "div",
     props: mergeProps<"div">(
-      { className: cn(metricPanelLabelVariants({ variant }), className) },
+      {
+        className: cn(
+          metricPanelLabelVariants({ variant }),
+          klassisch && "text-xs font-medium tracking-wide text-slate-500 uppercase dark:text-slate-400",
+          className
+        ),
+      },
       props
     ),
     render,
@@ -272,12 +287,14 @@ function MetricPanelValue({
   render,
   ...props
 }: MetricPanelValueProps) {
+  const klassisch = useKlassisch();
   return useRender({
     defaultTagName: "span",
     props: mergeProps<"span">(
       {
         className: cn(
           "min-w-0 text-2xl leading-none font-semibold tracking-tight tabular-nums @4xl/metric-panel:text-3xl",
+          klassisch && "text-xl font-bold tracking-normal text-slate-800 @4xl/metric-panel:text-xl dark:text-slate-100",
           muted && "text-muted-foreground",
           className
         ),
@@ -312,10 +329,11 @@ function MetricPanelChart({
   render,
   ...props
 }: useRender.ComponentProps<"section">) {
+  const klassisch = useKlassisch();
   return useRender({
     defaultTagName: "section",
     props: mergeProps<"section">(
-      { className: cn(METRIC_PANEL_CHART_CLASS, className) },
+      { className: cn(klassisch ? KLASSISCH_CHART_CLASS : METRIC_PANEL_CHART_CLASS, className) },
       props
     ),
     render,

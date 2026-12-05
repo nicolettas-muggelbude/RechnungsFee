@@ -2,6 +2,7 @@ import { useContext, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { cn } from 'cn'
 import type { DetailBreite } from '@/hooks/useDetailBreite'
+import { useKlassisch } from '@/hooks/useAnsicht'
 import { SeitenPanelKontext } from './seiten-panel-kontext'
 
 const DAUER_MS = 320
@@ -35,6 +36,7 @@ function animiereBreite(panel: HTMLElement, inhalt: HTMLElement, breite: number,
  */
 export function SeitenPanel({ children, breite, className }: Props) {
   const ziel = useContext(SeitenPanelKontext)
+  const klassisch = useKlassisch()
   const panelRef = useRef<HTMLElement>(null)
   const inhaltRef = useRef<HTMLDivElement>(null)
 
@@ -87,7 +89,10 @@ export function SeitenPanel({ children, breite, className }: Props) {
     <aside
       ref={panelRef}
       className={cn(
-        'relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-page shadow-sm md:my-2 md:mr-2',
+        klassisch
+          // Design „Klassisch“: rechte Spalte mit Trennlinie, ohne eigene Karte
+          ? 'relative flex min-h-0 min-w-0 flex-col overflow-hidden border-l border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800'
+          : 'relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-page shadow-sm md:my-2 md:mr-2',
         breite?.breiteKlasse,
         className,
       )}

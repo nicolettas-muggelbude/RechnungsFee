@@ -63,6 +63,12 @@ export function useAnsicht() {
   return useContext(AnsichtContext)
 }
 
+/** true, wenn das Design „Klassisch“ gewählt ist: die gemeinsamen Bausteine (Button, Karte,
+ *  Tabelle, Seitenkopf, Hinweis, Umschalter, Seitenpanel …) zeigen dann ihr altes Aussehen. */
+export function useKlassisch(): boolean {
+  return useContext(AnsichtContext).einstellungen.design === 'klassisch'
+}
+
 export function useMxAuto(): string {
   const { einstellungen } = useContext(AnsichtContext)
   return einstellungen.ausrichtung === 'zentriert' ? 'mx-auto' : ''
