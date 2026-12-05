@@ -1596,6 +1596,8 @@ export type AnalyseErgebnis = {
   positionen_modus?: 'netto' | 'brutto'
   temp_url?: string
   lieferant_vorschlaege?: LieferantVorschlag[]
+  /** E-Rechnung ist eine Gutschrift (Art 381 / UBL CreditNote) – nicht als Rechnung übernehmen */
+  ist_gutschrift?: boolean
 }
 
 /** Liest eine ausgewählte Datei vollständig in den Speicher. Chromium/WebView2 liest eine

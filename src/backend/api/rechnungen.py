@@ -992,6 +992,7 @@ async def analysiere_rechnung(datei: UploadFile = File(...), db: Session = Depen
         warnungen=ergebnis.warnungen,
         temp_url=temp_url,
         lieferant_vorschlaege=lieferant_vorschlaege,
+        ist_gutschrift=ergebnis.ist_gutschrift,
     )
 
 

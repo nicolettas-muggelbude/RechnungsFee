@@ -37,6 +37,22 @@ class AnalyseErgebnis:
     warnungen: list[str] = field(default_factory=list)
     konfidenz: dict = field(default_factory=dict)  # Feld → "ok"|"warnung"|"fehlt"
     positionen_modus: str = "netto"      # "netto" | "brutto" – Eingabemodus für Positionen
+    ist_gutschrift: bool = False         # E-Rechnung ist eine Gutschrift (Art 381 / UBL CreditNote)
+
+
+# UNTDID 1001: Gutschrift-Arten. Eine Gutschrift trägt positive Beträge, die Art kehrt die
+# Richtung um – als Eingangsrechnung übernommen würde sie zur zu zahlenden Rechnung.
+_GUTSCHRIFT_ARTEN = {"381", "261", "262", "296", "308", "396", "420", "458", "532"}
+
+
+def _gutschrift_hinweis(ergebnis: "AnalyseErgebnis", bezug: Optional[str]) -> None:
+    ergebnis.ist_gutschrift = True
+    zu = f" zu Rechnung {bezug}" if bezug else ""
+    ergebnis.warnungen.insert(0, (
+        f"Diese E-Rechnung ist eine Gutschrift{zu}, keine Rechnung. Öffne die Eingangsrechnung "
+        "und lege dort über „↩ Gutschrift“ die Gutschrift an. Die Datei kannst du danach als "
+        "Beleg anhängen."
+    ))
 
 
 # ---------------------------------------------------------------------------
@@ -2018,10 +2034,13 @@ def _parse_cii_xml(xml_bytes: bytes) -> AnalyseErgebnis:
     # None-Werte entfernen
     felder = {k: v for k, v in felder.items() if v is not None}
 
-    return AnalyseErgebnis(
+    ergebnis = AnalyseErgebnis(
         format=fmt, felder=felder, positionen=positionen,
         warnungen=warnungen, konfidenz=_build_konfidenz(felder),
     )
+    if (_x(root, "//rsm:ExchangedDocument/ram:TypeCode", ns) or "").strip() in _GUTSCHRIFT_ARTEN:
+        _gutschrift_hinweis(ergebnis, _x(root, "//ram:InvoiceReferencedDocument/ram:IssuerAssignedID", ns))
+    return ergebnis
 
 
 _ZUGFERD1_NS = {
@@ -2143,11 +2162,12 @@ def _parse_ubl_xml(xml_bytes: bytes) -> AnalyseErgebnis:
         ust_satz = _ust_satz_aus_betraegen(felder.get("gesamt_netto"), felder.get("gesamt_ust"))
     if ust_satz: felder["ust_satz"] = ust_satz
 
-    for item in root.xpath("//cac:InvoiceLine", namespaces=ns):
+    # UBL-Gutschrift (Root CreditNote): Zeilen CreditNoteLine, Menge CreditedQuantity
+    for item in root.xpath("//cac:InvoiceLine | //cac:CreditNoteLine", namespaces=ns):
         beschr = _x(item, "cac:Item/cbc:Name", ns) or "Position"
-        menge_raw = _x(item, "cbc:InvoicedQuantity", ns)
+        menge_raw = _x(item, "cbc:InvoicedQuantity", ns) or _x(item, "cbc:CreditedQuantity", ns)
         einheit_code = None
-        menge_elems = item.xpath("cbc:InvoicedQuantity", namespaces=ns)
+        menge_elems = item.xpath("cbc:InvoicedQuantity | cbc:CreditedQuantity", namespaces=ns)
         if menge_elems:
             einheit_code = menge_elems[0].get("unitCode")
 
@@ -2189,10 +2209,14 @@ def _parse_ubl_xml(xml_bytes: bytes) -> AnalyseErgebnis:
         ))
 
     felder = {k: v for k, v in felder.items() if v is not None}
-    return AnalyseErgebnis(
+    ergebnis = AnalyseErgebnis(
         format="xrechnung", felder=felder, positionen=positionen,
         warnungen=warnungen, konfidenz=_build_konfidenz(felder),
     )
+    art = (_x(root, "/*/cbc:CreditNoteTypeCode", ns) or _x(root, "/*/cbc:InvoiceTypeCode", ns) or "").strip()
+    if "CreditNote" in (root.tag or "") or art in _GUTSCHRIFT_ARTEN:
+        _gutschrift_hinweis(ergebnis, _x(root, "/*/cac:BillingReference/cac:InvoiceDocumentReference/cbc:ID", ns))
+    return ergebnis
 
 
 # ---------------------------------------------------------------------------
@@ -2256,7 +2280,7 @@ def _analysiere_xml(xml_bytes: bytes) -> AnalyseErgebnis:
         elif "CrossIndustryDocument" in tag:
             # Issue #479: ZUGFeRD 1.0 (2014) - auf CII-Struktur (ZUGFeRD 2.x) umschreiben
             return _parse_cii_xml(_zugferd1_zu_cii(root))
-        elif "Invoice" in tag:
+        elif "Invoice" in tag or "CreditNote" in tag:
             return _parse_ubl_xml(xml_bytes)
         else:
             return AnalyseErgebnis(format="xml", warnungen=[f"Unbekanntes XML-Root-Element: {tag}"])

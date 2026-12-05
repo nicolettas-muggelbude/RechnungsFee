@@ -912,6 +912,7 @@ class AnalyseResponse(BaseModel):
     positionen_modus: str = "netto"   # "netto" | "brutto"
     temp_url: Optional[str] = None
     lieferant_vorschlaege: List[LieferantVorschlag] = []
+    ist_gutschrift: bool = False   # E-Rechnung ist eine Gutschrift – nicht als Rechnung übernehmen
 
 
 # ---------------------------------------------------------------------------

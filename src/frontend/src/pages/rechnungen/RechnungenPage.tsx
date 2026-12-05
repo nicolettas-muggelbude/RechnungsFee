@@ -5757,7 +5757,9 @@ function ImportDialog({
                 >
                   Andere Datei
                 </button>
-                <button
+                {/* Gutschrift (Art 381): nicht als zu zahlende Rechnung übernehmen, der Hinweis
+                    steht in den Warnungen */}
+                {!ergebnis.ist_gutschrift && <button
                   onClick={() => {
                     // öffnet das Original zur Kontrolle neben dem Formular – kein-op ohne temp_url.
                     // Issue #608: eine XML-E-Rechnung lesbar statt als XML-Code, und das Fenster
@@ -5768,7 +5770,7 @@ function ImportDialog({
                   className="flex-1 px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700"
                 >
                   Rechnung erstellen →
-                </button>
+                </button>}
               </div>
             </div>
           )}
