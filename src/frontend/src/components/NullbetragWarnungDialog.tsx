@@ -7,6 +7,8 @@
 /** true = trotzdem finalisieren, false = abbrechen */
 export interface NullbetragFrage {
   betrag: string
+  /** Dokumentbezeichnung für den Titel, z. B. „Rechnung" oder „Auftrag" */
+  dokument: string
   resolve: (weiter: boolean) => void
 }
 
@@ -30,17 +32,18 @@ export function NullbetragWarnungDialog({
           <span className="text-2xl shrink-0">⚠️</span>
           <div>
             <p id="nullbetrag-titel" className="font-semibold text-slate-800 dark:text-slate-100 mb-1">
-              Rechnung über {frage.betrag} finalisieren?
+              {frage.dokument} über {frage.betrag} finalisieren?
             </p>
             <p className="text-sm text-slate-600 dark:text-slate-300">
-              Der Gesamtbetrag ist <strong>{frage.betrag}</strong>. Nach dem Finalisieren bekommt das
-              Dokument seine offizielle Nummer und lässt sich nicht mehr ändern – eine Korrektur geht
-              dann nur noch über Storno und neue Rechnung.
+              Der Gesamtbetrag ist <strong>{frage.betrag}</strong>.{' '}
+              {frage.dokument === 'Rechnung'
+                ? 'Nach dem Finalisieren bekommt das Dokument seine offizielle Nummer und lässt sich nicht mehr ändern – eine Korrektur geht dann nur noch über Storno und neue Rechnung.'
+                : `Nach dem Finalisieren ist ${frage.dokument === 'Auftrag' ? 'der Auftrag' : 'das Dokument'} freigegeben und lässt sich nicht mehr löschen.`}
             </p>
             <p className="text-sm text-slate-600 dark:text-slate-300 mt-2">
-              Wenn das so gewollt ist (z. B. unentgeltliche Leistung oder Nullrechnung für das
-              Finanzamt), kannst du trotzdem finalisieren. Sonst prüfe vorher Mengen und Preise der
-              Positionen.
+              {frage.dokument === 'Rechnung'
+                ? 'Wenn das so gewollt ist (z. B. unentgeltliche Leistung oder Nullrechnung für das Finanzamt), kannst du trotzdem finalisieren. Sonst prüfe vorher Mengen und Preise der Positionen.'
+                : 'Wenn das so gewollt ist (z. B. unentgeltliche Leistung oder ein Auftrag ohne Berechnung), kannst du trotzdem finalisieren. Sonst prüfe vorher Mengen und Preise der Positionen.'}
             </p>
           </div>
         </div>
