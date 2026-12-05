@@ -1071,8 +1071,8 @@ function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => vo
           )}
         </div>
 
-        {/* Bestandsverlauf – nur bei aktiver Lagerführung */}
-        {artikel.lager_aktiv && <ArtikelVerlauf artikel={artikel} />}
+        {/* Bestandsverlauf – nur bei aktiver Lagerführung (Artikel und Unternehmen) */}
+        {unt?.lagerführung_aktiv && artikel.lager_aktiv && <ArtikelVerlauf artikel={artikel} />}
       </div>
 
       {/* Footer */}
