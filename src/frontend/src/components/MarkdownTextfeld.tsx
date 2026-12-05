@@ -115,12 +115,12 @@ export default function MarkdownTextfeld({
         )}
         {logo && (
           <button type="button" className={KNOPF} title="Firmenlogo einfügen (wird in die Mail eingebettet)" aria-label="Firmenlogo einfügen"
-            onMouseDown={e => e.preventDefault()} onClick={() => einfuegen('![Firmenlogo](logo)')}>Logo</button>
+            onMouseDown={e => e.preventDefault()} onClick={() => einfuegen('![Firmenlogo](logo)')}>🏢</button>
         )}
         {bildHochladen && (
           <>
             <button type="button" className={KNOPF} disabled={laedt} title="Bild von deinem Rechner einfügen (wird in die Mail eingebettet)" aria-label="Bild einfügen"
-              onMouseDown={e => e.preventDefault()} onClick={() => dateiRef.current?.click()}>{laedt ? '…' : 'Bild'}</button>
+              onMouseDown={e => e.preventDefault()} onClick={() => dateiRef.current?.click()}>{laedt ? '…' : '🖼️'}</button>
             <input ref={dateiRef} type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" className="hidden"
               onChange={e => bildGewaehlt(e.target.files?.[0])} />
           </>
