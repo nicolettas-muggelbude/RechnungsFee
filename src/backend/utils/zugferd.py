@@ -221,10 +221,21 @@ def generate_zugferd_xml(rechnung, unternehmen: dict) -> bytes:
     doc.context.business_parameter.id = "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0"
     doc.context.guideline_parameter.id = "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0"
     doc.header.id._text = rechnung.rechnungsnummer or str(rechnung.id)
-    # UNTDID 1001: Abschlagsrechnung = Teilrechnung (326), sonst Rechnung (380); beide in
-    # XRechnung zugelassen (BR-DE-17)
-    ist_abschlag = getattr(rechnung, "dokument_typ", None) == "Abschlagsrechnung"
-    doc.header.type_code._text = "326" if ist_abschlag else "380"
+    # UNTDID 1001: Abschlagsrechnung = Teilrechnung (326), Gutschrift = Gutschriftsanzeige (381),
+    # sonst Rechnung (380); alle in XRechnung zugelassen (BR-DE-17).
+    # Gutschriften sind intern negativ gespeichert (negative Mengen). Eine 381 trägt dagegen
+    # positive Beträge - die Art kehrt die Richtung schon um. Deshalb wird beim Schreiben jeder
+    # Betrag und jede Menge mit vz = -1 multipliziert; gerechnet wird intern wie bisher.
+    dokument_typ = getattr(rechnung, "dokument_typ", None)
+    ist_gutschrift = dokument_typ == "Gutschrift"
+    vz = Decimal("-1") if ist_gutschrift else Decimal("1")
+
+    def _vz(wert) -> Decimal:
+        # ohne "-0.00" (scheitert z. B. an BR-CO-11/BR-E-09)
+        v = _d(vz * _d(wert))
+        return v if v != 0 else abs(v)
+
+    doc.header.type_code._text = {"Abschlagsrechnung": "326", "Gutschrift": "381"}.get(dokument_typ, "380")
     doc.header.issue_date_time._value = rechnung.datum
 
     # Issue #474: eigene BT-22-Bemerkung hat Vorrang - dann bleiben die Notizen reiner
@@ -387,7 +398,11 @@ def generate_zugferd_xml(rechnung, unternehmen: dict) -> bytes:
         faellig_str = rechnung.faellig_am.strftime("%d.%m.%Y") if rechnung.faellig_am else "sofort"
         offen = _d(rechnung.brutto_gesamt or 0) - _d(rechnung.bezahlt_betrag or 0)
         betrag_str = f"{offen:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".") + " \u20ac"
-        if iban and rechnung.typ == "ausgang":
+        if ist_gutschrift:
+            # kein Zahlungsaufruf an den Kunden ("Bitte überweisen Sie -50,00 €")
+            betrag_abs = f"{abs(offen):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".") + " €"
+            hinweis = f"Gutschrift über {betrag_abs}."
+        elif iban and rechnung.typ == "ausgang":
             hinweis = (
                 f"Bitte \u00fcberweisen Sie {betrag_str} bis {faellig_str} "
                 f"unter Angabe der Rechnungsnummer {rechnung.rechnungsnummer or ''} "
@@ -446,10 +461,21 @@ def generate_zugferd_xml(rechnung, unternehmen: dict) -> bytes:
             for a in abzuege
         )
         doc.header.notes.add(note)
-        if len(abzuege) == 1 and abzuege[0]["nummer"] and abzuege[0]["datum"]:
+        if len(abzuege) == 1 and abzuege[0]["nummer"] and abzuege[0]["datum"] and not ist_gutschrift:
             ref = doc.trade.settlement.invoice_referenced_document
             ref.issuer_assigned_id = abzuege[0]["nummer"]
             ref.issue_date_time = abzuege[0]["datum"]
+
+    # BT-25/BT-26: Gutschrift verweist auf die Rechnung, die sie korrigiert
+    if ist_gutschrift and rechnung.gutschrift_zu_rechnung_id:
+        from sqlalchemy.orm import object_session
+        from database.models import Rechnung as _Rechnung
+        _sess = object_session(rechnung)
+        original = _sess.get(_Rechnung, rechnung.gutschrift_zu_rechnung_id) if _sess else None
+        if original is not None and original.rechnungsnummer:
+            ref = doc.trade.settlement.invoice_referenced_document
+            ref.issuer_assigned_id = original.rechnungsnummer
+            ref.issue_date_time = original.datum
 
     for pos in sorted(leistung_positionen, key=lambda p: p.position_nr):
         li = LineItem()
@@ -470,7 +496,7 @@ def generate_zugferd_xml(rechnung, unternehmen: dict) -> bytes:
         li.agreement.net.basis_quantity = (Decimal("1"), einheit_code)
 
         # Menge
-        li.delivery.billed_quantity = (_d(pos.menge), einheit_code)
+        li.delivery.billed_quantity = (_vz(pos.menge), einheit_code)
 
         # Steuer auf Position – nur Kategorie+Satz, kein Betrag (EN16931-Regel)
         li.settlement.trade_tax.type_code = "VAT"
@@ -485,7 +511,7 @@ def generate_zugferd_xml(rechnung, unternehmen: dict) -> bytes:
             li.settlement.period.end._value = pos.leistungsdatum
 
         # Zeilensumme (BT-131) – Menge x Einzelpreis, nach Rabatt
-        li.settlement.monetary_summation.total_amount = netto_gesamt
+        li.settlement.monetary_summation.total_amount = _vz(netto_gesamt)
 
         doc.trade.items.add(li)
 
@@ -509,7 +535,7 @@ def generate_zugferd_xml(rechnung, unternehmen: dict) -> bytes:
         steuern[key]["betrag"] -= r_ust
         ac = TradeAllowanceCharge()
         ac.indicator = False
-        ac.actual_amount = _d(r_netto)
+        ac.actual_amount = _vz(r_netto)
         ac.reason_code = "95"  # UNTDID 5189: Discount
         ac.reason = _rabatt_text(rechnung)
         kategorie = _steuerkategorie(steuern[key]["satz"], ist_ku, sonderfall)
@@ -529,8 +555,8 @@ def generate_zugferd_xml(rechnung, unternehmen: dict) -> bytes:
         # Kopf-Ebene immer mit Satz (XRechnung BR-DE-14, bei O: 0) - nur die Positionen von
         # Kategorie O tragen keinen Satz (BR-O-05)
         tax.rate_applicable_percent = _ust_satz(eintrag["satz"])
-        tax.basis_amount = _d(eintrag["basis"])
-        tax.calculated_amount = _d(eintrag["betrag"])
+        tax.basis_amount = _vz(eintrag["basis"])
+        tax.calculated_amount = _vz(eintrag["betrag"])
         if sonderfall and kategorie == sonderfall[0]:
             if sonderfall[1]:
                 tax.exemption_reason_code = sonderfall[1]
@@ -550,14 +576,14 @@ def generate_zugferd_xml(rechnung, unternehmen: dict) -> bytes:
     prepaid     = (rechnung.bezahlt_betrag or Decimal("0")) + sum((a["brutto"] for a in abzuege), Decimal("0"))
 
     ms = doc.trade.settlement.monetary_summation
-    ms.line_total      = _d(line_total)
+    ms.line_total      = _vz(line_total)
     ms.charge_total    = Decimal("0.00")
-    ms.allowance_total = _d(allowance_total)
-    ms.tax_basis_total = _d(tax_basis_total)
-    ms.tax_total       = (_d(tax_total), "EUR")
-    ms.grand_total     = _d(grand_total)
-    ms.prepaid_total   = _d(prepaid)
-    ms.due_amount      = _d(grand_total - prepaid)
+    ms.allowance_total = _vz(allowance_total)
+    ms.tax_basis_total = _vz(tax_basis_total)
+    ms.tax_total       = (_vz(tax_total), "EUR")
+    ms.grand_total     = _vz(grand_total)
+    ms.prepaid_total   = _vz(prepaid)
+    ms.due_amount      = _vz((grand_total - prepaid))
 
     # EXTENDED-Schema nötig damit DefinedTradeContact (BR-DE-2) serialisiert wird
     xml = doc.serialize(schema="FACTUR-X_EXTENDED")
