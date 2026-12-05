@@ -78,19 +78,11 @@ def _sicher(funktion):
         return None
 
 
-def _lokale_ip() -> str | None:
-    # UDP-connect sendet nichts, liefert aber die Adresse der ausgehenden Schnittstelle.
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-        s.connect(("192.0.2.1", 9))
-        return s.getsockname()[0]
-
-
 def client_info() -> dict:
     """Woher stammt das Backup? Hilft beim Zuordnen, wenn mehrere Rechner abwechselnd
     mit demselben Datenbestand arbeiten."""
     return {
         "hostname": _sicher(socket.gethostname),
-        "ip": _sicher(_lokale_ip),
         "user": _sicher(getpass.getuser),
         "os": _sicher(platform.platform),
         "machine": _sicher(platform.machine),

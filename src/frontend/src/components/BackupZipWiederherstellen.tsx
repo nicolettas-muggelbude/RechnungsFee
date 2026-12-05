@@ -162,8 +162,7 @@ export function BackupZipWiederherstellen() {
                       <>
                         <dt className="text-slate-500 dark:text-slate-400">Rechner</dt>
                         <dd>
-                          {[pruefung.metadaten.client.hostname, pruefung.metadaten.client.ip && `(${pruefung.metadaten.client.ip})`]
-                            .filter(Boolean).join(' ') || 'Unbekannt'}
+                          {pruefung.metadaten.client.hostname ?? 'Unbekannt'}
                         </dd>
                         <dt className="text-slate-500 dark:text-slate-400">Benutzer</dt>
                         <dd>{pruefung.metadaten.client.user ?? 'Unbekannt'}</dd>

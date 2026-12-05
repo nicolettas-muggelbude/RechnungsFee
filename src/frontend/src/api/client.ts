@@ -1100,7 +1100,7 @@ export type BackupPruefung = {
     app_version: string
     schema_version: number
     profile_name?: string
-    client?: { hostname: string | null; ip: string | null; user: string | null; os: string | null; machine: string | null }
+    client?: { hostname: string | null; user: string | null; os: string | null; machine: string | null }
     backup_type: string
     completed_at: string
     contents: { uploads?: boolean; file_count?: number }

@@ -414,14 +414,14 @@ def test_verlauf_eintrag_uebernimmt_die_felder_aus_dem_manifest():
 
 def test_manifest_enthaelt_rechnerangaben():
     client = _manifest()["client"]
-    assert set(client) == {"hostname", "ip", "user", "os", "machine"}
+    assert set(client) == {"hostname", "user", "os", "machine"}
     assert client["hostname"]
 
 
 def test_client_info_bricht_bei_fehler_nicht_ab(monkeypatch):
     def kaputt():
         raise OSError("kein Netz")
-    monkeypatch.setattr(bm, "_lokale_ip", kaputt)
+    monkeypatch.setattr(bm.socket, "gethostname", kaputt)
     monkeypatch.setattr(bm.getpass, "getuser", kaputt)
     client = bm.client_info()
-    assert client["ip"] is None and client["user"] is None
+    assert client["hostname"] is None and client["user"] is None
