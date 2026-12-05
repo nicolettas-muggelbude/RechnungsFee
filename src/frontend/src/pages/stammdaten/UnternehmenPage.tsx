@@ -4,6 +4,7 @@ import { useSearchParams, Link } from 'react-router-dom'
 import {
   getUnternehmen, updateUnternehmen, uploadLogo, deleteLogo, getLogoUrl, sendeTestMail, postfachTesten, getProfile, isTauri,
   getKontenAlle, helloCashTesten, STEUERBEFREIUNGEN_4, type Unternehmen, type HelloCashTestErgebnis,
+  uploadSignaturBild, getSignaturBildUrl,
 } from '../../api/client'
 import { InfoTooltip } from '../../components/InfoTooltip'
 import { AdressvorschlaegeDatenschutzDialog } from '../../components/AdressvorschlaegeDatenschutzDialog'
@@ -2160,12 +2161,16 @@ function HelloCashSektion({ data }: { data: Unternehmen }) {
 const DEFAULT_SIGNATUR = (firmenname: string) =>
   `--\n${firmenname}`
 
-function mdToHtml(text: string): string {
+function mdToHtml(text: string, bildUrls: Record<string, string> = {}): string {
   return text
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/\*(.+?)\*/g, '<em>$1</em>')
     .replace(/`(.+?)`/g, '<code style="background:#f1f5f9;padding:1px 4px;border-radius:3px;font-size:0.9em">$1</code>')
+    // Issue #653: Firmenlogo und hochgeladene Bilder – in der Mail eingebettet, hier über die Backend-Adresse
+    .replace(/!\[([^\]]*)\]\((logo|bild:[A-Za-z0-9_.-]+)\)/g, (_m, alt: string, ref: string) => bildUrls[ref]
+      ? `<img src="${bildUrls[ref]}" alt="${alt}" style="${ref === 'logo' ? 'height:60px;width:auto' : 'max-width:200px'};vertical-align:middle">`
+      : '')
     .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<img src="$2" alt="$1" style="max-width:200px;vertical-align:middle">')
     .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" style="color:#2563eb">$1</a>')
     .replace(/\n/g, '<br>')
@@ -2176,7 +2181,9 @@ const MD_CHEATSHEET = [
   { syntax: '*kursiv*',         ergebnis: 'kursiv' },
   { syntax: '`code`',           ergebnis: 'code' },
   { syntax: '[Text](URL)',       ergebnis: 'Link' },
-  { syntax: '![alt](bild-url)', ergebnis: 'Bild' },
+  { syntax: '![alt](bild-url)', ergebnis: 'Bild aus dem Netz' },
+  { syntax: '![Firmenlogo](logo)', ergebnis: 'Firmenlogo, eingebettet (Knopf „Logo“)' },
+  { syntax: '![name](bild:datei.png)', ergebnis: 'eigenes Bild, eingebettet (Knopf „Bild“)' },
 ]
 
 function SignaturSektion({ data }: { data: Unternehmen }) {
@@ -2187,6 +2194,18 @@ function SignaturSektion({ data }: { data: Unternehmen }) {
   const [gespeichert, setGespeichert] = useState(false)
   const [fehler, setFehler] = useState<string | null>(null)
   const [zeigHilfe, setZeigHilfe] = useState(false)
+  // Issue #653: Adressen für Logo und Signaturbilder in der Vorschau (signiert, wie beim Logo)
+  const [bildUrls, setBildUrls] = useState<Record<string, string>>({})
+  useEffect(() => {
+    const refs = [...new Set([...signatur.matchAll(/!\[[^\]]*\]\((logo|bild:[A-Za-z0-9_.-]+)\)/g)].map(m => m[1]))]
+      .filter(r => !(r in bildUrls) && (r !== 'logo' || data.logo_pfad))
+    if (!refs.length) return
+    let aktiv = true
+    Promise.all(refs.map(async r => [r, r === 'logo' ? await getLogoUrl(Date.now()) : await getSignaturBildUrl(r.slice(5))] as const))
+      .then(paare => { if (aktiv) setBildUrls(alt => ({ ...alt, ...Object.fromEntries(paare) })) })
+      .catch(() => { /* Vorschau ohne Bild */ })
+    return () => { aktiv = false }
+  }, [signatur, data.logo_pfad, bildUrls])
 
   const mut = useMutation({
     mutationFn: () => updateUnternehmen({ mail_signatur: signatur }),
@@ -2233,6 +2252,8 @@ function SignaturSektion({ data }: { data: Unternehmen }) {
             value={signatur}
             onChange={setSignatur}
             links
+            logo={!!data.logo_pfad}
+            bildHochladen={async datei => (await uploadSignaturBild(datei)).markdown}
             aria-label="Signatur-Text"
             rows={8}
             className={`${inputCls} resize-y font-mono text-xs`}
@@ -2244,7 +2265,7 @@ function SignaturSektion({ data }: { data: Unternehmen }) {
           <p className="text-sm font-medium text-slate-700 dark:text-slate-200">Vorschau (HTML-Mail)</p>
           <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-4 min-h-32 text-xs text-slate-700 dark:text-slate-300">
             {signatur
-              ? <div dangerouslySetInnerHTML={{ __html: mdToHtml(signatur) }} />
+              ? <div dangerouslySetInnerHTML={{ __html: mdToHtml(signatur, bildUrls) }} />
               : <span className="text-slate-300 dark:text-slate-600 italic">Noch kein Text eingegeben</span>
             }
           </div>

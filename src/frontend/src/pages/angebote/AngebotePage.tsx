@@ -13,6 +13,7 @@ import {
   openUrl, getApiBase, isTauri, openInPdfWindow, downloadPdfForMail, oeffnePaketVorschau, meldeVerlauf,
   type Rechnung, type ArtikelSuche,
   dokumentPdfUrl,
+  signaturAlsText,
 } from '../../api/client'
 import { ArtikelAutocomplete } from '../../components/ArtikelAutocomplete'
 import { MailDialog } from '../../components/MailDialog'
@@ -753,7 +754,7 @@ function AngebotDetail({
     const brutto = (parseFloat(angebot.brutto_gesamt as any) || 0).toFixed(2).replace('.', ',')
     return {
       betreff: `Angebot ${angebot.rechnungsnummer ?? ''} – ${firmenname}`,
-      text: `Guten Tag ${kundeName},\n\nanbei finden Sie unser Angebot ${angebot.rechnungsnummer ?? ''} vom ${datumDe}.\n\nAngebotsbetrag: ${brutto} €\nGültig bis: ${gueltigDe}\n\n${mitAnhangHinweis ? 'Bitte fügen Sie die heruntergeladene PDF-Datei als Anhang hinzu.\n\n' : ''}Mit freundlichen Grüßen\n${firmenname}${unternehmen?.mail_signatur ? '\n\n' + unternehmen.mail_signatur : ''}`,
+      text: `Guten Tag ${kundeName},\n\nanbei finden Sie unser Angebot ${angebot.rechnungsnummer ?? ''} vom ${datumDe}.\n\nAngebotsbetrag: ${brutto} €\nGültig bis: ${gueltigDe}\n\n${mitAnhangHinweis ? 'Bitte fügen Sie die heruntergeladene PDF-Datei als Anhang hinzu.\n\n' : ''}Mit freundlichen Grüßen\n${firmenname}${unternehmen?.mail_signatur ? '\n\n' + signaturAlsText(unternehmen.mail_signatur) : ''}`,
     }
   }
 

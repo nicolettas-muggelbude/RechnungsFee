@@ -515,6 +515,28 @@ export async function deleteLogo(): Promise<void> {
   }
 }
 
+/** Issue #653: Bild für die Mail-Signatur hochladen – liefert den Markdown-Verweis zum Einfügen */
+export async function uploadSignaturBild(file: File): Promise<{ name: string; markdown: string }> {
+  const base = await getBaseUrl()
+  const form = new FormData()
+  form.append('file', file)
+  const res = await apiFetch(`${base}/mail/signatur-bild`, { method: 'POST', body: form })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }))
+    throw new Error(err.detail ?? 'Bild-Upload fehlgeschlagen')
+  }
+  return res.json()
+}
+
+export async function getSignaturBildUrl(name: string): Promise<string> {
+  return signiereUrl(`${await getBaseUrl()}/mail/signatur-bild/${encodeURIComponent(name)}`)
+}
+
+/** Signatur für reine Textmails (Mailprogramm/Thunderbird): eingebettete Bilder gibt es dort nicht */
+export function signaturAlsText(signatur: string | null | undefined): string {
+  return (signatur ?? '').replace(/!\[[^\]]*\]\((logo|bild:[A-Za-z0-9_.-]+)\)/g, '').replace(/\n{3,}/g, '\n\n').trim()
+}
+
 export async function getLogoUrl(version?: number): Promise<string> {
   const base = await getBaseUrl()
   return signiereUrl(`${base}/unternehmen/logo${version ? `?v=${version}` : ''}`)

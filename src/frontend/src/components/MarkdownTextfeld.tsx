@@ -1,4 +1,4 @@
-import { useRef, type ReactNode, type TextareaHTMLAttributes } from 'react'
+import { useRef, useState, type ReactNode, type TextareaHTMLAttributes } from 'react'
 
 /**
  * Issue #583: Textfeld mit Formatierleiste statt reinem Markdown-Hinweis.
@@ -13,12 +13,44 @@ type Props = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChan
   links?: boolean
   /** Vorschau unter dem Feld (fett, kursiv, Zeilenumbrüche) */
   vorschau?: boolean
+  /** Issue #653: Knopf „Logo“ – fügt das Firmenlogo ein (nur Mail-Signatur, nur wenn ein Logo da ist) */
+  logo?: boolean
+  /** Issue #653: Knopf „Bild“ – lädt ein Bild hoch und fügt den gelieferten Markdown-Verweis ein */
+  bildHochladen?: (datei: File) => Promise<string>
 }
 
 const KNOPF = 'min-w-7 h-7 px-1.5 text-xs rounded border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500'
 
-export default function MarkdownTextfeld({ value, onChange, links = false, vorschau = false, onKeyDown, ...rest }: Props) {
+export default function MarkdownTextfeld({
+  value, onChange, links = false, vorschau = false, logo = false, bildHochladen, onKeyDown, ...rest
+}: Props) {
   const ref = useRef<HTMLTextAreaElement>(null)
+  const dateiRef = useRef<HTMLInputElement>(null)
+  const [bildFehler, setBildFehler] = useState<string | null>(null)
+  const [laedt, setLaedt] = useState(false)
+
+  /** Fügt `text` an der Schreibmarke ein (ersetzt eine Auswahl). */
+  function einfuegen(text: string) {
+    const ta = ref.current
+    const s = ta ? ta.selectionStart : value.length
+    const e = ta ? ta.selectionEnd : value.length
+    onChange(value.slice(0, s) + text + value.slice(e))
+    setzeAuswahl(s + text.length, s + text.length)
+  }
+
+  async function bildGewaehlt(datei: File | undefined) {
+    if (!datei || !bildHochladen) return
+    setBildFehler(null)
+    setLaedt(true)
+    try {
+      einfuegen(await bildHochladen(datei))
+    } catch (err) {
+      setBildFehler((err as Error).message)
+    } finally {
+      setLaedt(false)
+      if (dateiRef.current) dateiRef.current.value = ''
+    }
+  }
 
   function setzeAuswahl(start: number, ende: number) {
     requestAnimationFrame(() => {
@@ -81,8 +113,21 @@ export default function MarkdownTextfeld({ value, onChange, links = false, vorsc
           <button type="button" className={KNOPF} title="Link (Strg+K)" aria-label="Link"
             onMouseDown={e => e.preventDefault()} onClick={link}>🔗</button>
         )}
+        {logo && (
+          <button type="button" className={KNOPF} title="Firmenlogo einfügen (wird in die Mail eingebettet)" aria-label="Firmenlogo einfügen"
+            onMouseDown={e => e.preventDefault()} onClick={() => einfuegen('![Firmenlogo](logo)')}>Logo</button>
+        )}
+        {bildHochladen && (
+          <>
+            <button type="button" className={KNOPF} disabled={laedt} title="Bild von deinem Rechner einfügen (wird in die Mail eingebettet)" aria-label="Bild einfügen"
+              onMouseDown={e => e.preventDefault()} onClick={() => dateiRef.current?.click()}>{laedt ? '…' : 'Bild'}</button>
+            <input ref={dateiRef} type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" className="hidden"
+              onChange={e => bildGewaehlt(e.target.files?.[0])} />
+          </>
+        )}
         <span className="ml-1 text-[11px] text-slate-400 dark:text-slate-500">Text markieren, dann Knopf oder Strg+B / Strg+I · Zeilenumbruch mit Enter</span>
       </div>
+      {bildFehler && <p className="mb-1 text-xs text-red-600 dark:text-red-400">{bildFehler}</p>}
       <textarea ref={ref} value={value} onChange={e => onChange(e.target.value)} onKeyDown={tasten} {...rest} />
       {vorschau && value.trim() && (
         <div className="mt-1 rounded-lg border border-dashed border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs text-slate-600 dark:text-slate-300" aria-label="Vorschau">

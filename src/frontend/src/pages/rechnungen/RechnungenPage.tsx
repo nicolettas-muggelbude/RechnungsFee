@@ -26,6 +26,7 @@ import {
   type ArtikelSuche, type ArtikelTyp, type AnalyseErgebnis, type LieferantVorschlag, type ZahlungSplitPosition, type ZahlungKompakt,
   type RechnungVorschauRequest,
   dokumentPdfUrl, oeffnePaketVorschau, getDokumentenPakete, meldeVerlauf,
+  signaturAlsText,
 } from '../../api/client'
 import { useRechnungVorschau } from '../../hooks/useRechnungVorschau'
 import { AufteilungFeld, kategorieMitVorgabe, useAufteilungVorgabe } from '../../components/AufteilungFeld'
@@ -1667,7 +1668,7 @@ function RechnungDetail({
     const textVorlage = istLieferschein ? standardText : unternehmen?.mail_text_vorlage ?? standardText
     let bodyText = ersetze(textVorlage)
     if (unternehmen?.mail_signatur) {
-      bodyText += `\n\n${unternehmen.mail_signatur}`
+      bodyText += `\n\n${signaturAlsText(unternehmen.mail_signatur)}`
     }
     return { subjectText, bodyText }
   }

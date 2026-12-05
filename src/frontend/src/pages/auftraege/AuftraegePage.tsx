@@ -13,6 +13,7 @@ import {
   getApiBase, openUrl, isTauri, openInPdfWindow, oeffnePaketVorschau, meldeVerlauf,
   type Rechnung, type ArtikelSuche,
   dokumentPdfUrl,
+  signaturAlsText,
 } from '../../api/client'
 import { ArtikelAutocomplete } from '../../components/ArtikelAutocomplete'
 import { MailDialog } from '../../components/MailDialog'
@@ -767,7 +768,7 @@ function AuftragDetail({
     const brutto = (parseFloat(auftrag.brutto_gesamt as any) || 0).toFixed(2).replace('.', ',')
     return {
       betreff: `Auftragsbestätigung ${auftrag.rechnungsnummer ?? ''} – ${firmenname}`,
-      text: `Guten Tag ${kundeName},\n\nvielen Dank für Ihren Auftrag. Anbei finden Sie die Auftragsbestätigung ${auftrag.rechnungsnummer ?? ''} vom ${datumDe}.\n\nAuftragswert: ${brutto} €\n\n${mitAnhangHinweis ? 'Bitte fügen Sie die heruntergeladene PDF-Datei als Anhang hinzu.\n\n' : ''}Mit freundlichen Grüßen\n${firmenname}${unternehmen?.mail_signatur ? '\n\n' + unternehmen.mail_signatur : ''}`,
+      text: `Guten Tag ${kundeName},\n\nvielen Dank für Ihren Auftrag. Anbei finden Sie die Auftragsbestätigung ${auftrag.rechnungsnummer ?? ''} vom ${datumDe}.\n\nAuftragswert: ${brutto} €\n\n${mitAnhangHinweis ? 'Bitte fügen Sie die heruntergeladene PDF-Datei als Anhang hinzu.\n\n' : ''}Mit freundlichen Grüßen\n${firmenname}${unternehmen?.mail_signatur ? '\n\n' + signaturAlsText(unternehmen.mail_signatur) : ''}`,
     }
   }
 
