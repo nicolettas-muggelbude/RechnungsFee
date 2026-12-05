@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode, type TextareaHTMLAttributes } from 'react'
+import { useRef, useState, type ButtonHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
 
 /**
  * Issue #583: Textfeld mit Formatierleiste statt reinem Markdown-Hinweis.
@@ -20,6 +20,26 @@ type Props = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChan
 }
 
 const KNOPF = 'min-w-7 h-7 px-1.5 text-xs rounded border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 inline-flex items-center justify-center'
+
+/** Knopf der Formatierleiste mit Beschriftung beim Überfahren und bei Tastaturfokus. Ersetzt das
+ *  title-Attribut, das die Webview der App je nach System nicht oder erst spät anzeigt. */
+function Knopf({ hinweis, className = '', children, ...rest }: {
+  hinweis: string
+  className?: string
+  children: ReactNode
+} & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className' | 'children' | 'type'>) {
+  return (
+    <span className="relative inline-flex group">
+      <button type="button" className={`${KNOPF} ${className}`} onMouseDown={e => e.preventDefault()} {...rest}>
+        {children}
+      </button>
+      <span role="tooltip"
+            className="pointer-events-none absolute top-full left-1/2 -translate-x-1/2 mt-1 z-50 hidden group-hover:block group-focus-within:block whitespace-nowrap rounded bg-slate-700 px-2 py-1 text-[11px] font-normal not-italic text-white shadow-lg">
+        {hinweis}
+      </span>
+    </span>
+  )
+}
 
 /** Einfarbige Symbole in Schriftfarbe (statt Emoji, die jedes System anders und bunt zeichnet) */
 function Symbol({ children }: { children: ReactNode }) {
@@ -137,22 +157,21 @@ export default function MarkdownTextfeld({
   return (
     <div>
       <div role="toolbar" aria-label="Formatierung" className="flex items-center gap-1 mb-1">
-        <button type="button" className={`${KNOPF} font-bold`} title="Fett (Strg+B)" aria-label="Fett"
-          onMouseDown={e => e.preventDefault()} onClick={() => umschliessen('**', 'fett')}>F</button>
-        <button type="button" className={`${KNOPF} italic font-serif`} title="Kursiv (Strg+I)" aria-label="Kursiv"
-          onMouseDown={e => e.preventDefault()} onClick={() => umschliessen('*', 'kursiv')}>K</button>
+        <Knopf hinweis="Fett (Strg+B)" className="font-bold" aria-label="Fett"
+          onClick={() => umschliessen('**', 'fett')}>F</Knopf>
+        <Knopf hinweis="Kursiv (Strg+I)" className="italic font-serif" aria-label="Kursiv"
+          onClick={() => umschliessen('*', 'kursiv')}>K</Knopf>
         {links && (
-          <button type="button" className={KNOPF} title="Link (Strg+K)" aria-label="Link"
-            onMouseDown={e => e.preventDefault()} onClick={link}>{SYMBOL_LINK}</button>
+          <Knopf hinweis="Link einfügen (Strg+K)" aria-label="Link" onClick={link}>{SYMBOL_LINK}</Knopf>
         )}
         {logo && (
-          <button type="button" className={KNOPF} title="Firmenlogo einfügen (wird in die Mail eingebettet)" aria-label="Firmenlogo einfügen"
-            onMouseDown={e => e.preventDefault()} onClick={() => einfuegen('![Firmenlogo](logo)')}>{SYMBOL_FIRMA}</button>
+          <Knopf hinweis="Firmenlogo einfügen" aria-label="Firmenlogo einfügen"
+            onClick={() => einfuegen('![Firmenlogo](logo)')}>{SYMBOL_FIRMA}</Knopf>
         )}
         {bildHochladen && (
           <>
-            <button type="button" className={KNOPF} disabled={laedt} title="Bild von deinem Rechner einfügen (wird in die Mail eingebettet)" aria-label="Bild einfügen"
-              onMouseDown={e => e.preventDefault()} onClick={() => dateiRef.current?.click()}>{laedt ? '…' : SYMBOL_BILD}</button>
+            <Knopf hinweis="Bild von deinem Rechner einfügen" aria-label="Bild einfügen" disabled={laedt}
+              onClick={() => dateiRef.current?.click()}>{laedt ? '…' : SYMBOL_BILD}</Knopf>
             <input ref={dateiRef} type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" className="hidden"
               onChange={e => bildGewaehlt(e.target.files?.[0])} />
           </>
