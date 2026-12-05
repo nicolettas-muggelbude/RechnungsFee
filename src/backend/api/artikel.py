@@ -369,7 +369,8 @@ def get_artikel_verlauf(
 
     Grundlage sind die Lagerbewegungen. Der Anfangsbestand wird aus bestand_aktuell
     zurückgerechnet, damit der letzte Eintrag exakt auf den geführten Bestand läuft – auch
-    wenn der Bestand zwischendurch manuell korrigiert wurde (das erzeugt keine Bewegung).
+    bei Altbestand ohne Bewegungen (vor #505 bzw. Altdokumente ohne lager_erfasst).
+    Der Filter nach Art blendet nur Zeilen aus; der laufende Bestand zählt alle Bewegungen.
     """
     artikel = db.query(Artikel).filter(Artikel.id == artikel_id).first()
     if not artikel:
@@ -404,7 +405,6 @@ def get_artikel_verlauf(
         b for b in alle
         if (not von or b.erstellt_am.date() >= von)
         and (not bis or b.erstellt_am.date() <= bis)
-        and (arten is None or b.art in arten)
     ]
 
     # Storno-Gegenstücke aus ALLEN Bewegungen sammeln, nicht nur aus dem Zeitraum: ein
@@ -417,10 +417,11 @@ def get_artikel_verlauf(
 
     # Herkünfte sammeln, damit die Schleife keine Abfrage pro Zeile auslöst.
     rechnung_ids = {b.rechnung_id for b in im_zeitraum if b.rechnung_id}
-    rechnungsnummern = dict(
-        db.query(Rechnung.id, Rechnung.rechnungsnummer)
+    dokumente = {
+        rid: (nr, typ) for rid, nr, typ in
+        db.query(Rechnung.id, Rechnung.rechnungsnummer, Rechnung.dokument_typ)
         .filter(Rechnung.id.in_(rechnung_ids or [0])).all()
-    )
+    }
 
     laufend = anfangsbestand
     abgang = Decimal("0")
@@ -429,6 +430,8 @@ def get_artikel_verlauf(
     eintraege = []
     for b in im_zeitraum:
         laufend += b.menge
+        if arten is not None and b.art not in arten:
+            continue
         ist_storniert = _ist_storniert(b, storno_herkuenfte)
         if b.art in ("abgang", "abzug_manuell") and not ist_storniert:
             abgang += b.menge
@@ -441,8 +444,10 @@ def get_artikel_verlauf(
         herkunft_id = None
         if b.rechnung_id:
             herkunft_id = b.rechnung_id
-            nummer = rechnungsnummern.get(b.rechnung_id)
-            herkunft = f"Rechnung {nummer}" if nummer else f"Rechnung #{b.rechnung_id}"
+            # Abgänge kommen auch aus Lieferschein und Gutschrift (Issue #505)
+            nummer, typ = dokumente.get(b.rechnung_id, (None, None))
+            typ = typ or "Rechnung"
+            herkunft = f"{typ} {nummer}" if nummer else f"{typ} #{b.rechnung_id}"
 
         eintraege.append(ArtikelVerlaufEintrag(
             id=b.id,

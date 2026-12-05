@@ -160,18 +160,9 @@ def _abgegangen(dok: "Rechnung", db: Session) -> dict[int, Decimal]:
 
 
 def _lager_bestand_aendern(art: "Artikel", abgang: Decimal, menge_text: Decimal) -> None:
-    neuer_bestand = art.bestand_aktuell - abgang
-    if abgang > 0 and not art.minusbestand_erlaubt and neuer_bestand < 0:
-        raise HTTPException(
-            status_code=409,
-            detail=(
-                f'Artikel "{art.bezeichnung}" hat nicht genug Bestand '
-                f"(verfügbar: {_fmt_menge(art.bestand_aktuell)} {art.einheit}, "
-                f"benötigt: {_fmt_menge(menge_text)} {art.einheit}). "
-                f"Minusbestand ist für diesen Artikel nicht erlaubt."
-            ),
-        )
-    art.bestand_aktuell = neuer_bestand
+    # gleiche Prüfung und Meldung wie der manuelle Abzug (PR #649)
+    from utils.lager import bestand_aendern
+    bestand_aendern(art, -abgang, menge_text)
 
 
 def _lager_finalisieren(rechnung: "Rechnung", db: Session) -> None:

@@ -1,8 +1,8 @@
 """Gemeinsame Bestandsänderung für Lagerzugänge und -abgänge.
 
-Vorher lag die Minusbestand-Prüfung nur in api/rechnungen.py::_lager_bestand_aendern(); der
-manuelle Abzug im Artikel-Verlauf braucht dieselbe Regel und dieselbe Fehlermeldung, deshalb
-hier zentral.
+Minusbestand-Prüfung mit Fehlermeldung für den manuellen Abzug im Artikel-Verlauf und für
+api/rechnungen.py::_lager_bestand_aendern() (Finalisieren nach #505). Der Altweg
+_lager_buchen() für Dokumente ohne lager_erfasst prüft weiterhin selbst.
 """
 
 from decimal import Decimal

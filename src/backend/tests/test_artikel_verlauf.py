@@ -158,6 +158,32 @@ def test_herkunft_rechnung(db):
     assert verlauf.eintraege[0].herkunft_id == rechnung.id
 
 
+def test_art_filter_laufender_bestand_zaehlt_alle_bewegungen(db):
+    _bewegung(db, "-10", "abgang", tage_zurueck=3)
+    _bewegung(db, "-2", "abzug_manuell", tage_zurueck=2, kommentar="Bruch")
+    _artikel(db).bestand_aktuell = Decimal("8")
+    db.commit()
+
+    verlauf = get_artikel_verlauf(_artikel(db).id, art="abzug_manuell", db=db)
+
+    assert verlauf.anfangsbestand == Decimal("20")
+    assert verlauf.eintraege[0].bestand_danach == Decimal("8")
+    assert verlauf.endbestand == Decimal("8")
+
+
+def test_herkunft_lieferschein(db):
+    lieferschein = _rechnung(db, "LS-260001")
+    lieferschein.dokument_typ = "Lieferschein"
+    db.commit()
+    _bewegung(db, "-1", "abgang", tage_zurueck=1, rechnung_id=lieferschein.id)
+    _artikel(db).bestand_aktuell = Decimal("-1")
+    db.commit()
+
+    verlauf = get_artikel_verlauf(_artikel(db).id, db=db)
+
+    assert verlauf.eintraege[0].herkunft == "Lieferschein LS-260001"
+
+
 def test_manuelle_bestandskorrektur_wird_zurueckgerechnet(db):
     """bestand_aktuell kann ohne Bewegung geändert werden – der Verlauf muss trotzdem
     exakt auf den geführten Bestand laufen."""
