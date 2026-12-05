@@ -8,6 +8,7 @@ const ARTEN = [
   { wert: 'abgang', label: 'Verkauf' },
   { wert: 'storno', label: 'Verkauf storniert' },
   { wert: 'abzug_manuell', label: 'Manueller Abzug' },
+  { wert: 'korrektur', label: 'Bestandskorrektur' },
 ]
 
 function zahl(wert: string | number | null | undefined): number {
@@ -45,6 +46,16 @@ export function ArtikelVerlauf({ artikel }: { artikel: Artikel }) {
     if (!data) return 0
     return zahl(data.bestand_aktuell) - zahl(data.endbestand)
   }, [data])
+
+  // Korrektur-Kachel nur zeigen, wenn es im Zeitraum wirklich Korrekturen gab.
+  const kacheln: [string, string, string][] = data ? [
+    ['Anfang', data.anfangsbestand, ''],
+    ['Abgang', data.abgang, zahl(data.storno_abgang) > 0 ? `${mengeFmt(data.storno_abgang)} storniert` : ''],
+    ...(zahl(data.korrektur) !== 0
+      ? [['Korrektur', data.korrektur, ''] as [string, string, string]]
+      : []),
+    ['Ende', data.endbestand, ''],
+  ] : []
 
   function exportieren() {
     if (!data) return
@@ -115,12 +126,8 @@ export function ArtikelVerlauf({ artikel }: { artikel: Artikel }) {
       )}
 
       {data && (
-        <div className="grid grid-cols-3 gap-1.5 mb-2">
-          {[
-            ['Anfang', data.anfangsbestand, ''],
-            ['Abgang', data.abgang, zahl(data.storno_abgang) > 0 ? `${mengeFmt(data.storno_abgang)} storniert` : ''],
-            ['Ende', data.endbestand, ''],
-          ].map(([label, wert, hinweis]) => (
+        <div className={`grid ${kacheln.length === 4 ? 'grid-cols-4' : 'grid-cols-3'} gap-1.5 mb-2`}>
+          {kacheln.map(([label, wert, hinweis]) => (
             <div key={label} className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1.5">
               <p className="text-[10px] text-slate-500 dark:text-slate-400">{label}</p>
               <p className="text-xs font-semibold tabular-nums text-slate-800 dark:text-slate-100">

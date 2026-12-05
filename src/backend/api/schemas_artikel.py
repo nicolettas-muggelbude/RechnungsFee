@@ -79,6 +79,7 @@ class ArtikelUpdate(BaseModel):
     # Lagerführung
     lager_aktiv: Optional[bool] = None
     bestand_aktuell: Optional[Decimal] = None
+    bestand_kommentar: Optional[str] = None  # Grund der Bestandskorrektur, landet am Verlauf
     mindestbestand: Optional[Decimal] = None
     minusbestand_erlaubt: Optional[bool] = None  # None = nicht geändert
 
@@ -221,6 +222,7 @@ class ArtikelVerlaufResponse(BaseModel):
 
     zugang/abgang enthalten nur wirksame Bewegungen. Stornierte Abgänge stehen getrennt in
     storno_abgang (als Betrag), damit ein Storno den Abgang nicht künstlich aufbläht.
+    korrektur ist die Summe der Bestandskorrekturen über den Bestandszähler (vorzeichenbehaftet).
     """
     artikel_id: int
     einheit: str
@@ -229,6 +231,7 @@ class ArtikelVerlaufResponse(BaseModel):
     anfangsbestand: Decimal
     abgang: Decimal
     storno_abgang: Decimal = Decimal("0")
+    korrektur: Decimal = Decimal("0")
     endbestand: Decimal
     bestand_aktuell: Decimal
     eintraege: list[ArtikelVerlaufEintrag]

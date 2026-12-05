@@ -2296,7 +2296,11 @@ export type ArtikelCreate = {
   minusbestand_erlaubt?: boolean
 }
 
-export type ArtikelUpdate = Partial<ArtikelCreate> & { aktiv?: boolean }
+export type ArtikelUpdate = Partial<ArtikelCreate> & {
+  aktiv?: boolean
+  /** Grund der Bestandskorrektur – landet als Kommentar an der Lagerbewegung. */
+  bestand_kommentar?: string
+}
 
 export const getLagerwarnungListe = () =>
   request<Artikel[]>('/artikel/lagerwarnung/liste')
@@ -2338,6 +2342,7 @@ export type ArtikelVerlauf = {
   anfangsbestand: string
   abgang: string
   storno_abgang: string
+  korrektur: string
   endbestand: string
   bestand_aktuell: string
   eintraege: ArtikelVerlaufEintrag[]

@@ -10,7 +10,7 @@ from decimal import Decimal
 from fastapi import HTTPException
 
 
-def _fmt_menge(d: Decimal) -> str:
+def fmt_menge(d: Decimal) -> str:
     if d == d.to_integral_value():
         return str(int(d))
     return str(d).replace(".", ",")
@@ -30,8 +30,8 @@ def bestand_aendern(artikel, delta: Decimal, menge_text: Decimal | None = None) 
             status_code=409,
             detail=(
                 f'Artikel "{artikel.bezeichnung}" hat nicht genug Bestand '
-                f"(verfügbar: {_fmt_menge(artikel.bestand_aktuell)} {artikel.einheit}, "
-                f"benötigt: {_fmt_menge(benötigt)} {artikel.einheit}). "
+                f"(verfügbar: {fmt_menge(artikel.bestand_aktuell)} {artikel.einheit}, "
+                f"benötigt: {fmt_menge(benötigt)} {artikel.einheit}). "
                 f"Minusbestand ist für diesen Artikel nicht erlaubt."
             ),
         )

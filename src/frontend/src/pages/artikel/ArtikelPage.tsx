@@ -795,9 +795,18 @@ function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => vo
   const [loeschenBestaetigung, setLoeschenBestaetigung] = useState(false)
 
   const [bestandEdit, setBestandEdit] = useState<string | null>(null)
+  const [bestandKommentar, setBestandKommentar] = useState('')
   const bestandMut = useMutation({
-    mutationFn: (wert: string) => updateArtikel(artikel.id, { bestand_aktuell: wert }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['artikel'] }); setBestandEdit(null) },
+    mutationFn: (wert: string) => updateArtikel(artikel.id, {
+      bestand_aktuell: wert,
+      bestand_kommentar: bestandKommentar.trim() || undefined,
+    }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['artikel'] })
+      qc.invalidateQueries({ queryKey: ['artikel-verlauf', artikel.id] })
+      setBestandEdit(null)
+      setBestandKommentar('')
+    },
   })
 
   const [mindestEdit, setMindestEdit] = useState<string | null>(null)
@@ -954,24 +963,33 @@ function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => vo
                 <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2">
                   <div className="flex items-center justify-between mb-0.5">
                     <p className="text-xs text-slate-500 dark:text-slate-400">Bestand</p>
-                    <button onClick={() => setBestandEdit(String(bestand))} className="text-xs text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 leading-none">✎</button>
+                    <button onClick={() => { setBestandEdit(String(bestand)); setBestandKommentar('') }} className="text-xs text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 leading-none">✎</button>
                   </div>
                   {bestandEdit === null ? (
                     <p className={`text-sm font-semibold ${unterschritten ? 'text-red-600 dark:text-red-400' : 'text-slate-800 dark:text-slate-100'}`}>
                       {bestand.toLocaleString('de-DE', { maximumFractionDigits: 3 })} {artikel.einheit}
                     </p>
                   ) : (
-                    <div className="flex items-center gap-1 mt-0.5">
+                    <div className="mt-0.5 space-y-1">
+                      <div className="flex items-center gap-1">
+                        <input
+                          type="number" step={stepFuerEinheit(artikel.einheit)}
+                          value={bestandEdit}
+                          onChange={e => setBestandEdit(e.target.value)}
+                          autoFocus
+                          onKeyDown={e => { if (e.key === 'Enter') bestandMut.mutate(bestandEdit); if (e.key === 'Escape') { setBestandEdit(null); setBestandKommentar('') } }}
+                          className="w-full border border-slate-300 dark:border-slate-600 rounded px-1.5 py-0.5 text-xs dark:bg-slate-700 dark:text-slate-100 text-right"
+                        />
+                        <button onClick={() => bestandMut.mutate(bestandEdit)} disabled={bestandMut.isPending} className="text-xs px-1.5 py-0.5 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50">✓</button>
+                        <button onClick={() => { setBestandEdit(null); setBestandKommentar('') }} className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">×</button>
+                      </div>
                       <input
-                        type="number" step={stepFuerEinheit(artikel.einheit)}
-                        value={bestandEdit}
-                        onChange={e => setBestandEdit(e.target.value)}
-                        autoFocus
-                        onKeyDown={e => { if (e.key === 'Enter') bestandMut.mutate(bestandEdit); if (e.key === 'Escape') setBestandEdit(null) }}
-                        className="w-full border border-slate-300 dark:border-slate-600 rounded px-1.5 py-0.5 text-xs dark:bg-slate-700 dark:text-slate-100 text-right"
+                        type="text"
+                        value={bestandKommentar}
+                        onChange={e => setBestandKommentar(e.target.value)}
+                        placeholder="Grund (Inventur, Schwund ...)"
+                        className="w-full border border-slate-300 dark:border-slate-600 rounded px-1.5 py-0.5 text-xs dark:bg-slate-700 dark:text-slate-100"
                       />
-                      <button onClick={() => bestandMut.mutate(bestandEdit)} disabled={bestandMut.isPending} className="text-xs px-1.5 py-0.5 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50">✓</button>
-                      <button onClick={() => setBestandEdit(null)} className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">×</button>
                     </div>
                   )}
                 </div>

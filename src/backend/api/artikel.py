@@ -12,7 +12,7 @@ from database.models import (
     Artikel, Lagerbewegung, Lieferant, Nummernkreis, Rechnung, Rechnungsposition, Kunde, UstSatz,
     Unternehmen,
 )
-from utils.lager import bestand_aendern
+from utils.lager import bestand_aendern, fmt_menge
 from utils.belegnummer import belegnr_aus_format
 from .schemas_artikel import (
     AbzugCreate, ArtikelCreate, ArtikelUpdate, ArtikelResponse, ArtikelSucheResponse,
@@ -40,6 +40,7 @@ ART_LABELS = {
     "abgang": "Verkauf",
     "storno": "Verkauf storniert",
     "abzug_manuell": "Manueller Abzug",
+    "korrektur": "Bestandskorrektur",
 }
 
 
@@ -248,6 +249,9 @@ def update_artikel(artikel_id: int, data: ArtikelUpdate, db: Session = Depends(g
         raise HTTPException(status_code=404, detail="Artikel nicht gefunden.")
 
     update = data.model_dump(exclude_unset=True)
+    # Kommentar zur Bestandskorrektur gehört an die Lagerbewegung, nicht an den Artikel.
+    bestand_kommentar = update.pop("bestand_kommentar", None)
+    alter_bestand = Decimal(artikel.bestand_aktuell or 0)
 
     if update.get("lager_aktiv"):
         _prüfe_lagerfuehrung(True, db.query(Unternehmen).first())
@@ -282,6 +286,22 @@ def update_artikel(artikel_id: int, data: ArtikelUpdate, db: Session = Depends(g
 
     for k, v in update.items():
         setattr(artikel, k, v)
+
+    # Bestandszähler im Artikel: die Änderung ist eine echte Bewegung und gehört in den
+    # Verlauf, sonst taucht sie dort nirgends auf. Kommentar optional, sonst sprechender Text.
+    neuer_bestand = Decimal(artikel.bestand_aktuell or 0)
+    if "bestand_aktuell" in update and neuer_bestand != alter_bestand and artikel.lager_aktiv:
+        db.add(Lagerbewegung(
+            artikel_id=artikel.id,
+            rechnung_id=None,
+            menge=neuer_bestand - alter_bestand,
+            art="korrektur",
+            kommentar=(bestand_kommentar or "").strip() or (
+                f"Bestand von {fmt_menge(alter_bestand)} auf "
+                f"{fmt_menge(neuer_bestand)} {artikel.einheit} gesetzt"
+            ),
+        ))
+
     db.commit()
     db.refresh(artikel)
     return artikel
@@ -389,6 +409,7 @@ def get_artikel_verlauf(
     laufend = anfangsbestand
     abgang = Decimal("0")
     storno_abgang = Decimal("0")
+    korrektur = Decimal("0")
     eintraege = []
     for b in im_zeitraum:
         laufend += b.menge
@@ -397,6 +418,8 @@ def get_artikel_verlauf(
             abgang += b.menge
         elif b.art == "storno":
             storno_abgang += abs(b.menge)
+        elif b.art == "korrektur":
+            korrektur += b.menge
 
         herkunft = None
         herkunft_id = None
@@ -426,6 +449,7 @@ def get_artikel_verlauf(
         anfangsbestand=anfangsbestand,
         abgang=abgang,
         storno_abgang=storno_abgang,
+        korrektur=korrektur,
         endbestand=laufend,
         bestand_aktuell=bestand_aktuell,
         eintraege=eintraege,

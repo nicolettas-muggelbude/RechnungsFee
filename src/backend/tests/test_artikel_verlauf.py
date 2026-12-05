@@ -292,3 +292,76 @@ def test_migration_223_erhaelt_wareneingang_spalte():
             "SELECT wareneingang_anlieferung_position_id FROM lagerbewegungen WHERE id = 1"
         )).scalar()
         assert wert == 42
+
+
+# ---------------------------------------------------------------------------
+# Bestandszähler: die Korrektur ist eine Bewegung mit Kommentar
+# ---------------------------------------------------------------------------
+
+def test_bestandskorrektur_erscheint_im_verlauf(db):
+    from api.artikel import update_artikel
+    from api.schemas_artikel import ArtikelUpdate
+
+    _bewegung(db, "-4", "abgang", tage_zurueck=3)
+    _artikel(db).bestand_aktuell = Decimal("6")
+    db.commit()
+
+    update_artikel(_artikel(db).id, ArtikelUpdate(bestand_aktuell=Decimal("9")), db=db)
+
+    verlauf = get_artikel_verlauf(_artikel(db).id, db=db)
+    korrektur = next(e for e in verlauf.eintraege if e.art == "korrektur")
+
+    assert korrektur.art_label == "Bestandskorrektur"
+    assert korrektur.menge == Decimal("3")
+    assert korrektur.bestand_danach == Decimal("9")
+    assert korrektur.kommentar == "Bestand von 6 auf 9 Stk. gesetzt"
+    assert verlauf.korrektur == Decimal("3")
+    assert verlauf.endbestand == Decimal("9")
+    assert verlauf.endbestand == verlauf.bestand_aktuell
+
+
+def test_bestandskorrektur_mit_eigenem_kommentar(db):
+    from api.artikel import update_artikel
+    from api.schemas_artikel import ArtikelUpdate
+
+    _artikel(db).bestand_aktuell = Decimal("6")
+    db.commit()
+
+    update_artikel(
+        _artikel(db).id,
+        ArtikelUpdate(bestand_aktuell=Decimal("4"), bestand_kommentar="  Inventur  "),
+        db=db,
+    )
+
+    verlauf = get_artikel_verlauf(_artikel(db).id, db=db)
+    korrektur = next(e for e in verlauf.eintraege if e.art == "korrektur")
+
+    assert korrektur.kommentar == "Inventur"
+    assert korrektur.menge == Decimal("-2")
+    assert verlauf.korrektur == Decimal("-2")
+
+
+def test_unveraenderter_bestand_erzeugt_keine_bewegung(db):
+    from api.artikel import update_artikel
+    from api.schemas_artikel import ArtikelUpdate
+
+    _artikel(db).bestand_aktuell = Decimal("6")
+    db.commit()
+
+    update_artikel(_artikel(db).id, ArtikelUpdate(bestand_aktuell=Decimal("6")), db=db)
+
+    assert db.query(Lagerbewegung).count() == 0
+
+
+def test_korrektur_ohne_lagerfuehrung_erzeugt_keine_bewegung(db):
+    from api.artikel import update_artikel
+    from api.schemas_artikel import ArtikelUpdate
+
+    artikel = _artikel(db)
+    artikel.lager_aktiv = False
+    artikel.bestand_aktuell = Decimal("6")
+    db.commit()
+
+    update_artikel(artikel.id, ArtikelUpdate(bestand_aktuell=Decimal("9")), db=db)
+
+    assert db.query(Lagerbewegung).count() == 0
