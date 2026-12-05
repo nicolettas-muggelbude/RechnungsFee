@@ -221,7 +221,10 @@ def generate_zugferd_xml(rechnung, unternehmen: dict) -> bytes:
     doc.context.business_parameter.id = "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0"
     doc.context.guideline_parameter.id = "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0"
     doc.header.id._text = rechnung.rechnungsnummer or str(rechnung.id)
-    doc.header.type_code._text = "380"
+    # UNTDID 1001: Abschlagsrechnung = Teilrechnung (326), sonst Rechnung (380); beide in
+    # XRechnung zugelassen (BR-DE-17)
+    ist_abschlag = getattr(rechnung, "dokument_typ", None) == "Abschlagsrechnung"
+    doc.header.type_code._text = "326" if ist_abschlag else "380"
     doc.header.issue_date_time._value = rechnung.datum
 
     # Issue #474: eigene BT-22-Bemerkung hat Vorrang - dann bleiben die Notizen reiner
@@ -241,7 +244,8 @@ def generate_zugferd_xml(rechnung, unternehmen: dict) -> bytes:
     seller.address.city_name = unternehmen["ort"]
     seller.address.country_id = unternehmen.get("land", "DE")
 
-    if unternehmen.get("ust_idnr") and not ist_nicht_steuerbar:
+    mit_ust_idnr = bool(unternehmen.get("ust_idnr")) and not ist_nicht_steuerbar
+    if mit_ust_idnr:
         reg = TaxRegistration()
         reg.id = ("VA", unternehmen["ust_idnr"])
         seller.tax_registrations.add(reg)
@@ -250,9 +254,10 @@ def generate_zugferd_xml(rechnung, unternehmen: dict) -> bytes:
         reg.id = ("FC", unternehmen["steuernummer"])
         seller.tax_registrations.add(reg)
 
-    # BR-CO-26: ohne USt-IdNr. (bei Kategorie O verboten) braucht es eine Verkäuferkennung -
-    # Handelsregisternummer (BT-30), sonst die Steuernummer als Verkäuferkennung (BT-29) (Issue #467)
-    if ist_nicht_steuerbar:
+    # BR-CO-26: ohne USt-IdNr. (bei Kategorie O verboten, bei Kleinunternehmern oft nicht
+    # vorhanden) braucht es eine Verkäuferkennung - Handelsregisternummer (BT-30), sonst die
+    # Steuernummer als Verkäuferkennung (BT-29) (Issue #467, Kleinunternehmer: Meldung Markus)
+    if not mit_ust_idnr:
         if unternehmen.get("handelsregister_nr"):
             seller.legal_organization.id = unternehmen["handelsregister_nr"]
         elif unternehmen.get("steuernummer"):

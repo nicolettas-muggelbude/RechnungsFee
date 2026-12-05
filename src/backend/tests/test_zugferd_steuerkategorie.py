@@ -100,3 +100,27 @@ def test_normalfall_und_kleinunternehmer_unveraendert():
     xml_ku = _xml({}, "DE", None, unt=dict(UNT, ist_kleinunternehmer=True))
     assert _kategorien(xml_ku) == {"E"}
     assert "ExemptionReasonCode" not in xml_ku
+
+
+def _seller(xml: str) -> str:
+    return re.search(r"<ram:SellerTradeParty>.*?</ram:SellerTradeParty>", xml, re.S).group(0)
+
+
+def test_kleinunternehmer_ohne_ustidnr_mit_verkaeuferkennung():
+    """BR-CO-26: Kleinunternehmer nur mit Steuernummer - Steuernummer zusätzlich als BT-29."""
+    unt = dict(UNT, ist_kleinunternehmer=True, ust_idnr="")
+    seller = _seller(_xml({}, "DE", None, unt=unt))
+    assert "<ram:ID>12/345/67890<" in seller
+    assert 'schemeID="FC">12/345/67890<' in seller
+
+
+def test_mit_ustidnr_keine_zusaetzliche_kennung():
+    seller = _seller(_xml({}, "DE", None, satz="19"))
+    assert "<ram:ID>12/345/67890<" not in seller
+    assert 'schemeID="VA">DE123456789<' in seller
+
+
+def test_typcode_teilrechnung_bei_abschlag():
+    assert "<ram:TypeCode>380<" in _xml({}, "DE", None, satz="19")
+    xml = _xml({"dokument_typ": "Abschlagsrechnung"}, "DE", None, satz="19")
+    assert re.search(r"<rsm:ExchangedDocument>.*?<ram:TypeCode>326<", xml, re.S)
