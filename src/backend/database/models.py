@@ -784,9 +784,12 @@ class Lagerbewegung(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     artikel_id: Mapped[int] = mapped_column(ForeignKey("artikel.id", ondelete="CASCADE"), nullable=False)
-    rechnung_id: Mapped[int] = mapped_column(ForeignKey("rechnungen.id", ondelete="CASCADE"), nullable=False)
+    # Nullable, weil ein manueller Abzug ohne Rechnung gebucht wird (Artikel-Verlauf).
+    rechnung_id: Mapped[int | None] = mapped_column(
+        ForeignKey("rechnungen.id", ondelete="CASCADE"), nullable=True)
     menge: Mapped[Decimal] = mapped_column(Numeric(10, 3), nullable=False)  # < 0 = Abgang, > 0 = Zugang
-    art: Mapped[str] = mapped_column(String(20), nullable=False)            # abgang | storno
+    art: Mapped[str] = mapped_column(String(20), nullable=False)            # abgang | storno | abzug_manuell
+    kommentar: Mapped[str | None] = mapped_column(Text, nullable=True)
     erstellt_am: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 

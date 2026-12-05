@@ -42,7 +42,7 @@ from database.seed import (
 )
 from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf, hellocash, formularfelder
 
-SCHEMA_VERSION = 222
+SCHEMA_VERSION = 223
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -691,6 +691,40 @@ def _prüfe_wiederherstellung() -> None:
         print(f"[Wiederherstellung] Fehler: {e}")
         marker_zip.unlink(missing_ok=True)
         marker_db.unlink(missing_ok=True)
+
+
+def _migration_223(conn) -> None:
+    """Lagerbewegungen für den Artikel-Verlauf: Kommentar und rechnung_id nullable
+    (ein manueller Abzug hat keine Rechnung).
+
+    SQLite kann NOT NULL nicht per ALTER ändern, also Rebuild.
+    """
+    _l223 = {r[1] for r in conn.execute(text("PRAGMA table_info(lagerbewegungen)")).fetchall()}
+    if not _l223:
+        return  # Tabelle fehlt (Minimal-DB im Test) – create_all legt sie passend an.
+    if "kommentar" in _l223:
+        return
+
+    conn.execute(text("""
+        CREATE TABLE lagerbewegungen_neu (
+            id INTEGER NOT NULL PRIMARY KEY,
+            artikel_id INTEGER NOT NULL REFERENCES artikel(id) ON DELETE CASCADE,
+            rechnung_id INTEGER REFERENCES rechnungen(id) ON DELETE CASCADE,
+            menge NUMERIC(10, 3) NOT NULL,
+            art VARCHAR(20) NOT NULL,
+            kommentar TEXT,
+            erstellt_am DATETIME DEFAULT CURRENT_TIMESTAMP
+        )
+    """))
+    conn.execute(text("""
+        INSERT INTO lagerbewegungen_neu
+            (id, artikel_id, rechnung_id, menge, art, erstellt_am)
+        SELECT id, artikel_id, rechnung_id, menge, art, erstellt_am FROM lagerbewegungen
+    """))
+    conn.execute(text("DROP TABLE lagerbewegungen"))
+    conn.execute(text("ALTER TABLE lagerbewegungen_neu RENAME TO lagerbewegungen"))
+    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_lagerbewegungen_artikel ON lagerbewegungen (artikel_id, erstellt_am)"))
+    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_lagerbewegungen_rechnung ON lagerbewegungen (rechnung_id)"))
 
 
 def _run_migrations() -> None:
@@ -4914,6 +4948,12 @@ def _run_migrations() -> None:
             conn.execute(text("PRAGMA user_version = 222"))
             conn.commit()
             print("[Migration] Schema auf Version 222 (Branchenvorlagen und Formularfelder)")
+    if version < 223:
+        with engine.connect() as conn:
+            _migration_223(conn)
+            conn.execute(text("PRAGMA user_version = 223"))
+            conn.commit()
+            print("[Migration] Schema auf Version 223 (Artikel-Verlauf: Kommentar und rechnung_id an Lagerbewegungen)")
 
 
 def _repariere_vorlagen_positionen_634(conn) -> int:
