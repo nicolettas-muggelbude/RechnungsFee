@@ -7,7 +7,6 @@ const ARTEN = [
   { wert: '', label: 'alle Bewegungen' },
   { wert: 'abgang', label: 'Verkauf' },
   { wert: 'storno', label: 'Verkauf storniert' },
-  { wert: 'abzug_manuell', label: 'Manueller Abzug' },
   { wert: 'korrektur', label: 'Bestandskorrektur' },
 ]
 
