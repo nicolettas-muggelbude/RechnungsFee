@@ -646,7 +646,7 @@ def delete_kunde_beleg(kunde_id: int, kb_id: int, db: Session = Depends(get_db))
 # Zeilen (Zahlung/Gutschrift/Storno) - sonst kann bei Buchungen am selben Tag eine Zahlung vor
 # der Forderung erscheinen, die sie ausgleicht (Saldo-Endstand bleibt korrekt, Zwischenstand wirkt
 # aber falsch).
-_TYP_SORT_PRIO = {"rechnung": 0, "abschlag": 0, "mahngebuehr": 0, "verzugszinsen": 0, "zahlung": 1, "gutschrift": 1, "storno": 1}
+_TYP_SORT_PRIO = {"rechnung": 0, "abschlag": 0, "mahngebuehr": 0, "verzugszinsen": 0, "zahlung": 1, "gutschrift": 1, "storno": 1, "verrechnung": 1}
 
 
 class KontokorrentBewegung(BaseModel):
@@ -678,6 +678,27 @@ def _offene_kundenguthaben_je_journal(kunde_id: int, db: Session) -> dict[int, D
         Forderung.journal_id.isnot(None),
     ).all()
     return {f.journal_id: f.betrag for f in offene}
+
+
+def _verrechnung_bewegung(r: Rechnung, db: Session) -> dict | None:
+    """Issue #657: Gegenzeile für den unbezahlten Rest einer in der Schlussrechnung verrechneten
+    Abschlagsrechnung - der Rest steckt im Betrag der Schlussrechnung und darf nicht zusätzlich
+    als Forderung stehen bleiben. Datum = Datum der Schlussrechnung."""
+    if r.dokument_typ != "Abschlagsrechnung" or r.storniert:
+        return None
+    from utils.abschlag_verrechnung import verrechnende_schlussrechnung, verrechneter_rest
+    rest = verrechneter_rest(db, r)
+    if not rest:
+        return None
+    schluss = verrechnende_schlussrechnung(db, r)
+    datum = schluss.ausgegeben_am.date() if schluss.ausgegeben_am else schluss.datum
+    return {
+        "datum": str(datum),
+        "typ": "verrechnung",
+        "belegnr": schluss.rechnungsnummer or str(schluss.id),
+        "beschreibung": f"Rest {r.rechnungsnummer or '—'} verrechnet in {schluss.rechnungsnummer or '—'}",
+        "betrag": -float(rest),
+    }
 
 
 def _mahngebuehr_bewegungen(kunde_id: int, db: Session) -> list[dict]:
@@ -790,6 +811,9 @@ def kontokorrent_kunde(kunde_id: int, db: Session = Depends(get_db)):
                 "beschreibung": f"Storno {r.rechnungsnummer or '—'}",
                 "betrag": -betrag,
             })
+        verrechnung = _verrechnung_bewegung(r, db)
+        if verrechnung:
+            bewegungen.append(verrechnung)
 
     # Zahlungseingänge aus dem Journal
     zahlungen = (
@@ -880,6 +904,9 @@ def _kontokorrent_bewegungen(
                     "beschreibung": f"Storno {r.rechnungsnummer or '—'}",
                     "betrag": -betrag,
                 })
+        verrechnung = _verrechnung_bewegung(r, db)
+        if verrechnung and von <= _date.fromisoformat(verrechnung["datum"]) <= bis:
+            raw.append(verrechnung)
 
     zahlungen = (
         db.query(Journaleintrag)

@@ -62,6 +62,9 @@ def altersklasse(faellig: date, heute: date) -> str:
     return "ueber_90"
 
 
+from utils.abschlag_verrechnung import verrechnende_schlussrechnung  # noqa: E402
+
+
 def _altersgliederung(db: Session, heute: date) -> dict[tuple[str, int], dict[str, Decimal]]:
     """Offener Betrag je Partner und Altersklasse – Rechnungen und Abschlagsrechnungen, finalisiert,
     nicht storniert, Status offen/teilweise (uneinbringliche sind ausgebucht). Fälligkeit fehlt →
@@ -85,6 +88,9 @@ def _altersgliederung(db: Session, heute: date) -> dict[tuple[str, int], dict[st
         else:
             continue
         offen = Decimal(r.brutto_gesamt or 0) - Decimal(r.bezahlt_betrag or 0)
+        # Issue #657: Rest einer verrechneten Abschlagsrechnung steckt in der Schlussrechnung
+        if r.dokument_typ == "Abschlagsrechnung" and verrechnende_schlussrechnung(db, r) is not None:
+            continue
         if offen <= 0:
             continue
         klasse = altersklasse(r.faellig_am or r.datum, heute)

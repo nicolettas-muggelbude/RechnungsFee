@@ -1767,6 +1767,7 @@ export type Rechnung = {
   gutschrift_zu_rechnung_nr: string | null
   verrechnet_in_rechnung_id?: number | null
   verrechnet_in_rechnung_nr?: string | null
+  verrechnet_abgeschlossen?: boolean  // Issue #657: Schlussrechnung finalisiert
   lieferschein_zu_rechnung_id: number | null
   lieferschein_rechnung_ist_entwurf: boolean | null
   lieferschein_zu_rechnung_nr: string | null

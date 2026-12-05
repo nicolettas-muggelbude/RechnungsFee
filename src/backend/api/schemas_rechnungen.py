@@ -456,6 +456,8 @@ class RechnungResponse(BaseModel):
     # Issue #419 Phase 2: auf der Abschlagsrechnung, in welcher Schlussrechnung sie verrechnet ist
     verrechnet_in_rechnung_id: Optional[int] = None
     verrechnet_in_rechnung_nr: Optional[str] = None  # wird in from_orm_extended befüllt
+    # Issue #657: Schlussrechnung finalisiert → der offene Rest steckt dort, nicht mehr hier
+    verrechnet_abgeschlossen: bool = False  # wird in from_orm_extended befüllt
     lieferschein_zu_rechnung_id: Optional[int] = None
     lieferschein_rechnung_ist_entwurf: Optional[bool] = None  # wird in from_orm_extended befüllt
     lieferschein_zu_rechnung_nr: Optional[str] = None  # wird in from_orm_extended befüllt
@@ -749,6 +751,15 @@ class RechnungResponse(BaseModel):
         _resolve("ersatzrechnung_id",        "ersatzrechnung_nr")
         _resolve("ersatz_fuer_rechnung_id",  "ersatz_fuer_rechnung_nr")
         _resolve("verrechnet_in_rechnung_id", "verrechnet_in_rechnung_nr")
+        if getattr(obj, "verrechnet_in_rechnung_id", None):
+            try:
+                from sqlalchemy import inspect as _sa_inspect
+                from utils.abschlag_verrechnung import verrechnende_schlussrechnung
+                session = _sa_inspect(obj).session
+                if session:
+                    data.verrechnet_abgeschlossen = verrechnende_schlussrechnung(session, obj) is not None
+            except Exception:
+                pass
         # Bei Auftrag: Eltern-Angebot ermitteln
         if getattr(obj, "dokument_typ", None) == "Auftrag":
             try:

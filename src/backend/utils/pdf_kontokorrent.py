@@ -55,6 +55,7 @@ _TYP_LABEL = {
     "zahlung":   "Zahlung",
     "gutschrift": "Gutschrift",
     "storno":    "Storno",
+    "verrechnung": "Verrechnung",
     "mahngebuehr": "Mahngebühr",
     "verzugszinsen": "Verzugszinsen",
 }

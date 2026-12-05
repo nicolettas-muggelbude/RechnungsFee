@@ -6171,7 +6171,8 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
   const gesamt = liste.reduce(
     (acc, r) => ({
       brutto: acc.brutto + (r.ist_entwurf || r.storniert ? 0 : parseFloat(r.brutto_gesamt)),
-      offen: acc.offen + (r.ist_entwurf || r.storniert || r.zahlungsstatus === 'uneinbringlich'
+      // Issue #657: Rest einer verrechneten Abschlagsrechnung steckt in der Schlussrechnung
+      offen: acc.offen + (r.ist_entwurf || r.storniert || r.zahlungsstatus === 'uneinbringlich' || r.verrechnet_abgeschlossen
         ? 0
         : Math.max(0, parseFloat(r.brutto_gesamt) - parseFloat(r.bezahlt_betrag))),
     }),
