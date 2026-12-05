@@ -42,7 +42,7 @@ from database.seed import (
 )
 from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf
 
-SCHEMA_VERSION = 219
+SCHEMA_VERSION = 223
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -691,36 +691,40 @@ def _prüfe_wiederherstellung() -> None:
         marker_db.unlink(missing_ok=True)
 
 
-def _migration_219(conn) -> None:
-    """Lagerbewegungen für den Artikel-Verlauf: Kommentar, Herkunft aus Anlieferung und
-    rechnung_id nullable (ein manueller Abzug hat keine Rechnung).
+def _migration_223(conn) -> None:
+    """Lagerbewegungen für den Artikel-Verlauf: Kommentar und rechnung_id nullable
+    (ein manueller Abzug hat keine Rechnung).
 
-    Idempotent und wie die übrigen Reparaturmigrationen vor dem Fast-Path aufgerufen, weil
-    eine DB aus einem neueren Release user_version > 219 tragen und die Spalten trotzdem
-    nicht kennen kann. SQLite kann NOT NULL und CHECK nicht per ALTER ändern, also Rebuild.
+    SQLite kann NOT NULL nicht per ALTER ändern, also Rebuild. Eine bereits vorhandene
+    Spalte wareneingang_anlieferung_position_id (Wareneingang, #644) wird übernommen,
+    damit dieser Stand sie nicht wieder entfernt.
     """
-    _l219 = {r[1] for r in conn.execute(text("PRAGMA table_info(lagerbewegungen)")).fetchall()}
-    if not _l219:
+    _l223 = {r[1] for r in conn.execute(text("PRAGMA table_info(lagerbewegungen)")).fetchall()}
+    if not _l223:
         return  # Tabelle fehlt (Minimal-DB im Test) – create_all legt sie passend an.
-    if {"kommentar", "wareneingang_anlieferung_position_id"} <= _l219:
+    if "kommentar" in _l223:
         return
 
-    conn.execute(text("""
+    hat_we = "wareneingang_anlieferung_position_id" in _l223
+    we_spalte = "wareneingang_anlieferung_position_id INTEGER," if hat_we else ""
+    we_felder = ", wareneingang_anlieferung_position_id" if hat_we else ""
+
+    conn.execute(text(f"""
         CREATE TABLE lagerbewegungen_neu (
             id INTEGER NOT NULL PRIMARY KEY,
             artikel_id INTEGER NOT NULL REFERENCES artikel(id) ON DELETE CASCADE,
             rechnung_id INTEGER REFERENCES rechnungen(id) ON DELETE CASCADE,
-            wareneingang_anlieferung_position_id INTEGER,
+            {we_spalte}
             menge NUMERIC(10, 3) NOT NULL,
             art VARCHAR(20) NOT NULL,
             kommentar TEXT,
             erstellt_am DATETIME DEFAULT CURRENT_TIMESTAMP
         )
     """))
-    conn.execute(text("""
+    conn.execute(text(f"""
         INSERT INTO lagerbewegungen_neu
-            (id, artikel_id, rechnung_id, menge, art, erstellt_am)
-        SELECT id, artikel_id, rechnung_id, menge, art, erstellt_am FROM lagerbewegungen
+            (id, artikel_id, rechnung_id, menge, art, erstellt_am{we_felder})
+        SELECT id, artikel_id, rechnung_id, menge, art, erstellt_am{we_felder} FROM lagerbewegungen
     """))
     conn.execute(text("DROP TABLE lagerbewegungen"))
     conn.execute(text("ALTER TABLE lagerbewegungen_neu RENAME TO lagerbewegungen"))
@@ -732,12 +736,6 @@ def _run_migrations() -> None:
     """Versionierte DB-Migrationen für SQLite (ohne Alembic)."""
     with engine.connect() as conn:
         version = conn.execute(text("PRAGMA user_version")).scalar()
-
-    # Artikel-Verlauf (219) idempotent reparieren, BEVOR der Fast-Path greift: eine DB aus
-    # einem neueren Release trägt user_version > 219 und kennt die Spalten trotzdem nicht.
-    with engine.connect() as conn:
-        _migration_219(conn)
-        conn.commit()
 
     if version >= SCHEMA_VERSION:
         return  # Fast-Path: DB ist aktuell
@@ -4898,12 +4896,12 @@ def _run_migrations() -> None:
             conn.commit()
             print("[Migration] Schema auf Version 218 (PR #638: Notiz an Bank-Transaktionen)")
 
-    if version < 219:
+    if version < 223:
         with engine.connect() as conn:
-            _migration_219(conn)
-            conn.execute(text("PRAGMA user_version = 219"))
+            _migration_223(conn)
+            conn.execute(text("PRAGMA user_version = 223"))
             conn.commit()
-            print("[Migration] Schema auf Version 219 (Artikel-Verlauf: Kommentar und Herkunft an Lagerbewegungen)")
+            print("[Migration] Schema auf Version 223 (Artikel-Verlauf: Kommentar und rechnung_id an Lagerbewegungen)")
 
 
 def _repariere_vorlagen_positionen_634(conn) -> int:

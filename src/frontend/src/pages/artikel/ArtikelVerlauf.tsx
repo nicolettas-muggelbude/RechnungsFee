@@ -5,8 +5,6 @@ import { DateInput } from '../../components/DateInput'
 
 const ARTEN = [
   { wert: '', label: 'alle Bewegungen' },
-  { wert: 'zugang', label: 'Wareneingang' },
-  { wert: 'zugang_storno', label: 'Wareneingang storniert' },
   { wert: 'abgang', label: 'Verkauf' },
   { wert: 'storno', label: 'Verkauf storniert' },
   { wert: 'abzug_manuell', label: 'Manueller Abzug' },
@@ -117,10 +115,9 @@ export function ArtikelVerlauf({ artikel }: { artikel: Artikel }) {
       )}
 
       {data && (
-        <div className="grid grid-cols-4 gap-1.5 mb-2">
+        <div className="grid grid-cols-3 gap-1.5 mb-2">
           {[
             ['Anfang', data.anfangsbestand, ''],
-            ['Zugang', data.zugang, zahl(data.storno_zugang) > 0 ? `${mengeFmt(data.storno_zugang)} storniert` : ''],
             ['Abgang', data.abgang, zahl(data.storno_abgang) > 0 ? `${mengeFmt(data.storno_abgang)} storniert` : ''],
             ['Ende', data.endbestand, ''],
           ].map(([label, wert, hinweis]) => (

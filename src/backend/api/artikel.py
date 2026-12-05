@@ -37,8 +37,6 @@ def _prüfe_lagerfuehrung(lager_aktiv: bool, unternehmen) -> None:
 
 
 ART_LABELS = {
-    "zugang": "Wareneingang",
-    "zugang_storno": "Wareneingang storniert",
     "abgang": "Verkauf",
     "storno": "Verkauf storniert",
     "abzug_manuell": "Manueller Abzug",
@@ -47,8 +45,6 @@ ART_LABELS = {
 
 def _ist_storniert(bewegung: Lagerbewegung, storno_herkuenfte: set[tuple]) -> bool:
     """Wurde diese Bewegung durch ein Storno-Gegenstück zurückgebucht?"""
-    if bewegung.art == "zugang" and bewegung.wareneingang_anlieferung_position_id:
-        return ("we", bewegung.wareneingang_anlieferung_position_id) in storno_herkuenfte
     if bewegung.art == "abgang" and bewegung.rechnung_id:
         return ("re", bewegung.rechnung_id, bewegung.artikel_id) in storno_herkuenfte
     return False
@@ -375,59 +371,30 @@ def get_artikel_verlauf(
         and (arten is None or b.art in arten)
     ]
 
-    # Storno-Gegenstücke aus ALLEN Bewegungen sammeln, nicht nur aus dem Zeitraum: eine
-    # Lieferung bleibt auch dann als storniert erkennbar, wenn der Storno ausserhalb des
+    # Storno-Gegenstücke aus ALLEN Bewegungen sammeln, nicht nur aus dem Zeitraum: ein
+    # Abgang bleibt auch dann als storniert erkennbar, wenn der Storno ausserhalb des
     # gewählten Filters liegt.
     storno_herkuenfte: set[tuple] = set()
     for b in alle:
-        if b.art == "zugang_storno" and b.wareneingang_anlieferung_position_id:
-            storno_herkuenfte.add(("we", b.wareneingang_anlieferung_position_id))
-        elif b.art == "storno" and b.rechnung_id:
+        if b.art == "storno" and b.rechnung_id:
             storno_herkuenfte.add(("re", b.rechnung_id, b.artikel_id))
 
     # Herkünfte sammeln, damit die Schleife keine Abfrage pro Zeile auslöst.
     rechnung_ids = {b.rechnung_id for b in im_zeitraum if b.rechnung_id}
-    position_ids = {b.wareneingang_anlieferung_position_id
-                    for b in im_zeitraum if b.wareneingang_anlieferung_position_id}
     rechnungsnummern = dict(
         db.query(Rechnung.id, Rechnung.rechnungsnummer)
         .filter(Rechnung.id.in_(rechnung_ids or [0])).all()
     )
-    lieferscheine = {}
-    if position_ids:
-        # Wareneingang gehört zum Lieferschein-Zweig; fehlen die Modelle, bleibt die Herkunft
-        # einfach leer, statt den gesamten Verlauf mit ImportError unbrauchbar zu machen.
-        try:
-            from database.models import (
-                WareneingangAnlieferung, WareneingangAnlieferungPosition, WareneingangLieferschein,
-            )
-        except ImportError:
-            pass
-        else:
-            lieferscheine = dict(
-                db.query(WareneingangAnlieferungPosition.id, WareneingangLieferschein)
-                .join(WareneingangAnlieferung,
-                      WareneingangAnlieferung.id == WareneingangAnlieferungPosition.anlieferung_id)
-                .join(WareneingangLieferschein,
-                      WareneingangLieferschein.id == WareneingangAnlieferung.lieferschein_id)
-                .filter(WareneingangAnlieferungPosition.id.in_(position_ids)).all()
-            )
 
     laufend = anfangsbestand
-    zugang = Decimal("0")
     abgang = Decimal("0")
-    storno_zugang = Decimal("0")
     storno_abgang = Decimal("0")
     eintraege = []
     for b in im_zeitraum:
         laufend += b.menge
         ist_storniert = _ist_storniert(b, storno_herkuenfte)
-        if b.art == "zugang" and not ist_storniert:
-            zugang += b.menge
-        elif b.art in ("abgang", "abzug_manuell") and not ist_storniert:
+        if b.art in ("abgang", "abzug_manuell") and not ist_storniert:
             abgang += b.menge
-        elif b.art == "zugang_storno":
-            storno_zugang += abs(b.menge)
         elif b.art == "storno":
             storno_abgang += abs(b.menge)
 
@@ -437,11 +404,6 @@ def get_artikel_verlauf(
             herkunft_id = b.rechnung_id
             nummer = rechnungsnummern.get(b.rechnung_id)
             herkunft = f"Rechnung {nummer}" if nummer else f"Rechnung #{b.rechnung_id}"
-        elif b.wareneingang_anlieferung_position_id:
-            ls = lieferscheine.get(b.wareneingang_anlieferung_position_id)
-            if ls:
-                herkunft_id = ls.id
-                herkunft = f"Wareneingang {ls.eigene_nummer or ls.lieferscheinnummer}"
 
         eintraege.append(ArtikelVerlaufEintrag(
             id=b.id,
@@ -462,9 +424,7 @@ def get_artikel_verlauf(
         von=von,
         bis=bis,
         anfangsbestand=anfangsbestand,
-        zugang=zugang,
         abgang=abgang,
-        storno_zugang=storno_zugang,
         storno_abgang=storno_abgang,
         endbestand=laufend,
         bestand_aktuell=bestand_aktuell,
@@ -536,7 +496,6 @@ def manueller_abzug(artikel_id: int, data: AbzugCreate, db: Session = Depends(ge
     db.add(Lagerbewegung(
         artikel_id=artikel.id,
         rechnung_id=None,
-        wareneingang_anlieferung_position_id=None,
         menge=-data.menge,
         art="abzug_manuell",
         kommentar=data.kommentar.strip(),

@@ -2336,9 +2336,7 @@ export type ArtikelVerlauf = {
   von?: string | null
   bis?: string | null
   anfangsbestand: string
-  zugang: string
   abgang: string
-  storno_zugang: string
   storno_abgang: string
   endbestand: string
   bestand_aktuell: string

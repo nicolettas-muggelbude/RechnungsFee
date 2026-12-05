@@ -219,18 +219,15 @@ class ArtikelVerlaufResponse(BaseModel):
     Bestand nach dem letzten. bestand_aktuell wird mitgeliefert, damit die Seite eine
     Abweichung (z. B. nach manueller Bestandskorrektur) sichtbar machen kann.
 
-    zugang/abgang enthalten nur wirksame Bewegungen. Stornierte Zugänge und Abgänge stehen
-    getrennt in storno_zugang/storno_abgang (jeweils als Betrag), damit eine stornierte
-    Lieferung den Zugang nicht künstlich aufbläht.
+    zugang/abgang enthalten nur wirksame Bewegungen. Stornierte Abgänge stehen getrennt in
+    storno_abgang (als Betrag), damit ein Storno den Abgang nicht künstlich aufbläht.
     """
     artikel_id: int
     einheit: str
     von: Optional[date] = None
     bis: Optional[date] = None
     anfangsbestand: Decimal
-    zugang: Decimal
     abgang: Decimal
-    storno_zugang: Decimal = Decimal("0")
     storno_abgang: Decimal = Decimal("0")
     endbestand: Decimal
     bestand_aktuell: Decimal

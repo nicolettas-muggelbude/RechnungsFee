@@ -766,9 +766,6 @@ class Lagerbewegung(Base):
     # Nullable, weil ein manueller Abzug ohne Rechnung gebucht wird (Artikel-Verlauf).
     rechnung_id: Mapped[int | None] = mapped_column(
         ForeignKey("rechnungen.id", ondelete="CASCADE"), nullable=True)
-    # Herkunft aus einem Wareneingang. Bewusst ohne ForeignKey: die Wareneingang-Tabellen
-    # gehören zum Lieferschein-Zweig und existieren in diesem Stand nicht.
-    wareneingang_anlieferung_position_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     menge: Mapped[Decimal] = mapped_column(Numeric(10, 3), nullable=False)  # < 0 = Abgang, > 0 = Zugang
     art: Mapped[str] = mapped_column(String(20), nullable=False)            # abgang | storno | abzug_manuell
     kommentar: Mapped[str | None] = mapped_column(Text, nullable=True)
