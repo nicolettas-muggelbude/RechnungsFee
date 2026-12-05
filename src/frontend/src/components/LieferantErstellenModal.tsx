@@ -5,6 +5,10 @@ import { z } from 'zod'
 import { createLieferant, type Lieferant } from '../api/client'
 import { LandCombobox } from './LandCombobox'
 import { Modal } from './Modal'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { Field, FieldLabel, FieldError } from '@/components/ui/field'
+import { Button } from '@/components/button/components/button'
 
 const schema = z.object({
   firmenname: z.string().min(1, 'Firmenname erforderlich'),
@@ -30,8 +34,6 @@ const EMPTY: FormValues = {
   plz: '', ort: '', land: 'DE', ust_idnr: '', email: '', telefon: '',
   lieferantennummer: '', z_hd: '', notizen: '',
 }
-
-const inp = 'w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100'
 
 export type LieferantVorbelegung = Partial<FormValues>
 
@@ -69,74 +71,73 @@ export function LieferantErstellenModal({ onSave, onClose, initial }: Props) {
     <Modal
       title="Neuer Lieferant"
       onClose={onClose}
-      panelClassName="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto"
+      panelClassName="bg-card rounded-2xl shadow-2xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto"
     >
       <form onSubmit={(e) => { e.preventDefault(); e.stopPropagation() }} className="space-y-3">
         <div className="grid grid-cols-2 gap-3">
-          <div className="col-span-2">
-            <label htmlFor="lieferant-firmenname" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Firmenname *</label>
-            <input
+          <Field className="col-span-2">
+            <FieldLabel htmlFor="lieferant-firmenname">Firmenname *</FieldLabel>
+            <Input
               id="lieferant-firmenname"
               autoFocus
               type="text"
               {...register('firmenname')}
               aria-required={true}
               aria-describedby={errors.firmenname ? 'lieferant-firmenname-error' : undefined}
-              className={inp}
             />
-            {errors.firmenname && <p id="lieferant-firmenname-error" className="text-red-500 text-xs mt-0.5">{errors.firmenname.message}</p>}
-          </div>
+            {errors.firmenname && <FieldError id="lieferant-firmenname-error">{errors.firmenname.message}</FieldError>}
+          </Field>
 
-          <div>
-            <label htmlFor="lieferant-vorname" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Vorname</label>
-            <input id="lieferant-vorname" type="text" {...register('vorname')} className={inp} />
-          </div>
-          <div>
-            <label htmlFor="lieferant-nachname" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Nachname</label>
-            <input id="lieferant-nachname" type="text" {...register('nachname')} className={inp} />
-          </div>
+          <Field>
+            <FieldLabel htmlFor="lieferant-vorname">Vorname</FieldLabel>
+            <Input id="lieferant-vorname" type="text" {...register('vorname')} />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="lieferant-nachname">Nachname</FieldLabel>
+            <Input id="lieferant-nachname" type="text" {...register('nachname')} />
+          </Field>
 
           <div className="col-span-2">
-            <label htmlFor="lieferant-strasse" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Adresse</label>
+            <label htmlFor="lieferant-strasse" className="block text-xs font-medium text-muted-foreground mb-1">Adresse</label>
             <div className="grid grid-cols-3 gap-2">
-              <input id="lieferant-strasse" type="text" {...register('strasse')} placeholder="Straße" className={`col-span-2 ${inp}`} />
-              <input id="lieferant-hausnummer" type="text" {...register('hausnummer')} placeholder="Nr." className={inp} />
-              <input id="lieferant-plz" type="text" {...register('plz')} placeholder="PLZ" className={inp} />
-              <input id="lieferant-ort" type="text" {...register('ort')} placeholder="Ort" className={`col-span-2 ${inp}`} />
+              <Input id="lieferant-strasse" type="text" {...register('strasse')} placeholder="Straße" className="col-span-2" />
+              <Input id="lieferant-hausnummer" type="text" {...register('hausnummer')} placeholder="Nr." />
+              <Input id="lieferant-plz" type="text" {...register('plz')} placeholder="PLZ" />
+              <Input id="lieferant-ort" type="text" {...register('ort')} placeholder="Ort" className="col-span-2" />
               <div className="col-span-3">
                 <LandCombobox value={watch('land') ?? ''} onChange={(code) => setValue('land', code)} />
               </div>
             </div>
           </div>
 
-          <div>
-            <label htmlFor="lieferant-email" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">E-Mail</label>
-            <input id="lieferant-email" type="email" {...register('email')} aria-describedby={errors.email ? 'lieferant-email-error' : undefined} className={inp} />
-            {errors.email && <p id="lieferant-email-error" className="text-red-500 text-xs mt-0.5">{errors.email.message}</p>}
-          </div>
-          <div>
-            <label htmlFor="lieferant-telefon" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Telefon</label>
-            <input id="lieferant-telefon" type="text" {...register('telefon')} className={inp} />
-          </div>
+          <Field>
+            <FieldLabel htmlFor="lieferant-email">E-Mail</FieldLabel>
+            <Input id="lieferant-email" type="email" {...register('email')} aria-describedby={errors.email ? 'lieferant-email-error' : undefined} />
+            {errors.email && <FieldError id="lieferant-email-error">{errors.email.message}</FieldError>}
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="lieferant-telefon">Telefon</FieldLabel>
+            <Input id="lieferant-telefon" type="text" {...register('telefon')} />
+          </Field>
 
-          <div>
-            <label htmlFor="lieferant-lieferantennummer" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Lieferantennummer</label>
-            <input id="lieferant-lieferantennummer" type="text" {...register('lieferantennummer')} placeholder="Wird automatisch vergeben" className={inp} />
-          </div>
-          <div>
-            <label htmlFor="lieferant-ust-idnr" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">USt-IdNr.</label>
-            <input id="lieferant-ust-idnr" type="text" {...register('ust_idnr')} className={inp} />
-          </div>
+          <Field>
+            <FieldLabel htmlFor="lieferant-lieferantennummer">Lieferantennummer</FieldLabel>
+            <Input id="lieferant-lieferantennummer" type="text" {...register('lieferantennummer')} placeholder="Wird automatisch vergeben" />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="lieferant-ust-idnr">USt-IdNr.</FieldLabel>
+            <Input id="lieferant-ust-idnr" type="text" {...register('ust_idnr')} />
+          </Field>
 
-          <div className="col-span-2">
-            <label htmlFor="lieferant-z-hd" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">z.Hd. von</label>
-            <input id="lieferant-z-hd" type="text" {...register('z_hd')} placeholder="z.B. Max Mustermann oder Buchhaltung" className={inp} />
-          </div>
+          <Field className="col-span-2">
+            <FieldLabel htmlFor="lieferant-z-hd">z.Hd. von</FieldLabel>
+            <Input id="lieferant-z-hd" type="text" {...register('z_hd')} placeholder="z.B. Max Mustermann oder Buchhaltung" />
+          </Field>
 
-          <div className="col-span-2">
-            <label htmlFor="lieferant-notizen" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Notizen</label>
-            <textarea id="lieferant-notizen" {...register('notizen')} rows={2} className={inp} />
-          </div>
+          <Field className="col-span-2">
+            <FieldLabel htmlFor="lieferant-notizen">Notizen</FieldLabel>
+            <Textarea id="lieferant-notizen" {...register('notizen')} rows={2} />
+          </Field>
         </div>
 
         {mut.isError && (
@@ -144,21 +145,21 @@ export function LieferantErstellenModal({ onSave, onClose, initial }: Props) {
         )}
 
         <div className="flex gap-3 pt-2">
-          <button
+          <Button variant="outline" size="lg"
             type="button"
             onClick={onClose}
-            className="flex-1 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-700"
+            className="flex-1"
           >
             Abbrechen
-          </button>
-          <button
+          </Button>
+          <Button size="lg"
             type="button"
             disabled={mut.isPending}
             onClick={() => handleSubmit(v => mut.mutate(v))()}
-            className="flex-1 bg-blue-600 text-white rounded-lg py-2 text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
+            className="flex-1"
           >
             {mut.isPending ? 'Wird angelegt…' : 'Anlegen'}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

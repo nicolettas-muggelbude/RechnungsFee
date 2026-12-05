@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { letzteZahlungsart, merkeZahlungsart } from '../../utils/zahlungsartWahl'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -13,8 +13,19 @@ import {
 import { MahnungMailDialog, mahnungMailVorlage } from '../../components/MahnungMailDialog'
 import { sendeUeberThunderbird, ThunderbirdNichtGefundenError } from '../../utils/thunderbirdVersand'
 import { DateInput } from '../../components/DateInput'
-import { useDetailBreite, type DetailBreite } from '../../hooks/useDetailBreite'
-import { DetailTrennlinie } from '../../components/DetailTrennlinie'
+import { useDetailBreite } from '../../hooks/useDetailBreite'
+import { SeitenPanel } from '@/components/seiten-panel'
+import { Input } from '@/components/ui/input'
+import { SelectFeld } from '@/components/SelectFeld'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { PageContainer, PageHeader } from '@/components/page/page'
+import { Button } from '@/components/button/components/button'
+import { Kennzahl, MetricPanel, MetricPanelGrid } from '@/components/kennzahl'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { TabelleLeer } from '@/components/tabelle-leer'
+import { LeerZustand } from '@/components/leer-zustand'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { Cancel01Icon, Notification01Icon, PauseIcon } from '@hugeicons/core-free-icons'
 
 function formatEuro(v: string | number): string {
   const n = typeof v === 'string' ? parseFloat(v) : v
@@ -160,9 +171,8 @@ async function mahnungThunderbird(
 // ---------------------------------------------------------------------------
 
 function KundeDetail({
-  kunde, onClose, onErstellt, unternehmen, detailBreite,
+  kunde, onClose, onErstellt, unternehmen,
 }: {
-  detailBreite: DetailBreite
   kunde: MahnwesenKundeUebersicht
   onClose: () => void
   onErstellt: (ergebnis: Mahnung, rechnungsnummern: Map<number, string>) => void
@@ -298,17 +308,19 @@ function KundeDetail({
   }
 
   return (
-    <div style={detailBreite.style} className={`${detailBreite.breiteKlasse} shrink-0 border-l border-slate-200 dark:border-slate-700 h-full overflow-auto`}>
-      <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between">
+    <div className="h-full overflow-auto">
+      <div className="px-5 py-4 border-b border-border flex items-center justify-between">
         <div>
-          <p className="font-semibold text-slate-800 dark:text-slate-100">{kunde.kunde_name}</p>
-          <p className="text-xs text-slate-400 dark:text-slate-500">
+          <p className="font-semibold text-foreground">{kunde.kunde_name}</p>
+          <p className="text-xs text-muted-foreground">
             {kunde.nur_offene_gebuehr
               ? `Nur noch offene Mahngebühr/Zinsen · ${formatEuro(kunde.offener_betrag_gesamt)}`
               : `${kunde.anzahl_offene_rechnungen} offene Rechnung${kunde.anzahl_offene_rechnungen !== 1 ? 'en' : ''} · ${formatEuro(kunde.offener_betrag_gesamt)}`}
           </p>
         </div>
-        <button onClick={onClose} className="text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 text-xl">×</button>
+        <Button aria-label="Schließen" variant="ghost" size="icon" onClick={onClose}>
+          <HugeiconsIcon icon={Cancel01Icon} size={18} />
+        </Button>
       </div>
 
       <div className="p-5 space-y-5">
@@ -320,54 +332,52 @@ function KundeDetail({
                 <p className="text-sm font-medium text-blue-800 dark:text-blue-200">⏸ Mahnwesen pausiert bis {formatDatum(kunde.mahnsperre_bis)}</p>
                 {kunde.mahnsperre_grund && <p className="text-xs text-blue-600 dark:text-blue-400 mt-0.5">{kunde.mahnsperre_grund}</p>}
               </div>
-              <button
+              <Button variant="link"
                 type="button"
                 onClick={() => sperreAufhebenMut.mutate()}
                 disabled={sperreAufhebenMut.isPending}
-                className="shrink-0 text-xs text-blue-600 dark:text-blue-400 hover:underline disabled:opacity-50"
+                className="h-auto p-0 shrink-0"
               >
                 Aufheben
-              </button>
+              </Button>
             </div>
             <p className="text-[11px] text-blue-500 dark:text-blue-500 mt-1">Fälligkeiten laufen unverändert weiter – danach geht es normal weiter.</p>
           </div>
         ) : zeigSperreForm ? (
           <div className="rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2.5 space-y-2">
             <p className="text-xs font-medium text-slate-600 dark:text-slate-300">Mahnsperre setzen</p>
-            <DateInput value={sperreBis} onChange={setSperreBis} min={heuteIso()} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 text-sm dark:bg-slate-700 dark:text-slate-100" />
-            <input
+            <DateInput value={sperreBis} onChange={setSperreBis} min={heuteIso()} />
+            <Input
               type="text"
               value={sperreGrund}
               onChange={(e) => setSperreGrund(e.target.value)}
               placeholder="Grund (optional, z. B. „Kunde hat angerufen, zahlt in einer Woche“)"
-              className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 text-xs dark:bg-slate-700 dark:text-slate-100"
+              className="text-xs"
             />
             <div className="flex gap-2">
-              <button
+              <Button size="sm"
                 type="button"
                 onClick={() => sperreSetzenMut.mutate()}
                 disabled={!sperreBis || sperreSetzenMut.isPending}
-                className="px-3 py-1.5 bg-blue-600 text-white text-xs font-medium rounded-lg hover:bg-blue-700 disabled:opacity-50"
               >
                 {sperreSetzenMut.isPending ? 'Speichere…' : 'Sperre setzen'}
-              </button>
-              <button
+              </Button>
+              <Button variant="outline" size="sm"
                 type="button"
                 onClick={() => { setZeigSperreForm(false); setSperreBis(''); setSperreGrund('') }}
-                className="px-3 py-1.5 border border-slate-300 dark:border-slate-600 text-xs rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300"
               >
                 Abbrechen
-              </button>
+              </Button>
             </div>
           </div>
         ) : (
-          <button
+          <Button variant="outline" size="lg"
             type="button"
             onClick={() => setZeigSperreForm(true)}
-            className="w-full flex items-center justify-center gap-1.5 px-3 py-2 border border-blue-300 dark:border-blue-700 text-blue-700 dark:text-blue-300 text-sm font-medium rounded-lg hover:bg-blue-50 dark:hover:bg-blue-950"
+            className="w-full"
           >
             ⏸ Mahnsperre setzen
-          </button>
+          </Button>
         )}
 
         {/* Nur noch offene Mahngebühr/Zinsen, keine Rechnung mehr offen (Kontokorrent-Konsistenz) */}
@@ -377,50 +387,48 @@ function KundeDetail({
               Keine Rechnung mehr offen – noch {formatEuro(kunde.offener_betrag_gesamt)} Mahngebühr/Verzugszinsen offen
             </p>
             {!zeigGebuehrZahlung ? (
-              <button
+              <Button size="sm"
                 type="button"
                 onClick={() => { setGebuehrBetrag(kunde.offener_betrag_gesamt.replace('.', ',')); setZeigGebuehrZahlung(true) }}
-                className="w-full px-3 py-1.5 bg-amber-600 text-white text-xs font-medium rounded-lg hover:bg-amber-700"
+                className="w-full"
               >
                 Restgebühr bezahlen
-              </button>
+              </Button>
             ) : (
               <div className="space-y-1.5">
                 <div className="flex gap-1.5">
-                  <input
+                  <Input
                     type="text"
                     value={gebuehrBetrag}
                     onChange={(e) => setGebuehrBetrag(e.target.value)}
-                    className="w-24 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 text-sm dark:bg-slate-700 dark:text-slate-100"
+                    className="w-24"
                   />
-                  <DateInput value={gebuehrDatum} onChange={setGebuehrDatum} className="flex-1 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 text-sm dark:bg-slate-700 dark:text-slate-100" />
-                  <select
+                  <DateInput value={gebuehrDatum} onChange={setGebuehrDatum} className="flex-1" />
+                  <SelectFeld
                     value={gebuehrZahlungsart}
                     onChange={(e) => setGebuehrZahlungsart(e.target.value as typeof gebuehrZahlungsart)}
-                    className="border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 text-sm dark:bg-slate-700 dark:text-slate-100"
                   >
                     <option value="Bank">Bank</option>
                     <option value="Bar">Bar</option>
                     <option value="Karte">Karte</option>
                     <option value="PayPal">PayPal</option>
-                  </select>
+                  </SelectFeld>
                 </div>
                 <div className="flex gap-1.5">
-                  <button
+                  <Button size="sm"
                     type="button"
                     onClick={() => gebuehrZahlungMut.mutate()}
                     disabled={gebuehrZahlungMut.isPending}
-                    className="flex-1 px-3 py-1.5 bg-amber-600 text-white text-xs font-medium rounded-lg hover:bg-amber-700 disabled:opacity-50"
+                    className="flex-1"
                   >
                     {gebuehrZahlungMut.isPending ? 'Buche…' : 'Buchen'}
-                  </button>
-                  <button
+                  </Button>
+                  <Button variant="outline" size="sm"
                     type="button"
                     onClick={() => setZeigGebuehrZahlung(false)}
-                    className="px-3 py-1.5 border border-slate-300 dark:border-slate-600 text-xs rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300"
                   >
                     Abbrechen
-                  </button>
+                  </Button>
                 </div>
                 {gebuehrZahlungMut.isError && (
                   <p className="text-xs text-red-600 dark:text-red-400">{(gebuehrZahlungMut.error as Error).message}</p>
@@ -433,51 +441,64 @@ function KundeDetail({
         {/* Offene Rechnungen */}
         <div className={kunde.nur_offene_gebuehr ? 'hidden' : undefined}>
           <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">Offene Rechnungen</p>
-          <div className="space-y-1.5">
-            {kunde.rechnungen.map((rm) => (
-              <div key={rm.rechnung_id}>
-                <div
-                  onClick={() => rm.zahlungserinnerung_faellig && toggleZe(rm.rechnung_id)}
-                  className={`flex items-center justify-between text-sm rounded-lg px-3 py-2 bg-slate-50 dark:bg-slate-900 ${rm.zahlungserinnerung_faellig ? 'cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800' : ''}`}
-                >
-                  <div>
-                    <span className="font-mono text-xs text-slate-500 dark:text-slate-400 mr-2">{rm.rechnungsnummer ?? '–'}</span>
-                    <span className="text-xs text-slate-400 dark:text-slate-500">
-                      fällig {formatDatum(rm.faellig_am)} ({tageSeit(rm.faellig_am)}d) · {formatEuro(rm.offener_betrag)}
-                    </span>
-                  </div>
-                  {rechnungStatusBadge(rm)}
-                </div>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="text-left">Nummer</TableHead>
+                <TableHead className="text-left">Fällig</TableHead>
+                <TableHead className="text-right">Offen</TableHead>
+                <TableHead className="text-right">Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {kunde.rechnungen.map((rm) => (
+                <Fragment key={rm.rechnung_id}>
+                  <TableRow
+                    onClick={() => rm.zahlungserinnerung_faellig && toggleZe(rm.rechnung_id)}
+                    className={rm.zahlungserinnerung_faellig ? 'cursor-pointer' : undefined}
+                  >
+                    <TableCell className="font-mono text-xs text-muted-foreground">{rm.rechnungsnummer ?? '–'}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                      {formatDatum(rm.faellig_am)} ({tageSeit(rm.faellig_am)}d)
+                    </TableCell>
+                    <TableCell className="text-right text-xs whitespace-nowrap">{formatEuro(rm.offener_betrag)}</TableCell>
+                    <TableCell className="text-right">{rechnungStatusBadge(rm)}</TableCell>
+                  </TableRow>
 
-                {zeRechnungId === rm.rechnung_id && (
-                  <div className="mt-1.5 ml-3 pl-3 border-l-2 border-red-200 dark:border-red-800 space-y-2">
-                    {zeVorschauMut.isPending && <p className="text-xs text-slate-400">Berechne…</p>}
-                    {zeVorschau && (
-                      <>
-                        <div className="text-xs bg-slate-50 dark:bg-slate-900 rounded-lg p-2.5 space-y-1">
-                          <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400">Offener Betrag</span><span>{formatEuro(zeVorschau.offener_betrag_gesamt)}</span></div>
-                          {parseFloat(zeVorschau.mahngebuehr) > 0 && (
-                            <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400">Mahngebühr</span><span>{formatEuro(zeVorschau.mahngebuehr)}</span></div>
+                  {zeRechnungId === rm.rechnung_id && (
+                    <TableRow className="hover:[&>td]:bg-table-card!">
+                      <TableCell colSpan={4} className="h-auto py-2">
+                        <div className="pl-3 border-l-2 border-red-200 dark:border-red-800 space-y-2">
+                          {zeVorschauMut.isPending && <p className="text-xs text-muted-foreground">Berechne…</p>}
+                          {zeVorschau && (
+                            <>
+                              <div className="text-xs bg-slate-50 dark:bg-slate-900 rounded-lg p-2.5 space-y-1">
+                                <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400">Offener Betrag</span><span>{formatEuro(zeVorschau.offener_betrag_gesamt)}</span></div>
+                                {parseFloat(zeVorschau.mahngebuehr) > 0 && (
+                                  <div className="flex justify-between"><span className="text-slate-500 dark:text-slate-400">Mahngebühr</span><span>{formatEuro(zeVorschau.mahngebuehr)}</span></div>
+                                )}
+                                <div className="flex justify-between font-semibold text-slate-800 dark:text-slate-100 pt-1 border-t border-slate-200 dark:border-slate-700">
+                                  <span>Gesamt</span><span>{formatEuro(zeVorschau.gesamtforderung)}</span>
+                                </div>
+                              </div>
+                              <Button size="sm"
+                                type="button"
+                                onClick={() => erstellenMut.mutate({ rechnungId: rm.rechnung_id, stufe: stufeFuer(rm.rechnung_id) })}
+                                disabled={erstellenMut.isPending}
+                                className="w-full"
+                              >
+                                {erstellenMut.isPending ? 'Lege an…' : `${zeVorschau.bezeichnung} als Entwurf anlegen`}
+                              </Button>
+                            </>
                           )}
-                          <div className="flex justify-between font-semibold text-slate-800 dark:text-slate-100 pt-1 border-t border-slate-200 dark:border-slate-700">
-                            <span>Gesamt</span><span>{formatEuro(zeVorschau.gesamtforderung)}</span>
-                          </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => erstellenMut.mutate({ rechnungId: rm.rechnung_id, stufe: stufeFuer(rm.rechnung_id) })}
-                          disabled={erstellenMut.isPending}
-                          className="w-full px-3 py-1.5 bg-blue-600 text-white text-xs font-medium rounded-lg hover:bg-blue-700 disabled:opacity-50"
-                        >
-                          {erstellenMut.isPending ? 'Lege an…' : `${zeVorschau.bezeichnung} als Entwurf anlegen`}
-                        </button>
-                      </>
-                    )}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </Fragment>
+              ))}
+            </TableBody>
+          </Table>
         </div>
 
         {/* Mahnung (konsolidiert, Stufe >= konsolidiert_ab_stufe) */}
@@ -487,13 +508,13 @@ function KundeDetail({
               {kunde.naechste_stufe_bezeichnung} fällig
             </p>
             {!vorschau && !vorschauMut.isPending && (
-              <button
+              <Button variant="outline" size="sm"
                 type="button"
                 onClick={() => vorschauMut.mutate()}
-                className="w-full px-3 py-1.5 border border-slate-300 dark:border-slate-600 text-sm rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300"
+                className="w-full"
               >
                 {kunde.nur_offene_gebuehr ? 'Vorschau berechnen' : `Vorschau berechnen (${kunde.anzahl_offene_rechnungen} Rechnungen zusammen)`}
-              </button>
+              </Button>
             )}
             {vorschauMut.isPending && <p className="text-xs text-slate-400">Berechne…</p>}
             {vorschau && (
@@ -512,16 +533,16 @@ function KundeDetail({
                     <span>Gesamtforderung</span><span>{formatEuro(vorschau.gesamtforderung)}</span>
                   </div>
                 </div>
-                <button
+                <Button size="lg"
                   type="button"
                   onClick={() => erstellenMut.mutate(kunde.nur_offene_gebuehr
                     ? { stufe: kunde.naechste_stufe ?? undefined }
                     : { rechnungId: kunde.rechnungen[0].rechnung_id, stufe: kunde.naechste_stufe ?? undefined })}
                   disabled={erstellenMut.isPending}
-                  className="w-full px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 disabled:opacity-50"
+                  className="w-full"
                 >
                   {erstellenMut.isPending ? 'Lege an…' : `${vorschau.bezeichnung} als Entwurf anlegen`}
-                </button>
+                </Button>
               </div>
             )}
           </div>
@@ -532,18 +553,17 @@ function KundeDetail({
           <div className="flex items-center justify-between mb-2">
             <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Mahnungen</p>
             {mahnungen.some((m) => m.status === 'versendet') && (
-              <button
+              <Button variant="outline" size="sm"
                 type="button"
                 onClick={() => downloadInkassoPaket(kunde.kunde_id).catch((e: Error) => alert(e.message))}
                 title="ZIP mit Deckblatt, Kontokorrent, offenen Rechnungs-PDFs und allen versendeten Mahnungs-PDFs"
-                className="text-[11px] px-2 py-1 border border-slate-300 dark:border-slate-600 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300"
               >
                 📦 Inkasso-Paket
-              </button>
+              </Button>
             )}
           </div>
           {mahnungen.length === 0 ? (
-            <p className="text-xs text-slate-400 dark:text-slate-500">Noch keine Mahnung angelegt.</p>
+            <LeerZustand icon={Notification01Icon} text="Noch keine Mahnung angelegt." className="py-6" />
           ) : (
             <div className="space-y-1.5">
               {mahnungen.map((m) => (
@@ -577,15 +597,13 @@ function KundeDetail({
                     )
                   })()}
                   <div className="flex flex-wrap gap-1.5">
-                    <button type="button" onClick={async () => { const url = await getMahnungPdfUrl(m.id, true, m.mahnnummer); await openUrl(url) }}
-                      className="text-[11px] px-2 py-1 border border-slate-300 dark:border-slate-600 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300">
+                    <Button variant="outline" size="sm" type="button" onClick={async () => { const url = await getMahnungPdfUrl(m.id, true, m.mahnnummer); await openUrl(url) }}>
                       👁 Ansehen
-                    </button>
-                    <button type="button" onClick={() => mahnungDrucken(m, qc)}
-                      className="text-[11px] px-2 py-1 border border-slate-300 dark:border-slate-600 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300">
+                    </Button>
+                    <Button variant="outline" size="sm" type="button" onClick={() => mahnungDrucken(m, qc)}>
                       🖨️ Drucken
-                    </button>
-                    <button
+                    </Button>
+                    <Button variant="outline" size="sm"
                       type="button"
                       onClick={() => unternehmen?.thunderbird_aktiv
                         ? mahnungThunderbird(m, qc, kunde.kunde_id, unternehmen, einst?.mahnstufen)
@@ -593,22 +611,20 @@ function KundeDetail({
                       title={unternehmen?.thunderbird_aktiv
                         ? 'Öffnet eine neue Mail in Thunderbird mit der Mahnung und den Anhängen der Stufe'
                         : unternehmen?.smtp_aktiv ? undefined : 'Kein SMTP eingerichtet – öffnet dein E-Mail-Programm, die PDFs werden heruntergeladen'}
-                      className="text-[11px] px-2 py-1 border border-slate-300 dark:border-slate-600 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300"
                     >
                       ✉️ Mail{!unternehmen?.smtp_aktiv ? ' …' : ''}
-                    </button>
+                    </Button>
                     {m.status === 'entwurf' && (
-                      <button
+                      <Button variant="outline" size="sm"
                         type="button"
                         onClick={() => { if (window.confirm(`Mahnungs-Entwurf ${m.mahnnummer ?? ''} löschen?`)) loeschenMut.mutate(m.id) }}
                         disabled={loeschenMut.isPending}
-                        className="text-[11px] px-2 py-1 border border-red-300 dark:border-red-700 rounded hover:bg-red-50 dark:hover:bg-red-950 text-red-600 dark:text-red-400 disabled:opacity-50"
                       >
                         🗑️ Löschen
-                      </button>
+                      </Button>
                     )}
                     {m.status === 'versendet' && !m.uebertragen_in_mahnung_id && m.rechnung_ids.length > 1 && (
-                      <button
+                      <Button variant="outline" size="sm"
                         type="button"
                         onClick={() => {
                           if (zahlungFuerMahnungId === m.id) { setZahlungFuerMahnungId(null); return }
@@ -618,10 +634,9 @@ function KundeDetail({
                           setZahlungFuerMahnungId(m.id)
                         }}
                         title="Verteilt einen Zahlungseingang automatisch auf die zugehörigen Rechnungen (älteste zuerst), Rest gegen offene Mahngebühr/Verzugszinsen"
-                        className="text-[11px] px-2 py-1 border border-green-300 dark:border-green-700 rounded hover:bg-green-50 dark:hover:bg-green-950 text-green-700 dark:text-green-400"
                       >
                         💶 Zahlung erfassen
-                      </button>
+                      </Button>
                     )}
                   </div>
 
@@ -631,41 +646,39 @@ function KundeDetail({
                         Gesamtbetrag der Zahlung – wird automatisch auf {m.rechnung_ids.length} Rechnungen verteilt (älteste zuerst).
                       </p>
                       <div className="flex gap-1.5">
-                        <input
+                        <Input
                           type="text"
                           value={zahlungBetrag}
                           onChange={(e) => setZahlungBetrag(e.target.value)}
                           placeholder="Betrag €"
-                          className="w-24 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 text-sm dark:bg-slate-700 dark:text-slate-100"
+                          className="w-24"
                         />
-                        <DateInput value={zahlungDatum} onChange={setZahlungDatum} className="flex-1 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 text-sm dark:bg-slate-700 dark:text-slate-100" />
-                        <select
+                        <DateInput value={zahlungDatum} onChange={setZahlungDatum} className="flex-1" />
+                        <SelectFeld
                           value={zahlungZahlungsart}
                           onChange={(e) => setZahlungZahlungsart(e.target.value as typeof zahlungZahlungsart)}
-                          className="border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 text-sm dark:bg-slate-700 dark:text-slate-100"
                         >
                           <option value="Bank">Bank</option>
                           <option value="Bar">Bar</option>
                           <option value="Karte">Karte</option>
                           <option value="PayPal">PayPal</option>
-                        </select>
+                        </SelectFeld>
                       </div>
                       <div className="flex gap-1.5">
-                        <button
+                        <Button size="sm"
                           type="button"
                           onClick={() => zahlungMut.mutate(m.id)}
                           disabled={!zahlungBetrag || zahlungMut.isPending}
-                          className="flex-1 px-3 py-1.5 bg-green-600 text-white text-xs font-medium rounded-lg hover:bg-green-700 disabled:opacity-50"
+                          className="flex-1"
                         >
                           {zahlungMut.isPending ? 'Verteile…' : 'Verteilen & buchen'}
-                        </button>
-                        <button
+                        </Button>
+                        <Button variant="outline" size="sm"
                           type="button"
                           onClick={() => setZahlungFuerMahnungId(null)}
-                          className="px-3 py-1.5 border border-slate-300 dark:border-slate-600 text-xs rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300"
                         >
                           Abbrechen
-                        </button>
+                        </Button>
                       </div>
                       {zahlungMut.isError && (
                         <p className="text-xs text-red-600 dark:text-red-400">{(zahlungMut.error as Error).message}</p>
@@ -750,157 +763,152 @@ export function MahnwesenPage() {
 
   return (
     <div className="flex h-full">
-      {/* Linke Spalte */}
-      <div className="flex-1 flex flex-col border-e border-slate-200 dark:border-slate-700 min-w-0 min-h-0">
-        <div className="p-6 pb-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-            <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100">Mahnwesen</h2>
-          </div>
-
-          <div className="flex rounded-lg border border-slate-300 dark:border-slate-600 overflow-hidden text-sm w-fit">
+      {/* Seitenbereich; das Detail erscheint als eigene Karte daneben (SeitenPanel) */}
+      <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
+        <PageContainer className="min-h-0 flex-1">
+        <PageHeader
+          title="Mahnwesen"
+        >
+          <ToggleGroup
+            type="multiple"
+            variant="outline"
+            spacing={0}
+            value={ALLE_STATUS.filter((s) => statusFilter.has(s))}
+            onValueChange={(werte) => ALLE_STATUS.forEach((s) => { if (statusFilter.has(s) !== werte.includes(s)) toggleStatusFilter(s) })}
+            aria-label="Angezeigte Mahnstufen"
+            className="w-fit"
+          >
             {ALLE_STATUS.map((s) => (
-              <button
-                key={s}
-                onClick={() => toggleStatusFilter(s)}
-                title={`„${STATUS_LABEL[s]}" ein-/ausblenden`}
-                className={`px-3 py-1.5 transition-colors ${
-                  statusFilter.has(s)
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
-                }`}
-              >
+              <ToggleGroupItem key={s} value={s} title={`„${STATUS_LABEL[s]}" ein-/ausblenden`}>
                 {STATUS_LABEL[s]}
-              </button>
+              </ToggleGroupItem>
             ))}
-          </div>
-        </div>
+          </ToggleGroup>
+        </PageHeader>
 
         {/* Kennzahlen */}
         {kunden.length > 0 && (
-          <div className="px-6 pb-3 grid grid-cols-3 gap-3">
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">Fällig</p>
-              <p className="text-lg font-bold text-red-600 dark:text-red-400">{anzahl.faellig}</p>
-            </div>
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">Entwürfe</p>
-              <p className="text-lg font-bold text-amber-600 dark:text-amber-400">{anzahl.entwurf}</p>
-            </div>
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">Versendet</p>
-              <p className="text-lg font-bold text-green-600 dark:text-green-400">{anzahl.versendet}</p>
-            </div>
-          </div>
+          <MetricPanel>
+            <MetricPanelGrid columns={3}>
+              {/* Fällige Mahnungen sind ein offenes Problem → rot, solange welche da sind */}
+              <Kennzahl label="Fällig" wert={anzahl.faellig} negativ={anzahl.faellig > 0} />
+              <Kennzahl label="Entwürfe" wert={anzahl.entwurf} />
+              <Kennzahl label="Versendet" wert={anzahl.versendet} />
+            </MetricPanelGrid>
+          </MetricPanel>
         )}
 
         {letzteErgebnisse && (
-          <div className="mx-6 mb-3 bg-green-50 dark:bg-green-950 border border-green-200 dark:border-green-800 rounded-xl px-4 py-2.5 text-xs text-green-800 dark:text-green-300">
+          <div className="bg-green-50 dark:bg-green-950 border border-green-200 dark:border-green-800 rounded-xl px-4 py-2.5 text-xs text-green-800 dark:text-green-300">
             <div className="flex items-start justify-between gap-2">
               <span>✓ {letzteErgebnisse.length === 1 ? '1 Mahnung' : `${letzteErgebnisse.length} Mahnungen`} als Entwurf angelegt.</span>
               <button onClick={() => setLetzteErgebnisse(null)} className="text-green-600 dark:text-green-400 hover:text-green-800 dark:hover:text-green-200 leading-none">×</button>
             </div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5">
               {letzteErgebnisse.flatMap(({ ergebnis, nrMap }) => ergebnis.rechnung_ids.map((rid) => (
-                <button
+                <Button variant="link"
                   key={`${ergebnis.id}-${rid}`}
                   onClick={() => navigate(`/rechnungen?open=${rid}`)}
-                  className="underline hover:text-green-900 dark:hover:text-green-100"
+                  className="h-auto p-0"
                 >
                   → {nrMap.get(rid) ?? `Rechnung #${rid}`} ansehen
-                </button>
+                </Button>
               )))}
             </div>
           </div>
         )}
 
         {/* Tabelle */}
-        <div className="flex-1 overflow-y-auto min-h-0 px-6 pb-6">
-          <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
-            {isLoading ? (
-              <p className="p-5 text-slate-400 dark:text-slate-500 text-sm">Lade…</p>
-            ) : gefiltert.length === 0 ? (
-              <p className="p-5 text-slate-400 dark:text-slate-500 text-sm">
-                {kunden.length === 0 ? 'Keine Kunden mit offenen/überfälligen Rechnungen.' : 'Keine Einträge für die gewählten Filter.'}
-              </p>
-            ) : (
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="bg-slate-50 dark:bg-slate-900 border-b border-slate-100 dark:border-slate-700">
-                    <th className="px-5 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Kunde</th>
-                    <th className="px-5 py-3 text-center text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Rechnungen</th>
-                    <th className="px-5 py-3 text-right text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Fällig seit</th>
-                    <th className="px-5 py-3 text-right text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Betrag</th>
-                    <th className="px-5 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {gefiltert.map((k) => (
-                    <tr
-                      key={k.kunde_id}
-                      onClick={() => setAusgewaehltKundeId(k.kunde_id)}
-                      className={`border-b border-slate-50 dark:border-slate-700 last:border-0 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer transition-colors ${
-                        ausgewaehlt?.kunde_id === k.kunde_id ? 'bg-blue-100 dark:bg-slate-600 border-l-2 border-l-blue-500' : ''
-                      }`}
-                    >
-                      <td className="px-5 py-3 text-slate-700 dark:text-slate-200">{k.kunde_name}</td>
-                      <td className="px-5 py-3 text-center text-slate-600 dark:text-slate-300">{k.nur_offene_gebuehr ? '–' : k.anzahl_offene_rechnungen}</td>
-                      <td className="px-5 py-3 text-right text-slate-500 dark:text-slate-400">
-                        {k.nur_offene_gebuehr ? 'nur Gebühr offen' : `${formatDatum(k.aeltestes_faellig_am)} (${tageSeit(k.aeltestes_faellig_am)}d)`}
-                      </td>
-                      <td className="px-5 py-3 text-right font-medium text-slate-800 dark:text-slate-100">{formatEuro(k.offener_betrag_gesamt)}</td>
-                      <td className="px-5 py-3">
-                        <div className="flex flex-wrap gap-1">
-                          {k.mahnsperre_bis && (
-                            <span
-                              title={k.mahnsperre_grund ?? undefined}
-                              className="inline-block px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300"
-                            >
-                              ⏸ pausiert bis {formatDatum(k.mahnsperre_bis)}
-                            </span>
-                          )}
-                          {k.aktionsfaellig && (
-                            <span className={`inline-block px-1.5 py-0.5 rounded-full text-[10px] font-medium ${STATUS_FARBE.faellig}`}>
-                              {k.naechste_stufe_bezeichnung} fällig
-                            </span>
-                          )}
-                          {k.anzahl_zahlungserinnerung_faellig > 0 && (
-                            <span className={`inline-block px-1.5 py-0.5 rounded-full text-[10px] font-medium ${STATUS_FARBE.faellig}`}>
-                              {k.anzahl_zahlungserinnerung_faellig} fällig
-                            </span>
-                          )}
-                          {k.anzahl_entwurf > 0 && (
-                            <span className={`inline-block px-1.5 py-0.5 rounded-full text-[10px] font-medium ${STATUS_FARBE.entwurf}`}>
-                              {k.anzahl_entwurf} Entwurf
-                            </span>
-                          )}
-                          {k.anzahl_versendet > 0 && (
-                            <span className={`inline-block px-1.5 py-0.5 rounded-full text-[10px] font-medium ${STATUS_FARBE.versendet}`}>
-                              {k.anzahl_versendet} versendet
-                            </span>
-                          )}
-                          {!k.aktionsfaellig && k.anzahl_zahlungserinnerung_faellig === 0 && k.anzahl_entwurf === 0 && k.anzahl_versendet === 0 && (
-                            <span className={`inline-block px-1.5 py-0.5 rounded-full text-[10px] font-medium ${STATUS_FARBE.offen}`}>Offen</span>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
+        <div className="flex-1 overflow-y-auto min-h-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="text-left">Kunde</TableHead>
+                <TableHead className="text-center">Rechnungen</TableHead>
+                <TableHead className="text-right">Fällig seit</TableHead>
+                <TableHead className="text-right">Betrag</TableHead>
+                <TableHead className="text-left">Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {/* Laden und Leerzustand als Zeile, die Spaltenköpfe bleiben sichtbar */}
+              {isLoading ? (
+                <TabelleLeer spalten={5} laedt text="Lade…" />
+              ) : gefiltert.length === 0 && (
+                <TabelleLeer
+                  spalten={5}
+                  icon={Notification01Icon}
+                  text={kunden.length === 0 ? 'Keine Kunden mit offenen/überfälligen Rechnungen.' : 'Keine Einträge für die gewählten Filter.'}
+                />
+              )}
+              {gefiltert.map((k) => (
+                <TableRow
+                  key={k.kunde_id}
+                  onClick={() => setAusgewaehltKundeId(k.kunde_id)}
+                  className={`cursor-pointer ${
+                    ausgewaehlt?.kunde_id === k.kunde_id ? '[&>td]:bg-primary/15! [&>td:first-child]:shadow-[inset_2px_0_0_var(--primary)]' : ''
+                  }`}
+                >
+                  <TableCell>{k.kunde_name}</TableCell>
+                  <TableCell className="text-center">{k.nur_offene_gebuehr ? '–' : k.anzahl_offene_rechnungen}</TableCell>
+                  <TableCell className="text-right text-muted-foreground">
+                    {k.nur_offene_gebuehr ? 'nur Gebühr offen' : `${formatDatum(k.aeltestes_faellig_am)} (${tageSeit(k.aeltestes_faellig_am)}d)`}
+                  </TableCell>
+                  <TableCell className="text-right font-medium">{formatEuro(k.offener_betrag_gesamt)}</TableCell>
+                  <TableCell>
+                    <div className="flex flex-wrap gap-1">
+                      {k.mahnsperre_bis && (
+                        <span
+                          title={k.mahnsperre_grund ?? undefined}
+                          className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300"
+                        >
+                          <HugeiconsIcon icon={PauseIcon} size={10} aria-hidden="true" /> pausiert bis {formatDatum(k.mahnsperre_bis)}
+                        </span>
+                      )}
+                      {k.aktionsfaellig && (
+                        <span className={`inline-block px-1.5 py-0.5 rounded-full text-[10px] font-medium ${STATUS_FARBE.faellig}`}>
+                          {k.naechste_stufe_bezeichnung} fällig
+                        </span>
+                      )}
+                      {k.anzahl_zahlungserinnerung_faellig > 0 && (
+                        <span className={`inline-block px-1.5 py-0.5 rounded-full text-[10px] font-medium ${STATUS_FARBE.faellig}`}>
+                          {k.anzahl_zahlungserinnerung_faellig} fällig
+                        </span>
+                      )}
+                      {k.anzahl_entwurf > 0 && (
+                        <span className={`inline-block px-1.5 py-0.5 rounded-full text-[10px] font-medium ${STATUS_FARBE.entwurf}`}>
+                          {k.anzahl_entwurf} Entwurf
+                        </span>
+                      )}
+                      {k.anzahl_versendet > 0 && (
+                        <span className={`inline-block px-1.5 py-0.5 rounded-full text-[10px] font-medium ${STATUS_FARBE.versendet}`}>
+                          {k.anzahl_versendet} versendet
+                        </span>
+                      )}
+                      {!k.aktionsfaellig && k.anzahl_zahlungserinnerung_faellig === 0 && k.anzahl_entwurf === 0 && k.anzahl_versendet === 0 && (
+                        <span className={`inline-block px-1.5 py-0.5 rounded-full text-[10px] font-medium ${STATUS_FARBE.offen}`}>Offen</span>
+                      )}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </div>
+        </PageContainer>
       </div>
 
-      {ausgewaehlt && <DetailTrennlinie detail={detailBreite} />}
       {ausgewaehlt && (
+        <SeitenPanel breite={detailBreite} className="shrink-0">
+        <div className="min-h-0 flex-1 overflow-hidden">
         <KundeDetail
-          detailBreite={detailBreite}
           kunde={ausgewaehlt}
           onClose={() => setAusgewaehltKundeId(null)}
           unternehmen={unternehmen}
           onErstellt={(ergebnis, nrMap) => setLetzteErgebnisse((prev) => [...(prev ?? []), { ergebnis, nrMap }])}
         />
+        </div>
+        </SeitenPanel>
       )}
     </div>
   )

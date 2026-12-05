@@ -5,9 +5,12 @@ import {
   createMahnstufe, updateMahnstufe, deleteMahnstufe,
   type Mahnstufe, type MahnwesenEinstellungenUpdate,
 } from '../../api/client'
-import { useMxAuto } from '../../hooks/useAnsicht'
-
-const inputCls = 'w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { SelectFeld } from '@/components/SelectFeld'
+import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
+import { PageContainer, PageHeader } from '@/components/page/page'
+import { Button } from '@/components/button/components/button'
 const labelCls = 'block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1'
 
 function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
@@ -68,41 +71,40 @@ function MahnstufeCard({ stufe, istErsteStufe, istErsteAktiveStufe, onSaved }: {
         <span className="text-xs font-bold text-slate-400 dark:text-slate-500 w-6">#{stufe.stufe}</span>
         <span className="flex-1 font-medium text-sm text-slate-800 dark:text-slate-100">{stufe.bezeichnung}</span>
         <Toggle checked={stufe.aktiv} onChange={(v) => updateMahnstufe(stufe.id, { aktiv: v }).then(() => qc.invalidateQueries({ queryKey: ['mahnwesen-einstellungen'] }))} />
-        <button type="button" onClick={() => setOffen((o) => !o)} className="text-xs text-blue-600 hover:underline">
+        <Button variant="link" type="button" onClick={() => setOffen((o) => !o)} className="h-auto p-0">
           {offen ? 'Schließen' : 'Bearbeiten'}
-        </button>
+        </Button>
         {stufe.loeschbar && (
-          <button
+          <Button variant="ghost" size="icon-sm"
             type="button"
             onClick={() => { if (window.confirm(`Mahnstufe "${stufe.bezeichnung}" wirklich löschen?`)) deleteMut.mutate() }}
-            className="text-slate-300 hover:text-red-500 text-lg leading-none"
             title="Löschen (noch nie verwendet)"
           >
             ×
-          </button>
+          </Button>
         )}
       </div>
       {offen && (
         <div className="p-4 space-y-3 bg-white dark:bg-slate-800">
-          <div>
-            <label className={labelCls}>Bezeichnung</label>
-            <input className={inputCls} value={form.bezeichnung} onChange={(e) => setForm({ ...form, bezeichnung: e.target.value })} />
-          </div>
+          <Field>
+            <FieldLabel htmlFor="mahnstufe-card-bezeichnung">Bezeichnung</FieldLabel>
+            <Input id="mahnstufe-card-bezeichnung" value={form.bezeichnung} onChange={(e) => setForm({ ...form, bezeichnung: e.target.value })} />
+          </Field>
           {istErsteAktiveStufe ? (
-            <div>
-              <label className={labelCls}>Tage nach Fälligkeit der Rechnung</label>
-              <input type="number" min={0} className={inputCls} value={form.tage_nach_faelligkeit}
+            <Field>
+              <FieldLabel htmlFor="mahnstufe-card-tage-nach-faelligkeit-der">Tage nach Fälligkeit der Rechnung</FieldLabel>
+              <Input id="mahnstufe-card-tage-nach-faelligkeit-der" type="number" min={0} value={form.tage_nach_faelligkeit}
                 onChange={(e) => setForm({ ...form, tage_nach_faelligkeit: parseInt(e.target.value) || 0 })} />
-              <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
+              <FieldDescription>
                 Diese Stufe ist aktuell die erste aktive Mahnstufe – sie greift ab der Fälligkeit der Rechnung, nicht nach einer vorherigen Mahnung.
-              </p>
-            </div>
+              </FieldDescription>
+            </Field>
           ) : (
-            <div>
-              <label className={labelCls}>Tage nach vorheriger Mahnung</label>
-              <input type="number" min={0} className={inputCls} value={form.tage_nach_vorheriger}
+            <Field>
+              <FieldLabel htmlFor="mahnstufe-card-tage-nach-vorheriger-mahnung">Tage nach vorheriger Mahnung</FieldLabel>
+              <Input id="mahnstufe-card-tage-nach-vorheriger-mahnung" type="number" min={0} value={form.tage_nach_vorheriger}
                 onChange={(e) => setForm({ ...form, tage_nach_vorheriger: parseInt(e.target.value) || 0 })} />
-            </div>
+            </Field>
           )}
           {istErsteStufe ? (
             <p className="text-[11px] text-slate-400 dark:text-slate-500">
@@ -117,14 +119,14 @@ function MahnstufeCard({ stufe, istErsteStufe, istErsteAktiveStufe, onSaved }: {
               </label>
               {form.mahngebuehr_aktiv && (
                 <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className={labelCls}>Mahngebühr privat (€)</label>
-                    <input className={inputCls} value={form.mahngebuehr_privat} onChange={(e) => setForm({ ...form, mahngebuehr_privat: e.target.value })} />
-                  </div>
-                  <div>
-                    <label className={labelCls}>Mahngebühr gewerblich (€)</label>
-                    <input className={inputCls} value={form.mahngebuehr_gewerblich} onChange={(e) => setForm({ ...form, mahngebuehr_gewerblich: e.target.value })} />
-                  </div>
+                  <Field>
+                    <FieldLabel htmlFor="mahnstufe-card-mahngebuehr-privat">Mahngebühr privat (€)</FieldLabel>
+                    <Input id="mahnstufe-card-mahngebuehr-privat" value={form.mahngebuehr_privat} onChange={(e) => setForm({ ...form, mahngebuehr_privat: e.target.value })} />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="mahnstufe-card-mahngebuehr-gewerblich">Mahngebühr gewerblich (€)</FieldLabel>
+                    <Input id="mahnstufe-card-mahngebuehr-gewerblich" value={form.mahngebuehr_gewerblich} onChange={(e) => setForm({ ...form, mahngebuehr_gewerblich: e.target.value })} />
+                  </Field>
                 </div>
               )}
             </>
@@ -146,38 +148,37 @@ function MahnstufeCard({ stufe, istErsteStufe, istErsteAktiveStufe, onSaved }: {
               </label>
             </div>
           </div>
-          <div>
-            <label className={labelCls}>Betreff-Vorlage (optional)</label>
-            <input className={inputCls} value={form.betreff_vorlage ?? ''} onChange={(e) => setForm({ ...form, betreff_vorlage: e.target.value })} placeholder="{bezeichnung} – {rechnungsnummer}" />
-          </div>
-          <div>
-            <label className={labelCls}>
+          <Field>
+            <FieldLabel htmlFor="mahnstufe-card-betreff-vorlage-optional">Betreff-Vorlage (optional)</FieldLabel>
+            <Input id="mahnstufe-card-betreff-vorlage-optional" value={form.betreff_vorlage ?? ''} onChange={(e) => setForm({ ...form, betreff_vorlage: e.target.value })} placeholder="{bezeichnung} – {rechnungsnummer}" />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="mahnstufe-card-text-vorlage-optional-leer">
               Text-Vorlage (optional – leer = Standardtext)
-            </label>
-            <textarea
-              className={`${inputCls} font-mono text-xs`}
+            </FieldLabel>
+            <Textarea id="mahnstufe-card-text-vorlage-optional-leer"
+              className="font-mono text-xs"
               rows={5}
               value={form.text_vorlage ?? ''}
               onChange={(e) => setForm({ ...form, text_vorlage: e.target.value })}
               placeholder="Sehr geehrte Damen und Herren,..."
             />
-            <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
+            <FieldDescription>
               Platzhalter: {'{rechnungsnummer} {offener_betrag} {mahngebuehr} {verzugszinsen} {gesamtforderung} {bezeichnung} {stufe} {kunde} {firmenname} {datum}'}
-            </p>
-          </div>
+            </FieldDescription>
+          </Field>
           <div className="flex justify-end items-center gap-3">
             {saveFehler && <span className="text-xs text-red-600 dark:text-red-400">{saveFehler}</span>}
             {gespeichert && !saveMut.isPending && (
               <span className="text-xs text-green-600 dark:text-green-400">Gespeichert ✓</span>
             )}
-            <button
+            <Button size="sm"
               type="button"
               onClick={speichern}
               disabled={saveMut.isPending}
-              className="px-4 py-1.5 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 disabled:opacity-50"
             >
               {saveMut.isPending ? 'Speichert…' : 'Speichern'}
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -186,7 +187,6 @@ function MahnstufeCard({ stufe, istErsteStufe, istErsteAktiveStufe, onSaved }: {
 }
 
 export function MahnwesenEinstellungenPage() {
-  const mxAuto = useMxAuto()
   const qc = useQueryClient()
 
   const { data: einst, isLoading } = useQuery({
@@ -228,7 +228,7 @@ export function MahnwesenEinstellungenPage() {
   })
 
   if (isLoading || !einst) {
-    return <div className={`max-w-2xl ${mxAuto} p-6`}><p className="text-sm text-slate-400">Lade…</p></div>
+    return <PageContainer><p className="text-sm text-slate-400">Lade…</p></PageContainer>
   }
 
   const stufenSortiert = [...einst.mahnstufen].sort((a, b) => a.stufe - b.stufe)
@@ -239,14 +239,11 @@ export function MahnwesenEinstellungenPage() {
   const aktiveStufenSortiert = stufenSortiert.filter((s) => s.aktiv)
 
   return (
-    <div className={`max-w-2xl ${mxAuto} p-6 space-y-6`}>
-      <div>
-        <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Mahnwesen</h2>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-          Konfigurierbare Mahnstufen mit Vorlagen, Mahngebühren und Verzugszinsen. Bleibt für
-          Nutzer:innen die z. B. nur auf Vorkasse arbeiten komplett ausgeblendet, solange deaktiviert.
-        </p>
-      </div>
+    <PageContainer>
+      <PageHeader
+        title="Mahnwesen"
+        description="Konfigurierbare Mahnstufen mit Vorlagen, Mahngebühren und Verzugszinsen. Bleibt für Nutzer:innen die z. B. nur auf Vorkasse arbeiten komplett ausgeblendet, solange deaktiviert."
+      />
 
       <div className="flex items-center justify-between border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3">
         <div>
@@ -301,17 +298,17 @@ export function MahnwesenEinstellungenPage() {
                 PDF zusätzlich ablegen
               </label>
             </div>
-            <div>
-              <label className={labelCls}>Konsolidierung: mehrere offene Rechnungen ab Stufe zusammenfassen</label>
-              <select
-                className={inputCls}
+            <Field>
+              <FieldLabel htmlFor="mahnwesen-einstellungen-page-konsolidierung-mehrere-offene-rechnungen">Konsolidierung: mehrere offene Rechnungen ab Stufe zusammenfassen</FieldLabel>
+              <SelectFeld id="mahnwesen-einstellungen-page-konsolidierung-mehrere-offene-rechnungen"
+                className="w-full"
                 value={einst.konsolidiert_ab_stufe}
                 onChange={(e) => patchMut.mutate({ konsolidiert_ab_stufe: parseInt(e.target.value) })}
               >
                 {aktiveStufenSortiert.map((s) => <option key={s.id} value={s.stufe}>ab Stufe {s.stufe} ({s.bezeichnung})</option>)}
                 <option value={0}>nie zusammenfassen (jede Rechnung einzeln)</option>
-              </select>
-            </div>
+              </SelectFeld>
+            </Field>
           </div>
 
           <div className="border border-slate-200 dark:border-slate-700 rounded-xl p-4 space-y-4">
@@ -321,28 +318,28 @@ export function MahnwesenEinstellungenPage() {
             </div>
             {einst.kundensperrung_aktiv && (
               <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className={labelCls}>Warnung ab Stufe</label>
-                  <select
-                    className={inputCls}
+                <Field>
+                  <FieldLabel htmlFor="mahnwesen-einstellungen-page-warnung-ab-stufe">Warnung ab Stufe</FieldLabel>
+                  <SelectFeld id="mahnwesen-einstellungen-page-warnung-ab-stufe"
+                    className="w-full"
                     value={einst.kundensperrung_warnung_ab_stufe ?? ''}
                     onChange={(e) => patchMut.mutate({ kundensperrung_warnung_ab_stufe: e.target.value === '' ? null : parseInt(e.target.value) })}
                   >
                     <option value="">— keine —</option>
                     {aktiveStufenSortiert.map((s) => <option key={s.id} value={s.stufe}>Stufe {s.stufe} ({s.bezeichnung})</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className={labelCls}>Sperrung ab Stufe</label>
-                  <select
-                    className={inputCls}
+                  </SelectFeld>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="mahnwesen-einstellungen-page-sperrung-ab-stufe">Sperrung ab Stufe</FieldLabel>
+                  <SelectFeld id="mahnwesen-einstellungen-page-sperrung-ab-stufe"
+                    className="w-full"
                     value={einst.kundensperrung_sperrung_ab_stufe ?? ''}
                     onChange={(e) => patchMut.mutate({ kundensperrung_sperrung_ab_stufe: e.target.value === '' ? null : parseInt(e.target.value) })}
                   >
                     <option value="">— keine —</option>
                     {aktiveStufenSortiert.map((s) => <option key={s.id} value={s.stufe}>Stufe {s.stufe} ({s.bezeichnung})</option>)}
-                  </select>
-                </div>
+                  </SelectFeld>
+                </Field>
               </div>
             )}
           </div>
@@ -354,27 +351,27 @@ export function MahnwesenEinstellungenPage() {
             </div>
             {einst.verzugszinsen_aktiv && (
               <>
-                <div>
-                  <label className={labelCls}>Ab Stufe</label>
-                  <select className={inputCls} value={einst.verzugszinsen_ab_stufe} onChange={(e) => patchMut.mutate({ verzugszinsen_ab_stufe: parseInt(e.target.value) })}>
+                <Field>
+                  <FieldLabel htmlFor="mahnwesen-einstellungen-page-ab-stufe">Ab Stufe</FieldLabel>
+                  <SelectFeld id="mahnwesen-einstellungen-page-ab-stufe" className="w-full" value={einst.verzugszinsen_ab_stufe} onChange={(e) => patchMut.mutate({ verzugszinsen_ab_stufe: parseInt(e.target.value) })}>
                     {aktiveStufenSortiert.map((s) => <option key={s.id} value={s.stufe}>Stufe {s.stufe} ({s.bezeichnung})</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className={labelCls}>
+                  </SelectFeld>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="mahnwesen-einstellungen-page-basiszinssatz-aktueller-wert-bei">
                     Basiszinssatz (%) – <a href="https://www.bundesbank.de/de/bundesbank/organisation/agb-und-regelungen/basiszinssatz-607820" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">aktueller Wert bei der Bundesbank</a>
-                  </label>
-                  <input className={`${inputCls} w-32`} value={einst.basiszinssatz} onChange={(e) => patchMut.mutate({ basiszinssatz: e.target.value })} />
-                </div>
+                  </FieldLabel>
+                  <Input id="mahnwesen-einstellungen-page-basiszinssatz-aktueller-wert-bei" className="w-32" value={einst.basiszinssatz} onChange={(e) => patchMut.mutate({ basiszinssatz: e.target.value })} />
+                </Field>
                 <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className={labelCls}>Aufschlag privat (Prozentpunkte)</label>
-                    <input className={inputCls} value={einst.verzugszinsen_aufschlag_privat} onChange={(e) => patchMut.mutate({ verzugszinsen_aufschlag_privat: e.target.value })} />
-                  </div>
-                  <div>
-                    <label className={labelCls}>Aufschlag gewerblich (Prozentpunkte)</label>
-                    <input className={inputCls} value={einst.verzugszinsen_aufschlag_gewerblich} onChange={(e) => patchMut.mutate({ verzugszinsen_aufschlag_gewerblich: e.target.value })} />
-                  </div>
+                  <Field>
+                    <FieldLabel htmlFor="mahnwesen-einstellungen-page-aufschlag-privat-prozentpunkte">Aufschlag privat (Prozentpunkte)</FieldLabel>
+                    <Input id="mahnwesen-einstellungen-page-aufschlag-privat-prozentpunkte" value={einst.verzugszinsen_aufschlag_privat} onChange={(e) => patchMut.mutate({ verzugszinsen_aufschlag_privat: e.target.value })} />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="mahnwesen-einstellungen-page-aufschlag-gewerblich-prozentpunkte">Aufschlag gewerblich (Prozentpunkte)</FieldLabel>
+                    <Input id="mahnwesen-einstellungen-page-aufschlag-gewerblich-prozentpunkte" value={einst.verzugszinsen_aufschlag_gewerblich} onChange={(e) => patchMut.mutate({ verzugszinsen_aufschlag_gewerblich: e.target.value })} />
+                  </Field>
                 </div>
               </>
             )}
@@ -383,9 +380,9 @@ export function MahnwesenEinstellungenPage() {
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">Mahnstufen</p>
-              <button type="button" onClick={() => neueStufeMut.mutate()} className="text-xs text-blue-600 hover:underline">
+              <Button variant="link" type="button" onClick={() => neueStufeMut.mutate()} className="h-auto p-0">
                 + Neue Stufe
-              </button>
+              </Button>
             </div>
             <div className="space-y-2">
               {stufenSortiert.map((s) => (
@@ -401,6 +398,6 @@ export function MahnwesenEinstellungenPage() {
           </div>
         </>
       )}
-    </div>
+    </PageContainer>
   )
 }

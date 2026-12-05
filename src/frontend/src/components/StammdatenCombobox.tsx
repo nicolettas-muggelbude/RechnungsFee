@@ -1,12 +1,30 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useId } from 'react'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { Tick02Icon, TextIcon } from '@hugeicons/core-free-icons'
+import { CheckIcon, ChevronsUpDownIcon } from 'lucide-react'
+import { cn } from 'cn'
+import { Button } from '@/components/button/components/button'
+import { StatusBadge } from '@/components/status-badge/components/status-badge'
+import {
+  COMBOBOX_EMPTY_CLASS_NAME,
+  COMBOBOX_FOOTER_CLASS_NAME,
+  COMBOBOX_INPUT_CLASS_NAME,
+  COMBOBOX_ITEM_CLASS_NAME,
+  COMBOBOX_POPOVER_CLASS_NAME,
+} from '@/components/combobox/constants/combobox'
+import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
+import { usePortalImDialog } from '@/components/combobox/hooks/use-portal-im-dialog'
 
 export function StammdatenCombobox({
+  id,
   items,
   selectedId,
   freitext,
   onChange,
   placeholder = 'Suchen oder frei eingeben…',
 }: {
+  /** Für die Verknüpfung mit einem Label (htmlFor) */
+  id?: string
   items: { id: number; label: string }[]
   selectedId: number | null
   freitext: string
@@ -21,8 +39,8 @@ export function StammdatenCombobox({
   })
   const [offen, setOffen] = useState(false)
   const [highlightIdx, setHighlightIdx] = useState(0)
-  const containerRef = useRef<HTMLDivElement>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
+  const { feldRef: inputRef, setzeFeld, container: portalZiel } = usePortalImDialog<HTMLInputElement>()
+  const listId = useId()
 
   // Wenn selectedId / freitext von außen geändert wird (z.B. Formular-Reset)
   useEffect(() => {
@@ -33,17 +51,6 @@ export function StammdatenCombobox({
       setQuery(freitext)
     }
   }, [selectedId, freitext, items])
-
-  // Außen-Klick schließt Dropdown
-  useEffect(() => {
-    function handleClick(e: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOffen(false)
-      }
-    }
-    document.addEventListener('mousedown', handleClick)
-    return () => document.removeEventListener('mousedown', handleClick)
-  }, [])
 
   const q = query.trim()
   const gefiltert = q === ''
@@ -86,6 +93,7 @@ export function StammdatenCombobox({
       }
       e.preventDefault()
     } else if (e.key === 'Escape') {
+      // Markiert: der umgebende Dialog bleibt offen, nur die Liste schließt
       setOffen(false)
       e.preventDefault()
     }
@@ -95,69 +103,97 @@ export function StammdatenCombobox({
     setTimeout(() => setOffen(false), 150)
   }
 
+  const ausgewaehlt = selectedId != null
+
   return (
-    <div ref={containerRef} className="relative">
+    <Popover open={offen} onOpenChange={(o) => { if (!o) setOffen(false) }}>
+      <PopoverAnchor asChild>
       <div className="relative">
         <input
-          ref={inputRef}
+          ref={setzeFeld}
+          id={id}
           type="text"
+          role="combobox"
+          aria-expanded={offen}
+          aria-controls={listId}
+          aria-autocomplete="list"
+          aria-activedescendant={offen && gefiltert[highlightIdx] ? `${listId}-${gefiltert[highlightIdx].id}` : undefined}
           value={query}
           onChange={(e) => handleInputChange(e.target.value)}
           onFocus={() => { if (query.trim()) setOffen(true) }}
           onBlur={handleBlur}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
-          className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 pr-20 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 dark:placeholder-slate-400"
+          className={cn(COMBOBOX_INPUT_CLASS_NAME, ausgewaehlt ? 'pr-36' : 'pr-10')}
         />
-        {selectedId != null && (
-          <span className="absolute right-8 top-1/2 -translate-y-1/2 text-xs text-green-600 font-medium whitespace-nowrap">
-            ✓ Stammdaten
-          </span>
-        )}
-        {query.trim() && (
-          <button
-            type="button"
-            tabIndex={-1}
-            onClick={() => { setOffen((o) => !o); inputRef.current?.focus() }}
-            className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs"
-          >
-            {offen ? '▲' : '▼'}
-          </button>
-        )}
+        <div className="absolute inset-y-0 right-1 flex items-center gap-1">
+          {ausgewaehlt && (
+            <StatusBadge
+              label="Stammdaten"
+              appearance={{ variant: 'success', icon: Tick02Icon }}
+              className="pointer-events-none h-6 text-xs"
+            />
+          )}
+          {query.trim() && (
+            <Button
+              variant="ghost-muted"
+              size="icon-sm"
+              type="button"
+              tabIndex={-1}
+              onClick={() => { setOffen((o) => !o); inputRef.current?.focus() }}
+              aria-label={offen ? 'Liste schließen' : 'Liste öffnen'}
+            >
+              <ChevronsUpDownIcon className="size-4" />
+            </Button>
+          )}
+        </div>
       </div>
+      </PopoverAnchor>
 
-      {offen && (
-        <div className="absolute z-50 w-full mt-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg max-h-64 overflow-y-auto">
+      <PopoverContent
+        container={portalZiel}
+        id={listId}
+        role="listbox"
+        align="start"
+        className={COMBOBOX_POPOVER_CLASS_NAME}
+        onOpenAutoFocus={(e) => e.preventDefault()}
+        onCloseAutoFocus={(e) => e.preventDefault()}
+        onInteractOutside={(e) => { if (inputRef.current?.parentElement?.contains(e.target as Node)) e.preventDefault() }}
+      >
           {gefiltert.length === 0 ? (
-            <div className="px-3 py-2.5 text-sm text-slate-400 dark:text-slate-500 italic">
-              Kein Treffer – wird als Freitext übernommen
+            <div className={COMBOBOX_EMPTY_CLASS_NAME}>
+              <HugeiconsIcon icon={TextIcon} size={16} className="shrink-0" />
+              <span>
+                Kein Treffer – <span className="text-foreground">„{q}“</span> wird als Freitext übernommen
+              </span>
             </div>
           ) : (
             <>
               {gefiltert.map((item, idx) => (
                 <button
                   key={item.id}
+                  id={`${listId}-${item.id}`}
                   type="button"
+                  role="option"
+                  aria-selected={item.id === selectedId}
+                  tabIndex={-1}
+                  data-highlighted={idx === highlightIdx ? '' : undefined}
                   onMouseDown={() => handleSelect(item)}
                   onMouseEnter={() => setHighlightIdx(idx)}
-                  className={`w-full text-left px-3 py-2 text-sm transition-colors ${
-                    idx === highlightIdx
-                      ? 'bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300'
-                      : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700'
-                  }`}
+                  className={cn(COMBOBOX_ITEM_CLASS_NAME, 'pr-8')}
                 >
                   {item.label}
+                  {item.id === selectedId && (
+                    <CheckIcon aria-hidden="true" className="absolute right-2.5 size-4 text-muted-foreground" />
+                  )}
                 </button>
               ))}
               {mehrVorhanden && (
-                <div className="px-3 py-2 text-xs text-slate-400 dark:text-slate-500 border-t border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
-                  Weitere Treffer – Suche verfeinern
-                </div>
+                <div className={COMBOBOX_FOOTER_CLASS_NAME}>Weitere Treffer – Suche verfeinern</div>
               )}
             </>
           )}
-        </div>
-      )}
-    </div>
+      </PopoverContent>
+    </Popover>
   )
 }

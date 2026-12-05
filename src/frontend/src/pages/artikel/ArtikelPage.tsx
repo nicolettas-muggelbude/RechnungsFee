@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { ImportDialog } from '../../components/ImportDialog'
-import { useAnsicht } from '../../hooks/useAnsicht'
-import { useSplitterBreite } from '../../hooks/useSplitterBreite'
+import { useDetailBreite } from '../../hooks/useDetailBreite'
+import { SeitenPanel } from '@/components/seiten-panel'
 import { LieferantErstellenModal } from '../../components/LieferantErstellenModal'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
@@ -15,6 +15,16 @@ import {
   archiviereArtikel, deleteArtikel,
 } from '../../api/client'
 import { artikelNrAnzeige } from '../../utils/artikelnummer'
+import { Input } from '@/components/ui/input'
+import { SelectFeld } from '@/components/SelectFeld'
+import { Textarea } from '@/components/ui/textarea'
+import { Field, FieldLabel, FieldDescription, FieldError } from '@/components/ui/field'
+import { PageContainer, PageHeader } from '@/components/page/page'
+import { Button } from '@/components/button/components/button'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { TabelleLeer } from '@/components/tabelle-leer'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { Cancel01Icon, Invoice01Icon, PackageIcon } from '@hugeicons/core-free-icons'
 
 // ---------------------------------------------------------------------------
 // Typen-Config
@@ -65,37 +75,37 @@ function EinheitAuswahl({ value, onChange }: { value: string; onChange: (v: stri
   if (freitext) {
     return (
       <div className="flex items-center gap-1 w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:bg-slate-700">
-        <input
+        <Input
           type="text"
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className="flex-1 border-0 outline-none bg-transparent text-slate-700 dark:text-slate-100 min-w-0"
+          className="flex-1 border-0 bg-transparent min-w-0"
           placeholder="Einheit eingeben"
         />
-        <button
+        <Button variant="ghost"
           type="button"
           title="Zur Liste zurück"
           onClick={() => { setFreitext(false); onChange('Stück') }}
-          className="text-slate-300 hover:text-slate-500 dark:text-slate-500 dark:hover:text-slate-300 shrink-0 leading-none"
+          className="shrink-0"
         >
           ↩
-        </button>
+        </Button>
       </div>
     )
   }
 
   return (
-    <select
+    <SelectFeld
       value={value}
       onChange={(e) => {
         if (e.target.value === '__freitext__') { setFreitext(true); onChange('') }
         else onChange(e.target.value)
       }}
-      className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
+      className="w-full"
     >
       {EINHEITEN.map((e) => <option key={e} value={e}>{e}</option>)}
       <option value="__freitext__">Freitext…</option>
-    </select>
+    </SelectFeld>
   )
 }
 
@@ -164,7 +174,7 @@ function GruppenModal({ onClose }: { onClose: () => void }) {
         {/* Header */}
         <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between shrink-0">
           <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Gruppen verwalten</h2>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 text-xl leading-none">×</button>
+          <Button aria-label="Schließen" variant="ghost" size="icon-sm" onClick={onClose}>×</Button>
         </div>
 
         {/* Tabs */}
@@ -198,39 +208,37 @@ function GruppenModal({ onClose }: { onClose: () => void }) {
             >
               {editId === g.id ? (
                 <form onSubmit={handleUpdate} className="flex-1 flex gap-2">
-                  <input
+                  <Input
                     value={editName}
                     onChange={e => setEditName(e.target.value)}
                     autoFocus
-                    className="flex-1 border border-slate-300 dark:border-slate-600 rounded px-2 py-1 text-sm dark:bg-slate-700 dark:text-slate-100"
+                    className="flex-1"
                   />
-                  <button type="submit" disabled={updateMut.isPending} className="text-xs px-2 py-1 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50">
+                  <Button size="sm" type="submit" disabled={updateMut.isPending}>
                     OK
-                  </button>
-                  <button type="button" onClick={() => setEditId(null)} className="text-xs px-2 py-1 border border-slate-300 dark:border-slate-600 rounded text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700">
+                  </Button>
+                  <Button variant="outline" size="sm" type="button" onClick={() => setEditId(null)}>
                     Abbruch
-                  </button>
+                  </Button>
                 </form>
               ) : (
                 <>
                   <span className="flex-1 text-sm text-slate-700 dark:text-slate-200">{g.name}</span>
                   <span className="text-xs text-slate-400 dark:text-slate-500">{g.artikel_anzahl} Artikel</span>
-                  <button
+                  <Button variant="ghost" size="icon-xs"
                     onClick={() => { setEditId(g.id); setEditName(g.name); setFehler('') }}
-                    className="text-xs text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 px-1"
                     title="Umbenennen"
-                  >✎</button>
+                  >✎</Button>
                   <button
                     onClick={() => toggleMut.mutate(g.id)}
                     className={`text-xs px-1 ${g.aktiv ? 'text-slate-400 hover:text-amber-600 dark:hover:text-amber-400' : 'text-green-600 dark:text-green-400 hover:text-green-700'}`}
                     title={g.aktiv ? 'Deaktivieren' : 'Aktivieren'}
                   >{g.aktiv ? '⊘' : '✓'}</button>
-                  <button
+                  <Button variant="ghost" size="icon-xs"
                     onClick={() => { setFehler(''); deleteMut.mutate(g.id) }}
                     disabled={g.artikel_anzahl > 0}
-                    className="text-xs text-slate-400 hover:text-red-600 dark:hover:text-red-400 px-1 disabled:opacity-30 disabled:cursor-not-allowed"
                     title={g.artikel_anzahl > 0 ? 'In Verwendung – nicht löschbar' : 'Löschen'}
-                  >🗑</button>
+                  >🗑</Button>
                 </>
               )}
             </div>
@@ -241,19 +249,18 @@ function GruppenModal({ onClose }: { onClose: () => void }) {
         <div className="px-6 py-4 border-t border-slate-200 dark:border-slate-700 shrink-0">
           {fehler && <p className="text-red-600 dark:text-red-400 text-xs mb-2">{fehler}</p>}
           <form onSubmit={handleCreate} className="flex gap-2">
-            <input
+            <Input
               value={neuerName}
               onChange={e => setNeuerName(e.target.value)}
               placeholder={`Neue ${GRUPPE_LABELS[aktiverTyp]} …`}
-              className="flex-1 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100 dark:placeholder-slate-400"
+              className="flex-1"
             />
-            <button
+            <Button size="lg"
               type="submit"
               disabled={!neuerName.trim() || createMut.isPending}
-              className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50"
             >
               Anlegen
-            </button>
+            </Button>
           </form>
         </div>
       </div>
@@ -498,11 +505,11 @@ export function ArtikelFormModal({
           </div>
 
           {/* Bezeichnung */}
-          <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Bezeichnung *</label>
-            <input {...register('bezeichnung')} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100" />
-            {errors.bezeichnung && <p className="text-red-600 dark:text-red-400 text-xs mt-1">{errors.bezeichnung.message}</p>}
-          </div>
+          <Field>
+            <FieldLabel htmlFor="artikel-form-modal-bezeichnung">Bezeichnung *</FieldLabel>
+            <Input id="artikel-form-modal-bezeichnung" {...register('bezeichnung')} />
+            {errors.bezeichnung && <FieldError>{errors.bezeichnung.message}</FieldError>}
+          </Field>
 
           {/* Differenzbesteuerung §25a UStG */}
           <label className="flex items-start gap-3 cursor-pointer">
@@ -527,11 +534,11 @@ export function ArtikelFormModal({
               {errors.einheit && <p className="text-red-600 dark:text-red-400 text-xs mt-1">{errors.einheit.message}</p>}
             </div>
             {!differenzbesteuerung && (!istKleinunternehmer || hatEK(typ)) && (
-              <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
+              <Field>
+                <FieldLabel htmlFor="artikel-form-modal-feld">
                   {istKleinunternehmer ? 'Einkaufs-USt *' : 'Steuersatz *'}
-                </label>
-                <select {...register('steuersatz')} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100">
+                </FieldLabel>
+                <SelectFeld id="artikel-form-modal-feld" {...register('steuersatz')} className="w-full">
                   {aktiveSaetze.map((s) => {
                     const val = String(parseFloat(s.satz))
                     return (
@@ -540,11 +547,11 @@ export function ArtikelFormModal({
                       </option>
                     )
                   })}
-                </select>
+                </SelectFeld>
                 {istKleinunternehmer && (
-                  <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Nur für den Einkaufspreis - dein Verkauf bleibt als Kleinunternehmer ohne USt-Ausweis.</p>
+                  <FieldDescription>Nur für den Einkaufspreis - dein Verkauf bleibt als Kleinunternehmer ohne USt-Ausweis.</FieldDescription>
                 )}
-              </div>
+              </Field>
             )}
             {differenzbesteuerung && (
               <div>
@@ -579,11 +586,10 @@ export function ArtikelFormModal({
               {!differenzbesteuerung && !istKleinunternehmer && (
                 <div>
                   <span className="text-xs text-slate-400 dark:text-slate-500 mb-1 block" title="ohne MwSt">Netto</span>
-                  <input
+                  <Input
                     type="number" step="0.01" min="0" placeholder="0,00"
                     value={vkNetto}
                     onChange={(e) => onVkNettoChange(e.target.value)}
-                    className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100 dark:placeholder-slate-400"
                   />
                 </div>
               )}
@@ -591,11 +597,10 @@ export function ArtikelFormModal({
                 <span className="text-xs text-slate-400 dark:text-slate-500 mb-1 block" title={differenzbesteuerung ? 'Verkaufspreis inklusive Margensteuer' : 'mit MwSt'}>
                   {differenzbesteuerung ? 'Verkaufspreis (inkl. Margensteuer)' : 'Brutto'}
                 </span>
-                <input
+                <Input
                   type="number" step="0.01" min="0" placeholder="0,00"
                   value={watch('vk_brutto') ?? ''}
                   onChange={(e) => onVkBruttoChange(e.target.value)}
-                  className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100 dark:placeholder-slate-400"
                 />
               </div>
             </div>
@@ -616,21 +621,19 @@ export function ArtikelFormModal({
                   <span className="text-xs text-slate-400 dark:text-slate-500 mb-1 block" title={differenzbesteuerung ? 'Ankaufspreis von Privatperson, ohne MwSt' : 'ohne MwSt'}>
                     {differenzbesteuerung ? 'Ankaufspreis' : 'Netto'}
                   </span>
-                  <input
+                  <Input
                     type="number" step="0.01" min="0" placeholder="0,00"
                     value={watch('ek_netto') ?? ''}
                     onChange={(e) => onEkNettoChange(e.target.value)}
-                    className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100 dark:placeholder-slate-400"
                   />
                 </div>
                 {!differenzbesteuerung && (
                   <div>
                     <span className="text-xs text-slate-400 dark:text-slate-500 mb-1 block" title="mit MwSt">Brutto</span>
-                    <input
+                    <Input
                       type="number" step="0.01" min="0" placeholder="0,00"
                       value={ekBrutto}
                       onChange={(e) => onEkBruttoChange(e.target.value)}
-                      className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100 dark:placeholder-slate-400"
                     />
                   </div>
                 )}
@@ -664,20 +667,20 @@ export function ArtikelFormModal({
                   Lieferant{typ === 'fremdleistung' ? ' *' : ''}
                 </label>
                 <div className="flex gap-1">
-                  <select {...register('lieferant_id')} className="flex-1 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100">
+                  <SelectFeld {...register('lieferant_id')} className="flex-1">
                     <option value="">– kein –</option>
                     {lieferanten?.map(l => (
                       <option key={l.id} value={l.id}>{l.firmenname}</option>
                     ))}
-                  </select>
-                  <button
+                  </SelectFeld>
+                  <Button variant="outline" size="icon-sm"
                     type="button"
                     onClick={() => setShowNeuLieferant(true)}
                     title="Neuen Lieferanten anlegen"
-                    className="shrink-0 px-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 text-base leading-none"
+                    className="shrink-0"
                   >
                     +
-                  </button>
+                  </Button>
                 </div>
                 {showNeuLieferant && (
                   <LieferantErstellenModal
@@ -686,49 +689,49 @@ export function ArtikelFormModal({
                   />
                 )}
               </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Lieferanten-ArtNr</label>
-                <input {...register('lieferanten_artikelnr')} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100" />
-              </div>
+              <Field>
+                <FieldLabel htmlFor="artikel-form-modal-lieferanten-artnr">Lieferanten-ArtNr</FieldLabel>
+                <Input id="artikel-form-modal-lieferanten-artnr" {...register('lieferanten_artikelnr')} />
+              </Field>
             </div>
           )}
 
           {/* Hersteller (nur bei Artikel) / Artikelcode = eigene Artikelnummer (alle Typen, Issue #562) */}
           <div className="grid grid-cols-2 gap-3">
             {hatHersteller(typ) && (
-              <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Hersteller</label>
-                <input {...register('hersteller')} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100" />
-              </div>
+              <Field>
+                <FieldLabel htmlFor="artikel-form-modal-hersteller">Hersteller</FieldLabel>
+                <Input id="artikel-form-modal-hersteller" {...register('hersteller')} />
+              </Field>
             )}
-            <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1" htmlFor="artikel-code">Artikelcode</label>
-              <input id="artikel-code" {...register('artikelcode')} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100" />
-              <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
+            <Field>
+              <FieldLabel htmlFor="artikel-code">Artikelcode</FieldLabel>
+              <Input id="artikel-code" {...register('artikelcode')} />
+              <FieldDescription>
                 Eigene Artikelnummer (optional) – erscheint statt der automatischen Nummer in Listen, in der Artikelauswahl und auf Dokumenten.
-              </p>
-            </div>
+              </FieldDescription>
+            </Field>
           </div>
 
           {/* Gruppe */}
-          <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">{GRUPPE_LABELS[typ]}</label>
-            <select
+          <Field>
+            <FieldLabel htmlFor="artikel-form-modal-feld-2">{GRUPPE_LABELS[typ]}</FieldLabel>
+            <SelectFeld id="artikel-form-modal-feld-2"
               value={watch('gruppe_id') ?? ''}
               onChange={e => setValue('gruppe_id', e.target.value, { shouldDirty: true })}
-              className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100"
+              className="w-full"
             >
               <option value="">– keine –</option>
               {gruppen.map(g => (
                 <option key={g.id} value={g.id}>{g.name}</option>
               ))}
-            </select>
+            </SelectFeld>
             {gruppen.length === 0 && (
-              <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
+              <FieldDescription>
                 Noch keine {GRUPPE_LABELS[typ]}n angelegt – über „Gruppen verwalten" erstellen.
-              </p>
+              </FieldDescription>
             )}
-          </div>
+          </Field>
 
           {/* Lagerführung – nur für physische Artikel und nur wenn global aktiviert */}
           {unt?.lagerführung_aktiv && typ === 'artikel' && (
@@ -742,25 +745,23 @@ export function ArtikelFormModal({
               </label>
               {lager_aktiv && (
                 <div className="space-y-3 ps-7">
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
+                  <Field>
+                    <FieldLabel htmlFor="artikel-form-modal-feld-3">
                       {initial ? 'Lagerbestand' : 'Anfangsbestand'}
-                    </label>
-                    <input
+                    </FieldLabel>
+                    <Input id="artikel-form-modal-feld-3"
                       type="number" step={stepFuerEinheit(einheit)} min="0" placeholder="0"
                       {...register('bestand_aktuell')}
-                      className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100"
                     />
-                  </div>
+                  </Field>
                   <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Mindestbestand</label>
-                      <input
+                    <Field>
+                      <FieldLabel htmlFor="artikel-form-modal-mindestbestand">Mindestbestand</FieldLabel>
+                      <Input id="artikel-form-modal-mindestbestand"
                         type="number" step={stepFuerEinheit(einheit)} min="0" placeholder="0"
                         {...register('mindestbestand')}
-                        className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100"
                       />
-                    </div>
+                    </Field>
                     <div className="flex items-end pb-2">
                       <label className="flex items-center gap-2 cursor-pointer">
                         <input type="checkbox" {...register('minusbestand_erlaubt')} className="w-4 h-4 rounded accent-blue-600" />
@@ -774,27 +775,27 @@ export function ArtikelFormModal({
           )}
 
           {/* Beschreibung */}
-          <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Beschreibung</label>
-            <textarea {...register('beschreibung')} rows={3} placeholder="Ausführlicher Text für Rechnungsposition …" className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm resize-none dark:bg-slate-700 dark:text-slate-100 dark:placeholder-slate-400" />
-          </div>
+          <Field>
+            <FieldLabel htmlFor="artikel-form-modal-beschreibung">Beschreibung</FieldLabel>
+            <Textarea id="artikel-form-modal-beschreibung" {...register('beschreibung')} rows={3} placeholder="Ausführlicher Text für Rechnungsposition …" className="resize-none" />
+          </Field>
 
           {mutation.isError && (
             <p className="text-red-600 dark:text-red-400 text-sm">{(mutation.error as Error).message}</p>
           )}
 
           <div className="flex gap-3 pt-2">
-            <button type="button" onClick={onClose} className="flex-1 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-700">
+            <Button variant="outline" size="lg" type="button" onClick={onClose} className="flex-1">
               Abbrechen
-            </button>
-            <button
+            </Button>
+            <Button size="lg"
               type="button"
               disabled={mutation.isPending}
               onClick={() => handleSubmit(v => mutation.mutate(v))()}
-              className="flex-1 bg-blue-600 text-white rounded-lg py-2 text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
+              className="flex-1"
             >
               {mutation.isPending ? 'Speichert…' : initial ? 'Speichern' : 'Anlegen'}
-            </button>
+            </Button>
           </div>
         </form>
   )
@@ -817,7 +818,7 @@ export function ArtikelFormModal({
 
 function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => void }) {
   const qc = useQueryClient()
-  const { data: rechnungen } = useQuery({
+  const { data: rechnungen, isLoading: laedtRechnungen } = useQuery({
     queryKey: ['artikel-rechnungen', artikel.id],
     queryFn: () => getArtikelRechnungen(artikel.id),
   })
@@ -883,7 +884,7 @@ function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => vo
             )}
           </p>
         </div>
-        <button onClick={onEdit} className="text-sm text-blue-600 dark:text-blue-400 hover:underline shrink-0 mt-0.5">Bearbeiten</button>
+        <Button variant="link" onClick={onEdit} className="h-auto p-0 shrink-0 mt-0.5">Bearbeiten</Button>
       </div>
 
       {/* Scrollbarer Content */}
@@ -1004,7 +1005,7 @@ function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => vo
                 <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2">
                   <div className="flex items-center justify-between mb-0.5">
                     <p className="text-xs text-slate-500 dark:text-slate-400">Bestand</p>
-                    <button onClick={() => setBestandEdit(String(bestand))} className="text-xs text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 leading-none">✎</button>
+                    <Button aria-label="Bestand bearbeiten" variant="ghost" size="icon-xs" onClick={() => setBestandEdit(String(bestand))}>✎</Button>
                   </div>
                   {bestandEdit === null ? (
                     <p className={`text-sm font-semibold ${unterschritten ? 'text-red-600 dark:text-red-400' : 'text-slate-800 dark:text-slate-100'}`}>
@@ -1012,16 +1013,16 @@ function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => vo
                     </p>
                   ) : (
                     <div className="flex items-center gap-1 mt-0.5">
-                      <input
+                      <Input
                         type="number" step={stepFuerEinheit(artikel.einheit)}
                         value={bestandEdit}
                         onChange={e => setBestandEdit(e.target.value)}
                         autoFocus
                         onKeyDown={e => { if (e.key === 'Enter') bestandMut.mutate(bestandEdit); if (e.key === 'Escape') setBestandEdit(null) }}
-                        className="w-full border border-slate-300 dark:border-slate-600 rounded px-1.5 py-0.5 text-xs dark:bg-slate-700 dark:text-slate-100 text-right"
+                        className="text-xs text-right"
                       />
-                      <button onClick={() => bestandMut.mutate(bestandEdit)} disabled={bestandMut.isPending} className="text-xs px-1.5 py-0.5 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50">✓</button>
-                      <button onClick={() => setBestandEdit(null)} className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">×</button>
+                      <Button size="xs" onClick={() => bestandMut.mutate(bestandEdit)} disabled={bestandMut.isPending}>✓</Button>
+                      <Button aria-label="Bearbeiten abbrechen" variant="ghost" size="icon-xs" onClick={() => setBestandEdit(null)}>×</Button>
                     </div>
                   )}
                 </div>
@@ -1030,7 +1031,7 @@ function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => vo
                 <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2">
                   <div className="flex items-center justify-between mb-0.5">
                     <p className="text-xs text-slate-500 dark:text-slate-400">Schwellwert</p>
-                    <button onClick={() => setMindestEdit(String(mindest))} className="text-xs text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 leading-none">✎</button>
+                    <Button aria-label="Mindestbestand bearbeiten" variant="ghost" size="icon-xs" onClick={() => setMindestEdit(String(mindest))}>✎</Button>
                   </div>
                   {mindestEdit === null ? (
                     <p className="text-sm text-slate-700 dark:text-slate-200">
@@ -1038,16 +1039,16 @@ function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => vo
                     </p>
                   ) : (
                     <div className="flex items-center gap-1 mt-0.5">
-                      <input
+                      <Input
                         type="number" step={stepFuerEinheit(artikel.einheit)} min="0"
                         value={mindestEdit}
                         onChange={e => setMindestEdit(e.target.value)}
                         autoFocus
                         onKeyDown={e => { if (e.key === 'Enter') mindestMut.mutate(mindestEdit); if (e.key === 'Escape') setMindestEdit(null) }}
-                        className="w-full border border-slate-300 dark:border-slate-600 rounded px-1.5 py-0.5 text-xs dark:bg-slate-700 dark:text-slate-100 text-right"
+                        className="text-xs text-right"
                       />
-                      <button onClick={() => mindestMut.mutate(mindestEdit)} disabled={mindestMut.isPending} className="text-xs px-1.5 py-0.5 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50">✓</button>
-                      <button onClick={() => setMindestEdit(null)} className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">×</button>
+                      <Button size="xs" onClick={() => mindestMut.mutate(mindestEdit)} disabled={mindestMut.isPending}>✓</Button>
+                      <Button aria-label="Bearbeiten abbrechen" variant="ghost" size="icon-xs" onClick={() => setMindestEdit(null)}>×</Button>
                     </div>
                   )}
                 </div>
@@ -1083,24 +1084,31 @@ function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => vo
           <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wide mb-2">
             Verknüpfte Rechnungen ({rechnungen?.length ?? 0})
           </p>
-          {rechnungen && rechnungen.length > 0 ? (
-            <div className="space-y-1.5">
-              {rechnungen.map((r, i) => (
-                <div key={i} className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 flex items-start justify-between gap-2">
-                  <div>
-                    <span className="text-xs font-medium text-slate-700 dark:text-slate-200">{r.rechnungsnummer ?? `RE-${r.rechnung_id}`}</span>
-                    {r.kunde_name && <span className="text-xs text-slate-500 dark:text-slate-400 ms-2">{r.kunde_name}</span>}
-                  </div>
-                  <div className="text-xs text-slate-400 dark:text-slate-500 text-right shrink-0">
-                    <div>{r.menge} {r.einheit}</div>
-                    <div>{new Date(r.datum).toLocaleDateString('de-DE')}</div>
-                  </div>
-                </div>
+          {/* Laden und Leerzustand als Tabellenzeile */}
+          <Table className="text-xs">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Rechnung</TableHead>
+                <TableHead>Kunde</TableHead>
+                <TableHead className="text-right">Menge</TableHead>
+                <TableHead className="text-right">Datum</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {laedtRechnungen ? (
+                <TabelleLeer spalten={4} laedt text="Lade…" icon={Invoice01Icon} />
+              ) : !rechnungen?.length ? (
+                <TabelleLeer spalten={4} text="Noch in keiner Rechnung verwendet." icon={Invoice01Icon} />
+              ) : rechnungen.map((r, i) => (
+                <TableRow key={i}>
+                  <TableCell className="font-medium whitespace-nowrap">{r.rechnungsnummer ?? `RE-${r.rechnung_id}`}</TableCell>
+                  <TableCell className="text-muted-foreground">{r.kunde_name}</TableCell>
+                  <TableCell className="text-muted-foreground text-right whitespace-nowrap">{r.menge} {r.einheit}</TableCell>
+                  <TableCell className="text-muted-foreground text-right whitespace-nowrap">{new Date(r.datum).toLocaleDateString('de-DE')}</TableCell>
+                </TableRow>
               ))}
-            </div>
-          ) : (
-            <p className="text-xs text-slate-400 dark:text-slate-500">Noch in keiner Rechnung verwendet.</p>
-          )}
+            </TableBody>
+          </Table>
         </div>
       </div>
 
@@ -1121,37 +1129,33 @@ function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => vo
           loeschenBestaetigung ? (
             <div className="flex items-center gap-3">
               <span className="text-xs text-red-600 dark:text-red-400">Wirklich löschen?</span>
-              <button
+              <Button variant="destructive" size="xs"
                 onClick={() => { setAktionFehler(''); setLoeschenBestaetigung(false); loeschenMut.mutate() }}
                 disabled={istPending}
-                className="text-xs px-2 py-0.5 bg-red-600 text-white rounded hover:bg-red-700 disabled:opacity-50"
               >
                 Ja, löschen
-              </button>
-              <button
+              </Button>
+              <Button variant="ghost" size="sm"
                 onClick={() => setLoeschenBestaetigung(false)}
-                className="text-xs text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
               >
                 Abbrechen
-              </button>
+              </Button>
             </div>
           ) : (
-            <button
+            <Button variant="ghost" size="sm"
               onClick={() => setLoeschenBestaetigung(true)}
               disabled={istPending}
-              className="text-xs text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 disabled:opacity-50"
             >
               Löschen
-            </button>
+            </Button>
           )
         ) : (
-          <button
+          <Button variant="ghost" size="sm"
             onClick={() => { setAktionFehler(''); archiviereMut.mutate() }}
             disabled={istPending}
-            className="text-xs text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 disabled:opacity-50"
           >
             {archiviereMut.isPending ? 'Wird archiviert…' : 'Archivieren'}
-          </button>
+          </Button>
         )}
       </div>
     </div>
@@ -1163,9 +1167,8 @@ function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => vo
 // ---------------------------------------------------------------------------
 
 export function ArtikelPage() {
-  const { einstellungen } = useAnsicht()
-  const manuell = einstellungen.splitter === 'manuell'
-  const [splitterBreite, startSplitterDrag] = useSplitterBreite('artikel', 33)
+  const detailBreite = useDetailBreite('artikel')
+  const formularBreite = useDetailBreite('artikel-formular', 560, 'w-[36rem]')
   const [suche, setSuche] = useState('')
   const [typFilter, setTypFilter] = useState<ArtikelTyp | ''>('')
   const [gruppeFilter, setGruppeFilter] = useState<number | ''>('')
@@ -1221,43 +1224,36 @@ export function ArtikelPage() {
 
   return (
     <div className="flex h-full gap-0">
-      {/* Liste */}
-      <div
-        className={`${showForm ? (manuell ? 'shrink-0' : 'w-1/3 min-w-[260px] shrink-0') : 'flex-1'} flex flex-col border-e border-slate-200 dark:border-slate-700 min-w-0 transition-all`}
-        style={showForm && manuell ? { width: splitterBreite, minWidth: '220px' } : undefined}
-      >
+      {/* Seitenbereich; Formular und Detail erscheinen als eigene Karte daneben (SeitenPanel) */}
+      <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
+        <PageContainer className="min-h-0 flex-1">
         {/* Header */}
-        <div className="p-6 pb-4 shrink-0">
-          <div className="flex items-center justify-between mb-4">
-            <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">Artikel</h1>
-            <div className="flex gap-2">
-              <button
+        <PageHeader
+          title="Artikel"
+          actions={<>
+            <Button variant="ghost" size="icon-sm"
                 onClick={() => setImportOffen(true)}
                 title="CSV importieren"
-                className="p-2 text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg"
               >
                 <span className="material-symbols-outlined text-xl">upload_file</span>
-              </button>
-              <button
+              </Button>
+              <Button variant="outline" size="lg"
                 onClick={() => setShowGruppen(true)}
-                className="px-3 py-2 text-sm font-medium border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700"
               >
                 Gruppen
-              </button>
-              <button
+              </Button>
+              <Button size="lg"
                 onClick={() => { setEditArtikel(undefined); setShowForm(true) }}
-                className="px-4 py-2 text-sm font-medium bg-blue-600 text-white rounded-xl hover:bg-blue-700"
               >
                 + Neu
-              </button>
-            </div>
-          </div>
-          <input
+              </Button>
+          </>}
+        >
+          <Input
             data-search-input
             value={suche}
             onChange={e => setSuche(e.target.value)}
             placeholder="Suche nach Bezeichnung, Artikelnummer, Artikelcode, Gruppe …"
-            className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm mb-3 dark:bg-slate-700 dark:text-slate-100 dark:placeholder-slate-400"
           />
           <div className="flex gap-2 flex-wrap">
             {(['', 'artikel', 'dienstleistung', 'fremdleistung'] as const).map(t => (
@@ -1285,14 +1281,10 @@ export function ArtikelPage() {
             </button>
           </div>
           {alleGruppen.length > 0 && (
-            <select
+            <SelectFeld
               value={gruppeFilter}
               onChange={e => setGruppeFilter(e.target.value === '' ? '' : Number(e.target.value))}
-              className={`mt-2 w-full border rounded-lg px-3 py-1.5 text-xs dark:bg-slate-700 dark:text-slate-100 transition-colors ${
-                gruppeFilter !== ''
-                  ? 'border-blue-400 dark:border-blue-500 text-slate-800 dark:text-slate-100'
-                  : 'border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400'
-              }`}
+              className="w-full text-xs"
             >
               <option value="">Alle Gruppen</option>
               {alleGruppen.map(g => (
@@ -1300,82 +1292,88 @@ export function ArtikelPage() {
                   {typFilter === '' ? `${GRUPPE_LABELS[g.typ]}: ` : ''}{g.name}
                 </option>
               ))}
-            </select>
+            </SelectFeld>
           )}
-        </div>
+        </PageHeader>
 
         {/* Liste */}
-        <div className="flex-1 overflow-y-auto min-h-0 px-6 pb-6">
-          <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden divide-y divide-slate-100 dark:divide-slate-700">
-          {isLoading ? (
-            <div className="p-8 text-center text-slate-400 dark:text-slate-500 text-sm">Lädt…</div>
-          ) : gefiltert.length === 0 ? (
-            <div className="p-8 text-center text-slate-400 dark:text-slate-500 text-sm">Keine Artikel gefunden.</div>
-          ) : (
-            gefiltert.map(a => (
-              <button
-                key={a.id}
-                onClick={() => setSelected(a)}
-                className={`w-full text-start px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors ${
-                  selected?.id === a.id ? 'bg-blue-50 dark:bg-blue-950/30 border-e-2 border-blue-500' : ''
-                }`}
-              >
-                <div className="flex items-center justify-between mb-0.5">
-                  <span className="font-medium text-sm text-slate-800 dark:text-slate-100">{a.bezeichnung}</span>
-                  <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">{formatEuro(a.vk_brutto)}</span>
-                </div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-xs text-slate-400 dark:text-slate-500">{artikelNrAnzeige(a)}</span>
-                  <span className={`text-xs px-1.5 py-0.5 rounded-full ${TYP_FARBEN[a.typ]}`}>
-                    {TYP_LABELS[a.typ]}
-                  </span>
-                  {a.differenzbesteuerung && (
-                    <span className="text-xs px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300">§25a</span>
-                  )}
-                  {a.gruppe_obj && (
-                    <span className="text-xs text-slate-400 dark:text-slate-500">· {a.gruppe_obj.name}</span>
-                  )}
-                  {!a.aktiv && <span className="text-xs text-slate-400 dark:text-slate-500 italic">inaktiv</span>}
-                </div>
-              </button>
-            ))
-          )}
-          </div>
+        <div className="flex-1 overflow-y-auto min-h-0">
+          {/* Laden und Leerzustand als Tabellenzeile, die Spaltenköpfe bleiben sichtbar */}
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Bezeichnung</TableHead>
+                <TableHead>Artikelnr.</TableHead>
+                <TableHead>Typ</TableHead>
+                <TableHead>Gruppe</TableHead>
+                <TableHead className="text-right">VK brutto</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {isLoading ? (
+                <TabelleLeer spalten={5} laedt text="Lädt…" icon={PackageIcon} />
+              ) : gefiltert.length === 0 ? (
+                <TabelleLeer spalten={5} text="Keine Artikel gefunden." icon={PackageIcon} />
+              ) : gefiltert.map(a => (
+                <TableRow
+                  key={a.id}
+                  tabIndex={0}
+                  aria-selected={selected?.id === a.id}
+                  onClick={() => setSelected(a)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelected(a) } }}
+                  className={`cursor-pointer focus-visible:outline-2 focus-visible:outline-ring ${
+                    selected?.id === a.id ? '[&>td]:bg-primary/15! [&>td:first-child]:shadow-[inset_2px_0_0_var(--primary)]' : ''
+                  }`}
+                >
+                  <TableCell className="font-medium">
+                    {a.bezeichnung}
+                    {!a.aktiv && <span className="text-muted-foreground ms-2 text-xs font-normal italic">inaktiv</span>}
+                  </TableCell>
+                  <TableCell className="text-muted-foreground text-xs whitespace-nowrap">{artikelNrAnzeige(a)}</TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-1.5">
+                      <span className={`text-xs px-1.5 py-0.5 rounded-full whitespace-nowrap ${TYP_FARBEN[a.typ]}`}>
+                        {TYP_LABELS[a.typ]}
+                      </span>
+                      {a.differenzbesteuerung && (
+                        <span className="text-xs px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300">§25a</span>
+                      )}
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-muted-foreground text-xs">{a.gruppe_obj?.name ?? '—'}</TableCell>
+                  <TableCell className="text-right font-semibold whitespace-nowrap">{formatEuro(a.vk_brutto)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </div>
+        </PageContainer>
       </div>
 
-      {showForm && manuell && (
-        <div
-          className="w-1 shrink-0 bg-slate-200 dark:bg-slate-700 hover:bg-indigo-400 dark:hover:bg-indigo-500 cursor-col-resize transition-colors select-none"
-          onMouseDown={startSplitterDrag}
-        />
-      )}
-
-      {/* Detail-Panel */}
-      {!showForm && (
-        <div className="flex-1 overflow-hidden">
-          {selected ? (
+      {/* Detail-Panel nur bei Auswahl, als eigene Karte rechts neben dem Seitenbereich */}
+      {!showForm && selected && (
+        <SeitenPanel breite={detailBreite} className="shrink-0">
+          <div className="min-h-0 flex-1 overflow-hidden">
             <ArtikelDetail
               key={selected.id}
               artikel={selected}
               onEdit={() => openEdit(selected)}
             />
-          ) : (
-            <div className="h-full flex items-center justify-center text-slate-400 dark:text-slate-500 text-sm">
-              Artikel auswählen
-            </div>
-          )}
-        </div>
+          </div>
+        </SeitenPanel>
       )}
 
-      {/* Formular-Panel */}
+      {/* Formular als eigene Karte rechts neben dem Seitenbereich */}
       {showForm && (
-        <div className="flex-1 border-l border-slate-200 dark:border-slate-700 overflow-y-auto">
-          <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between shrink-0">
-            <h3 className="font-semibold text-slate-800 dark:text-slate-100">
+        <SeitenPanel breite={formularBreite}>
+        <div className="min-h-0 flex-1 overflow-auto">
+          <div className="flex items-center justify-between gap-4 px-6 pt-6 pb-2">
+            <h2 className="text-foreground text-2xl font-normal tracking-tight">
               {editArtikel ? 'Artikel bearbeiten' : 'Neuer Artikel'}
-            </h3>
-            <button onClick={closeForm} className="text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 text-xl leading-none">×</button>
+            </h2>
+            <Button aria-label="Schließen" variant="ghost" size="icon" onClick={closeForm}>
+              <HugeiconsIcon icon={Cancel01Icon} size={18} />
+            </Button>
           </div>
           <div className="p-6">
             <ArtikelFormModal
@@ -1389,6 +1387,7 @@ export function ArtikelPage() {
             />
           </div>
         </div>
+        </SeitenPanel>
       )}
 
       {/* Gruppen-Modal */}

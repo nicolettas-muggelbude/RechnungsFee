@@ -1,5 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useId } from 'react'
 import { getEksEinstellungen, saveEksEinstellungen, type EksEinstellungen } from '../../api/client'
+import { Input } from '@/components/ui/input'
+import { Field, FieldLabel } from '@/components/ui/field'
+import { Button } from '@/components/button/components/button'
 
 const LEER: EksEinstellungen = {
   taetigkeitsart_text: '',
@@ -65,17 +68,17 @@ function Inp({
 }: {
   label: string; value: string; onChange: (v: string) => void; placeholder?: string; half?: boolean
 }) {
+  const feldId = useId()
   return (
-    <div className={half ? 'w-1/2' : 'w-full'}>
-      <label className="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">{label}</label>
-      <input
+    <Field className={half ? 'w-1/2' : 'w-full'}>
+      <FieldLabel htmlFor={`${feldId}-feld`}>{label}</FieldLabel>
+      <Input id={`${feldId}-feld`}
         type="text"
         value={value}
         onChange={e => onChange(e.target.value)}
         placeholder={placeholder}
-        className="w-full border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
       />
-    </div>
+    </Field>
   )
 }
 
@@ -124,12 +127,11 @@ export function EksEinstellungenModal({ onClose }: { onClose: () => void }) {
               Felder für Abschnitt D, F und Seite 9 des Formulars
             </p>
           </div>
-          <button
+          <Button aria-label="Schließen" variant="ghost" size="icon-sm"
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xl leading-none p-1"
           >
             ✕
-          </button>
+          </Button>
         </div>
 
         {laedt ? (
@@ -285,19 +287,17 @@ export function EksEinstellungenModal({ onClose }: { onClose: () => void }) {
           )}
           {!fehler && !gespeichert && <span />}
           <div className="flex gap-3 ml-auto">
-            <button
+            <Button variant="ghost" size="lg"
               onClick={onClose}
-              className="px-4 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
             >
               Schließen
-            </button>
-            <button
+            </Button>
+            <Button size="lg"
               onClick={handleSpeichern}
               disabled={speichert || laedt}
-              className="px-5 py-2 text-sm font-medium bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white rounded-lg transition-colors"
             >
               {speichert ? 'Speichert…' : 'Speichern'}
-            </button>
+            </Button>
           </div>
         </div>
       </div>

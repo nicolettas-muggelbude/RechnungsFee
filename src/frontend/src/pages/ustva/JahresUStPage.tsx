@@ -4,9 +4,14 @@ import {
   berechneJahresUStVA, getJahresUStVAPdfUrl,
   getUnternehmen, openUrl,
 } from '../../api/client'
-import { useMxAuto } from '../../hooks/useAnsicht'
 import { ExportButtons } from '../../components/ExportButtons'
 import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
+import { SelectFeld } from '@/components/SelectFeld'
+import { Field, FieldLabel } from '@/components/ui/field'
+import { PageContainer, PageHeader } from '@/components/page/page'
+import { Button } from '@/components/button/components/button'
+import { TitleCard } from '@/components/card/components/title-card'
+import { ZeilenTabelle, Zeile } from '@/components/zeilen-tabelle'
 
 const KZ_META: [string, string, string, boolean][] = [
   ['A. Steuerpflichtige Ausgangsumsätze', '81', 'Umsätze 19 % – Bemessungsgrundlage', false],
@@ -41,40 +46,17 @@ function euroFmt(v: string | number): string {
   return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(n)
 }
 
+/** Kennzahl-Zeile: 0 wird als Strich gezeigt, negative Beträge (Erstattung) grün */
 function KZZeile({ kz, label, wert, istSteuer = false, bold = false }:
   { kz: string; label: string; wert: string; istSteuer?: boolean; bold?: boolean }) {
   const n = parseFloat(wert)
-  const negativ = n < 0
   return (
-    <div className={`flex items-center gap-3 py-2 ${bold ? 'border-t border-slate-200 dark:border-slate-600 mt-1 pt-3' : ''}`}>
-      <span className={`shrink-0 inline-flex items-center justify-center w-9 h-6 rounded text-xs font-bold text-white ${bold ? 'bg-slate-700 dark:bg-slate-500' : 'bg-blue-600 dark:bg-blue-700'}`}>
-        {kz}
-      </span>
-      <span className={`flex-1 text-sm ${istSteuer ? 'text-slate-500 dark:text-slate-400 text-xs' : bold ? 'font-semibold text-slate-800 dark:text-slate-100' : 'text-slate-700 dark:text-slate-200'}`}>
-        {label}
-      </span>
-      <span className={`tabular-nums text-sm font-medium ${negativ ? 'text-green-600 dark:text-green-400' : bold ? 'text-slate-800 dark:text-slate-100' : 'text-slate-700 dark:text-slate-200'}`}>
-        {n === 0 ? <span className="text-slate-300 dark:text-slate-600">—</span> : euroFmt(wert)}
-      </span>
-    </div>
-  )
-}
-
-function Abschnitt({ titel, children }: { titel: string; children: React.ReactNode }) {
-  return (
-    <div className="mb-4">
-      <div className="bg-slate-100 dark:bg-slate-700 px-3 py-1.5 rounded-t text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wide">
-        {titel}
-      </div>
-      <div className="bg-white dark:bg-slate-800 rounded-b border border-t-0 border-slate-200 dark:border-slate-700 px-4 divide-y divide-slate-100 dark:divide-slate-700">
-        {children}
-      </div>
-    </div>
+    <Zeile nr={kz} label={label} klein={istSteuer} hervorgehoben={bold}
+      wert={n === 0 ? undefined : <span className={n < 0 ? 'text-success' : undefined}>{euroFmt(wert)}</span>} />
   )
 }
 
 export function JahresUStPage() {
-  const mxAuto = useMxAuto()
   const now = new Date()
   const [jahr, setJahr] = useState(now.getFullYear() - 1)
   const jahre = useBuchungsjahre(jahr)  // Issue #589: Jahre mit Buchungen + aktuelles + gewähltes
@@ -122,26 +104,19 @@ export function JahresUStPage() {
   })() : []
 
   return (
-    <div className={`p-6 max-w-4xl ${mxAuto} space-y-0`}>
-      <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-1 mt-2">Jahresumsatzsteuererklärung</h1>
-      <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
-        Anzeigehilfe für die USt 2A – berechnet aus allen Journalbuchungen des Wirtschaftsjahres (Ist-Versteuerung).
-        Übertrage die Kennziffern in{' '}
-        <button type="button" onClick={() => openUrl('https://www.elster.de')}
-          className="text-blue-600 dark:text-blue-400 hover:underline">ELSTER</button>{' '}
-        oder gib sie an deinen Steuerberater.
-      </p>
+    <PageContainer>
+      <PageHeader title="Jahresumsatzsteuererklärung" description={<>Anzeigehilfe für die USt 2A – berechnet aus allen Journalbuchungen des Wirtschaftsjahres (Ist-Versteuerung). Übertrage die Kennziffern in{' '}<Button variant="link" type="button" onClick={() => openUrl('https://www.elster.de')}
+          className="h-auto p-0">ELSTER</Button>{' '}oder gib sie an deinen Steuerberater.</>} />
 
       {/* Jahresauswahl + PDF */}
-      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 mb-6">
+      <TitleCard heading="Wirtschaftsjahr" headingAs="h2">
         <div className="flex flex-wrap items-end gap-3">
-          <div>
-            <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Wirtschaftsjahr</label>
-            <select value={jahr} onChange={e => setJahr(Number(e.target.value))}
-              className="border border-slate-200 dark:border-slate-600 rounded-lg px-2 py-1.5 text-sm bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100">
+          <Field>
+            <FieldLabel htmlFor="jahres-ust-page-wirtschaftsjahr">Wirtschaftsjahr</FieldLabel>
+            <SelectFeld id="jahres-ust-page-wirtschaftsjahr" value={jahr} onChange={e => setJahr(Number(e.target.value))}>
               {jahre.map(j => <option key={j} value={j}>{j}</option>)}
-            </select>
-          </div>
+            </SelectFeld>
+          </Field>
           {isLoading && <span className="text-sm text-slate-400 dark:text-slate-500">Berechne…</span>}
           {data && (
             <div className="flex items-center gap-2 ml-auto">
@@ -151,7 +126,7 @@ export function JahresUStPage() {
             </div>
           )}
         </div>
-      </div>
+      </TitleCard>
 
       {error && (
         <div className="bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-xl p-4 mb-6 text-sm text-red-700 dark:text-red-300">
@@ -164,11 +139,11 @@ export function JahresUStPage() {
           {/* Kleinunternehmer §19 */}
           {data.ist_kleinunternehmer && (
             <div className="space-y-3 mb-6">
-              <Abschnitt titel="Kleinunternehmer §19 UStG – Zeile 23">
+              <ZeilenTabelle nrKopf="Kz." titel="Kleinunternehmer §19 UStG – Zeile 23">
                 <KZZeile kz="48"
                   label="Umsätze, für die als KU keine USt geschuldet wird (§19 Abs. 1 UStG)"
                   wert={data.kz_48} bold />
-              </Abschnitt>
+              </ZeilenTabelle>
               <div className="bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-800 rounded-xl px-4 py-3 text-sm text-blue-800 dark:text-blue-200">
                 Als Kleinunternehmer §19 UStG schuldest du keine Umsatzsteuer.
                 Trage den Gesamtumsatz ({euroFmt(data.kz_48)}) in ELSTER ein (USt 2A, Zeile 23 / KZ 48) –
@@ -177,13 +152,13 @@ export function JahresUStPage() {
               {/* Issue #459: Steuer als Leistungsempfänger schuldet auch der Kleinunternehmer */}
               {KU_SONDERFALL_KZ.some(([nr]) => parseFloat(kzWert(nr)) !== 0) && (
                 <>
-                  <Abschnitt titel="Steuer als Leistungsempfänger (§13b UStG / ig. Erwerb)">
+                  <ZeilenTabelle nrKopf="Kz." titel="Steuer als Leistungsempfänger (§13b UStG / ig. Erwerb)">
                     {KU_SONDERFALL_KZ.filter(([nr]) => parseFloat(kzWert(nr)) !== 0)
                       .map(([nr, label, istSteuer]) => (
                         <KZZeile key={nr} kz={nr} label={label}
                           wert={kzWert(nr)} istSteuer={istSteuer} />
                       ))}
-                  </Abschnitt>
+                  </ZeilenTabelle>
                   <div className="bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 rounded-xl px-4 py-3 text-sm text-amber-800 dark:text-amber-200">
                     Diese Umsatzsteuer schuldest du auch als Kleinunternehmer – ohne Vorsteuerabzug.
                     Zu zahlen sind {euroFmt(data.zahllast)}.
@@ -197,32 +172,32 @@ export function JahresUStPage() {
           {!data.ist_kleinunternehmer && (
             <>
               {gruppen.length === 0 ? (
-                <p className="text-sm text-slate-400 dark:text-slate-500 mb-6">Keine Buchungen im Wirtschaftsjahr {jahr}.</p>
+                <ZeilenTabelle nrKopf="Kz." titel="Kennzahlen" leerText={`Keine Buchungen im Wirtschaftsjahr ${jahr}.`} />
               ) : gruppen.map(({ abschnitt, zeilen }) => (
-                <Abschnitt key={abschnitt} titel={abschnitt}>
+                <ZeilenTabelle key={abschnitt} nrKopf="Kz." titel={abschnitt}>
                   {zeilen.map(([, nr, bezeichnung, istSteuer]) => (
                     <KZZeile key={nr} kz={nr} label={bezeichnung}
                       wert={kzWert(nr)} istSteuer={istSteuer} />
                   ))}
-                </Abschnitt>
+                </ZeilenTabelle>
               ))}
 
               {/* Jahressteuer */}
-              <Abschnitt titel="H. Jahressteuer">
+              <ZeilenTabelle nrKopf="Kz." titel="H. Jahressteuer">
                 <KZZeile kz="—"
                   label={parseFloat(data.zahllast) < 0 ? 'Verbleibender Überschuss (Erstattung)' : 'Jahresumsatzsteuer'}
                   wert={data.zahllast} bold />
-              </Abschnitt>
+              </ZeilenTabelle>
 
               {/* Vorauszahlungsanrechnung */}
               {data.gespeicherte_perioden > 0 ? (
-                <Abschnitt titel={`Vorauszahlungsanrechnung (${data.gespeicherte_perioden} Voranmeldungen gespeichert)`}>
+                <ZeilenTabelle nrKopf="Kz." titel={`Vorauszahlungsanrechnung (${data.gespeicherte_perioden} Voranmeldungen gespeichert)`}>
                   <KZZeile kz="76" label="Summe geleistete Vorauszahlungen (aus gespeicherten Voranmeldungen)"
                     wert={data.summe_vorauszahlungen} />
                   <KZZeile kz="—"
                     label={parseFloat(data.restschuld) < 0 ? 'Verbleibender Überschuss (Erstattung)' : 'Verbleibende Zahllast'}
                     wert={data.restschuld} bold />
-                </Abschnitt>
+                </ZeilenTabelle>
               ) : (
                 <div className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-xs text-slate-500 dark:text-slate-400 mb-4">
                   Keine Voranmeldungen für {jahr} gespeichert – trage geleistete Vorauszahlungen manuell in ELSTER ein (KZ 76).
@@ -246,6 +221,6 @@ export function JahresUStPage() {
           )}
         </>
       )}
-    </div>
+    </PageContainer>
   )
 }

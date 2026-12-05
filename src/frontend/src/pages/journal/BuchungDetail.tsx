@@ -5,6 +5,8 @@ import {
 } from '../../api/client'
 import { InfoTooltip } from '../../components/InfoTooltip'
 import { sendeUeberThunderbird, ThunderbirdNichtGefundenError } from '../../utils/thunderbirdVersand'
+import { Input } from '@/components/ui/input'
+import { Button } from '@/components/button/components/button'
 
 function BelegnrKopieren({ belegnr }: { belegnr: string }) {
   const [kopiert, setKopiert] = useState(false)
@@ -17,11 +19,11 @@ function BelegnrKopieren({ belegnr }: { belegnr: string }) {
   }
 
   return (
-    <button
+    <Button variant="link"
       type="button"
       onClick={kopieren}
       title="Belegnummer in Zwischenablage kopieren"
-      className="inline-flex items-center gap-1 font-mono hover:text-blue-500 dark:hover:text-blue-400 transition-colors cursor-copy select-all"
+      className="h-auto p-0 font-mono"
     >
       {kopiert ? (
         <span className="text-green-500 dark:text-green-400 not-italic">✓ Kopiert</span>
@@ -34,7 +36,7 @@ function BelegnrKopieren({ belegnr }: { belegnr: string }) {
           </svg>
         </>
       )}
-    </button>
+    </Button>
   )
 }
 
@@ -135,7 +137,7 @@ export function BuchungDetail({ eintrag: e, bereitsStorniert, onClose, onBearbei
 
   return (
     <tr>
-      <td colSpan={7} className="bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 px-4 py-4">
+      <td colSpan={7} className="bg-muted/40! px-4 py-4">
 
         {/* Aktionsleiste – waagerecht als erste Zeile */}
         {istRechnungsBuchung ? (
@@ -149,42 +151,37 @@ export function BuchungDetail({ eintrag: e, bereitsStorniert, onClose, onBearbei
         ) : (
           <div className="flex flex-wrap gap-2 mb-4">
             {onBearbeiten && !istStorno && !bereitsStorniert && (
-              <button
+              <Button variant="outline" size="sm"
                 onClick={() => { onClose(); onBearbeiten(e) }}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-blue-300 dark:border-blue-600 rounded-lg hover:bg-blue-50 dark:hover:bg-blue-950 text-blue-600 dark:text-blue-400"
                 title={istImKorrekturfenster(e.erstellt_am) ? 'Direktkorrektur – kein neuer Eintrag' : 'Erzeugt Storno + neue Buchung (GoBD)'}
               >
                 ✏️ Bearbeiten{!istImKorrekturfenster(e.erstellt_am) && <span className="text-xs opacity-60 ml-0.5">(Storno)</span>}
-              </button>
+              </Button>
             )}
-            <button
+            <Button variant="outline" size="sm"
               onClick={() => oeffneBelegFenster(e.id, true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300"
             >
               🖨️ Drucken
-            </button>
-            <button
+            </Button>
+            <Button variant="outline" size="sm"
               onClick={() => oeffneBelegFenster(e.id, false)}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300"
             >
               📄 PDF öffnen
-            </button>
+            </Button>
             {!istStorno && (
-              <button
+              <Button variant="outline" size="sm"
                 onClick={handleMail}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300"
               >
                 ✉️ Mail senden{!e.kunde_email ? ' …' : ''}
-              </button>
+              </Button>
             )}
             {kannStorniert && !zeigStornoEingabe && (
               <div className="flex items-center gap-1">
-                <button
+                <Button variant="outline" size="sm"
                   onClick={() => setZeigStornoEingabe(true)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-red-200 rounded-lg hover:bg-red-50 text-red-600"
                 >
                   ✕ Stornieren
-                </button>
+                </Button>
                 <InfoTooltip text="Journaleinträge sind nach GoBD §146 unveränderbar – löschen ist nicht erlaubt. Eine Stornierung erzeugt einen Gegeneintrag mit negativem Betrag. Beide Buchungen bleiben sichtbar und bilden gemeinsam die korrekte Buchungshistorie." side="bottom" />
               </div>
             )}
@@ -226,55 +223,51 @@ export function BuchungDetail({ eintrag: e, bereitsStorniert, onClose, onBearbei
         {/* Mail-Eingabe (wenn kein Kunde oder keine E-Mail hinterlegt) */}
         {zeigMailEingabe && (
           <div className="mb-3 flex gap-2 items-center">
-            <input
+            <Input
               type="email"
               value={mailAdresse}
               onChange={(ev) => setMailAdresse(ev.target.value)}
               placeholder="E-Mail-Adresse eingeben…"
-              className="flex-1 border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100 dark:placeholder-slate-400"
+              className="flex-1"
               autoFocus
               onKeyDown={(ev) => ev.key === 'Enter' && handleMail()}
             />
-            <button
+            <Button size="sm"
               onClick={handleMail}
               disabled={!mailAdresse.trim()}
-              className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 disabled:opacity-50"
             >
               Öffnen
-            </button>
-            <button
+            </Button>
+            <Button variant="outline" size="sm"
               onClick={() => { setZeigMailEingabe(false); setMailAdresse('') }}
-              className="px-3 py-1.5 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg text-sm hover:bg-slate-50 dark:hover:bg-slate-700"
             >
               Abbrechen
-            </button>
+            </Button>
           </div>
         )}
 
         {/* Storno-Eingabe */}
         {zeigStornoEingabe && (
           <div className="mb-3 flex gap-2 items-center">
-            <input
+            <Input
               type="text"
               value={stornoGrund}
               onChange={(ev) => setStornoGrund(ev.target.value)}
               placeholder="Storno-Grund eingeben…"
-              className="flex-1 border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-red-400 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100 dark:placeholder-slate-400"
+              className="flex-1 focus:ring-red-400"
               autoFocus
             />
-            <button
+            <Button variant="destructive" size="sm"
               onClick={() => stornoMutation.mutate()}
               disabled={!stornoGrund.trim() || stornoMutation.isPending}
-              className="px-3 py-1.5 bg-red-600 text-white rounded-lg text-sm hover:bg-red-700 disabled:opacity-50"
             >
               {stornoMutation.isPending ? '…' : 'Bestätigen'}
-            </button>
-            <button
+            </Button>
+            <Button variant="outline" size="sm"
               onClick={() => { setZeigStornoEingabe(false); setStornoGrund('') }}
-              className="px-3 py-1.5 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg text-sm hover:bg-slate-50 dark:hover:bg-slate-700"
             >
               Abbrechen
-            </button>
+            </Button>
           </div>
         )}
         {stornoMutation.isError && (

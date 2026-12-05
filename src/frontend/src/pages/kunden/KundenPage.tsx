@@ -1,9 +1,7 @@
-import { useState, useEffect } from 'react'
+import { Fragment, useState, useEffect } from 'react'
 import { ImportDialog } from '../../components/ImportDialog'
-import { useAnsicht } from '../../hooks/useAnsicht'
-import { useSplitterBreite } from '../../hooks/useSplitterBreite'
 import { useDetailBreite } from '../../hooks/useDetailBreite'
-import { DetailTrennlinie } from '../../components/DetailTrennlinie'
+import { SeitenPanel } from '@/components/seiten-panel'
 import { WebseiteLink } from '../../components/WebseiteLink'
 import { DsgvoMailButton } from '../../components/DsgvoMailButton'
 import { PartnerVerlauf } from '../../components/DokumentVerlauf'
@@ -28,6 +26,17 @@ import {
   kundensperrungAufheben, getKundenguthaben, forderungVerrechnen,
   type Kunde, type AnonymisierungResult, type Rechnung, type KundeLieferadresse, type KundeBeleg, type KontokorrentBewegung,
 } from '../../api/client'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { SelectFeld } from '@/components/SelectFeld'
+import { Field, FieldLabel, FieldDescription, FieldError } from '@/components/ui/field'
+import { PageContainer, PageHeader } from '@/components/page/page'
+import { Button } from '@/components/button/components/button'
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { TabelleLeer } from '@/components/tabelle-leer'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { Agreement01Icon, Alert02Icon, ArrowDown01Icon, ArrowRight01Icon, Cancel01Icon, Exchange01Icon, Folder01Icon, HistoryIcon, Invoice01Icon, PauseIcon, SquareLock02Icon, UserGroupIcon } from '@hugeicons/core-free-icons'
+import { SegmentTabs } from '@/components/SegmentTabs'
 
 function formatEuro(val: string | number): string {
   const n = typeof val === 'string' ? parseFloat(val) : val
@@ -78,14 +87,13 @@ function KundeLieferadressen({ kundeId }: { kundeId: number }) {
       hausnummer: la.hausnummer ?? '', plz: la.plz ?? '', ort: la.ort ?? '', land: la.land, ist_standard: la.ist_standard })
   }
 
-  const inp = 'border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500'
 
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
         <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Weitere Adressen (Filialen, Lieferadressen)</span>
-        <button type="button" onClick={() => { setEditId('neu'); setForm({ bezeichnung: '', name: '', z_hd: '', email: '', strasse: '', hausnummer: '', plz: '', ort: '', land: 'DE', ist_standard: false }) }}
-          className="text-xs text-blue-600 hover:text-blue-700 font-medium">+ Hinzufügen</button>
+        <Button variant="link" type="button" onClick={() => { setEditId('neu'); setForm({ bezeichnung: '', name: '', z_hd: '', email: '', strasse: '', hausnummer: '', plz: '', ort: '', land: 'DE', ist_standard: false }) }}
+          className="h-auto p-0">+ Hinzufügen</Button>
       </div>
       <p className="text-xs text-slate-500 dark:text-slate-400">
         Nutzbar als Empfänger, Rechnungs- oder Lieferadresse in Angebot, Auftrag, Proforma, Lieferschein und Rechnung.
@@ -98,26 +106,25 @@ function KundeLieferadressen({ kundeId }: { kundeId: number }) {
         <div key={la.id} className="border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-sm">
           {editId === la.id ? (
             <div className="space-y-2">
-              <input placeholder="Bezeichnung (z.B. Lager Nord)" value={form.bezeichnung ?? ''} onChange={e => setForm(f => ({ ...f, bezeichnung: e.target.value }))} className={`${inp} w-full`} />
-              <input placeholder="Firma / Name (leer = aus den Stammdaten)" value={form.name ?? ''} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} className={`${inp} w-full`} />
-              <input placeholder="z.Hd." value={form.z_hd ?? ''} onChange={e => setForm(f => ({ ...f, z_hd: e.target.value }))} className={`${inp} w-full`} />
-              <input type="email" placeholder="E-Mail (wird beim Versand vorgeschlagen)" value={form.email ?? ''} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} className={`${inp} w-full`} />
+              <Input placeholder="Bezeichnung (z.B. Lager Nord)" value={form.bezeichnung ?? ''} onChange={e => setForm(f => ({ ...f, bezeichnung: e.target.value }))} />
+              <Input placeholder="Firma / Name (leer = aus den Stammdaten)" value={form.name ?? ''} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
+              <Input placeholder="z.Hd." value={form.z_hd ?? ''} onChange={e => setForm(f => ({ ...f, z_hd: e.target.value }))} />
+              <Input type="email" placeholder="E-Mail (wird beim Versand vorgeschlagen)" value={form.email ?? ''} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} />
               <div className="grid grid-cols-3 gap-2">
-                <input placeholder="Straße" value={form.strasse ?? ''} onChange={e => setForm(f => ({ ...f, strasse: e.target.value }))} className={`${inp} col-span-2`} />
-                <input placeholder="Nr." value={form.hausnummer ?? ''} onChange={e => setForm(f => ({ ...f, hausnummer: e.target.value }))} className={inp} />
+                <Input placeholder="Straße" value={form.strasse ?? ''} onChange={e => setForm(f => ({ ...f, strasse: e.target.value }))} className="col-span-2" />
+                <Input placeholder="Nr." value={form.hausnummer ?? ''} onChange={e => setForm(f => ({ ...f, hausnummer: e.target.value }))} />
               </div>
               <div className="grid grid-cols-3 gap-2">
-                <input placeholder="PLZ" value={form.plz ?? ''} onChange={e => setForm(f => ({ ...f, plz: e.target.value }))} className={inp} />
-                <input placeholder="Ort" value={form.ort ?? ''} onChange={e => setForm(f => ({ ...f, ort: e.target.value }))} className={`${inp} col-span-2`} />
+                <Input placeholder="PLZ" value={form.plz ?? ''} onChange={e => setForm(f => ({ ...f, plz: e.target.value }))} />
+                <Input placeholder="Ort" value={form.ort ?? ''} onChange={e => setForm(f => ({ ...f, ort: e.target.value }))} className="col-span-2" />
               </div>
               <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
                 <input type="checkbox" checked={form.ist_standard} onChange={e => setForm(f => ({ ...f, ist_standard: e.target.checked }))} />
                 Standard-Lieferadresse
               </label>
               <div className="flex gap-2">
-                <button type="button" onClick={() => saveMut.mutate()} disabled={saveMut.isPending}
-                  className="px-3 py-1 bg-blue-600 text-white text-xs rounded hover:bg-blue-700 disabled:opacity-50">Speichern</button>
-                <button type="button" onClick={() => setEditId(null)} className="px-3 py-1 border border-slate-300 dark:border-slate-600 text-xs rounded text-slate-600 dark:text-slate-300">Abbrechen</button>
+                <Button size="sm" type="button" onClick={() => saveMut.mutate()} disabled={saveMut.isPending}>Speichern</Button>
+                <Button variant="outline" size="sm" type="button" onClick={() => setEditId(null)}>Abbrechen</Button>
               </div>
             </div>
           ) : (
@@ -132,8 +139,8 @@ function KundeLieferadressen({ kundeId }: { kundeId: number }) {
                 <div className="text-slate-600 dark:text-slate-300 text-xs">{[la.plz, la.ort].filter(Boolean).join(' ')}</div>
               </div>
               <div className="flex gap-1 shrink-0">
-                <button type="button" onClick={() => startEdit(la)} className="text-xs text-blue-600 hover:text-blue-700">Bearb.</button>
-                <button type="button" onClick={() => delMut.mutate(la.id!)} className="text-xs text-red-500 hover:text-red-600">Löschen</button>
+                <Button variant="link" type="button" onClick={() => startEdit(la)} className="h-auto p-0">Bearb.</Button>
+                <Button variant="ghost" size="sm" type="button" onClick={() => delMut.mutate(la.id!)}>Löschen</Button>
               </div>
             </div>
           )}
@@ -142,26 +149,25 @@ function KundeLieferadressen({ kundeId }: { kundeId: number }) {
 
       {editId === 'neu' && (
         <div className="border border-blue-300 dark:border-blue-700 rounded-lg p-3 space-y-2">
-          <input placeholder="Bezeichnung (z.B. Lager Nord)" value={form.bezeichnung ?? ''} onChange={e => setForm(f => ({ ...f, bezeichnung: e.target.value }))} className={`${inp} w-full`} />
-          <input placeholder="Firma / Name (leer = aus den Stammdaten)" value={form.name ?? ''} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} className={`${inp} w-full`} />
-          <input placeholder="z.Hd." value={form.z_hd ?? ''} onChange={e => setForm(f => ({ ...f, z_hd: e.target.value }))} className={`${inp} w-full`} />
-          <input type="email" placeholder="E-Mail (wird beim Versand vorgeschlagen)" value={form.email ?? ''} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} className={`${inp} w-full`} />
+          <Input placeholder="Bezeichnung (z.B. Lager Nord)" value={form.bezeichnung ?? ''} onChange={e => setForm(f => ({ ...f, bezeichnung: e.target.value }))} />
+          <Input placeholder="Firma / Name (leer = aus den Stammdaten)" value={form.name ?? ''} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
+          <Input placeholder="z.Hd." value={form.z_hd ?? ''} onChange={e => setForm(f => ({ ...f, z_hd: e.target.value }))} />
+          <Input type="email" placeholder="E-Mail (wird beim Versand vorgeschlagen)" value={form.email ?? ''} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} />
           <div className="grid grid-cols-3 gap-2">
-            <input placeholder="Straße" value={form.strasse ?? ''} onChange={e => setForm(f => ({ ...f, strasse: e.target.value }))} className={`${inp} col-span-2`} />
-            <input placeholder="Nr." value={form.hausnummer ?? ''} onChange={e => setForm(f => ({ ...f, hausnummer: e.target.value }))} className={inp} />
+            <Input placeholder="Straße" value={form.strasse ?? ''} onChange={e => setForm(f => ({ ...f, strasse: e.target.value }))} className="col-span-2" />
+            <Input placeholder="Nr." value={form.hausnummer ?? ''} onChange={e => setForm(f => ({ ...f, hausnummer: e.target.value }))} />
           </div>
           <div className="grid grid-cols-3 gap-2">
-            <input placeholder="PLZ" value={form.plz ?? ''} onChange={e => setForm(f => ({ ...f, plz: e.target.value }))} className={inp} />
-            <input placeholder="Ort" value={form.ort ?? ''} onChange={e => setForm(f => ({ ...f, ort: e.target.value }))} className={`${inp} col-span-2`} />
+            <Input placeholder="PLZ" value={form.plz ?? ''} onChange={e => setForm(f => ({ ...f, plz: e.target.value }))} />
+            <Input placeholder="Ort" value={form.ort ?? ''} onChange={e => setForm(f => ({ ...f, ort: e.target.value }))} className="col-span-2" />
           </div>
           <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
             <input type="checkbox" checked={form.ist_standard} onChange={e => setForm(f => ({ ...f, ist_standard: e.target.checked }))} />
             Standard-Lieferadresse
           </label>
           <div className="flex gap-2">
-            <button type="button" onClick={() => saveMut.mutate()} disabled={saveMut.isPending}
-              className="px-3 py-1 bg-blue-600 text-white text-xs rounded hover:bg-blue-700 disabled:opacity-50">Speichern</button>
-            <button type="button" onClick={() => setEditId(null)} className="px-3 py-1 border border-slate-300 dark:border-slate-600 text-xs rounded text-slate-600 dark:text-slate-300">Abbrechen</button>
+            <Button size="sm" type="button" onClick={() => saveMut.mutate()} disabled={saveMut.isPending}>Speichern</Button>
+            <Button variant="outline" size="sm" type="button" onClick={() => setEditId(null)}>Abbrechen</Button>
           </div>
         </div>
       )}
@@ -200,16 +206,15 @@ function KundeMahnstatus({ kundeId }: { kundeId: number }) {
             ? parseFloat(m.mahngebuehr) + parseFloat(m.verzugszinsen) - parseFloat(m.mahngebuehr_bezahlt) - parseFloat(m.verzugszinsen_bezahlt)
             : 0
           return (
-            <button
+            <Button variant="outline" size="xs"
               key={m.id}
               type="button"
               onClick={async () => { const url = await getMahnungPdfUrl(m.id, false, m.mahnnummer); await openUrl(url) }}
               title={`${m.mahnnummer ?? ''} – ${formatDatum(m.erstellt_am.slice(0, 10))}`}
-              className="text-[10px] px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900"
             >
               {m.bezeichnung ?? `Stufe ${m.stufe}`} {m.status === 'entwurf' ? '(Entwurf)' : m.status === 'versendet' ? '(versendet)' : ''}
               {gebuehrOffen > 0.004 && ` · ${gebuehrOffen.toFixed(2).replace('.', ',')} € Gebühr/Zinsen offen`}
-            </button>
+            </Button>
           )
         })}
       </div>
@@ -325,37 +330,34 @@ function KundeKontokorrent({ kunde, debitorNr, setDebitorNr, debitorEdit, setDeb
         <div className="flex items-center gap-2">
           {debitorEdit ? (
             <>
-              <input
+              <Input
                 type="text"
                 value={debitorNr}
                 onChange={e => setDebitorNr(e.target.value)}
-                className="text-sm font-mono border border-blue-400 rounded px-2 py-1 w-28 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-400"
+                className="font-mono w-28"
                 autoFocus
               />
               {!debitorNr && naechsteNr?.naechste_nr && (
-                <button onClick={() => setDebitorNr(naechsteNr.naechste_nr!)}
-                  className="text-xs text-blue-500 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-200 underline underline-offset-2">
+                <Button variant="link" onClick={() => setDebitorNr(naechsteNr.naechste_nr!)}
+                  className="h-auto p-0">
                   {naechsteNr.naechste_nr} übernehmen
-                </button>
+                </Button>
               )}
-              <button onClick={() => saveMut.mutate(debitorNr)} disabled={saveMut.isPending}
-                className="text-xs px-2 py-1 rounded bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50">
+              <Button size="sm" onClick={() => saveMut.mutate(debitorNr)} disabled={saveMut.isPending}>
                 Speichern
-              </button>
-              <button onClick={() => { setDebitorNr(kunde.debitor_nr ?? ''); setDebitorEdit(false) }}
-                className="text-xs px-2 py-1 rounded border border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700">
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => { setDebitorNr(kunde.debitor_nr ?? ''); setDebitorEdit(false) }}>
                 Abbrechen
-              </button>
+              </Button>
             </>
           ) : (
             <>
               <span className="text-sm font-mono text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded">
                 {debitorNr || <span className="text-slate-400 italic">nicht vergeben</span>}
               </span>
-              <button onClick={() => setDebitorEdit(true)} title="Debitorennummer bearbeiten"
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors text-base leading-none">
+              <Button variant="ghost" onClick={() => setDebitorEdit(true)} title="Debitorennummer bearbeiten">
                 🔒
-              </button>
+              </Button>
               {!debitorNr && naechsteNr?.naechste_nr && (
                 <span className="text-[10px] text-slate-400 dark:text-slate-500">Nächste freie: {naechsteNr.naechste_nr}</span>
               )}
@@ -369,25 +371,23 @@ function KundeKontokorrent({ kunde, debitorNr, setDebitorNr, debitorEdit, setDeb
       <div className="flex flex-wrap items-end gap-2">
         <div>
           <p className="text-[10px] text-slate-400 dark:text-slate-500 mb-0.5">Von</p>
-          <input type="date" value={von} onChange={e => setVon(e.target.value)}
-            className="text-xs border border-slate-300 dark:border-slate-600 rounded px-2 py-1 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200" />
+          <Input type="date" value={von} onChange={e => setVon(e.target.value)}
+            className="text-xs" />
         </div>
         <div>
           <p className="text-[10px] text-slate-400 dark:text-slate-500 mb-0.5">Bis</p>
-          <input type="date" value={bis} onChange={e => setBis(e.target.value)}
-            className="text-xs border border-slate-300 dark:border-slate-600 rounded px-2 py-1 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200" />
+          <Input type="date" value={bis} onChange={e => setBis(e.target.value)}
+            className="text-xs" />
         </div>
-        <button
+        <Button variant="outline" size="sm"
           onClick={() => downloadKontokorrentPdf(kunde.id!, von, bis,
-            kunde.firmenname || [kunde.vorname, kunde.nachname].filter(Boolean).join(' ') || undefined)}
-          className="text-xs px-2 py-1 rounded border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">
+            kunde.firmenname || [kunde.vorname, kunde.nachname].filter(Boolean).join(' ') || undefined)}>
           ↓ PDF
-        </button>
-        <button
-          onClick={() => setShowMail(true)}
-          className="text-xs px-2 py-1 rounded border border-blue-300 dark:border-blue-700 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950">
+        </Button>
+        <Button variant="outline" size="sm"
+          onClick={() => setShowMail(true)}>
           ✉ Mail
-        </button>
+        </Button>
       </div>
 
       {/* Mail-Dialog */}
@@ -397,34 +397,32 @@ function KundeKontokorrent({ kunde, debitorNr, setDebitorNr, debitorEdit, setDeb
           <div className="grid grid-cols-2 gap-2">
             <div>
               <p className="text-[10px] text-slate-400 mb-0.5">An</p>
-              <input type="email" value={mailAn} onChange={e => setMailAn(e.target.value)}
-                className="w-full text-xs border border-slate-300 dark:border-slate-600 rounded px-2 py-1 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200" />
+              <Input type="email" value={mailAn} onChange={e => setMailAn(e.target.value)}
+                className="text-xs" />
             </div>
             <div>
               <p className="text-[10px] text-slate-400 mb-0.5">CC (optional)</p>
-              <input type="email" value={mailCc} onChange={e => setMailCc(e.target.value)}
-                className="w-full text-xs border border-slate-300 dark:border-slate-600 rounded px-2 py-1 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200" />
+              <Input type="email" value={mailCc} onChange={e => setMailCc(e.target.value)}
+                className="text-xs" />
             </div>
           </div>
           <div>
             <p className="text-[10px] text-slate-400 mb-0.5">Betreff</p>
-            <input type="text" value={mailBetreff} onChange={e => setMailBetreff(e.target.value)}
-              className="w-full text-xs border border-slate-300 dark:border-slate-600 rounded px-2 py-1 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200" />
+            <Input type="text" value={mailBetreff} onChange={e => setMailBetreff(e.target.value)}
+              className="text-xs" />
           </div>
           <div>
             <p className="text-[10px] text-slate-400 mb-0.5">Nachricht</p>
-            <textarea value={mailText} onChange={e => setMailText(e.target.value)} rows={3}
-              className="w-full text-xs border border-slate-300 dark:border-slate-600 rounded px-2 py-1 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 resize-none" />
+            <Textarea value={mailText} onChange={e => setMailText(e.target.value)} rows={3}
+              className="text-xs resize-none" />
           </div>
           <div className="flex gap-2">
-            <button onClick={() => mailMut.mutate()} disabled={mailMut.isPending || !mailAn}
-              className="text-xs px-3 py-1 rounded bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50">
+            <Button size="sm" onClick={() => mailMut.mutate()} disabled={mailMut.isPending || !mailAn}>
               {mailSent ? '✓ Gesendet' : mailMut.isPending ? 'Sende…' : 'Senden'}
-            </button>
-            <button onClick={() => setShowMail(false)}
-              className="text-xs px-3 py-1 rounded border border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700">
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => setShowMail(false)}>
               Abbrechen
-            </button>
+            </Button>
           </div>
           {mailMut.isError && <p className="text-xs text-red-500">Fehler beim Senden.</p>}
         </div>
@@ -437,10 +435,10 @@ function KundeKontokorrent({ kunde, debitorNr, setDebitorNr, debitorEdit, setDeb
             Guthaben verfügbar: {formatEuro(f.betrag)}
           </p>
           <div className="flex items-center gap-2">
-            <select
+            <SelectFeld
               value={zielRechnungJeGuthaben[f.id] ?? ''}
               onChange={(e) => setZielRechnungJeGuthaben((prev) => ({ ...prev, [f.id]: e.target.value }))}
-              className="text-xs border border-slate-300 dark:border-slate-600 rounded px-2 py-1 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex-1"
+              className="text-xs flex-1"
             >
               <option value="">Rechnung wählen…</option>
               {(offeneRechnungenFuerVerrechnung ?? []).map((r) => (
@@ -448,14 +446,13 @@ function KundeKontokorrent({ kunde, debitorNr, setDebitorNr, debitorEdit, setDeb
                   {r.rechnungsnummer} · Rest {formatEuro(parseFloat(r.brutto_gesamt) - parseFloat(r.bezahlt_betrag))}
                 </option>
               ))}
-            </select>
-            <button
+            </SelectFeld>
+            <Button size="sm"
               onClick={() => verrechnenMut.mutate({ forderungId: f.id, rechnungId: parseInt(zielRechnungJeGuthaben[f.id], 10) })}
               disabled={!zielRechnungJeGuthaben[f.id] || verrechnenMut.isPending}
-              className="text-xs px-3 py-1 rounded bg-green-600 text-white hover:bg-green-700 disabled:opacity-50"
             >
               Verrechnen
-            </button>
+            </Button>
           </div>
         </div>
       ))}
@@ -464,52 +461,51 @@ function KundeKontokorrent({ kunde, debitorNr, setDebitorNr, debitorEdit, setDeb
       {/* Bewegungsliste */}
       <div>
         <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">Kontokorrent</p>
-        {isLoading && <p className="text-xs text-slate-400 dark:text-slate-500">Lade…</p>}
-        {!isLoading && gefilterteBewebungen.length === 0 && (
-          <p className="text-xs text-slate-400 dark:text-slate-500 italic">Keine Bewegungen im gewählten Zeitraum.</p>
-        )}
-        {gefilterteBewebungen.length > 0 && (
-          <div className="border border-slate-200 dark:border-slate-700 rounded-lg overflow-x-auto text-xs">
-            <table className="w-full">
-              <thead>
-                <tr className="bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-[10px] uppercase tracking-wide">
-                  <th className="text-left px-2 py-1.5">Datum</th>
-                  <th className="text-left px-2 py-1.5">Typ</th>
-                  <th className="text-left px-2 py-1.5 hidden sm:table-cell">Beleg</th>
-                  <th className="text-right px-2 py-1.5 min-w-[96px]">Betrag</th>
-                  <th className="text-right px-2 py-1.5 min-w-[96px]">Saldo</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
-                {gefilterteBewebungen.map((b: KontokorrentBewegung, i: number) => (
-                  <tr key={i} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                    <td className="px-2 py-1.5 text-slate-600 dark:text-slate-300 whitespace-nowrap">{formatDatum(b.datum)}</td>
-                    <td className="px-2 py-1.5">
-                      <span className={`px-1.5 py-0.5 rounded border text-[10px] whitespace-nowrap ${typFarbe[b.typ] ?? ''}`}>
-                        {typLabel[b.typ] ?? b.typ}
-                      </span>
-                    </td>
-                    <td className="px-2 py-1.5 text-slate-400 dark:text-slate-500 font-mono hidden sm:table-cell">{b.belegnr}</td>
-                    <td className={`px-2 py-1.5 text-right font-mono whitespace-nowrap ${b.betrag < 0 ? 'text-green-600 dark:text-green-400' : 'text-slate-700 dark:text-slate-200'}`}>
-                      {b.betrag < 0 ? '-' : '+'}{formatEuro(Math.abs(b.betrag))}
-                    </td>
-                    <td className={`px-2 py-1.5 text-right font-mono font-semibold whitespace-nowrap ${b.saldo <= 0 ? 'text-green-600 dark:text-green-400' : 'text-slate-700 dark:text-slate-200'}`}>
-                      {formatEuro(b.saldo)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr className="bg-slate-50 dark:bg-slate-800 font-semibold border-t border-slate-200 dark:border-slate-700">
-                  <td colSpan={3} className="px-2 py-1.5 text-slate-500 dark:text-slate-400 text-[10px] uppercase">Offener Saldo</td>
-                  <td colSpan={2} className={`px-2 py-1.5 text-right font-mono ${(gefilterteBewebungen.at(-1)?.saldo ?? 0) <= 0 ? 'text-green-600 dark:text-green-400' : 'text-slate-700 dark:text-slate-200'}`}>
-                    {formatEuro(gefilterteBewebungen.at(-1)?.saldo ?? 0)}
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        )}
+        {/* Laden und Leerzustand als Tabellenzeile */}
+        <Table className="text-xs">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Datum</TableHead>
+              <TableHead>Typ</TableHead>
+              <TableHead className="hidden sm:table-cell">Beleg</TableHead>
+              <TableHead className="text-right min-w-[96px]">Betrag</TableHead>
+              <TableHead className="text-right min-w-[96px]">Saldo</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {isLoading ? (
+              <TabelleLeer spalten={5} laedt text="Lade…" />
+            ) : gefilterteBewebungen.length === 0 ? (
+              <TabelleLeer spalten={5} text="Keine Bewegungen im gewählten Zeitraum." />
+            ) : gefilterteBewebungen.map((b: KontokorrentBewegung, i: number) => (
+              <TableRow key={i}>
+                <TableCell className="whitespace-nowrap">{formatDatum(b.datum)}</TableCell>
+                <TableCell>
+                  <span className={`px-1.5 py-0.5 rounded border text-[10px] whitespace-nowrap ${typFarbe[b.typ] ?? ''}`}>
+                    {typLabel[b.typ] ?? b.typ}
+                  </span>
+                </TableCell>
+                <TableCell className="text-muted-foreground font-mono hidden sm:table-cell">{b.belegnr}</TableCell>
+                <TableCell className={`text-right font-mono whitespace-nowrap ${b.betrag < 0 ? 'text-green-600 dark:text-green-400' : ''}`}>
+                  {b.betrag < 0 ? '-' : '+'}{formatEuro(Math.abs(b.betrag))}
+                </TableCell>
+                <TableCell className={`text-right font-mono font-semibold whitespace-nowrap ${b.saldo <= 0 ? 'text-green-600 dark:text-green-400' : ''}`}>
+                  {formatEuro(b.saldo)}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+          {gefilterteBewebungen.length > 0 && (
+            <TableFooter>
+              <TableRow className="font-semibold">
+                <TableCell colSpan={3} className="text-muted-foreground">Offener Saldo</TableCell>
+                <TableCell colSpan={2} className={`text-right font-mono ${(gefilterteBewebungen.at(-1)?.saldo ?? 0) <= 0 ? 'text-green-600 dark:text-green-400' : ''}`}>
+                  {formatEuro(gefilterteBewebungen.at(-1)?.saldo ?? 0)}
+                </TableCell>
+              </TableRow>
+            </TableFooter>
+          )}
+        </Table>
       </div>
     </div>
   )
@@ -594,7 +590,6 @@ function KundeDokumente({ kundeId }: { kundeId: number }) {
     return <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400">Löschen bis {formatDatum(ld)}</span>
   }
 
-  const inp = 'border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500'
 
   return (
     <div className="space-y-2">
@@ -606,21 +601,17 @@ function KundeDokumente({ kundeId }: { kundeId: number }) {
         <div key={kb.id} className={`border rounded-lg p-3 text-sm ${kb.loeschdatum && kb.loeschdatum < new Date().toISOString().slice(0,10) ? 'border-red-300 dark:border-red-700' : 'border-slate-200 dark:border-slate-700'}`}>
           {editId === kb.id ? (
             <div className="space-y-2">
-              <input value={editLabel} onChange={e => setEditLabel(e.target.value)}
-                className={`${inp} w-full`} placeholder="Bezeichnung" autoFocus />
-              <div>
-                <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">Löschdatum (DSGVO)</label>
-                <DateInput value={editLoeschdatum} onChange={setEditLoeschdatum}
-                  className={`${inp} w-full`} />
-                {editLoeschdatum && <button type="button" onClick={() => setEditLoeschdatum('')}
-                  className="text-xs text-slate-400 hover:text-slate-600 mt-1">× Kein Löschdatum</button>}
-              </div>
+              <Input value={editLabel} onChange={e => setEditLabel(e.target.value)} placeholder="Bezeichnung" autoFocus />
+              <Field>
+                <FieldLabel htmlFor="kundenbeleg-loeschdatum">Löschdatum (DSGVO)</FieldLabel>
+                <DateInput id="kundenbeleg-loeschdatum" value={editLoeschdatum} onChange={setEditLoeschdatum} />
+                {editLoeschdatum && <Button variant="ghost" size="sm" type="button" onClick={() => setEditLoeschdatum('')}
+                  className="mt-1">× Kein Löschdatum</Button>}
+              </Field>
               <div className="flex gap-2">
-                <button type="button"
-                  onClick={() => updateMut.mutate({ kbId: kb.id, label: editLabel, ld: editLoeschdatum })}
-                  className="px-3 py-1 bg-blue-600 text-white text-xs rounded hover:bg-blue-700">Speichern</button>
-                <button type="button" onClick={() => setEditId(null)}
-                  className="px-3 py-1 border border-slate-300 dark:border-slate-600 text-xs rounded text-slate-600 dark:text-slate-300">Abbruch</button>
+                <Button size="sm" type="button"
+                  onClick={() => updateMut.mutate({ kbId: kb.id, label: editLabel, ld: editLoeschdatum })}>Speichern</Button>
+                <Button variant="outline" size="sm" type="button" onClick={() => setEditId(null)}>Abbruch</Button>
               </div>
             </div>
           ) : (
@@ -638,12 +629,10 @@ function KundeDokumente({ kundeId }: { kundeId: number }) {
                 </div>
               </div>
               <div className="flex gap-1 shrink-0">
-                <button type="button"
-                  onClick={() => { setEditId(kb.id); setEditLabel(kb.bezeichnung ?? ''); setEditLoeschdatum(kb.loeschdatum ?? '') }}
-                  className="text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300">Bearb.</button>
-                <button type="button"
-                  onClick={() => { if (confirm('Dokument löschen?')) delMut.mutate(kb.id) }}
-                  className="text-xs text-red-500 hover:text-red-600">Löschen</button>
+                <Button variant="ghost" size="sm" type="button"
+                  onClick={() => { setEditId(kb.id); setEditLabel(kb.bezeichnung ?? ''); setEditLoeschdatum(kb.loeschdatum ?? '') }}>Bearb.</Button>
+                <Button variant="ghost" size="sm" type="button"
+                  onClick={() => { if (confirm('Dokument löschen?')) delMut.mutate(kb.id) }}>Löschen</Button>
               </div>
             </div>
           )}
@@ -651,13 +640,12 @@ function KundeDokumente({ kundeId }: { kundeId: number }) {
       ))}
 
       <div className="border border-dashed border-slate-300 dark:border-slate-600 rounded-lg p-3 space-y-2">
-        <input type="text" value={uploadLabel} onChange={e => setUploadLabel(e.target.value)}
-          placeholder="Bezeichnung (optional)" className={`${inp} w-full`} />
-        <div>
-          <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">Löschdatum (DSGVO, optional)</label>
-          <DateInput value={uploadLoeschdatum} onChange={setUploadLoeschdatum}
-            className={`${inp} w-full`} />
-        </div>
+        <Input type="text" value={uploadLabel} onChange={e => setUploadLabel(e.target.value)}
+          placeholder="Bezeichnung (optional)" />
+        <Field>
+          <FieldLabel htmlFor="kunde-dokumente-loeschdatum-dsgvo-optional">Löschdatum (DSGVO, optional)</FieldLabel>
+          <DateInput id="kunde-dokumente-loeschdatum-dsgvo-optional" value={uploadLoeschdatum} onChange={setUploadLoeschdatum} />
+        </Field>
         <label className={`flex items-center justify-center gap-2 px-3 py-2 text-xs rounded-lg cursor-pointer
           ${uploading
             ? 'bg-slate-100 dark:bg-slate-700 text-slate-400 cursor-not-allowed'
@@ -710,67 +698,50 @@ function KundeRechnungen({ kunde, initialTab }: { kunde: Kunde; initialTab?: 'ko
   return (
     <div className="h-full flex flex-col">
       <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-700 shrink-0 space-y-2">
-        {/* Tabs */}
-        <div className="flex gap-1">
-          <button onClick={() => setTab('rechnungen')}
-            className={`flex-1 text-xs py-1 rounded border transition-colors ${tab === 'rechnungen' ? 'bg-blue-600 text-white border-blue-600' : 'border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700'}`}>
-            Rechnungen ({rechnungen?.length ?? '…'})
-          </button>
-          {angeboteAktiv && (
-            <button onClick={() => setTab('angebote')}
-              className={`flex-1 text-xs py-1 rounded border transition-colors ${tab === 'angebote' ? 'bg-blue-600 text-white border-blue-600' : 'border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700'}`}>
-              Angebote ({angebote?.length ?? '…'})
-            </button>
-          )}
-          <button onClick={() => setTab('dokumente')}
-            className={`flex-1 text-xs py-1 rounded border transition-colors ${tab === 'dokumente' ? 'bg-blue-600 text-white border-blue-600' : 'border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700'}`}>
-            Dokumente
-          </button>
-          <button onClick={() => setTab('kontokorrent')}
-            className={`flex-1 text-xs py-1 rounded border transition-colors ${tab === 'kontokorrent' ? 'bg-blue-600 text-white border-blue-600' : 'border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700'}`}>
-            Kontokorrent
-          </button>
-          {/* Issue #596: was wann gedruckt, gemailt oder gemahnt wurde */}
-          <button onClick={() => setTab('verlauf')}
-            className={`flex-1 text-xs py-1 rounded border transition-colors ${tab === 'verlauf' ? 'bg-blue-600 text-white border-blue-600' : 'border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700'}`}>
-            Verlauf
-          </button>
-        </div>
+        {/* Tabs – Issue #596: Verlauf zeigt, was wann gedruckt, gemailt oder gemahnt wurde */}
+        <SegmentTabs
+          value={tab}
+          onChange={setTab}
+          breit
+          aria-label="Kundendetails"
+          tabs={[
+            { value: 'rechnungen', label: `Rechnungen (${rechnungen?.length ?? '…'})`, icon: Invoice01Icon },
+            ...(angeboteAktiv ? [{ value: 'angebote' as const, label: `Angebote (${angebote?.length ?? '…'})`, icon: Agreement01Icon }] : []),
+            { value: 'dokumente', label: 'Dokumente', icon: Folder01Icon },
+            { value: 'kontokorrent', label: 'Kontokorrent', icon: Exchange01Icon },
+            { value: 'verlauf', label: 'Verlauf', icon: HistoryIcon },
+          ]}
+        />
         {/* Aktions-Buttons – nur bei Rechnungen/Angebote-Tab */}
         {tab !== 'dokumente' && tab !== 'kontokorrent' && tab !== 'verlauf' && (
           <div className="flex flex-wrap gap-1">
-            <button
-              onClick={() => navigate(`/rechnungen?neue_aus_kunde=${kunde.id}`)}
-              className="text-[11px] py-1 px-2 border border-slate-300 dark:border-slate-600 rounded text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">
+            <Button variant="outline" size="sm"
+              onClick={() => navigate(`/rechnungen?neue_aus_kunde=${kunde.id}`)}>
               + Neue Rechnung
-            </button>
+            </Button>
             {angeboteAktiv && (
-              <button
-                onClick={() => navigate(`/angebote?kunde_id=${kunde.id}`)}
-                className="text-[11px] py-1 px-2 border border-slate-300 dark:border-slate-600 rounded text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">
+              <Button variant="outline" size="sm"
+                onClick={() => navigate(`/angebote?kunde_id=${kunde.id}`)}>
                 + Neues Angebot
-              </button>
+              </Button>
             )}
             {auftraegeAktiv && (
-              <button
-                onClick={() => navigate(`/auftraege?neue_aus_kunde=${kunde.id}`)}
-                className="text-[11px] py-1 px-2 border border-slate-300 dark:border-slate-600 rounded text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">
+              <Button variant="outline" size="sm"
+                onClick={() => navigate(`/auftraege?neue_aus_kunde=${kunde.id}`)}>
                 + Neuer Auftrag
-              </button>
+              </Button>
             )}
             {proformaAktiv && (
-              <button
-                onClick={() => navigate(`/proformas?neue_aus_kunde=${kunde.id}`)}
-                className="text-[11px] py-1 px-2 border border-slate-300 dark:border-slate-600 rounded text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">
+              <Button variant="outline" size="sm"
+                onClick={() => navigate(`/proformas?neue_aus_kunde=${kunde.id}`)}>
                 + Neue Proforma
-              </button>
+              </Button>
             )}
             {lieferscheinAktiv && (
-              <button
-                onClick={() => navigate(`/lieferscheine?neue_aus_kunde=${kunde.id}`)}
-                className="text-[11px] py-1 px-2 border border-slate-300 dark:border-slate-600 rounded text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">
+              <Button variant="outline" size="sm"
+                onClick={() => navigate(`/lieferscheine?neue_aus_kunde=${kunde.id}`)}>
                 + Neuer Lieferschein
-              </button>
+              </Button>
             )}
           </div>
         )}
@@ -782,69 +753,91 @@ function KundeRechnungen({ kunde, initialTab }: { kunde: Kunde; initialTab?: 'ko
           <KundeKontokorrent kunde={kunde} debitorNr={debitorNr} setDebitorNr={setDebitorNr} debitorEdit={debitorEdit} setDebitorEdit={setDebitorEdit} qc={qcKontokorrent} />
         ) : tab === 'dokumente' ? (
           <KundeDokumente kundeId={kunde.id!} />
-        ) : (<div className="space-y-1.5">
-        {isLoading && <p className="text-xs text-slate-400 dark:text-slate-500 p-1">Lade…</p>}
-        {!isLoading && !liste.length && (
-          <p className="text-xs text-slate-400 dark:text-slate-500 p-1">
-            {tab === 'rechnungen' ? 'Noch keine Ausgangsrechnungen.' : 'Noch keine Angebote.'}
-          </p>
-        )}
-        {liste.map((r: Rechnung) => (
-          <div key={r.id} className="border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden">
-            <button
-              type="button"
-              onClick={() => setOffeneRechnung(offeneRechnung === r.id ? null : r.id)}
-              className="w-full flex items-center justify-between px-3 py-2 text-xs hover:bg-slate-50 dark:hover:bg-slate-700 text-left gap-2 dark:bg-slate-800"
-            >
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="font-mono text-slate-400 dark:text-slate-500 shrink-0">{r.rechnungsnummer ?? (r.ist_entwurf ? 'Entwurf' : '—')}</span>
-                  <span className="font-semibold text-slate-700 dark:text-slate-200">{formatEuro(r.brutto_gesamt)}</span>
-                </div>
-                <div className="text-slate-400 dark:text-slate-500">{formatDatum(r.datum)}</div>
-              </div>
-              <div className="flex items-center gap-1 shrink-0">
-                {tab === 'angebote' ? (
-                  <span className={`px-1.5 py-0.5 rounded-full border text-[10px] ${
-                    r.angebot_status === 'akzeptiert' ? 'bg-green-50 text-green-700 border-green-200 dark:bg-green-950 dark:text-green-300 dark:border-green-800'
-                    : r.angebot_status === 'abgelehnt' ? 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950 dark:text-red-300 dark:border-red-800'
-                    : r.angebot_status === 'abgelaufen' ? 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
-                    : 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950 dark:text-blue-300 dark:border-blue-800'
-                  }`}>
-                    {r.angebot_status === 'akzeptiert' ? 'Akzeptiert' : r.angebot_status === 'abgelehnt' ? 'Abgelehnt' : r.angebot_status === 'abgelaufen' ? 'Abgelaufen' : 'Offen'}
-                  </span>
-                ) : (
-                  <span className={`px-1.5 py-0.5 rounded-full border text-[10px] ${
-                    r.zahlungsstatus === 'bezahlt' ? 'bg-green-50 text-green-700 border-green-200 dark:bg-green-950 dark:text-green-300 dark:border-green-800'
-                    : r.zahlungsstatus === 'teilweise' ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800'
-                    : 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950 dark:text-red-300 dark:border-red-800'
-                  }`}>
-                    {r.zahlungsstatus === 'bezahlt' ? 'Bezahlt' : r.zahlungsstatus === 'teilweise' ? 'Teil' : 'Offen'}
-                  </span>
-                )}
-                <span className="text-slate-400 dark:text-slate-500">{offeneRechnung === r.id ? '▲' : '▼'}</span>
-              </div>
-            </button>
-            {offeneRechnung === r.id && r.positionen.length > 0 && (
-              <div className="border-t border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2">
-                {r.positionen.map((p) => (
-                  <div key={p.id} className="flex items-start justify-between gap-2 py-1 border-b border-slate-100 dark:border-slate-700 last:border-0 text-xs">
-                    <span className="text-slate-700 dark:text-slate-200 min-w-0">
-                      {p.beschreibung}
-                      {p.artikel_typ && (
-                        <span className="ms-1 text-slate-400 dark:text-slate-500 bg-slate-200 dark:bg-slate-700 rounded px-1 py-0.5 text-[10px]">
-                          {p.artikel_typ === 'artikel' ? 'Artikel' : p.artikel_typ === 'dienstleistung' ? 'Dienstl.' : 'Fremdl.'}
+        ) : (
+        /* Laden und Leerzustand als Tabellenzeile; Klick klappt die Positionen auf */
+        <Table className="text-xs">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Nummer</TableHead>
+              <TableHead>Datum</TableHead>
+              <TableHead className="text-right">Betrag</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead className="w-10"><span className="sr-only">Positionen</span></TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {isLoading ? (
+              <TabelleLeer spalten={5} laedt text="Lade…" icon={Invoice01Icon} />
+            ) : !liste.length ? (
+              <TabelleLeer spalten={5} text={tab === 'rechnungen' ? 'Noch keine Ausgangsrechnungen.' : 'Noch keine Angebote.'} icon={Invoice01Icon} />
+            ) : liste.map((r: Rechnung) => {
+              const istOffen = offeneRechnung === r.id
+              return (
+                <Fragment key={r.id}>
+                  <TableRow
+                    onClick={() => setOffeneRechnung(istOffen ? null : r.id)}
+                    className={`cursor-pointer ${istOffen ? '[&>td]:bg-primary/15! [&>td:first-child]:shadow-[inset_2px_0_0_var(--primary)]' : ''}`}
+                  >
+                    <TableCell className="text-muted-foreground font-mono whitespace-nowrap">{r.rechnungsnummer ?? (r.ist_entwurf ? 'Entwurf' : '—')}</TableCell>
+                    <TableCell className="text-muted-foreground whitespace-nowrap">{formatDatum(r.datum)}</TableCell>
+                    <TableCell className="text-right font-semibold whitespace-nowrap">{formatEuro(r.brutto_gesamt)}</TableCell>
+                    <TableCell>
+                      {tab === 'angebote' ? (
+                        <span className={`px-1.5 py-0.5 rounded-full border text-[10px] ${
+                          r.angebot_status === 'akzeptiert' ? 'bg-green-50 text-green-700 border-green-200 dark:bg-green-950 dark:text-green-300 dark:border-green-800'
+                          : r.angebot_status === 'abgelehnt' ? 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950 dark:text-red-300 dark:border-red-800'
+                          : r.angebot_status === 'abgelaufen' ? 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
+                          : 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950 dark:text-blue-300 dark:border-blue-800'
+                        }`}>
+                          {r.angebot_status === 'akzeptiert' ? 'Akzeptiert' : r.angebot_status === 'abgelehnt' ? 'Abgelehnt' : r.angebot_status === 'abgelaufen' ? 'Abgelaufen' : 'Offen'}
+                        </span>
+                      ) : (
+                        <span className={`px-1.5 py-0.5 rounded-full border text-[10px] ${
+                          r.zahlungsstatus === 'bezahlt' ? 'bg-green-50 text-green-700 border-green-200 dark:bg-green-950 dark:text-green-300 dark:border-green-800'
+                          : r.zahlungsstatus === 'teilweise' ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800'
+                          : 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950 dark:text-red-300 dark:border-red-800'
+                        }`}>
+                          {r.zahlungsstatus === 'bezahlt' ? 'Bezahlt' : r.zahlungsstatus === 'teilweise' ? 'Teil' : 'Offen'}
                         </span>
                       )}
-                    </span>
-                    <span className="text-slate-500 dark:text-slate-400 shrink-0">{formatEuro(p.brutto)}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        ))}
-        </div>)}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-expanded={istOffen}
+                        aria-label={istOffen ? 'Positionen schließen' : 'Positionen anzeigen'}
+                        onClick={(ev) => { ev.stopPropagation(); setOffeneRechnung(istOffen ? null : r.id) }}
+                      >
+                        <HugeiconsIcon icon={ArrowDown01Icon} size={16} className={`transition-transform ${istOffen ? 'rotate-180' : ''}`} />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                  {istOffen && r.positionen.length > 0 && (
+                    <TableRow>
+                      <TableCell colSpan={5} className="bg-muted/40! h-auto py-2">
+                        {r.positionen.map((p) => (
+                          <div key={p.id} className="flex items-start justify-between gap-2 py-1 border-b border-border last:border-0 text-xs">
+                            <span className="min-w-0">
+                              {p.beschreibung}
+                              {p.artikel_typ && (
+                                <span className="ms-1 text-slate-400 dark:text-slate-500 bg-slate-200 dark:bg-slate-700 rounded px-1 py-0.5 text-[10px]">
+                                  {p.artikel_typ === 'artikel' ? 'Artikel' : p.artikel_typ === 'dienstleistung' ? 'Dienstl.' : 'Fremdl.'}
+                                </span>
+                              )}
+                            </span>
+                            <span className="text-muted-foreground shrink-0">{formatEuro(p.brutto)}</span>
+                          </div>
+                        ))}
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </Fragment>
+              )
+            })}
+          </TableBody>
+        </Table>
+        )}
       </div>
     </div>
   )
@@ -922,10 +915,8 @@ export function KundenPage() {
   const qc = useQueryClient()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
-  const { einstellungen } = useAnsicht()
-  const manuell = einstellungen.splitter === 'manuell'
-  const [splitterBreite, startSplitterDrag] = useSplitterBreite('kunden', 33)
   const detailBreite = useDetailBreite('kunden')
+  const formularBreite = useDetailBreite('kunden-formular', 576, 'w-[36rem] shrink-0')
   const [selected, setSelected] = useState<Kunde | null>(null)
   const [initialDetailTab, setInitialDetailTab] = useState<'kontokorrent' | undefined>(undefined)
   const [suche, setSuche] = useState('')
@@ -1087,116 +1078,109 @@ export function KundenPage() {
   return (
     <div className="flex h-full">
 
-      {/* ── Linke Spalte (breit) ─────────────────────────────────────── */}
-      <div
-        className={`${showForm ? (manuell ? 'shrink-0' : 'w-1/3 min-w-[260px] shrink-0') : 'flex-1'} flex flex-col border-e border-slate-200 dark:border-slate-700 min-w-0 transition-all`}
-        style={showForm && manuell ? { width: splitterBreite, minWidth: '220px' } : undefined}
-      >
+      {/* Seitenbereich; Formular und Detail erscheinen als eigene Karte daneben (SeitenPanel) */}
+      <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
+        <PageContainer className="min-h-0 flex-1">
 
         {/* Header */}
-        <div className="p-6 pb-4 shrink-0">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100">Kunden</h2>
-            <div className="flex items-center gap-2">
-              <button
+        <PageHeader
+          title="Kunden"
+          actions={<>
+            <Button variant="ghost" size="icon-sm"
                 onClick={() => setImportOffen(true)}
                 title="CSV importieren"
-                className="p-2 text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg"
               >
                 <span className="material-symbols-outlined text-xl">upload_file</span>
-              </button>
-              <button onClick={openCreate} className="px-4 py-2 text-sm font-medium bg-blue-600 text-white rounded-xl hover:bg-blue-700">
+              </Button>
+              <Button size="lg" onClick={openCreate}>
                 + Neu
-              </button>
-            </div>
-          </div>
-          <input
+              </Button>
+          </>}
+        >
+          <Input
             type="text"
             data-search-input
             placeholder="Suchen…"
             value={suche}
             onChange={(e) => setSuche(e.target.value)}
-            className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
           />
-        </div>
+        </PageHeader>
 
         {/* Tabelle */}
-        <div className="flex-1 overflow-y-auto min-h-0 px-6 pb-6">
-          <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
-          {isLoading ? (
-            <p className="text-slate-400 dark:text-slate-500 text-sm p-5">Lade…</p>
-          ) : !gefiltert.length ? (
-            <p className="text-slate-400 dark:text-slate-500 text-sm p-5">{suche ? 'Keine Treffer.' : 'Noch keine Kunden.'}</p>
-          ) : (
-            <table className="w-full text-sm">
-              <thead className="sticky top-0 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
-                <tr className="text-left">
-                  <th className="px-4 py-2.5 text-xs font-semibold text-slate-500 dark:text-slate-400">Name / Firma</th>
-                  <th className="px-4 py-2.5 text-xs font-semibold text-slate-500 dark:text-slate-400">Adresse</th>
-                  <th className="px-4 py-2.5 text-xs font-semibold text-slate-500 dark:text-slate-400">E-Mail</th>
-                  <th className="px-4 py-2.5 text-xs font-semibold text-slate-500 dark:text-slate-400">Kundennr.</th>
-                  <th className="px-4 py-2.5 w-28"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {gefiltert.map((k) => {
+        <div className="flex-1 overflow-y-auto min-h-0">
+          {/* Laden und Leerzustand als Tabellenzeile, die Spaltenköpfe bleiben sichtbar */}
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name / Firma</TableHead>
+                <TableHead>Adresse</TableHead>
+                <TableHead>E-Mail</TableHead>
+                <TableHead>Kundennr.</TableHead>
+                <TableHead className="w-28"><span className="sr-only">Aktionen</span></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {isLoading ? (
+                <TabelleLeer spalten={5} laedt text="Lade…" icon={UserGroupIcon} />
+              ) : !gefiltert.length ? (
+                <TabelleLeer spalten={5} text={suche ? 'Keine Treffer.' : 'Noch keine Kunden.'} icon={UserGroupIcon} />
+              ) : gefiltert.map((k) => {
                   const isSelected = selected?.id === k.id
                   const mw = k.id != null ? mahnwesenByKundeId.get(k.id) : undefined
                   return (
-                    <>
-                      <tr
-                        key={k.id}
+                    <Fragment key={k.id}>
+                      <TableRow
                         onClick={() => setSelected(isSelected ? null : k)}
-                        className={`border-b border-slate-100 dark:border-slate-700 cursor-pointer transition-colors ${
-                          isSelected ? 'bg-blue-50 dark:bg-blue-950' : 'hover:bg-slate-50 dark:hover:bg-slate-700'
+                        className={`cursor-pointer ${
+                          isSelected ? '[&>td]:bg-primary/15! [&>td:first-child]:shadow-[inset_2px_0_0_var(--primary)]' : ''
                         }`}
                       >
-                        <td className={`px-4 py-2.5 font-medium ${isSelected ? 'text-blue-700 dark:text-blue-300' : 'text-slate-800 dark:text-slate-100'}`}>
-                          <span className="mr-1 text-slate-400">{isSelected ? '▼' : '▶'}</span>
+                        <TableCell className="font-medium">
+                          <HugeiconsIcon icon={isSelected ? ArrowDown01Icon : ArrowRight01Icon} size={14} className="text-muted-foreground mr-1 inline align-[-2px]" aria-hidden="true" />
                           {kundeName(k)}
                           {mw?.mahnsperre_bis && (
-                            <span title={mw.mahnsperre_grund ?? undefined} className="ml-2 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 align-middle">
-                              ⏸ pausiert
+                            <span title={mw.mahnsperre_grund ?? undefined} className="ml-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 align-middle">
+                              <HugeiconsIcon icon={PauseIcon} size={10} aria-hidden="true" /> pausiert
                             </span>
                           )}
                           {!mw?.mahnsperre_bis && mw && (mw.aktionsfaellig || mw.anzahl_zahlungserinnerung_faellig > 0) && (
-                            <span className="ml-2 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300 align-middle">
-                              ⚠ überfällig
+                            <span className="ml-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300 align-middle">
+                              <HugeiconsIcon icon={Alert02Icon} size={10} aria-hidden="true" /> überfällig
                             </span>
                           )}
                           {k.mahnung_gesperrt && (
-                            <span title="Wegen ausstehender Mahnungen gesperrt – neue Dokumente werden blockiert" className="ml-2 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300 align-middle">
-                              🔒 Kundensperrung
+                            <span title="Wegen ausstehender Mahnungen gesperrt – neue Dokumente werden blockiert" className="ml-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300 align-middle">
+                              <HugeiconsIcon icon={SquareLock02Icon} size={10} aria-hidden="true" /> Kundensperrung
                             </span>
                           )}
                           {k.mahnung_warnung && (
-                            <span title="Wegen ausstehender Mahnungen mit Warnhinweis versehen" className="ml-2 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 align-middle">
-                              ⚠️ Mahnwarnung
+                            <span title="Wegen ausstehender Mahnungen mit Warnhinweis versehen" className="ml-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 align-middle">
+                              <HugeiconsIcon icon={Alert02Icon} size={10} aria-hidden="true" /> Mahnwarnung
                             </span>
                           )}
-                        </td>
-                        <td className="px-4 py-2.5 text-slate-500 dark:text-slate-400 text-xs">
+                        </TableCell>
+                        <TableCell className="text-muted-foreground text-xs">
                           {[k.strasse && k.hausnummer ? `${k.strasse} ${k.hausnummer}` : k.strasse, k.plz && k.ort ? `${k.plz} ${k.ort}` : k.ort].filter(Boolean).join(', ') || '—'}
-                        </td>
-                        <td className="px-4 py-2.5 text-slate-500 dark:text-slate-400">{k.email || '—'}</td>
-                        <td className="px-4 py-2.5 text-slate-400 dark:text-slate-500 font-mono text-xs">{k.kundennummer || '—'}</td>
-                        <td className="px-4 py-2.5">
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">{k.email || '—'}</TableCell>
+                        <TableCell className="text-muted-foreground font-mono text-xs">{k.kundennummer || '—'}</TableCell>
+                        <TableCell>
                           <div className="flex gap-2 justify-end" onClick={(e) => e.stopPropagation()}>
-                            <button onClick={() => openEdit(k)} className="text-xs text-blue-600 dark:text-blue-400 hover:underline">Bearbeiten</button>
-                            <button onClick={() => handleDelete(k)} className="text-xs text-red-500 dark:text-red-400 hover:underline">Löschen</button>
+                            <Button variant="link" onClick={() => openEdit(k)} className="h-auto p-0">Bearbeiten</Button>
+                            <Button variant="link" onClick={() => handleDelete(k)} className="h-auto p-0">Löschen</Button>
                           </div>
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                       {isSelected && (
-                        <tr key={`${k.id}-detail`} className="bg-blue-50 dark:bg-blue-950 border-b border-slate-200 dark:border-slate-700">
-                          <td colSpan={5} className="px-6 py-4">
+                        <TableRow>
+                          <TableCell colSpan={5} className="bg-muted/40! h-auto px-6 py-4">
                             {mw && (mw.mahnsperre_bis || mw.aktionsfaellig || mw.anzahl_zahlungserinnerung_faellig > 0 || mw.anzahl_entwurf > 0 || mw.anzahl_versendet > 0) && (
                               <div className="mb-3 flex items-center justify-between gap-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2">
                                 <div className="flex flex-wrap items-center gap-1.5 text-xs">
                                   <span className="font-medium text-slate-500 dark:text-slate-400 mr-1">Mahnstatus:</span>
                                   {mw.mahnsperre_bis && (
                                     <span title={mw.mahnsperre_grund ?? undefined} className="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300">
-                                      ⏸ pausiert bis {formatDatum(mw.mahnsperre_bis)}
+                                      <HugeiconsIcon icon={PauseIcon} size={10} className="mr-0.5 inline align-[-1px]" aria-hidden="true" />pausiert bis {formatDatum(mw.mahnsperre_bis)}
                                     </span>
                                   )}
                                   {mw.aktionsfaellig && (
@@ -1220,13 +1204,13 @@ export function KundenPage() {
                                     </span>
                                   )}
                                 </div>
-                                <button
+                                <Button variant="link"
                                   type="button"
                                   onClick={(e) => { e.stopPropagation(); navigate('/mahnwesen') }}
-                                  className="shrink-0 text-xs text-blue-600 dark:text-blue-400 hover:underline"
+                                  className="h-auto p-0 shrink-0"
                                 >
                                   → Zum Mahnwesen
-                                </button>
+                                </Button>
                               </div>
                             )}
                             <div className="grid grid-cols-2 gap-x-8 gap-y-3 text-xs">
@@ -1319,46 +1303,33 @@ export function KundenPage() {
                                 </div>
                               )}
                             </div>
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       )}
-                    </>
+                    </Fragment>
                   )
                 })}
-              </tbody>
-            </table>
-          )}
-          </div>
+            </TableBody>
+          </Table>
         </div>
-
+        </PageContainer>
       </div>
 
-      {showForm && manuell && (
-        <div
-          className="w-1 shrink-0 bg-slate-200 dark:bg-slate-700 hover:bg-indigo-400 dark:hover:bg-indigo-500 cursor-col-resize transition-colors select-none"
-          onMouseDown={startSplitterDrag}
-        />
-      )}
-
-      {/* ── Rechte Spalte (Rechnungen oder Formular) ─────────────────── */}
-      {!showForm && <DetailTrennlinie detail={detailBreite} />}
-      {!showForm && (
-        <div style={detailBreite.style} className={`${detailBreite.breiteKlasse} shrink-0`}>
-          {selected ? (
+      {/* Detail-Panel nur bei Auswahl, als eigene Karte rechts neben dem Seitenbereich */}
+      {!showForm && selected && (
+        <SeitenPanel breite={detailBreite} className="shrink-0">
+          <div className="min-h-0 flex-1 overflow-hidden">
             <KundeRechnungen key={selected.id} kunde={selected} initialTab={initialDetailTab} />
-          ) : (
-            <div className="flex items-center justify-center h-full text-slate-400 dark:text-slate-500 text-sm">
-              Kunden auswählen
-            </div>
-          )}
-        </div>
+          </div>
+        </SeitenPanel>
       )}
 
-      {/* ── Formular-Panel ───────────────────────────────────────────── */}
+      {/* Formular als eigene Karte rechts neben dem Seitenbereich */}
       {showForm && (
-        <div className="flex-1 border-l border-slate-200 dark:border-slate-700 overflow-y-auto">
-          <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between shrink-0">
-            <h3 className="font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+        <SeitenPanel breite={formularBreite}>
+        <div className="min-h-0 flex-1 overflow-auto">
+          <div className="flex items-center justify-between gap-4 px-6 pt-6 pb-2">
+            <h2 className="text-foreground flex items-center gap-2 text-2xl font-normal tracking-tight">
               {editKunde ? 'Kunde bearbeiten' : 'Neuer Kunde'}
               {editKunde?.mahnung_gesperrt && (
                 <span
@@ -1377,17 +1348,19 @@ export function KundenPage() {
                 </span>
               )}
               {(editKunde?.mahnung_gesperrt || editKunde?.mahnung_warnung) && (
-                <button
+                <Button variant="link"
                   type="button"
                   onClick={() => { if (window.confirm(`Kundensperrung/-warnung für ${kundeName(editKunde)} manuell aufheben?`)) kundensperrungAufhebenMut.mutate(editKunde!.id!) }}
                   disabled={kundensperrungAufhebenMut.isPending}
-                  className="text-xs text-blue-600 dark:text-blue-400 hover:underline disabled:opacity-50"
+                  className="h-auto p-0"
                 >
                   Entsperren
-                </button>
+                </Button>
               )}
-            </h3>
-            <button onClick={closeForm} className="text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 text-xl leading-none">×</button>
+            </h2>
+            <Button aria-label="Schließen" variant="ghost" size="icon" onClick={closeForm}>
+              <HugeiconsIcon icon={Cancel01Icon} size={18} />
+            </Button>
           </div>
           <div className="p-6 max-w-lg">
             {deleteFehlgeschlagen && (
@@ -1398,46 +1371,46 @@ export function KundenPage() {
             )}
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
-                <div className="col-span-2">
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Firmenname</label>
-                  <input type="text" {...register('firmenname')} className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 ${errors.firmenname ? 'border-red-400 dark:border-red-500' : 'border-slate-300 dark:border-slate-600'}`} />
-                  {errors.firmenname && <p className="text-red-500 text-xs mt-0.5">{errors.firmenname.message}</p>}
-                </div>
+                <Field className="col-span-2">
+                  <FieldLabel htmlFor="kunden-page-firmenname">Firmenname</FieldLabel>
+                  <Input id="kunden-page-firmenname" type="text" {...register('firmenname')} className={[(errors.firmenname ? "border-red-400 dark:border-red-500" : "")].filter(Boolean).join(' ')} />
+                  {errors.firmenname && <FieldError>{errors.firmenname.message}</FieldError>}
+                </Field>
                 <div className="col-span-2">
                   <div className="flex gap-3">
-                    <div>
-                      <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Anrede</label>
-                      <select {...register('anrede')} className="w-40 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100">
+                    <Field>
+                      <FieldLabel htmlFor="kunden-page-anrede">Anrede</FieldLabel>
+                      <SelectFeld id="kunden-page-anrede" {...register('anrede')} className="w-40">
                         <option value="">– keine Angabe –</option>
                         <option value="frau">Frau</option>
                         <option value="herr">Herr</option>
                         <option value="divers">divers</option>
-                      </select>
-                    </div>
-                    <div className="flex-1">
-                      <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Eigene Anrede auf Dokumenten (optional)</label>
-                      <input type="text" {...register('anrede_individuell')} placeholder="z.B. Liebe {vorname}," className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
-                    </div>
+                      </SelectFeld>
+                    </Field>
+                    <Field className="flex-1">
+                      <FieldLabel htmlFor="kunden-page-eigene-anrede-auf-dokumenten">Eigene Anrede auf Dokumenten (optional)</FieldLabel>
+                      <Input id="kunden-page-eigene-anrede-auf-dokumenten" type="text" {...register('anrede_individuell')} placeholder="z.B. Liebe {vorname}," />
+                    </Field>
                   </div>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     Leer = Anrede-Satz aus Einstellungen → Unternehmen → Funktionen. Eine eigene Anrede ersetzt diesen nur für diesen Kunden; dieselben Platzhalter sind möglich.
                   </p>
                 </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Vorname</label>
-                  <input type="text" {...register('vorname')} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Nachname</label>
-                  <input type="text" {...register('nachname')} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
-                </div>
+                <Field>
+                  <FieldLabel htmlFor="kunden-page-vorname">Vorname</FieldLabel>
+                  <Input id="kunden-page-vorname" type="text" {...register('vorname')} />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="kunden-page-nachname">Nachname</FieldLabel>
+                  <Input id="kunden-page-nachname" type="text" {...register('nachname')} />
+                </Field>
                 <div className="col-span-2">
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Adresse</label>
                   <div className="grid grid-cols-3 gap-2">
-                    <input type="text" {...register('strasse')} placeholder="Straße" className={`col-span-2 border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 ${errors.strasse ? 'border-red-400 dark:border-red-500' : 'border-slate-300 dark:border-slate-600'}`} />
-                    <input type="text" {...register('hausnummer')} placeholder="Nr." className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
-                    <input type="text" {...register('plz')} placeholder="PLZ" className={`border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 ${errors.plz ? 'border-red-400 dark:border-red-500' : 'border-slate-300 dark:border-slate-600'}`} />
-                    <input type="text" {...register('ort')} placeholder="Ort" className={`col-span-2 border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 ${errors.ort ? 'border-red-400 dark:border-red-500' : 'border-slate-300 dark:border-slate-600'}`} />
+                    <Input type="text" {...register('strasse')} placeholder="Straße" className={["col-span-2", (errors.strasse ? "border-red-400 dark:border-red-500" : "")].filter(Boolean).join(' ')} />
+                    <Input type="text" {...register('hausnummer')} placeholder="Nr." />
+                    <Input type="text" {...register('plz')} placeholder="PLZ" className={[(errors.plz ? "border-red-400 dark:border-red-500" : "")].filter(Boolean).join(' ')} />
+                    <Input type="text" {...register('ort')} placeholder="Ort" className={["col-span-2", (errors.ort ? "border-red-400 dark:border-red-500" : "")].filter(Boolean).join(' ')} />
                     <div className="col-span-3">
                       <LandCombobox value={watchLand ?? ''} onChange={(code) => setValue('land', code)} />
                     </div>
@@ -1446,30 +1419,30 @@ export function KundenPage() {
                     <p className="text-red-500 text-xs mt-0.5">Straße, PLZ und Ort sind für ZUGFeRD Pflichtfelder</p>
                   )}
                 </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">E-Mail</label>
-                  <input type="email" {...register('email')} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
-                  {errors.email && <p className="text-red-500 text-xs mt-0.5">{errors.email.message}</p>}
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Telefon</label>
-                  <input type="text" {...register('telefon')} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Mobil</label>
-                  <input type="text" {...register('mobil')} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Webseite</label>
-                  <input type="text" {...register('webseite')} placeholder="www.beispiel.de" className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Kundennummer</label>
-                  <input type="text" {...register('kundennummer')} placeholder="Wird automatisch vergeben" className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
-                </div>
+                <Field>
+                  <FieldLabel htmlFor="kunden-page-e-mail">E-Mail</FieldLabel>
+                  <Input id="kunden-page-e-mail" type="email" {...register('email')} />
+                  {errors.email && <FieldError>{errors.email.message}</FieldError>}
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="kunden-page-telefon">Telefon</FieldLabel>
+                  <Input id="kunden-page-telefon" type="text" {...register('telefon')} />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="kunden-page-mobil">Mobil</FieldLabel>
+                  <Input id="kunden-page-mobil" type="text" {...register('mobil')} />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="kunden-page-webseite">Webseite</FieldLabel>
+                  <Input id="kunden-page-webseite" type="text" {...register('webseite')} placeholder="www.beispiel.de" />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="kunden-page-kundennummer">Kundennummer</FieldLabel>
+                  <Input id="kunden-page-kundennummer" type="text" {...register('kundennummer')} placeholder="Wird automatisch vergeben" />
+                </Field>
                 <div>
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">{ustIdnrLabel}</label>
-                  <input type="text" {...register('ust_idnr')} placeholder={ustIdnrPlaceholder} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                  <Input type="text" {...register('ust_idnr')} placeholder={ustIdnrPlaceholder} />
                   {istEuAusland && (
                     <p className="text-slate-400 dark:text-slate-500 text-xs mt-0.5">Für ig. Lieferungen/Zusammenfassende Meldung erforderlich – keine Steuernummer.</p>
                   )}
@@ -1486,33 +1459,33 @@ export function KundenPage() {
                   />
                 </div>
                 {istDrittland && (
-                  <div>
-                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">{steuernummerAuslandLabel}</label>
-                    <input type="text" {...register('steuernummer_ausland')} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
-                  </div>
+                  <Field>
+                    <FieldLabel htmlFor="kunden-page-feld">{steuernummerAuslandLabel}</FieldLabel>
+                    <Input id="kunden-page-feld" type="text" {...register('steuernummer_ausland')} />
+                  </Field>
                 )}
-                <div className="col-span-2">
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">z.Hd. von</label>
-                  <input type="text" {...register('z_hd')} placeholder="z.B. Max Mustermann oder Buchhaltung" className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
-                </div>
-                <div className="col-span-2">
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Notizen</label>
-                  <textarea {...register('notizen')} rows={2} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
-                </div>
+                <Field className="col-span-2">
+                  <FieldLabel htmlFor="kunden-page-z-hd-von">z.Hd. von</FieldLabel>
+                  <Input id="kunden-page-z-hd-von" type="text" {...register('z_hd')} placeholder="z.B. Max Mustermann oder Buchhaltung" />
+                </Field>
+                <Field className="col-span-2">
+                  <FieldLabel htmlFor="kunden-page-notizen">Notizen</FieldLabel>
+                  <Textarea id="kunden-page-notizen" {...register('notizen')} rows={2} />
+                </Field>
                 <div className="col-span-2">
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Skonto (kundenspezifisch)</label>
                   <div className="flex items-center gap-2">
-                    <input type="number" min={0} max={100} step={0.5} {...register('skonto_prozent', { setValueAs: v => v === '' || v == null ? null : parseFloat(v) })} placeholder={unternehmenStamm?.standard_skonto_prozent != null ? String(unternehmenStamm.standard_skonto_prozent) : '–'} className="w-20 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                    <Input type="number" min={0} max={100} step={0.5} {...register('skonto_prozent', { setValueAs: v => v === '' || v == null ? null : parseFloat(v) })} placeholder={unternehmenStamm?.standard_skonto_prozent != null ? String(unternehmenStamm.standard_skonto_prozent) : '–'} className="w-20" />
                     <span className="text-sm text-slate-500 dark:text-slate-400">%  bei Zahlung innerhalb von</span>
-                    <input type="number" min={1} max={365} {...register('skonto_tage', { setValueAs: v => v === '' || v == null ? null : parseInt(v) })} placeholder={unternehmenStamm?.standard_skonto_tage != null ? String(unternehmenStamm.standard_skonto_tage) : '–'} className="w-20 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                    <Input type="number" min={1} max={365} {...register('skonto_tage', { setValueAs: v => v === '' || v == null ? null : parseInt(v) })} placeholder={unternehmenStamm?.standard_skonto_tage != null ? String(unternehmenStamm.standard_skonto_tage) : '–'} className="w-20" />
                     <span className="text-sm text-slate-500 dark:text-slate-400">Tagen  (grau = Standard aus Unternehmen)</span>
                   </div>
                 </div>
                 {/* Issue #633: eigenes Zahlungsziel, z. B. 90 Tage für Firmenkunden */}
                 <div className="col-span-2">
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Zahlungsziel (kundenspezifisch)</label>
+                  <label htmlFor="kunden-page-zahlungsziel" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Zahlungsziel (kundenspezifisch)</label>
                   <div className="flex items-center gap-2">
-                    <input type="number" min={0} max={365} {...register('zahlungsziel_tage', { setValueAs: v => v === '' || v == null ? null : parseInt(v) })} placeholder={String(unternehmenStamm?.standard_zahlungsziel ?? 14)} className="w-20 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                    <Input id="kunden-page-zahlungsziel" type="number" min={0} max={365} {...register('zahlungsziel_tage', { setValueAs: v => v === '' || v == null ? null : parseInt(v) })} placeholder={String(unternehmenStamm?.standard_zahlungsziel ?? 14)} className="w-20" />
                     <span className="text-sm text-slate-500 dark:text-slate-400">Tage  (0 = sofort fällig, grau = Standard aus Unternehmen)</span>
                   </div>
                 </div>
@@ -1553,15 +1526,15 @@ export function KundenPage() {
                       </span>
                     </label>
                     {watchOeffentlich && (
-                      <div className="ml-6">
-                        <label htmlFor="kunde-leitweg-id" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Leitweg-ID *</label>
-                        <input id="kunde-leitweg-id" {...register('leitweg_id')} placeholder="z. B. 991-33333TEST-33"
+                      <Field className="ml-6">
+                        <FieldLabel htmlFor="kunde-leitweg-id">Leitweg-ID *</FieldLabel>
+                        <Input id="kunde-leitweg-id" {...register('leitweg_id')} placeholder="z. B. 991-33333TEST-33"
                           aria-invalid={!!errors.leitweg_id}
-                          className="w-64 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                          className="w-64 font-mono" />
                         {errors.leitweg_id
-                          ? <p className="text-red-500 text-xs mt-1">{errors.leitweg_id.message}</p>
-                          : <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Teilt dir der Auftraggeber mit (meist in der Bestellung). E-Mail-Adresse ist ebenfalls Pflicht.</p>}
-                      </div>
+                          ? <FieldError>{errors.leitweg_id.message}</FieldError>
+                          : <FieldDescription>Teilt dir der Auftraggeber mit (meist in der Bestellung). E-Mail-Adresse ist ebenfalls Pflicht.</FieldDescription>}
+                      </Field>
                     )}
                   </div>
                 )}
@@ -1578,10 +1551,10 @@ export function KundenPage() {
 
 
               <div className="flex gap-3 pt-2">
-                <button type="button" onClick={closeForm} className="flex-1 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-700">Abbrechen</button>
-                <button type="submit" disabled={isPending} className="flex-1 bg-blue-600 text-white rounded-lg py-2 text-sm font-medium hover:bg-blue-700 disabled:opacity-50">
+                <Button variant="outline" size="lg" type="button" onClick={closeForm} className="flex-1">Abbrechen</Button>
+                <Button size="lg" type="submit" disabled={isPending} className="flex-1">
                   {isPending ? 'Speichert…' : 'Speichern'}
-                </button>
+                </Button>
               </div>
 
               {editKunde?.id && !anonymisierungResult && (
@@ -1589,22 +1562,22 @@ export function KundenPage() {
                   <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wide">Datenschutz (DSGVO)</p>
                   {!showDsgvoBestaetigung ? (
                     <div className="flex flex-wrap gap-2">
-                      <button type="button" onClick={() => dsgvoExportKundePdf(editKunde.id!,
+                      <Button variant="outline" size="sm" type="button" onClick={() => dsgvoExportKundePdf(editKunde.id!,
                         [editKunde.firmenname, editKunde.vorname, editKunde.nachname].filter(Boolean).join(' ') || undefined)}
-                        className="flex-1 text-xs border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg py-1.5 hover:bg-slate-50 dark:hover:bg-slate-700">
+                        className="flex-1">
                         📄 Datenauskunft (PDF)
-                      </button>
-                      <button type="button" onClick={() => dsgvoExportKunde(editKunde.id!)}
-                        className="flex-1 text-xs border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg py-1.5 hover:bg-slate-50 dark:hover:bg-slate-700">
+                      </Button>
+                      <Button variant="outline" size="sm" type="button" onClick={() => dsgvoExportKunde(editKunde.id!)}
+                        className="flex-1">
                         📥 Datenauskunft (JSON)
-                      </button>
+                      </Button>
                       <DsgvoMailButton art="kunde" id={editKunde.id!}
                         name={[editKunde.firmenname, editKunde.vorname, editKunde.nachname].filter(Boolean).join(' ')}
                         email={editKunde.email} />
-                      <button type="button" onClick={() => setShowDsgvoBestaetigung(true)}
-                        className="flex-1 text-xs border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 rounded-lg py-1.5 hover:bg-red-50 dark:hover:bg-red-950">
+                      <Button variant="outline" size="sm" type="button" onClick={() => setShowDsgvoBestaetigung(true)}
+                        className="flex-1">
                         🗑 Anonymisieren (Art. 17)
-                      </button>
+                      </Button>
                     </div>
                   ) : (
                     <div className="bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-lg p-3 space-y-2">
@@ -1618,15 +1591,15 @@ export function KundenPage() {
                         <p className="text-xs text-red-600 dark:text-red-400">{(anonymisierungMutation.error as Error).message}</p>
                       )}
                       <div className="flex gap-2 pt-1">
-                        <button type="button" onClick={() => anonymisierungMutation.mutate(editKunde.id!)}
+                        <Button variant="destructive" size="sm" type="button" onClick={() => anonymisierungMutation.mutate(editKunde.id!)}
                           disabled={anonymisierungMutation.isPending}
-                          className="flex-1 bg-red-600 text-white rounded-lg py-1.5 text-xs font-medium hover:bg-red-700 disabled:opacity-50">
+                          className="flex-1">
                           {anonymisierungMutation.isPending ? '…' : 'Jetzt anonymisieren'}
-                        </button>
-                        <button type="button" onClick={() => setShowDsgvoBestaetigung(false)}
-                          className="flex-1 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg py-1.5 text-xs hover:bg-slate-50 dark:hover:bg-slate-700">
+                        </Button>
+                        <Button variant="outline" size="sm" type="button" onClick={() => setShowDsgvoBestaetigung(false)}
+                          className="flex-1">
                           Abbrechen
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   )}
@@ -1646,15 +1619,16 @@ export function KundenPage() {
                       </p>
                     )}
                   </div>
-                  <button type="button" onClick={closeForm}
-                    className="w-full mt-2 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-700">
+                  <Button variant="outline" size="lg" type="button" onClick={closeForm}
+                    className="w-full mt-2">
                     Schließen
-                  </button>
+                  </Button>
                 </div>
               )}
             </form>
           </div>
         </div>
+        </SeitenPanel>
       )}
       {importOffen && <ImportDialog typ="kunden" onClose={() => setImportOffen(false)} />}
     </div>

@@ -1,13 +1,19 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   getProfile, createProfil, aktiviereProfil, benenneProfilUm, archiviereProfil,
   stelleProfilWiederHer, loescheArchiviertesProfil, isTauri,
   setzeProfilPasswort, setzeProfilStartEinstellungen,
 } from '../../api/client'
-import { useMxAuto } from '../../hooks/useAnsicht'
-
-const inputCls = "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100 dark:placeholder-slate-400"
+import { Input } from '@/components/ui/input'
+import { Field, FieldLabel } from '@/components/ui/field'
+import { PageContainer, PageHeader } from '@/components/page/page'
+import { Button } from '@/components/button/components/button'
+import { TitleCard } from '@/components/card/components/title-card'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { TabelleLeer } from '@/components/tabelle-leer'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { Archive02Icon, Delete02Icon, Key01Icon, LockIcon, PencilEdit02Icon } from '@hugeicons/core-free-icons'
 
 export async function neustart() {
   // Zwingend: nur ein Neustart lädt database/connection.py mit dem neuen Profil-Zeiger
@@ -31,14 +37,13 @@ function NeustartHinweis({ profilName }: { profilName: string }) {
       <p className="text-sm font-medium text-green-800 dark:text-green-200">
         „{profilName}" ist bereit – RechnungsFee muss neu gestartet werden, damit der Wechsel wirksam wird.
       </p>
-      <button
+      <Button size="lg"
         type="button"
         onClick={() => { setGestartet(true); neustart() }}
         disabled={gestartet}
-        className="px-4 py-2 text-sm font-medium bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white rounded-lg transition-colors"
       >
         {gestartet ? 'Wird neu gestartet…' : 'Jetzt neu starten'}
-      </button>
+      </Button>
     </div>
   )
 }
@@ -77,7 +82,6 @@ function PasswortHinweis() {
 }
 
 export function ProfilePage() {
-  const mxAuto = useMxAuto()
   const qc = useQueryClient()
   const [neuerName, setNeuerName] = useState('')
   const [fehler, setFehler] = useState<string | null>(null)
@@ -253,30 +257,39 @@ export function ProfilePage() {
   }
 
   return (
-    <div className={`p-6 max-w-2xl ${mxAuto} space-y-6`}>
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Profile</h1>
-        <p className="text-slate-500 dark:text-slate-400 mt-1 text-sm">
+    <PageContainer>
+      <PageHeader
+        title="Profile"
+        description={<>
           Mehrere Firmen oder Tätigkeiten getrennt in derselben Installation führen – jedes Profil hat eine
           eigene Datenbank, eigene Belege und eigene Backups. Es findet keine automatische Zusammenrechnung
           von Umsätzen über Profile hinweg statt (z. B. für die §19-Kleinunternehmergrenze oder die UStVA) –
           das bleibt in deiner Verantwortung.
-        </p>
-      </div>
+        </>}
+      />
 
       {neustartFuer && <NeustartHinweis profilName={neustartFuer} />}
 
       {!neustartFuer && (
         <>
-          <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-sm overflow-hidden">
-            <div className="divide-y divide-slate-100 dark:divide-slate-700">
-              {isLoading && <p className="p-4 text-sm text-slate-400">Lade Profile…</p>}
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="text-left">Profil</TableHead>
+                <TableHead className="text-left">Status</TableHead>
+                <TableHead className="text-right">Aktionen</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {/* Laden als Zeile, die Spaltenköpfe bleiben sichtbar */}
+              {isLoading && <TabelleLeer spalten={3} laedt text="Lade Profile…" />}
               {data?.profile.map((p) => (
-                <div key={p.name}>
-                <div className="flex items-center justify-between px-4 py-3">
+                <Fragment key={p.name}>
+                <TableRow>
                   {umbenennenFuer === p.name ? (
+                    <TableCell colSpan={3}>
                     <div className="flex items-center gap-2 flex-1">
-                      <input
+                      <Input
                         type="text"
                         value={umbenennenWert}
                         onChange={(e) => setUmbenennenWert(e.target.value)}
@@ -285,157 +298,166 @@ export function ProfilePage() {
                           if (e.key === 'Escape') setUmbenennenFuer(null)
                         }}
                         autoFocus
-                        className={inputCls}
                       />
-                      <button
+                      <Button size="sm"
                         type="button"
                         onClick={() => umbenennenSpeichern(p.name)}
                         disabled={umbenennenMut.isPending || !umbenennenWert.trim()}
-                        className="shrink-0 px-3 py-1.5 text-xs font-medium bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-lg transition-colors"
+                        className="shrink-0"
                       >
                         Speichern
-                      </button>
-                      <button
+                      </Button>
+                      <Button variant="outline" size="sm"
                         type="button"
                         onClick={() => setUmbenennenFuer(null)}
-                        className="shrink-0 px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+                        className="shrink-0"
                       >
                         Abbrechen
-                      </button>
+                      </Button>
                     </div>
+                    </TableCell>
                   ) : (
                     <>
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-medium text-slate-800 dark:text-slate-100">{p.name}</span>
-                        {p.passwort && <span title="Mit Passwort geschützt" aria-label="Mit Passwort geschützt">🔒</span>}
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium">{p.name}</span>
+                          {p.passwort && <span title="Mit Passwort geschützt"><HugeiconsIcon icon={LockIcon} size={14} className="text-muted-foreground" aria-label="Mit Passwort geschützt" /></span>}
+                        </div>
+                      </TableCell>
+                      <TableCell>
                         {p.aktiv && (
                           <span className="text-[10px] font-medium text-green-700 dark:text-green-300 bg-green-50 dark:bg-green-950 border border-green-200 dark:border-green-800 rounded px-1.5 py-0.5">
                             aktiv
                           </span>
                         )}
-                      </div>
-                      <div className="flex items-center gap-2">
+                      </TableCell>
+                      <TableCell>
+                      <div className="flex items-center justify-end gap-2">
                         {!p.aktiv && (
-                          <button
+                          <Button variant="outline" size="sm"
                             type="button"
                             onClick={() => aktivieren(p.name, p.passwort)}
                             disabled={aktivierenMut.isPending}
-                            className="px-3 py-1.5 text-xs border border-blue-300 dark:border-blue-700 text-blue-700 dark:text-blue-300 rounded-lg hover:bg-blue-50 dark:hover:bg-blue-950 disabled:opacity-50 transition-colors"
                           >
                             Aktivieren
-                          </button>
+                          </Button>
                         )}
-                        <button
+                        <Button variant="outline" size="sm"
                           type="button"
                           onClick={() => umbenennenStarten(p.name)}
                           title="Umbenennen"
-                          className="px-2 py-1.5 text-xs border border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+                          aria-label="Umbenennen"
                         >
-                          ✏️
-                        </button>
-                        <button
+                          <HugeiconsIcon icon={PencilEdit02Icon} size={14} aria-hidden="true" />
+                        </Button>
+                        <Button variant="outline" size="sm"
                           type="button"
                           onClick={() => passwortStarten(p.name)}
                           title={p.passwort ? 'Passwort ändern oder entfernen' : 'Passwort festlegen'}
                           aria-label={p.passwort ? 'Passwort ändern oder entfernen' : 'Passwort festlegen'}
-                          className="px-2 py-1.5 text-xs border border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
                         >
-                          🔑
-                        </button>
+                          <HugeiconsIcon icon={Key01Icon} size={14} aria-hidden="true" />
+                        </Button>
                         {!p.aktiv && (
-                          <button
+                          <Button variant="outline" size="sm"
                             type="button"
                             onClick={() => archivieren(p.name)}
                             disabled={archivierenMut.isPending}
                             title="Archivieren (aus der Liste ausblenden, nichts wird gelöscht)"
-                            className="px-2 py-1.5 text-xs border border-amber-200 dark:border-amber-800 text-amber-600 dark:text-amber-400 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-950 disabled:opacity-50 transition-colors"
+                            aria-label="Archivieren"
                           >
-                            📥
-                          </button>
+                            <HugeiconsIcon icon={Archive02Icon} size={14} aria-hidden="true" />
+                          </Button>
                         )}
                       </div>
+                      </TableCell>
                     </>
                   )}
-                </div>
+                </TableRow>
 
                 {aktivierenFuer === p.name && (
-                  <div className="mx-4 mb-3 space-y-2">
+                  <TableRow className="hover:[&>td]:bg-table-card!">
+                  <TableCell colSpan={3} className="h-auto py-3">
+                  <div className="space-y-2">
                   <form
                     onSubmit={(e) => { e.preventDefault(); setFormFehler(null); aktivierenMut.mutate({ name: p.name, passwort: aktivierenPw }) }}
                     className="flex items-end gap-2"
                   >
-                    <div className="flex-1">
-                      <label htmlFor={`aktivieren-pw-${p.name}`} className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                    <Field className="flex-1">
+                      <FieldLabel htmlFor={`aktivieren-pw-${p.name}`}>
                         Passwort für „{p.name}"
-                      </label>
-                      <input id={`aktivieren-pw-${p.name}`} type="password" value={aktivierenPw}
-                        onChange={(e) => setAktivierenPw(e.target.value)} autoFocus autoComplete="current-password" className={inputCls} />
-                    </div>
-                    <button type="submit" disabled={aktivierenMut.isPending || !aktivierenPw}
-                      className="shrink-0 px-3 py-2 text-xs font-medium bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-lg transition-colors">
+                      </FieldLabel>
+                      <Input id={`aktivieren-pw-${p.name}`} type="password" value={aktivierenPw}
+                        onChange={(e) => setAktivierenPw(e.target.value)} autoFocus autoComplete="current-password" />
+                    </Field>
+                    <Button size="sm" type="submit" disabled={aktivierenMut.isPending || !aktivierenPw}
+                      className="shrink-0">
                       Wechseln
-                    </button>
-                    <button type="button" onClick={() => { setAktivierenFuer(null); setFormFehler(null) }}
-                      className="shrink-0 px-3 py-2 text-xs border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">
+                    </Button>
+                    <Button variant="outline" size="sm" type="button" onClick={() => { setAktivierenFuer(null); setFormFehler(null) }}
+                      className="shrink-0">
                       Abbrechen
-                    </button>
+                    </Button>
                   </form>
                   <FormFehler text={formFehler} />
                   </div>
+                  </TableCell>
+                  </TableRow>
                 )}
 
                 {passwortFuer === p.name && (
+                  <TableRow className="hover:[&>td]:bg-table-card!">
+                  <TableCell colSpan={3} className="h-auto py-3">
                   <form
                     onSubmit={(e) => { e.preventDefault(); passwortSpeichern(p.name) }}
-                    className="mx-4 mb-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg p-4 space-y-3"
+                    className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg p-4 space-y-3"
                   >
                     <p className="text-sm font-medium text-slate-800 dark:text-slate-100">
                       {p.passwort ? `Passwort für „${p.name}" ändern oder entfernen` : `Passwort für „${p.name}" festlegen`}
                     </p>
                     {p.passwort && (
-                      <div>
-                        <label htmlFor={`pw-alt-${p.name}`} className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Bisheriges Passwort</label>
-                        <input id={`pw-alt-${p.name}`} type="password" value={pwAlt} onChange={(e) => setPwAlt(e.target.value)}
-                          autoFocus autoComplete="current-password" className={inputCls} />
-                      </div>
+                      <Field>
+                        <FieldLabel htmlFor={`pw-alt-${p.name}`}>Bisheriges Passwort</FieldLabel>
+                        <Input id={`pw-alt-${p.name}`} type="password" value={pwAlt} onChange={(e) => setPwAlt(e.target.value)}
+                          autoFocus autoComplete="current-password" />
+                      </Field>
                     )}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <div>
-                        <label htmlFor={`pw-neu-${p.name}`} className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Neues Passwort</label>
-                        <input id={`pw-neu-${p.name}`} type="password" value={pwNeu} onChange={(e) => setPwNeu(e.target.value)}
-                          autoFocus={!p.passwort} autoComplete="new-password" className={inputCls} />
-                      </div>
-                      <div>
-                        <label htmlFor={`pw-neu2-${p.name}`} className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Wiederholen</label>
-                        <input id={`pw-neu2-${p.name}`} type="password" value={pwNeu2} onChange={(e) => setPwNeu2(e.target.value)}
-                          autoComplete="new-password" className={inputCls} />
-                      </div>
+                      <Field>
+                        <FieldLabel htmlFor={`pw-neu-${p.name}`}>Neues Passwort</FieldLabel>
+                        <Input id={`pw-neu-${p.name}`} type="password" value={pwNeu} onChange={(e) => setPwNeu(e.target.value)}
+                          autoFocus={!p.passwort} autoComplete="new-password" />
+                      </Field>
+                      <Field>
+                        <FieldLabel htmlFor={`pw-neu2-${p.name}`}>Wiederholen</FieldLabel>
+                        <Input id={`pw-neu2-${p.name}`} type="password" value={pwNeu2} onChange={(e) => setPwNeu2(e.target.value)}
+                          autoComplete="new-password" />
+                      </Field>
                     </div>
                     <PasswortPruefung pw={pwNeu} pw2={pwNeu2} />
                     <PasswortHinweis />
                     <FormFehler text={formFehler} />
                     <div className="flex flex-wrap gap-2">
-                      <button type="submit" disabled={passwortMut.isPending || pwNeu.length < PW_MIN || pwNeu !== pwNeu2 || (p.passwort && !pwAlt)}
-                        className="px-3 py-1.5 text-xs font-medium bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-lg transition-colors">
+                      <Button size="sm" type="submit" disabled={passwortMut.isPending || pwNeu.length < PW_MIN || pwNeu !== pwNeu2 || (p.passwort && !pwAlt)}>
                         Speichern
-                      </button>
+                      </Button>
                       {p.passwort && (
-                        <button type="button" onClick={() => passwortSpeichern(p.name, true)} disabled={passwortMut.isPending || !pwAlt}
-                          className="px-3 py-1.5 text-xs border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 rounded-lg hover:bg-red-50 dark:hover:bg-red-950 disabled:opacity-50 transition-colors">
+                        <Button variant="outline" size="sm" type="button" onClick={() => passwortSpeichern(p.name, true)} disabled={passwortMut.isPending || !pwAlt}>
                           Passwort entfernen
-                        </button>
+                        </Button>
                       )}
-                      <button type="button" onClick={() => { setPasswortFuer(null); setFormFehler(null) }}
-                        className="px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">
+                      <Button variant="outline" size="sm" type="button" onClick={() => { setPasswortFuer(null); setFormFehler(null) }}>
                         Abbrechen
-                      </button>
+                      </Button>
                     </div>
                   </form>
+                  </TableCell>
+                  </TableRow>
                 )}
-                </div>
+                </Fragment>
               ))}
-            </div>
-          </div>
+            </TableBody>
+          </Table>
 
           {pwMeldung && (
             <p role="status" className="text-sm text-green-800 dark:text-green-200 bg-green-50 dark:bg-green-950 border border-green-200 dark:border-green-800 rounded-lg px-3 py-2">
@@ -466,88 +488,93 @@ export function ProfilePage() {
             </p>
           )}
 
-          <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-sm p-6 space-y-3">
-            <h2 className="font-bold text-slate-900 dark:text-slate-100">Neues Profil anlegen</h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
+          <TitleCard heading="Neues Profil anlegen" headingAs="h2" contentClassName="p-6 space-y-3">
+            <p className="text-muted-foreground text-sm">
               Startet mit einer komplett leeren Datenbank – nach dem Neustart führt dich der
               Einrichtungs-Assistent durch die Ersteinrichtung, genau wie bei der ersten Installation.
             </p>
             <form onSubmit={(e) => { e.preventDefault(); anlegen() }} className="space-y-3">
-              <div>
-                <label htmlFor="profil-neu-name" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Name</label>
-                <input
+              <Field>
+                <FieldLabel htmlFor="profil-neu-name">Name</FieldLabel>
+                <Input
                   id="profil-neu-name"
                   type="text"
                   value={neuerName}
                   onChange={(e) => setNeuerName(e.target.value)}
                   placeholder="z. B. Freiberuflich"
-                  className={inputCls}
                 />
-              </div>
+              </Field>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <div>
-                  <label htmlFor="profil-neu-pw" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                <Field>
+                  <FieldLabel htmlFor="profil-neu-pw">
                     Passwort (optional)
-                  </label>
-                  <input id="profil-neu-pw" type="password" value={neuesPw} onChange={(e) => setNeuesPw(e.target.value)}
-                    autoComplete="new-password" className={inputCls} />
-                </div>
-                <div>
-                  <label htmlFor="profil-neu-pw2" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  </FieldLabel>
+                  <Input id="profil-neu-pw" type="password" value={neuesPw} onChange={(e) => setNeuesPw(e.target.value)}
+                    autoComplete="new-password" />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="profil-neu-pw2">
                     Passwort wiederholen
-                  </label>
-                  <input id="profil-neu-pw2" type="password" value={neuesPw2} onChange={(e) => setNeuesPw2(e.target.value)}
-                    disabled={!neuesPw} autoComplete="new-password" className={inputCls} />
-                </div>
+                  </FieldLabel>
+                  <Input id="profil-neu-pw2" type="password" value={neuesPw2} onChange={(e) => setNeuesPw2(e.target.value)}
+                    disabled={!neuesPw} autoComplete="new-password" />
+                </Field>
               </div>
               <PasswortPruefung pw={neuesPw} pw2={neuesPw2} />
               <PasswortHinweis />
               <FormFehler text={formFehler} />
-              <button
+              <Button size="lg"
                 type="submit"
                 disabled={createMut.isPending || !neuerName.trim() || (!!neuesPw && (neuesPw.length < PW_MIN || neuesPw !== neuesPw2))}
-                className="px-4 py-2 text-sm font-medium bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-lg transition-colors"
               >
                 Anlegen
-              </button>
+              </Button>
             </form>
-          </div>
+          </TitleCard>
 
           {!!data?.archiviert.length && (
-            <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-sm overflow-hidden">
-              <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-700">
-                <h2 className="font-bold text-slate-900 dark:text-slate-100">Archivierte Profile</h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Ausgeblendet, aber vollständig erhalten – Datenbank, Belege und Backups liegen unverändert bereit.
-                </p>
-              </div>
-              <div className="divide-y divide-slate-100 dark:divide-slate-700">
+            <TitleCard heading="Archivierte Profile" headingAs="h2" contentClassName="p-0">
+              <p className="text-muted-foreground text-sm px-4 py-3 border-b border-slate-100 dark:border-slate-700">
+                Ausgeblendet, aber vollständig erhalten – Datenbank, Belege und Backups liegen unverändert bereit.
+              </p>
+              <div className="p-3">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="text-left">Profil</TableHead>
+                    <TableHead className="text-right">Aktionen</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                 {data.archiviert.map((name) => (
-                  <div key={name}>
-                    <div className="flex items-center justify-between px-4 py-3">
-                      <span className="text-sm font-medium text-slate-600 dark:text-slate-300">{name}</span>
-                      <div className="flex items-center gap-2">
-                        <button
+                  <Fragment key={name}>
+                    <TableRow>
+                      <TableCell className="font-medium">{name}</TableCell>
+                      <TableCell>
+                      <div className="flex items-center justify-end gap-2">
+                        <Button variant="outline" size="sm"
                           type="button"
                           onClick={() => wiederherstellenMut.mutate(name)}
                           disabled={wiederherstellenMut.isPending}
-                          className="px-3 py-1.5 text-xs border border-blue-300 dark:border-blue-700 text-blue-700 dark:text-blue-300 rounded-lg hover:bg-blue-50 dark:hover:bg-blue-950 disabled:opacity-50 transition-colors"
                         >
                           Wiederherstellen
-                        </button>
-                        <button
+                        </Button>
+                        <Button variant="outline" size="icon-xs"
                           type="button"
                           onClick={() => loeschenStarten(name)}
                           title="Endgültig löschen"
-                          className="px-2 py-1.5 text-xs border border-red-200 dark:border-red-800 text-red-500 dark:text-red-400 rounded-lg hover:bg-red-50 dark:hover:bg-red-950 transition-colors"
+                          aria-label="Endgültig löschen"
                         >
-                          🗑
-                        </button>
+                          <HugeiconsIcon icon={Delete02Icon} size={14} aria-hidden="true" />
+                        </Button>
                       </div>
-                    </div>
+                      </TableCell>
+                    </TableRow>
 
                     {loeschenFuer === name && (
-                      <div className="mx-4 mb-3 bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-lg p-4 space-y-3">
+                      <TableRow className="hover:[&>td]:bg-table-card!">
+                      <TableCell colSpan={2} className="h-auto py-3">
+                      <div className="bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-lg p-4 space-y-3">
                         <p className="text-sm font-medium text-red-800 dark:text-red-200">
                           Achtung: Das löscht die komplette Firma „{name}" unwiderruflich – Datenbank, alle
                           Rechnungen und Buchungen, hochgeladene Belege und Backups dieses Profils.
@@ -557,44 +584,47 @@ export function ProfilePage() {
                           nur Test- oder versehentlich angelegte Profile endgültig. Diese Aktion kann nicht
                           rückgängig gemacht werden.
                         </p>
-                        <div>
-                          <label className="block text-xs font-medium text-red-800 dark:text-red-200 mb-1">
+                        <Field>
+                          <FieldLabel htmlFor="profil-loeschen-bestaetigung">
                             Gib zur Bestätigung „{name}" ein:
-                          </label>
-                          <input
+                          </FieldLabel>
+                          <Input
+                            id="profil-loeschen-bestaetigung"
                             type="text"
                             value={loeschenEingabe}
                             onChange={(e) => setLoeschenEingabe(e.target.value)}
                             autoFocus
-                            className="w-full rounded-lg border border-red-300 dark:border-red-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500 dark:bg-slate-800 dark:text-slate-100"
+                            className="border-red-300 dark:border-red-700 focus:ring-red-500"
                           />
-                        </div>
+                        </Field>
                         <div className="flex gap-2">
-                          <button
+                          <Button variant="destructive" size="lg"
                             type="button"
                             onClick={() => loeschenMut.mutate({ name, eingabe: loeschenEingabe })}
                             disabled={loeschenMut.isPending || loeschenEingabe !== name}
-                            className="px-4 py-2 text-sm font-medium bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white rounded-lg transition-colors"
                           >
                             Endgültig löschen
-                          </button>
-                          <button
+                          </Button>
+                          <Button variant="outline" size="lg"
                             type="button"
                             onClick={() => setLoeschenFuer(null)}
-                            className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
                           >
                             Abbrechen
-                          </button>
+                          </Button>
                         </div>
                       </div>
+                      </TableCell>
+                      </TableRow>
                     )}
-                  </div>
+                  </Fragment>
                 ))}
+                </TableBody>
+              </Table>
               </div>
-            </div>
+            </TitleCard>
           )}
         </>
       )}
-    </div>
+    </PageContainer>
   )
 }

@@ -1,6 +1,11 @@
 import { useState } from 'react'
 import { meldeProfilAn, isTauri, type ProfilStart as ProfilStartDaten } from '../api/client'
 import { neustart } from '../pages/profile/ProfilePage'
+import { SelectFeld } from '@/components/SelectFeld'
+import { Input } from '@/components/ui/input'
+import { Field, FieldLabel } from '@/components/ui/field'
+import { Button } from '@/components/button/components/button'
+import { TitleCard } from '@/components/card/components/title-card'
 
 /** Issue #593: Startbildschirm vor der App. Erscheint, wenn das aktive Profil ein Passwort hat
  *  (Backend sperrt bis zur Anmeldung) oder die Profilauswahl beim Start eingeschaltet ist.
@@ -34,52 +39,55 @@ export function ProfilStart({ start, onFertig }: { start: ProfilStartDaten; onFe
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-900 px-4">
+    <div className="min-h-screen flex items-center justify-center bg-muted px-4">
+      {/* Startkarte: Titel als h1 im Kartenkopf, Formular im Inhalt */}
+      <TitleCard
+        className="w-full max-w-sm"
+        headingAs="div"
+        heading={<h1 className="truncate text-lg font-medium">RechnungsFee</h1>}
+        icon={<span aria-hidden="true">🧾</span>}
+        contentClassName="p-6"
+      >
       <form
         onSubmit={(e) => { e.preventDefault(); void oeffnen() }}
-        className="w-full max-w-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-sm p-6 space-y-4"
+        className="space-y-4"
       >
-        <div className="text-center space-y-1">
-          <div className="text-4xl" aria-hidden="true">🧾</div>
-          <h1 className="text-lg font-semibold text-slate-900 dark:text-slate-100">RechnungsFee</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            {mitAuswahl ? 'Wähle dein Profil.' : `Profil „${gewaehlt}“ ist mit einem Passwort geschützt.`}
-          </p>
-        </div>
+        <p className="text-sm text-muted-foreground">
+          {mitAuswahl ? 'Wähle dein Profil.' : `Profil „${gewaehlt}“ ist mit einem Passwort geschützt.`}
+        </p>
 
         {mitAuswahl && (
-          <div>
-            <label htmlFor="profil-start-auswahl" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+          <Field>
+            <FieldLabel htmlFor="profil-start-auswahl">
               Profil
-            </label>
-            <select
+            </FieldLabel>
+            <SelectFeld
               id="profil-start-auswahl"
               value={gewaehlt}
               onChange={(e) => { setGewaehlt(e.target.value); setPasswort(''); setFehler(null) }}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
+              className="w-full"
             >
               {start.profile.map((p) => (
                 <option key={p.name} value={p.name}>{p.name}{p.passwort ? ' 🔒' : ''}</option>
               ))}
-            </select>
-          </div>
+            </SelectFeld>
+          </Field>
         )}
 
         {profil?.passwort && (
-          <div>
-            <label htmlFor="profil-start-passwort" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+          <Field>
+            <FieldLabel htmlFor="profil-start-passwort">
               Passwort
-            </label>
-            <input
+            </FieldLabel>
+            <Input
               id="profil-start-passwort"
               type="password"
               value={passwort}
               onChange={(e) => setPasswort(e.target.value)}
               autoFocus
               autoComplete="current-password"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
             />
-          </div>
+          </Field>
         )}
 
         {fehler && (
@@ -94,14 +102,15 @@ export function ProfilStart({ start, onFertig }: { start: ProfilStartDaten; onFe
           </p>
         )}
 
-        <button
+        <Button size="lg"
           type="submit"
           disabled={laeuft || neustartNoetig || !gewaehlt || (!!profil?.passwort && !passwort)}
-          className="w-full px-4 py-2 text-sm font-medium bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-lg transition-colors"
+          className="w-full"
         >
           {neustartNoetig ? 'Wird neu gestartet…' : laeuft ? 'Wird geöffnet…' : gewaehlt !== aktiv ? 'Öffnen (Neustart)' : 'Öffnen'}
-        </button>
+        </Button>
       </form>
+      </TitleCard>
     </div>
   )
 }

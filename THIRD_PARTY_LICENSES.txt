@@ -109,6 +109,150 @@ copyright notices are reproduced below as required.
    conversion. It is not bundled inside RechnungsFee.
 
 ─────────────────────────────────────────────────────────────────────────────
+10. shadcn/ui
+   https://github.com/shadcn-ui/ui
+   License: MIT License (full text below)
+
+   Copyright (c) 2023 shadcn
+
+   NOTE: shadcn/ui components are copied into the source tree
+   (src/frontend/src/components/ui/) and may have been modified for
+   RechnungsFee. The original MIT license applies to the original code;
+   the modified files are distributed as part of RechnungsFee under
+   AGPL-3.0.
+
+─────────────────────────────────────────────────────────────────────────────
+11. cn
+   https://www.npmjs.com/package/cn
+   License: MIT License (full text below)
+
+   Copyright (c) 2026 shadcn
+
+─────────────────────────────────────────────────────────────────────────────
+12. Radix UI (radix-ui)
+   https://github.com/radix-ui/primitives
+   License: MIT License (full text below)
+
+   Copyright (c) 2022 WorkOS
+
+─────────────────────────────────────────────────────────────────────────────
+13. class-variance-authority
+   https://github.com/joe-bell/cva
+   License: Apache License 2.0 (full text below)
+
+   Copyright Joe Bell (https://joebell.co.uk)
+
+─────────────────────────────────────────────────────────────────────────────
+14. clsx
+   https://github.com/lukeed/clsx
+   License: MIT License (full text below)
+
+   Copyright (c) Luke Edwards <luke.edwards05@gmail.com> (lukeed.com)
+
+─────────────────────────────────────────────────────────────────────────────
+15. Tailwind CSS
+   https://github.com/tailwindlabs/tailwindcss
+   License: MIT License (full text below)
+
+   Copyright (c) Tailwind Labs, Inc.
+
+─────────────────────────────────────────────────────────────────────────────
+16. tw-animate-css
+   https://github.com/Wombosvideo/tw-animate-css
+   License: MIT License (full text below)
+
+   Copyright (c) 2025 Wombosvideo
+
+─────────────────────────────────────────────────────────────────────────────
+17. Lucide (lucide-react)
+   https://github.com/lucide-icons/lucide
+   License: ISC License (full text below)
+
+   Copyright (c) 2026 Lucide Icons and Contributors
+
+─────────────────────────────────────────────────────────────────────────────
+18. Base UI (@base-ui/react)
+   https://github.com/mui/base-ui
+   License: MIT License (full text below)
+
+   Copyright (c) 2019 Material-UI SAS
+
+─────────────────────────────────────────────────────────────────────────────
+19. Hugeicons (@hugeicons/react, @hugeicons/core-free-icons)
+   https://hugeicons.com
+   License: MIT License (full text below)
+
+   Copyright (c) 2025 Hugeicons
+
+─────────────────────────────────────────────────────────────────────────────
+20. Notra UI
+   https://ui.usenotra.com
+   License: MIT License (full text below)
+
+   Copyright (c) 2026 Notra, Inc.
+
+   NOTE: Notra UI components are copied into the source tree
+   (src/frontend/src/components/, e.g. sidebar/, app-sidebar/, button/,
+   tooltip/, dropdown-menu/, calendar/, select/, combobox/, status-badge/,
+   icon-tabs/)
+   and may have been modified for RechnungsFee. The original MIT license
+   applies to the original code; the modified files are distributed as
+   part of RechnungsFee under AGPL-3.0.
+
+─────────────────────────────────────────────────────────────────────────────
+21. React DayPicker (react-day-picker)
+   https://daypicker.dev
+   License: MIT License (full text below)
+
+   Copyright (c) 2014-2026 Giampaolo Bellavite and contributors
+
+─────────────────────────────────────────────────────────────────────────────
+
+MIT License (full text)
+-----------------------
+
+Applies to: shadcn/ui, cn, Radix UI, clsx, Tailwind CSS, tw-animate-css,
+Base UI, Hugeicons, Notra UI, React DayPicker, pdfplumber. The copyright
+holders are listed in the respective entries above.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+─────────────────────────────────────────────────────────────────────────────
+
+ISC License (full text)
+-----------------------
+
+Applies to: Lucide (lucide-react). Copyright holder listed above.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+─────────────────────────────────────────────────────────────────────────────
 
 Apache License 2.0 (full text)
 -------------------------------

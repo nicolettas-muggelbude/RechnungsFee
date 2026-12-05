@@ -1,6 +1,10 @@
 import { useState } from 'react'
 import { sendeMailMitAnhang, type Rechnung, type Unternehmen, type MailSendenRequest } from '../api/client'
 import { Modal } from './Modal'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { Field, FieldLabel } from '@/components/ui/field'
+import { Button } from '@/components/button/components/button'
 
 type DokumentTyp = 'Rechnung' | 'Angebot' | 'Proforma' | 'Auftrag' | 'Lieferschein'
 
@@ -100,17 +104,15 @@ export function MailDialog({ dokument, dokumentTyp, unternehmen, onClose }: Prop
     }
   }
 
-  const inputCls = 'w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 dark:bg-slate-700 dark:text-slate-100'
-
   return (
     <Modal
       title={<>✉️ {dokumentTyp} per Mail senden</>}
       onClose={onClose}
-      panelClassName="bg-white dark:bg-slate-800 rounded-xl shadow-2xl w-full max-w-2xl flex flex-col gap-4 p-6 max-h-[90vh] overflow-y-auto"
+      panelClassName="bg-card rounded-xl shadow-2xl w-full max-w-2xl flex flex-col gap-4 p-6 max-h-[90vh] overflow-y-auto"
      
     >
       <div className="flex items-center justify-end">
-        <button onClick={onClose} aria-label="Dialog schließen" className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 text-lg leading-none">✕</button>
+        <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Dialog schließen">✕</Button>
       </div>
 
       {gesendet ? (
@@ -121,33 +123,33 @@ export function MailDialog({ dokument, dokumentTyp, unternehmen, onClose }: Prop
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3">
-            <div className="flex flex-col gap-1">
-              <label htmlFor="mail-an" className="text-xs font-medium text-slate-500 dark:text-slate-400">An *</label>
-              <input id="mail-an" aria-required="true" type="email" value={an} onChange={e => setAn(e.target.value)} className={inputCls} placeholder="empfaenger@beispiel.de" />
-            </div>
-            <div className="flex flex-col gap-1">
-              <label htmlFor="mail-cc" className="text-xs font-medium text-slate-500 dark:text-slate-400">CC</label>
-              <input id="mail-cc" type="email" value={cc} onChange={e => setCc(e.target.value)} className={inputCls} placeholder="optional" />
-            </div>
+            <Field className="flex-col">
+              <FieldLabel htmlFor="mail-an">An *</FieldLabel>
+              <Input id="mail-an" aria-required="true" type="email" value={an} onChange={e => setAn(e.target.value)} placeholder="empfaenger@beispiel.de" />
+            </Field>
+            <Field className="flex-col">
+              <FieldLabel htmlFor="mail-cc">CC</FieldLabel>
+              <Input id="mail-cc" type="email" value={cc} onChange={e => setCc(e.target.value)} placeholder="optional" />
+            </Field>
           </div>
 
-          <div className="flex flex-col gap-1">
-            <label htmlFor="mail-betreff" className="text-xs font-medium text-slate-500 dark:text-slate-400">Betreff</label>
-            <input id="mail-betreff" type="text" value={betreff} onChange={e => setBetreff(e.target.value)} className={inputCls} />
-          </div>
+          <Field className="flex-col">
+            <FieldLabel htmlFor="mail-betreff">Betreff</FieldLabel>
+            <Input id="mail-betreff" type="text" value={betreff} onChange={e => setBetreff(e.target.value)} />
+          </Field>
 
-          <div className="flex flex-col gap-1">
-            <label htmlFor="mail-text" className="text-xs font-medium text-slate-500 dark:text-slate-400">Text</label>
-            <textarea id="mail-text" value={text} onChange={e => setText(e.target.value)} rows={8} className={inputCls + ' resize-y'} />
-          </div>
+          <Field className="flex-col">
+            <FieldLabel htmlFor="mail-text">Text</FieldLabel>
+            <Textarea id="mail-text" value={text} onChange={e => setText(e.target.value)} rows={8} className="resize-y" />
+          </Field>
 
-          <div className="text-xs text-slate-400 dark:text-slate-500">
+          <div className="text-xs text-muted-foreground">
             Anhänge:{' '}
             {/* Issue #530: öffentlicher Auftraggeber – Backend hängt die XRechnung-XML (Original) vorn an */}
             {dokument.kunde_oeffentlich && !dokument.ist_entwurf && !dokument.storniert && (
-              <span className="font-medium text-slate-600 dark:text-slate-300">XRechnung_{dokument.rechnungsnummer ?? dokument.id}.xml + </span>
+              <span className="font-medium text-muted-foreground">XRechnung_{dokument.rechnungsnummer ?? dokument.id}.xml + </span>
             )}
-            <span className="font-medium text-slate-600 dark:text-slate-300">{dokumentTyp}_{dokument.rechnungsnummer ?? dokument.id}.pdf</span>
+            <span className="font-medium text-muted-foreground">{dokumentTyp}_{dokument.rechnungsnummer ?? dokument.id}.pdf</span>
             {dokument.kunde_oeffentlich && !dokument.ist_entwurf && <span className="ml-1">(Sichtkopie)</span>}
             {dokument.dokumentenpaket_id && <span className="ml-2">+ Dokumentenpaket</span>}
           </div>
@@ -157,12 +159,12 @@ export function MailDialog({ dokument, dokumentTyp, unternehmen, onClose }: Prop
           )}
 
           <div className="flex gap-2 justify-end pt-1">
-            <button onClick={onClose} className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">
+            <Button variant="outline" size="lg" onClick={onClose}>
               Abbrechen
-            </button>
-            <button onClick={senden} disabled={!an.trim() || sendet} className="px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50">
+            </Button>
+            <Button size="lg" onClick={senden} disabled={!an.trim() || sendet}>
               {sendet ? 'Wird gesendet…' : '✉️ Senden'}
-            </button>
+            </Button>
           </div>
         </>
       )}

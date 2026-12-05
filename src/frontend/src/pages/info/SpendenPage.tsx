@@ -1,5 +1,6 @@
 import { openUrl } from '../../api/client'
-import { useMxAuto } from '../../hooks/useAnsicht'
+import { PageContainer, PageHeader } from '@/components/page/page'
+import { Button } from '@/components/button/components/button'
 
 const PAYPAL_URL = 'https://www.paypal.com/ncp/payment/UYJ73YNEZ3KHL'
 const GITHUB_URL = 'https://github.com/nicolettas-muggelbude/RechnungsFee'
@@ -7,16 +8,15 @@ const IMPRESSUM_URL = 'https://rechnungsfee.app/impressum'
 const DATENSCHUTZ_URL = 'https://rechnungsfee.app/datenschutz'
 
 export function SpendenPage() {
-  const mxAuto = useMxAuto()
   return (
-    <div className={`max-w-2xl ${mxAuto} px-6 py-10 space-y-8`}>
-      <div>
-        <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-2">RechnungsFee unterstützen</h1>
-        <p className="text-slate-500 dark:text-slate-400 text-sm">
+    <PageContainer>
+      <PageHeader
+        title="RechnungsFee unterstützen"
+        description={<>
           RechnungsFee ist kostenlos, Open Source (AGPLv3) und wird in der Freizeit entwickelt.
           Jede Unterstützung hilft dabei, das Projekt weiterzuführen und neue Features umzusetzen.
-        </p>
-      </div>
+        </>}
+      />
 
       {/* Kosten */}
       <div className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-5 space-y-4">
@@ -117,12 +117,12 @@ export function SpendenPage() {
             <span className="material-symbols-outlined text-[#4F46E5] mt-0.5 shrink-0" style={{ fontSize: '1.25rem' }}>star</span>
             <span>
               Das Projekt auf{' '}
-              <button
+              <Button variant="link"
                 onClick={() => openUrl(GITHUB_URL)}
-                className="text-blue-600 dark:text-blue-400 hover:underline"
+                className="h-auto p-0"
               >
                 GitHub mit einem Stern markieren
-              </button>{' '}
+              </Button>{' '}
               – macht das Projekt sichtbarer
             </span>
           </li>
@@ -142,14 +142,14 @@ export function SpendenPage() {
       </p>
 
       <div className="flex justify-center gap-4 text-xs text-slate-400 dark:text-slate-500">
-        <button onClick={() => openUrl(IMPRESSUM_URL)} className="hover:underline hover:text-slate-600 dark:hover:text-slate-300">
+        <Button variant="link" onClick={() => openUrl(IMPRESSUM_URL)} className="h-auto p-0">
           Impressum
-        </button>
+        </Button>
         <span>·</span>
-        <button onClick={() => openUrl(DATENSCHUTZ_URL)} className="hover:underline hover:text-slate-600 dark:hover:text-slate-300">
+        <Button variant="link" onClick={() => openUrl(DATENSCHUTZ_URL)} className="h-auto p-0">
           Datenschutz
-        </button>
+        </Button>
       </div>
-    </div>
+    </PageContainer>
   )
 }

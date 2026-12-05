@@ -2,14 +2,19 @@ import { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { downloadBackup, getUnternehmen, updateUnternehmen, getBackupListe, wiederherstellenLokal, isTauri, getProfile } from '../../api/client'
 import type { BackupEintrag, UnternehmenEingabe } from '../../api/client'
-import { useMxAuto } from '../../hooks/useAnsicht'
 import { BackupZipWiederherstellen } from '../../components/BackupZipWiederherstellen'
 import { GespeichertesPasswort } from '../../components/GespeichertesPasswort'
 import { passwortPlatzhalter } from '../../utils/passwortPlatzhalter'
+import { Input } from '@/components/ui/input'
+import { Field, FieldLabel } from '@/components/ui/field'
+import { PageContainer, PageHeader } from '@/components/page/page'
+import { Button } from '@/components/button/components/button'
+import { TitleCard } from '@/components/card/components/title-card'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { TabelleLeer } from '@/components/tabelle-leer'
+import { Alert02Icon, DatabaseIcon } from '@hugeicons/core-free-icons'
 
 type TabId = 'backup' | 'wiederherstellung'
-
-const inputCls = "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100 dark:placeholder-slate-400"
 
 // Datenpfad enthält seit dem Profilmanager eine zusätzliche profile/<Name>/-Ebene
 // (siehe database/connection.py) - Name dynamisch aus der API statt hartkodiert
@@ -136,26 +141,36 @@ function ExterneBackupEinstellungen() {
   }
 
   return (
-    <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-sm overflow-hidden">
-      <div className="bg-blue-600 px-6 py-4">
-        <h2 className="text-white font-bold text-lg">Automatisches Backup beim Beenden</h2>
-        <p className="text-blue-100 text-sm mt-0.5">
+    <TitleCard
+      heading="Automatisches Backup beim Beenden"
+      headingAs="h2"
+      contentClassName="p-6 space-y-5"
+      // Speichern-Leiste als Fußzeile
+      footer={
+        <div className="flex items-center gap-3">
+          <Button size="lg" type="button" onClick={speichern} disabled={!kannSpeichern}>
+            {status === 'saving' ? 'Wird gespeichert…' : 'Einstellungen speichern'}
+          </Button>
+          {status === 'ok' && <span className="text-sm text-green-600 dark:text-green-400">Gespeichert</span>}
+          {status === 'err' && <span className="text-sm text-red-600 dark:text-red-400">Fehler beim Speichern</span>}
+        </div>
+      }
+    >
+        <p className="text-muted-foreground text-sm">
           Beim Schließen der App auf NAS, USB oder Netzlaufwerk sichern – immer AES-256-verschlüsselt (DSGVO Art. 32)
         </p>
-      </div>
-      <div className="p-6 space-y-5">
         <div className="space-y-4">
           <div className="space-y-1">
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Ziel 1</label>
             <div className="flex gap-2">
-              <input type="text" value={pfad1} onChange={e => setPfad1(e.target.value)}
+              <Input type="text" value={pfad1} onChange={e => setPfad1(e.target.value)}
                 placeholder="z.B. /mnt/nas/backup, \\NAS\backup oder smb://server/freigabe/backup"
-                className={`${inputCls} flex-1`} />
+                className="flex-1" />
               {isTauri() && (
-                <button type="button" onClick={() => waehlePfad(setPfad1)}
-                  className="px-3 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                <Button variant="outline" size="lg" type="button" onClick={() => waehlePfad(setPfad1)}
+                  className="whitespace-nowrap">
                   Ordner wählen
-                </button>
+                </Button>
               )}
             </div>
             {istSystemlaufwerk(pfad1) && (
@@ -179,14 +194,14 @@ function ExterneBackupEinstellungen() {
               Ziel 2 <span className="font-normal text-slate-400">(optional)</span>
             </label>
             <div className="flex gap-2">
-              <input type="text" value={pfad2} onChange={e => setPfad2(e.target.value)}
+              <Input type="text" value={pfad2} onChange={e => setPfad2(e.target.value)}
                 placeholder="z.B. /media/usb/backup"
-                className={`${inputCls} flex-1`} />
+                className="flex-1" />
               {isTauri() && (
-                <button type="button" onClick={() => waehlePfad(setPfad2)}
-                  className="px-3 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                <Button variant="outline" size="lg" type="button" onClick={() => waehlePfad(setPfad2)}
+                  className="whitespace-nowrap">
                   Ordner wählen
-                </button>
+                </Button>
               )}
             </div>
             {istSystemlaufwerk(pfad2) && (
@@ -208,9 +223,9 @@ function ExterneBackupEinstellungen() {
           <div className="space-y-1">
             <div className="flex items-center gap-3">
               <label className="text-sm font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap">Backups behalten</label>
-              <input type="number" min={1} max={999} value={anzahl}
+              <Input type="number" min={1} max={999} value={anzahl}
                 onChange={e => setAnzahl(e.target.value)}
-                className={`${inputCls} w-24 ${anzahlUngueltig ? 'border-red-400 focus:ring-red-400' : ''}`} />
+                className={["w-24", (anzahlUngueltig ? "border-red-400 focus:ring-red-400" : "")].filter(Boolean).join(' ')} />
               <span className="text-sm text-slate-500 dark:text-slate-400">je Ziel</span>
             </div>
             <p className="text-xs text-slate-400 dark:text-slate-500">
@@ -231,23 +246,22 @@ function ExterneBackupEinstellungen() {
             <div className="space-y-3">
               <p className="text-sm font-medium text-slate-700 dark:text-slate-200">SMB-Zugangsdaten</p>
               <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="block text-xs text-slate-500 dark:text-slate-400">Benutzername</label>
-                  <input type="text" value={smbBenutzer} onChange={e => setSmbBenutzer(e.target.value)}
-                    placeholder="z.B. backup-user"
-                    className={inputCls} />
-                </div>
+                <Field>
+                  <FieldLabel htmlFor="externe-backup-einstellungen-benutzername">Benutzername</FieldLabel>
+                  <Input id="externe-backup-einstellungen-benutzername" type="text" value={smbBenutzer} onChange={e => setSmbBenutzer(e.target.value)}
+                    placeholder="z.B. backup-user" />
+                </Field>
                 <div className="space-y-1">
                   <label className="block text-xs text-slate-500 dark:text-slate-400">Passwort</label>
                   <div className="relative">
-                    <input type={zeigSmbPasswort ? 'text' : 'password'} autoComplete="new-password" value={smbPasswort}
+                    <Input type={zeigSmbPasswort ? 'text' : 'password'} autoComplete="new-password" value={smbPasswort}
                       onChange={e => { setSmbPasswort(e.target.value); setSmbPasswortEntfernen(false) }}
                       placeholder={passwortPlatzhalter(data?.backup_smb_passwort_gesetzt, smbPasswortEntfernen, 'SMB-Passwort')}
-                      className={`${inputCls} pr-20`} />
-                    <button type="button" onClick={() => setZeigSmbPasswort(z => !z)}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 px-2 py-1">
+                      className="pr-20" />
+                    <Button variant="ghost" size="sm" type="button" onClick={() => setZeigSmbPasswort(z => !z)}
+                      className="absolute right-2 inset-y-0 my-auto">
                       {zeigSmbPasswort ? 'Verbergen' : 'Anzeigen'}
-                    </button>
+                    </Button>
                   </div>
                   <GespeichertesPasswort gesetzt={data?.backup_smb_passwort_gesetzt} neuEingegeben={!!smbPasswort}
                     entfernen={smbPasswortEntfernen} onEntfernenChange={setSmbPasswortEntfernen} />
@@ -267,15 +281,15 @@ function ExterneBackupEinstellungen() {
             Verschlüsselungs-Passwort{hatZiel && <span className="ml-1 text-red-500">*</span>}
           </label>
           <div className="relative">
-            <input type={zeigPasswort ? 'text' : 'password'} autoComplete="new-password" value={passwort}
+            <Input type={zeigPasswort ? 'text' : 'password'} autoComplete="new-password" value={passwort}
               onChange={e => { setPasswort(e.target.value); setPasswortEntfernen(false) }}
               placeholder={passwortPlatzhalter(data?.backup_extern_passwort_gesetzt, passwortEntfernen,
                 hatZiel ? 'Pflichtfeld – externes Backup ist immer verschlüsselt' : 'Wird benötigt sobald ein Ziel konfiguriert ist')}
-              className={`${inputCls} pr-24 ${passwortFehlt ? 'border-red-400 focus:ring-red-400' : ''}`} />
-            <button type="button" onClick={() => setZeigPasswort(z => !z)}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 px-2 py-1">
+              className={["pr-24", (passwortFehlt ? "border-red-400 focus:ring-red-400" : "")].filter(Boolean).join(' ')} />
+            <Button variant="ghost" size="sm" type="button" onClick={() => setZeigPasswort(z => !z)}
+              className="absolute right-2 inset-y-0 my-auto">
               {zeigPasswort ? 'Verbergen' : 'Anzeigen'}
-            </button>
+            </Button>
           </div>
           <GespeichertesPasswort gesetzt={data?.backup_extern_passwort_gesetzt} neuEingegeben={!!passwort}
             entfernen={passwortEntfernen} onEntfernenChange={setPasswortEntfernen} />
@@ -290,17 +304,7 @@ function ExterneBackupEinstellungen() {
             </p>
           )}
         </div>
-
-        <div className="flex items-center gap-3">
-          <button type="button" onClick={speichern} disabled={!kannSpeichern}
-            className="px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed">
-            {status === 'saving' ? 'Wird gespeichert…' : 'Einstellungen speichern'}
-          </button>
-          {status === 'ok' && <span className="text-sm text-green-600 dark:text-green-400">Gespeichert</span>}
-          {status === 'err' && <span className="text-sm text-red-600 dark:text-red-400">Fehler beim Speichern</span>}
-        </div>
-      </div>
-    </div>
+    </TitleCard>
   )
 }
 
@@ -325,20 +329,16 @@ function BackupTab() {
   return (
     <div className="space-y-6">
       {/* Manuelles Backup */}
-      <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-sm overflow-hidden">
-        <div className="bg-green-600 px-6 py-4">
-          <h2 className="text-white font-bold text-lg">Manuelles Backup</h2>
-          <p className="text-green-100 text-sm mt-0.5">ZIP-Archiv (Datenbank + Belege) herunterladen</p>
-        </div>
-        <div className="p-6 space-y-5">
+      <TitleCard heading="Manuelles Backup" headingAs="h2" contentClassName="p-6 space-y-5">
+          <p className="text-muted-foreground text-sm">ZIP-Archiv (Datenbank + Belege) herunterladen</p>
           {fehler && <div className="bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-lg px-4 py-3 text-sm text-red-700 dark:text-red-300">Fehler: {fehler}</div>}
           {erfolg && <div className="bg-green-50 dark:bg-green-950 border border-green-200 dark:border-green-800 rounded-lg px-4 py-3 text-sm text-green-700 dark:text-green-300">✓ {erfolg}</div>}
 
           <div className="flex items-start gap-4">
-            <button onClick={handleBackup} disabled={laedt}
-              className="flex items-center gap-2 bg-green-600 hover:bg-green-700 disabled:bg-green-300 text-white font-medium text-sm px-5 py-2 rounded-lg transition-colors shrink-0">
+            <Button size="lg" onClick={handleBackup} disabled={laedt}
+              className="shrink-0">
               {laedt ? <><span className="animate-spin">⏳</span>Wird erstellt…</> : <>💾 Backup herunterladen</>}
-            </button>
+            </Button>
             <p className="text-sm text-slate-500 dark:text-slate-400 pt-1.5">
               Dateiname: <span className="font-mono text-slate-700 dark:text-slate-200">RechnungsFee-Backup-JJJJ-MM-TT.zip</span>
             </p>
@@ -365,16 +365,14 @@ function BackupTab() {
               ))}
             </ul>
           </div>
-        </div>
-      </div>
+      </TitleCard>
 
       {/* Externe Backup-Ziele */}
       <ExterneBackupEinstellungen />
 
       {/* Automatische Backups – Info */}
-      <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-sm p-6 space-y-3">
-        <h2 className="font-semibold text-slate-800 dark:text-slate-100">Lokale automatische Backups</h2>
-        <p className="text-sm text-slate-600 dark:text-slate-300">
+      <TitleCard heading="Lokale automatische Backups" headingAs="h2" contentClassName="p-6 space-y-3">
+        <p className="text-muted-foreground text-sm">
           Beim Beenden der App und vor Datenbankmigrationen wird automatisch ein lokales DB-Backup erstellt (max. 5 Kopien).
         </p>
         <div className="space-y-1.5">
@@ -389,7 +387,7 @@ function BackupTab() {
             </div>
           ))}
         </div>
-      </div>
+      </TitleCard>
     </div>
   )
 }
@@ -441,45 +439,52 @@ function LokaleBackupListe({ onErfolg }: { onErfolg: () => void }) {
     }
   }
 
-  if (isLoading) {
-    return <p className="text-sm text-slate-400 py-2">Lade Backup-Liste…</p>
-  }
-  if (error) {
-    return <p className="text-sm text-red-500 py-2">Fehler beim Laden der Backups</p>
-  }
-  if (!liste || liste.length === 0) {
-    return (
-      <p className="text-sm text-slate-500 dark:text-slate-400 py-2">
-        Noch keine lokalen Backups vorhanden. Backups werden automatisch beim Beenden der App erstellt.
-      </p>
-    )
-  }
+  const leer = !liste || liste.length === 0
 
   return (
     <div className="space-y-3">
-      <div className="divide-y divide-slate-100 dark:divide-slate-700 border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden">
-        {liste.map(eintrag => (
-          <div key={eintrag.dateiname}
-            className={`flex items-center justify-between px-4 py-3 text-sm transition-colors ${
-              selected?.dateiname === eintrag.dateiname
-                ? 'bg-orange-50 dark:bg-orange-950'
-                : 'bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750'
-            }`}>
-            <div className="space-y-0.5 min-w-0">
-              <p className="font-medium text-slate-800 dark:text-slate-100 truncate">
-                {formatTimestamp(eintrag.timestamp)}
-              </p>
-              <p className="text-xs text-slate-400 font-mono">{eintrag.dateiname} · {formatBytes(eintrag.groesse)}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setSelected(selected?.dateiname === eintrag.dateiname ? null : eintrag)}
-              className="ml-3 shrink-0 px-3 py-1.5 text-xs border border-orange-300 dark:border-orange-700 text-orange-700 dark:text-orange-300 rounded-lg hover:bg-orange-50 dark:hover:bg-orange-950 transition-colors">
-              Auswählen
-            </button>
-          </div>
-        ))}
-      </div>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="text-left">Zeitpunkt</TableHead>
+            <TableHead className="text-left">Datei</TableHead>
+            <TableHead className="text-right">Größe</TableHead>
+            <TableHead className="text-right"><span className="sr-only">Aktion</span></TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {/* Laden, Fehler und Leerzustand als Zeile, die Spaltenköpfe bleiben sichtbar */}
+          {isLoading ? (
+            <TabelleLeer spalten={4} laedt text="Lade Backup-Liste…" />
+          ) : error ? (
+            <TabelleLeer spalten={4} icon={Alert02Icon} text={<span className="text-destructive">Fehler beim Laden der Backups</span>} />
+          ) : leer && (
+            <TabelleLeer
+              spalten={4}
+              icon={DatabaseIcon}
+              text="Noch keine lokalen Backups vorhanden. Backups werden automatisch beim Beenden der App erstellt."
+            />
+          )}
+          {!isLoading && !error && liste?.map(eintrag => (
+            <TableRow key={eintrag.dateiname}
+              className={selected?.dateiname === eintrag.dateiname
+                ? '[&>td]:bg-primary/15! [&>td:first-child]:shadow-[inset_2px_0_0_var(--primary)]'
+                : undefined}>
+              <TableCell className="font-medium whitespace-nowrap">{formatTimestamp(eintrag.timestamp)}</TableCell>
+              <TableCell className="text-xs text-muted-foreground font-mono truncate max-w-0 w-full">{eintrag.dateiname}</TableCell>
+              <TableCell className="text-right text-xs text-muted-foreground whitespace-nowrap">{formatBytes(eintrag.groesse)}</TableCell>
+              <TableCell className="text-right">
+                <Button variant="outline" size="sm"
+                  type="button"
+                  onClick={() => setSelected(selected?.dateiname === eintrag.dateiname ? null : eintrag)}
+                  className="shrink-0">
+                  Auswählen
+                </Button>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
 
       {selected && (
         <div className="bg-orange-50 dark:bg-orange-950 border border-orange-200 dark:border-orange-800 rounded-lg p-4 space-y-3">
@@ -492,14 +497,12 @@ function LokaleBackupListe({ onErfolg }: { onErfolg: () => void }) {
           </p>
           {fehler && <p className="text-xs text-red-600 dark:text-red-400">{fehler}</p>}
           <div className="flex gap-2">
-            <button type="button" onClick={() => { setSelected(null); setFehler(null); setStatus('idle') }}
-              className="px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300">
+            <Button variant="outline" size="sm" type="button" onClick={() => { setSelected(null); setFehler(null); setStatus('idle') }}>
               Abbrechen
-            </button>
-            <button type="button" onClick={() => wiederherstellen(selected)} disabled={status === 'loading'}
-              className="px-3 py-1.5 text-xs bg-orange-600 hover:bg-orange-700 disabled:opacity-50 text-white rounded-lg">
+            </Button>
+            <Button size="sm" type="button" onClick={() => wiederherstellen(selected)} disabled={status === 'loading'}>
               {status === 'loading' ? 'Wird vorbereitet…' : 'Ja, wiederherstellen'}
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -528,32 +531,33 @@ function WiederherstellungTab() {
     <div className="space-y-6">
 
       {/* Lokale Backups */}
-      <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-sm overflow-hidden">
-        <div className="bg-orange-600 px-6 py-4">
-          <h2 className="text-white font-bold text-lg">Lokales Backup wiederherstellen</h2>
-          <p className="text-orange-100 text-sm mt-0.5">
+      <TitleCard
+        heading="Lokales Backup wiederherstellen"
+        headingAs="h2"
+        contentClassName="p-6 space-y-4"
+        action={
+          <Button variant="link"
+            type="button"
+            onClick={() => import('../../api/client').then(m => m.openUrl('https://github.com/nicolettas-muggelbude/RechnungsFee/wiki/Backup#aus-lokalem-snapshot'))}
+            className="h-auto p-0"
+          >
+            Mehr dazu im Handbuch →
+          </Button>
+        }
+      >
+          <p className="text-muted-foreground text-sm">
             Aus einem automatisch erstellten Snapshot – für die schnelle Wiederherstellung nach einem Fehler.
             Kein Passwort, kein Datei-Upload nötig.
           </p>
-          <button
-            type="button"
-            onClick={() => import('../../api/client').then(m => m.openUrl('https://github.com/nicolettas-muggelbude/RechnungsFee/wiki/Backup#aus-lokalem-snapshot'))}
-            className="inline-block text-orange-100 text-xs underline mt-1.5 hover:text-white"
-          >
-            Mehr dazu im Handbuch →
-          </button>
-        </div>
-        <div className="p-6 space-y-4">
           {neustartBereit ? (
             <div className="space-y-4">
               <div className="bg-green-50 dark:bg-green-950 border border-green-200 dark:border-green-800 rounded-lg px-4 py-3 text-sm text-green-700 dark:text-green-300">
                 ✓ Backup bereit – RechnungsFee stellt die Daten beim Neustart wieder her.
               </div>
               {isTauri() ? (
-                <button onClick={neustart}
-                  className="px-5 py-2 bg-orange-600 hover:bg-orange-700 text-white text-sm font-medium rounded-lg">
+                <Button size="lg" onClick={neustart}>
                   Jetzt neu starten und wiederherstellen
-                </button>
+                </Button>
               ) : (
                 <p className="text-sm text-slate-500 dark:text-slate-400">Bitte starte RechnungsFee neu um die Wiederherstellung abzuschließen.</p>
               )}
@@ -564,16 +568,14 @@ function WiederherstellungTab() {
           <p className="text-xs text-slate-400 dark:text-slate-500">
             Hinweis: Lokale Backups enthalten nur die Datenbank – hochgeladene Belege bleiben beim Wiederherstellen unverändert.
           </p>
-        </div>
-      </div>
+      </TitleCard>
 
       {/* Manuelles ZIP-Backup hochladen */}
       <BackupZipWiederherstellen />
 
       {/* Manuelle Anleitung als Fallback */}
-      <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-sm p-6 space-y-3">
-        <h2 className="font-semibold text-slate-800 dark:text-slate-100">Manuelle Wiederherstellung</h2>
-        <p className="text-sm text-slate-600 dark:text-slate-300">Alternativ kannst du ein Backup manuell einspielen:</p>
+      <TitleCard heading="Manuelle Wiederherstellung" headingAs="h2" contentClassName="p-6 space-y-3">
+        <p className="text-muted-foreground text-sm">Alternativ kannst du ein Backup manuell einspielen:</p>
         <ol className="text-sm text-slate-600 dark:text-slate-300 space-y-2 list-none">
           {[
             'RechnungsFee beenden',
@@ -600,7 +602,7 @@ function WiederherstellungTab() {
             </div>
           ))}
         </div>
-      </div>
+      </TitleCard>
     </div>
   )
 }
@@ -610,20 +612,16 @@ function WiederherstellungTab() {
 // ---------------------------------------------------------------------------
 
 export function BackupPage() {
-  const mxAuto = useMxAuto()
   const [activeTab, setActiveTab] = useState<TabId>('backup')
 
   return (
-    <div className={`p-6 max-w-4xl ${mxAuto} space-y-6`}>
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Backup & Wiederherstellung</h1>
-        <p className="text-slate-500 dark:text-slate-400 mt-1 text-sm">Deine Daten sichern und im Notfall wiederherstellen.</p>
-      </div>
-
-      <TabNav active={activeTab} onChange={setActiveTab} />
+    <PageContainer>
+      <PageHeader title="Backup & Wiederherstellung" description="Deine Daten sichern und im Notfall wiederherstellen.">
+        <TabNav active={activeTab} onChange={setActiveTab} />
+      </PageHeader>
 
       {activeTab === 'backup'          && <BackupTab />}
       {activeTab === 'wiederherstellung' && <WiederherstellungTab />}
-    </div>
+    </PageContainer>
   )
 }

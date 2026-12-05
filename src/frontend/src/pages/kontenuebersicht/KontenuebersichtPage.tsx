@@ -2,10 +2,17 @@ import { Fragment, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { KatBuchungen } from '../../components/KatBuchungen'
 import { berechneKontenuebersicht, getKontenuebersichtExportUrl, openUrl, type KontenuebersichtErgebnis } from '../../api/client'
-import { useMxAuto } from '../../hooks/useAnsicht'
-import { DateInput } from '../../components/DateInput'
+import { DateRangeInput, MonthInput } from '../../components/DateInput'
 import { ExportButtons } from '../../components/ExportButtons'
 import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
+import { SelectFeld } from '@/components/SelectFeld'
+import { SegmentTabs } from '@/components/SegmentTabs'
+import { ArrowDown01Icon, ArrowRight01Icon, Calendar04Icon, Calendar03Icon, CalendarAdd01Icon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { TabelleLeer } from '@/components/tabelle-leer'
+import { TitleCard } from '@/components/card/components/title-card'
+import { PageContainer, PageHeader } from '@/components/page/page'
 
 function euroFmt(v: string): string {
   return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(parseFloat(v))
@@ -24,7 +31,6 @@ function letzterTagDesMonats(monat: string): string {
 }
 
 export function KontenuebersichtPage() {
-  const mxAuto = useMxAuto()
   const now = new Date()
   const [filterModus, setFilterModus] = useState<FilterModus>('jahr')
   const [jahr, setJahr] = useState(now.getFullYear())
@@ -62,65 +68,35 @@ export function KontenuebersichtPage() {
   }
 
   return (
-    <div className={`max-w-3xl ${mxAuto} px-6 py-8`}>
-      <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-1">
-        Kontenübersicht
-      </h1>
-      <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
-        Alle im Zeitraum gebuchten Kategorien mit {ergebnis?.kontenrahmen ?? 'SKR'}-Kontonummer, Anzahl Buchungen und Summe.
-        Ein Klick auf eine Kategorie zeigt ihre Buchungen.
-      </p>
+    <PageContainer>
+      <PageHeader title="Kontenübersicht" description={<>Alle im Zeitraum gebuchten Kategorien mit {ergebnis?.kontenrahmen ?? 'SKR'}-Kontonummer, Anzahl Buchungen und Summe. Ein Klick auf eine Kategorie zeigt ihre Buchungen.</>} />
 
-      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 mb-6">
+      <TitleCard heading="Zeitraum" headingAs="h2">
         <div className="flex flex-wrap gap-3 items-center">
-          <div className="flex rounded-lg border border-slate-300 dark:border-slate-600 overflow-hidden text-sm">
-            {(['jahr', 'monat', 'zeitraum'] as FilterModus[]).map(m => (
-              <button
-                key={m}
-                onClick={() => setFilterModus(m)}
-                className={`px-3 py-1.5 capitalize transition-colors ${
-                  filterModus === m
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-white text-slate-600 hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
-                }`}
-              >
-                {m === 'jahr' ? 'Jahr' : m === 'monat' ? 'Monat' : 'Zeitraum'}
-              </button>
-            ))}
-          </div>
+          <SegmentTabs<FilterModus>
+            value={filterModus}
+            onChange={setFilterModus}
+            aria-label="Zeitfilter"
+            tabs={[
+              { value: 'jahr', label: 'Jahr', icon: Calendar04Icon },
+              { value: 'monat', label: 'Monat', icon: Calendar03Icon },
+              { value: 'zeitraum', label: 'Zeitraum', icon: CalendarAdd01Icon },
+            ]}
+          />
 
           {filterModus === 'jahr' && (
-            <select
+            <SelectFeld
               value={jahr}
               onChange={e => setJahr(Number(e.target.value))}
-              className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
             >
               {jahre.map(j => <option key={j} value={j}>{j}</option>)}
-            </select>
+            </SelectFeld>
           )}
           {filterModus === 'monat' && (
-            <input
-              type="month"
-              value={monat}
-              onChange={e => setMonat(e.target.value)}
-              className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
-            />
+            <MonthInput value={monat} onChange={setMonat} />
           )}
           {filterModus === 'zeitraum' && (
-            <div className="flex items-center gap-2">
-              <DateInput
-                value={datumVon}
-                onChange={setDatumVon}
-                className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
-              />
-              <span className="text-slate-400 dark:text-slate-500 text-sm">bis</span>
-              <DateInput
-                value={datumBis}
-                min={datumVon}
-                onChange={setDatumBis}
-                className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
-              />
-            </div>
+            <DateRangeInput von={datumVon} bis={datumBis} onChange={(v, b) => { setDatumVon(v); setDatumBis(b) }} />
           )}
 
           {isLoading && <span className="text-sm text-slate-500 dark:text-slate-400">Berechne…</span>}
@@ -131,7 +107,7 @@ export function KontenuebersichtPage() {
             </div>
           )}
         </div>
-      </div>
+      </TitleCard>
 
       {error && (
         <div className="bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-xl p-4 mb-6 text-sm text-red-700 dark:text-red-300">
@@ -140,72 +116,60 @@ export function KontenuebersichtPage() {
       )}
 
       {ergebnis && (
-        <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-slate-50 dark:bg-slate-700/50 border-b border-slate-200 dark:border-slate-700 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                <th className="text-left px-4 py-2">Kategorie</th>
-                <th className="text-left px-4 py-2">Konto</th>
-                <th className="text-right px-4 py-2">Buchungen</th>
-                <th className="text-right px-4 py-2">Summe</th>
-              </tr>
-            </thead>
-            <tbody>
-              {ergebnis.zeilen.length === 0 && (
-                <tr>
-                  <td colSpan={4} className="px-4 py-6 text-center text-slate-500 dark:text-slate-400">
-                    Keine Buchungen im gewählten Zeitraum.
-                  </td>
-                </tr>
-              )}
-              {ergebnis.zeilen.map(z => {
-                const offen = aufgeklappt.has(z.kategorie_id)
-                return (
-                  <Fragment key={z.kategorie_id}>
-                    {/* Issue #628: Klick klappt die Buchungen der Kategorie auf (wie in der EÜR) */}
-                    <tr
-                      onClick={() => umschalten(z.kategorie_id)}
-                      aria-expanded={offen}
-                      className="border-b border-slate-100 dark:border-slate-700 text-slate-700 dark:text-slate-300 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700/40"
-                    >
-                      <td className="px-4 py-2">
-                        <button
-                          type="button"
-                          onClick={(e) => { e.stopPropagation(); umschalten(z.kategorie_id) }}
-                          className="text-left"
-                        >
-                          <span className="inline-block w-3 text-slate-400 dark:text-slate-500">{offen ? '▾' : '▸'}</span>
-                          {z.kategorie_name}
-                        </button>
-                      </td>
-                      <td className="px-4 py-2 tabular-nums text-slate-500 dark:text-slate-400">{z.kontonummer ?? '–'}</td>
-                      <td className="px-4 py-2 text-right tabular-nums">{z.anzahl}</td>
-                      <td className="px-4 py-2 text-right tabular-nums">{euroFmt(z.summe)}</td>
-                    </tr>
-                    {offen && (
-                      <tr className="border-b border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/40">
-                        <td colSpan={4} className="pt-1">
-                          <KatBuchungen buchungen={z.buchungen} />
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
-                )
-              })}
-            </tbody>
-            {ergebnis.zeilen.length > 0 && (
-              <tfoot>
-                <tr className="bg-slate-50 dark:bg-slate-700/50 font-semibold text-slate-800 dark:text-slate-100">
-                  <td className="px-4 py-2.5" colSpan={3}>Gesamtsumme</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums">
-                    {euroFmt(gesamtsumme.toFixed(2))}
-                  </td>
-                </tr>
-              </tfoot>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Kategorie</TableHead>
+              <TableHead>Konto</TableHead>
+              <TableHead className="text-right">Buchungen</TableHead>
+              <TableHead className="text-right">Summe</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {ergebnis.zeilen.length === 0 && (
+              <TabelleLeer spalten={4} text="Keine Buchungen im gewählten Zeitraum." />
             )}
-          </table>
-        </div>
+            {ergebnis.zeilen.map(z => {
+              const offen = aufgeklappt.has(z.kategorie_id)
+              return (
+                <Fragment key={z.kategorie_id}>
+                  {/* Issue #628: Klick klappt die Buchungen der Kategorie auf (wie in der EÜR) */}
+                  <TableRow onClick={() => umschalten(z.kategorie_id)} aria-expanded={offen} className="cursor-pointer">
+                    <TableCell>
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); umschalten(z.kategorie_id) }}
+                        className="inline-flex items-center gap-1 text-left"
+                      >
+                        <HugeiconsIcon icon={offen ? ArrowDown01Icon : ArrowRight01Icon} size={14} className="text-muted-foreground" />
+                        {z.kategorie_name}
+                      </button>
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">{z.kontonummer ?? '–'}</TableCell>
+                    <TableCell className="text-right">{z.anzahl}</TableCell>
+                    <TableCell className="text-right">{euroFmt(z.summe)}</TableCell>
+                  </TableRow>
+                  {offen && (
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell colSpan={4} className="h-auto pt-1">
+                        <KatBuchungen buchungen={z.buchungen} />
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </Fragment>
+              )
+            })}
+          </TableBody>
+          {ergebnis.zeilen.length > 0 && (
+            <TableFooter>
+              <TableRow>
+                <TableCell colSpan={3} className="text-foreground font-semibold">Gesamtsumme</TableCell>
+                <TableCell className="text-foreground text-right font-semibold">{euroFmt(gesamtsumme.toFixed(2))}</TableCell>
+              </TableRow>
+            </TableFooter>
+          )}
+        </Table>
       )}
-    </div>
+    </PageContainer>
   )
 }

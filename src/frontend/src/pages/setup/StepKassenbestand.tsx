@@ -1,3 +1,7 @@
+import { Input } from '@/components/ui/input'
+import { Field, FieldLabel } from '@/components/ui/field'
+import { Button } from '@/components/button/components/button'
+
 type Props = {
   onNext: (betrag: string) => void
   onBack: () => void
@@ -15,39 +19,36 @@ export function StepKassenbestand({ onNext, onBack, isLoading }: Props) {
         <strong>Kein Bargeld?</strong> Kein Problem – einfach 0 lassen und überspringen.
       </div>
 
-      <div>
-        <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
+      <Field>
+        <FieldLabel htmlFor="kassenbestand">
           Bargeld-Anfangsbestand (€)
-        </label>
-        <input
+        </FieldLabel>
+        <Input
           id="kassenbestand"
           type="number"
           min="0"
           step="0.01"
           defaultValue="0"
-          className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
         />
-      </div>
+      </Field>
 
       <div className="pt-2 flex justify-between">
-        <button
+        <Button variant="ghost" size="lg"
           type="button"
           onClick={onBack}
-          className="text-slate-600 dark:text-slate-300 hover:text-slate-800 dark:hover:text-slate-100 font-medium px-4 py-2 rounded-lg transition-colors"
         >
           ← Zurück
-        </button>
-        <button
+        </Button>
+        <Button size="lg"
           type="button"
           disabled={isLoading}
           onClick={() => {
             const input = document.getElementById('kassenbestand') as HTMLInputElement
             onNext(input.value || '0')
           }}
-          className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-medium px-6 py-2 rounded-lg transition-colors"
         >
           {isLoading ? 'Speichern…' : 'Einrichtung abschließen ✓'}
-        </button>
+        </Button>
       </div>
     </div>
   )

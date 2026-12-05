@@ -1,12 +1,20 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { berechneEUER, berechneEUERDetail, getEUERPdfUrl, getUnternehmen, openUrl, type EUERErgebnis, type EUERDetailErgebnis } from '../../api/client'
-import { useMxAuto } from '../../hooks/useAnsicht'
+import { berechneEUER, berechneEUERDetail, getEUERPdfUrl, getUnternehmen, openUrl, type EUERErgebnis, type EUERDetailErgebnis, type EUERKatBuchung } from '../../api/client'
 import { KatBuchungen } from '../../components/KatBuchungen'
 import { ExportButtons } from '../../components/ExportButtons'
 import { OffeneAnschaffungenHinweis } from '../../components/OffeneAnschaffungenHinweis'
 import { formatWirtschaftsjahrLabel } from '../../utils/wirtschaftsjahr'
 import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
+import { SelectFeld } from '@/components/SelectFeld'
+import { Field, FieldLabel } from '@/components/ui/field'
+import { PageContainer, PageHeader } from '@/components/page/page'
+import { TitleCard } from '@/components/card/components/title-card'
+import { TableCell, TableRow } from '@/components/table/components/table'
+import { ZeilenTabelle, Zeile, SummenZeile, ErgebnisZeile } from '@/components/zeilen-tabelle'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { Search01Icon } from '@hugeicons/core-free-icons'
+import { Toggle } from '@/components/ui/toggle'
 
 const ABSCHNITT_LABEL: Record<string, string> = {
   A: 'A – Betriebseinnahmen',
@@ -19,39 +27,28 @@ function euroFmt(v: string | number): string {
   return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(n)
 }
 
+/** Einzelposten einer Kategorie als Tabellenzeile unter der Kategorie (Liste: components/KatBuchungen). */
+function KatBuchungenZeile({ buchungen, stornierteAusblenden }: { buchungen: EUERKatBuchung[]; stornierteAusblenden: boolean }) {
+  return (
+    <TableRow>
+      <TableCell className="h-auto" />
+      <TableCell colSpan={2} className="h-auto pl-8">
+        <KatBuchungen buchungen={buchungen} stornierteAusblenden={stornierteAusblenden} />
+      </TableCell>
+    </TableRow>
+  )
+}
+
 /** Issue #617: Zeile 63 „nicht abziehbar“ (Kz 165) – nachrichtlich, nicht in der Summe. */
 function BewirtungNichtAbziehbar({ ergebnis }: { ergebnis: EUERErgebnis }) {
   const betrag = parseFloat(ergebnis.bewirtung_nicht_abziehbar ?? '0')
   if (!betrag) return null
   return (
-    <div className="flex items-center gap-3 px-4 py-2 text-xs text-slate-500 dark:text-slate-400">
-      <span className="shrink-0 w-11 text-center font-mono">Z. {ergebnis.zeile_bewirtung}</span>
-      <span className="flex-1">Bewirtung nicht abziehbar (Kz 165) – nicht in der Summe</span>
-      <span className="tabular-nums">{euroFmt(betrag)}</span>
-    </div>
-  )
-}
-
-function SummenZeile({ label, betrag, hervorgehoben = false }: {
-  label: string; betrag: string; hervorgehoben?: boolean
-}) {
-  const n = parseFloat(betrag)
-  return (
-    <div className={`flex items-center justify-between px-4 py-2.5 ${
-      hervorgehoben
-        ? 'bg-slate-800 dark:bg-slate-900 text-white font-bold text-base'
-        : 'bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-slate-100 font-semibold text-sm'
-    }`}>
-      <span>{label}</span>
-      <span className={`tabular-nums ${n < 0 ? 'text-red-400' : hervorgehoben ? 'text-white' : ''}`}>
-        {euroFmt(betrag)}
-      </span>
-    </div>
+    <Zeile nr={ergebnis.zeile_bewirtung} label="Bewirtung nicht abziehbar (Kz 165) – nicht in der Summe" wert={euroFmt(betrag)} klein />
   )
 }
 
 export function EUERPage() {
-  const mxAuto = useMxAuto()
   const now = new Date()
   const [jahr, setJahr] = useState(now.getFullYear() - (now.getMonth() < 3 ? 1 : 0))
   const [pdfFehler, setPdfFehler] = useState<string | null>(null)
@@ -93,35 +90,29 @@ export function EUERPage() {
     : {}
 
   return (
-    <div className={`max-w-2xl ${mxAuto} px-6 py-8`}>
-      <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-1">
-        EÜR – Einnahmen-Überschuss-Rechnung
-      </h1>
-      <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
-        Berechnet aus Journalbuchungen nach Ist-Versteuerung (Zuflussprinzip). Anzeigehilfe für ELSTER oder Steuerberater.
-      </p>
+    <PageContainer>
+      <PageHeader title="EÜR – Einnahmen-Überschuss-Rechnung" description="Berechnet aus Journalbuchungen nach Ist-Versteuerung (Zuflussprinzip). Anzeigehilfe für ELSTER oder Steuerberater." />
 
       {/* Jahresauswahl + PDF */}
-      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 mb-6 flex items-center gap-4">
-        <div>
-          <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Wirtschaftsjahr</label>
-          <select value={jahr} onChange={e => setJahr(Number(e.target.value))}
-            className="border border-slate-200 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100">
+      <TitleCard heading="Wirtschaftsjahr" headingAs="h2" contentClassName="flex items-center gap-4">
+        <Field>
+          <FieldLabel htmlFor="euerpage-wirtschaftsjahr">Wirtschaftsjahr</FieldLabel>
+          <SelectFeld id="euerpage-wirtschaftsjahr" value={jahr} onChange={e => setJahr(Number(e.target.value))}>
             {jahre.map(j => <option key={j} value={j}>{formatWirtschaftsjahrLabel(j, unternehmen?.geschaeftsjahr_beginn)}</option>)}
-          </select>
-        </div>
+          </SelectFeld>
+        </Field>
         {isLoading && <span className="text-sm text-slate-500 dark:text-slate-400">Berechne…</span>}
         {ergebnis && (
           <div className="flex items-center gap-2 ml-auto">
-            <button
-              onClick={() => setDetailansicht(v => !v)}
-              className={`px-3 py-1.5 text-xs font-medium border rounded-lg transition-colors ${
-                detailansicht
-                  ? 'bg-blue-600 border-blue-600 text-white hover:bg-blue-700'
-                  : 'border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
-              }`}>
-              🔍 Aufschlüsselung
-            </button>
+            <Toggle
+              variant="outline"
+              size="sm"
+              pressed={detailansicht}
+              onPressedChange={() => setDetailansicht(v => !v)}
+            >
+              <HugeiconsIcon icon={Search01Icon} />
+              Aufschlüsselung
+            </Toggle>
             {detailansicht && (
               <label className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 cursor-pointer select-none">
                 <input
@@ -137,7 +128,7 @@ export function EUERPage() {
             {pdfFehler && <span className="text-xs text-red-600 dark:text-red-400">{pdfFehler}</span>}
           </div>
         )}
-      </div>
+      </TitleCard>
 
       {error && (
         <div className="bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-xl p-4 mb-6 text-sm text-red-700 dark:text-red-300">
@@ -160,96 +151,77 @@ export function EUERPage() {
             </div>
           ))}
 
+          {abschnitte.length === 0 && (
+            <ZeilenTabelle titel="Betriebseinnahmen und -ausgaben" leerText={`Keine Buchungen für ${jahr} gefunden.`} />
+          )}
           {abschnitte.map(([abschnitt, zeilen]) => (
-            <div key={abschnitt} className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
-              <div className="bg-slate-100 dark:bg-slate-700 px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wide">
-                {ABSCHNITT_LABEL[abschnitt] ?? abschnitt}
-              </div>
-              <div className="divide-y divide-slate-50 dark:divide-slate-700">
-                {zeilen.map(z => {
-                  const d = detailByZeile[z.zeile]
-                  return (
-                    <div key={z.zeile}>
-                      <div className="flex items-center gap-3 px-4 py-2.5">
-                        <span className="shrink-0 inline-flex items-center justify-center w-11 h-6 rounded text-xs font-bold text-white bg-blue-600 dark:bg-blue-700">
-                          Z. {z.zeile}
-                        </span>
-                        <span className="flex-1 text-sm text-slate-700 dark:text-slate-200">{z.bezeichnung}</span>
-                        <span className={`tabular-nums text-sm font-medium ${parseFloat(z.betrag) < 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-800 dark:text-slate-100'}`}>
-                          {euroFmt(z.betrag)}
-                        </span>
-                      </div>
-                      {detailansicht && d && d.kategorien.length > 0 && (
-                        <div className="bg-slate-50 dark:bg-slate-900/40 divide-y divide-slate-100 dark:divide-slate-800">
-                          {d.kategorien.map(k => (
-                            <div key={k.name}>
-                              <div className="flex items-center gap-3 pl-10 pr-4 py-1.5">
-                                <span className="text-slate-400 dark:text-slate-600 text-xs shrink-0">└</span>
-                                <span className="flex-1 text-xs text-slate-500 dark:text-slate-400">{k.name}</span>
-                                <span className={`tabular-nums text-xs ${parseFloat(k.betrag) < 0 ? 'text-red-500 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}`}>
-                                  {euroFmt(k.betrag)}
-                                </span>
-                              </div>
-                              {/* Einzelposten: Rechnungsnummer (→ Rechnung) und Zahlungsnummer (→ Zahlungsbeleg) */}
-                              <KatBuchungen buchungen={k.buchungen} stornierteAusblenden={stornierteAusblenden} />
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                      {z.zeile === ergebnis.zeile_bewirtung && <BewirtungNichtAbziehbar ergebnis={ergebnis} />}
-                    </div>
-                  )
-                })}
-                {/* Issue #617: ohne abziehbaren Teil fehlt die Zeile selbst - Hinweis trotzdem zeigen */}
-                {abschnitt === 'B' && !zeilen.some(z => z.zeile === ergebnis.zeile_bewirtung) && (
-                  <BewirtungNichtAbziehbar ergebnis={ergebnis} />
-                )}
-              </div>
-              {abschnitt === 'A' && (
-                <SummenZeile label={`Summe Betriebseinnahmen (Z. ${ergebnis.zeile_summe_einnahmen})`} betrag={ergebnis.summe_einnahmen} />
+            <ZeilenTabelle key={abschnitt} titel={ABSCHNITT_LABEL[abschnitt] ?? abschnitt} className="mb-0"
+              fuss={abschnitt === 'A' ? (
+                <SummenZeile label={`Summe Betriebseinnahmen (Z. ${ergebnis.zeile_summe_einnahmen})`}
+                  wert={euroFmt(ergebnis.summe_einnahmen)} negativ={parseFloat(ergebnis.summe_einnahmen) < 0} />
+              ) : abschnitt === 'B' ? (
+                <SummenZeile label={`Summe Betriebsausgaben (Z. ${ergebnis.zeile_summe_ausgaben})`}
+                  wert={euroFmt(ergebnis.summe_ausgaben)} negativ={parseFloat(ergebnis.summe_ausgaben) < 0} />
+              ) : undefined}
+            >
+              {zeilen.map(z => {
+                const d = detailByZeile[z.zeile]
+                return (
+                  <Fragment key={z.zeile}>
+                    <Zeile nr={z.zeile} label={z.bezeichnung} wert={euroFmt(z.betrag)} negativ={parseFloat(z.betrag) < 0} />
+                    {detailansicht && d && d.kategorien.map(k => (
+                      <Fragment key={k.name}>
+                        <TableRow>
+                          <TableCell className="h-9" />
+                          <TableCell className="text-muted-foreground h-9 pl-8 text-xs">{k.name}</TableCell>
+                          <TableCell className={`h-9 text-right text-xs ${parseFloat(k.betrag) < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
+                            {euroFmt(k.betrag)}
+                          </TableCell>
+                        </TableRow>
+                        {/* Einzelposten: Rechnungsnummer (→ Rechnung) und Zahlungsnummer (→ Zahlungsbeleg) */}
+                        <KatBuchungenZeile buchungen={k.buchungen} stornierteAusblenden={stornierteAusblenden} />
+                      </Fragment>
+                    ))}
+                    {z.zeile === ergebnis.zeile_bewirtung && <BewirtungNichtAbziehbar ergebnis={ergebnis} />}
+                  </Fragment>
+                )
+              })}
+              {/* Issue #617: ohne abziehbaren Teil fehlt die Zeile selbst - Hinweis trotzdem zeigen */}
+              {abschnitt === 'B' && !zeilen.some(z => z.zeile === ergebnis.zeile_bewirtung) && (
+                <BewirtungNichtAbziehbar ergebnis={ergebnis} />
               )}
-              {abschnitt === 'B' && (
-                <SummenZeile label={`Summe Betriebsausgaben (Z. ${ergebnis.zeile_summe_ausgaben})`} betrag={ergebnis.summe_ausgaben} />
-              )}
-            </div>
+            </ZeilenTabelle>
           ))}
 
           {/* Issue #567: Gewinnermittlung – steuerfreie Einnahmen § 3 Nr. 26/26a wieder abziehen */}
           {parseFloat(ergebnis.abzug_steuerfrei) > 0 && (
-            <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
-              <div className="px-4 py-2 text-xs font-semibold text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-900/40">
-                Ermittlung des Gewinns
-              </div>
-              <div className="flex items-center gap-3 px-4 py-2 text-sm">
-                <span className="flex-1 text-slate-700 dark:text-slate-200">Überschuss (Betriebseinnahmen − Betriebsausgaben)</span>
-                <span className="tabular-nums">{euroFmt(ergebnis.ueberschuss)}</span>
-              </div>
-              <div className="flex items-center gap-3 px-4 py-2 text-sm">
-                <span className="font-mono text-xs text-slate-400 w-12 shrink-0">Z. {ergebnis.zeile_steuerfrei}</span>
-                <span className="flex-1 text-slate-700 dark:text-slate-200">
-                  abzüglich steuerfreier Einnahmen nach § 3 Nr. 26, 26a, 26b EStG
-                  <span className="block text-xs text-slate-400 dark:text-slate-500">
-                    {ergebnis.steuerfrei_taetigkeiten.map(t =>
-                      `${t.taetigkeit}: ${euroFmt(t.steuerfrei)} von ${euroFmt(t.einnahmen)} (Freibetrag ${euroFmt(t.freibetrag)})`
-                    ).join(' · ')}
-                  </span>
-                </span>
-                <span className="tabular-nums text-red-600 dark:text-red-400">−{euroFmt(ergebnis.abzug_steuerfrei)}</span>
-              </div>
-              <p className="px-4 pb-3 text-xs text-slate-400 dark:text-slate-500">
+            <div>
+              <ZeilenTabelle titel="Ermittlung des Gewinns" className="mb-2">
+                <Zeile label="Überschuss (Betriebseinnahmen − Betriebsausgaben)" wert={euroFmt(ergebnis.ueberschuss)}
+                  negativ={parseFloat(ergebnis.ueberschuss) < 0} />
+                <Zeile nr={ergebnis.zeile_steuerfrei}
+                  label={<>
+                    abzüglich steuerfreier Einnahmen nach § 3 Nr. 26, 26a, 26b EStG
+                    <span className="text-muted-foreground block text-xs">
+                      {ergebnis.steuerfrei_taetigkeiten.map(t =>
+                        `${t.taetigkeit}: ${euroFmt(t.steuerfrei)} von ${euroFmt(t.einnahmen)} (Freibetrag ${euroFmt(t.freibetrag)})`
+                      ).join(' · ')}
+                    </span>
+                  </>}
+                  wert={`−${euroFmt(ergebnis.abzug_steuerfrei)}`} negativ />
+              </ZeilenTabelle>
+              <p className="text-muted-foreground px-1 text-xs">
                 Der Freibetrag gilt je Person und Jahr für alle begünstigten Tätigkeiten zusammen. Hast du ihn schon anderweitig genutzt (z. B. als Arbeitnehmer im Verein), passe den Betrag in ELSTER an. Betriebsausgaben, die mit den steuerfreien Einnahmen zusammenhängen, sind nur abziehbar, soweit sie den Freibetrag übersteigen.
               </p>
             </div>
           )}
 
           {/* Gewinn / Verlust */}
-          <div className="rounded-xl overflow-hidden">
-            <SummenZeile
-              label={parseFloat(ergebnis.gewinn_verlust) >= 0 ? 'Gewinn' : 'Verlust'}
-              betrag={ergebnis.gewinn_verlust}
-              hervorgehoben
-            />
-          </div>
+          <ErgebnisZeile
+            label={parseFloat(ergebnis.gewinn_verlust) >= 0 ? 'Gewinn' : 'Verlust'}
+            wert={euroFmt(ergebnis.gewinn_verlust)}
+            negativ={parseFloat(ergebnis.gewinn_verlust) < 0}
+          />
 
           {/* Anlage AVEÜR – AfA automatisch oder Hinweis */}
           {parseFloat(ergebnis.aveur_afa) > 0 ? (
@@ -274,11 +246,6 @@ export function EUERPage() {
         </div>
       )}
 
-      {ergebnis && ergebnis.zeilen.length === 0 && (
-        <div className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-6 text-sm text-slate-500 dark:text-slate-400 text-center">
-          Keine Buchungen für {jahr} gefunden.
-        </div>
-      )}
-    </div>
+    </PageContainer>
   )
 }

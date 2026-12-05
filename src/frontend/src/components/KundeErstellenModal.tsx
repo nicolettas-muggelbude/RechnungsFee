@@ -7,6 +7,10 @@ import { createKunde, type Kunde } from '../api/client'
 import { istEuLand } from '../utils/laender'
 import { LandCombobox } from './LandCombobox'
 import { Modal } from './Modal'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { Field, FieldLabel, FieldDescription, FieldError } from '@/components/ui/field'
+import { Button } from '@/components/button/components/button'
 
 const schema = z.object({
   firmenname: z.string().optional(),
@@ -44,9 +48,6 @@ const EMPTY: FormValues = {
   kundennummer: '', z_hd: '', notizen: '', ist_verein: false, ist_gemeinnuetzig: false,
   zugferd_aktiv: false, skonto_prozent: null, skonto_tage: null,
 }
-
-const inp = 'w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100'
-const inpErr = 'w-full border border-red-400 dark:border-red-500 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100'
 
 interface Props {
   onSave: (neuKunde: Kunde) => void
@@ -100,40 +101,40 @@ export function KundeErstellenModal({ onSave, onClose }: Props) {
     <Modal
       title="Neuer Kunde"
       onClose={onClose}
-      panelClassName="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto"
+      panelClassName="bg-card rounded-2xl shadow-2xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto"
     >
       <form onSubmit={(e) => { e.preventDefault(); e.stopPropagation() }} className="space-y-3">
         <div className="grid grid-cols-2 gap-3">
-          <div className="col-span-2">
-            <label htmlFor="kunde-firmenname" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Firmenname</label>
-            <input
+          <Field className="col-span-2">
+            <FieldLabel htmlFor="kunde-firmenname">Firmenname</FieldLabel>
+            <Input
               id="kunde-firmenname"
               autoFocus
               type="text"
               {...register('firmenname')}
               aria-required={zugferdPflicht}
               aria-describedby={errors.firmenname ? 'kunde-firmenname-error' : undefined}
-              className={errors.firmenname ? inpErr : inp}
+              className={[(errors.firmenname ? "border-red-400 dark:border-red-500" : "")].filter(Boolean).join(' ')}
             />
-            {errors.firmenname && <p id="kunde-firmenname-error" className="text-red-500 text-xs mt-0.5">{errors.firmenname.message}</p>}
-          </div>
+            {errors.firmenname && <FieldError id="kunde-firmenname-error">{errors.firmenname.message}</FieldError>}
+          </Field>
 
-          <div>
-            <label htmlFor="kunde-vorname" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Vorname</label>
-            <input id="kunde-vorname" type="text" {...register('vorname')} className={inp} />
-          </div>
-          <div>
-            <label htmlFor="kunde-nachname" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Nachname</label>
-            <input id="kunde-nachname" type="text" {...register('nachname')} className={inp} />
-          </div>
+          <Field>
+            <FieldLabel htmlFor="kunde-vorname">Vorname</FieldLabel>
+            <Input id="kunde-vorname" type="text" {...register('vorname')} />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="kunde-nachname">Nachname</FieldLabel>
+            <Input id="kunde-nachname" type="text" {...register('nachname')} />
+          </Field>
 
           <div className="col-span-2">
-            <label htmlFor="kunde-strasse" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Adresse</label>
+            <label htmlFor="kunde-strasse" className="block text-xs font-medium text-muted-foreground mb-1">Adresse</label>
             <div className="grid grid-cols-3 gap-2">
-              <input id="kunde-strasse" type="text" {...register('strasse')} placeholder="Straße" aria-required={zugferdPflicht} aria-describedby={errors.strasse ? 'kunde-adresse-error' : undefined} className={`col-span-2 ${errors.strasse ? inpErr : inp}`} />
-              <input id="kunde-hausnummer" type="text" {...register('hausnummer')} placeholder="Nr." className={inp} />
-              <input id="kunde-plz" type="text" {...register('plz')} placeholder="PLZ" aria-required={zugferdPflicht} aria-describedby={errors.plz ? 'kunde-adresse-error' : undefined} className={errors.plz ? inpErr : inp} />
-              <input id="kunde-ort" type="text" {...register('ort')} placeholder="Ort" aria-required={zugferdPflicht} aria-describedby={errors.ort ? 'kunde-adresse-error' : undefined} className={`col-span-2 ${errors.ort ? inpErr : inp}`} />
+              <Input id="kunde-strasse" type="text" {...register('strasse')} placeholder="Straße" aria-required={zugferdPflicht} aria-describedby={errors.strasse ? 'kunde-adresse-error' : undefined} className={["col-span-2", (errors.strasse ? "border-red-400 dark:border-red-500" : "")].filter(Boolean).join(' ')} />
+              <Input id="kunde-hausnummer" type="text" {...register('hausnummer')} placeholder="Nr." />
+              <Input id="kunde-plz" type="text" {...register('plz')} placeholder="PLZ" aria-required={zugferdPflicht} aria-describedby={errors.plz ? 'kunde-adresse-error' : undefined} className={[(errors.plz ? "border-red-400 dark:border-red-500" : "")].filter(Boolean).join(' ')} />
+              <Input id="kunde-ort" type="text" {...register('ort')} placeholder="Ort" aria-required={zugferdPflicht} aria-describedby={errors.ort ? 'kunde-adresse-error' : undefined} className={["col-span-2", (errors.ort ? "border-red-400 dark:border-red-500" : "")].filter(Boolean).join(' ')} />
               <div className="col-span-3">
                 <LandCombobox value={watchLand ?? ''} onChange={(code) => setValue('land', code)} />
               </div>
@@ -143,65 +144,65 @@ export function KundeErstellenModal({ onSave, onClose }: Props) {
             )}
           </div>
 
-          <div>
-            <label htmlFor="kunde-email" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">E-Mail</label>
-            <input id="kunde-email" type="email" {...register('email')} aria-describedby={errors.email ? 'kunde-email-error' : undefined} className={inp} />
-            {errors.email && <p id="kunde-email-error" className="text-red-500 text-xs mt-0.5">{errors.email.message}</p>}
-          </div>
-          <div>
-            <label htmlFor="kunde-telefon" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Telefon</label>
-            <input id="kunde-telefon" type="text" {...register('telefon')} className={inp} />
-          </div>
+          <Field>
+            <FieldLabel htmlFor="kunde-email">E-Mail</FieldLabel>
+            <Input id="kunde-email" type="email" {...register('email')} aria-describedby={errors.email ? 'kunde-email-error' : undefined} />
+            {errors.email && <FieldError id="kunde-email-error">{errors.email.message}</FieldError>}
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="kunde-telefon">Telefon</FieldLabel>
+            <Input id="kunde-telefon" type="text" {...register('telefon')} />
+          </Field>
 
-          <div>
-            <label htmlFor="kunde-kundennummer" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Kundennummer</label>
-            <input id="kunde-kundennummer" type="text" {...register('kundennummer')} placeholder="Wird automatisch vergeben" className={inp} />
-          </div>
-          <div>
-            <label htmlFor="kunde-ust-idnr" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">{ustIdnrLabel}</label>
-            <input id="kunde-ust-idnr" type="text" {...register('ust_idnr')} placeholder={ustIdnrPlaceholder} className={inp} />
+          <Field>
+            <FieldLabel htmlFor="kunde-kundennummer">Kundennummer</FieldLabel>
+            <Input id="kunde-kundennummer" type="text" {...register('kundennummer')} placeholder="Wird automatisch vergeben" />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="kunde-ust-idnr">{ustIdnrLabel}</FieldLabel>
+            <Input id="kunde-ust-idnr" type="text" {...register('ust_idnr')} placeholder={ustIdnrPlaceholder} />
             {istEuAusland && (
-              <p className="text-slate-400 dark:text-slate-500 text-xs mt-0.5">Für ig. Lieferungen/Zusammenfassende Meldung erforderlich – keine Steuernummer.</p>
+              <FieldDescription>Für ig. Lieferungen/Zusammenfassende Meldung erforderlich – keine Steuernummer.</FieldDescription>
             )}
-          </div>
+          </Field>
+
+          <Field className="col-span-2">
+            <FieldLabel htmlFor="kunde-z-hd">z.Hd. von</FieldLabel>
+            <Input id="kunde-z-hd" type="text" {...register('z_hd')} placeholder="z.B. Max Mustermann oder Buchhaltung" />
+          </Field>
 
           <div className="col-span-2">
-            <label htmlFor="kunde-z-hd" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">z.Hd. von</label>
-            <input id="kunde-z-hd" type="text" {...register('z_hd')} placeholder="z.B. Max Mustermann oder Buchhaltung" className={inp} />
-          </div>
-
-          <div className="col-span-2">
-            <label htmlFor="kunde-skonto-prozent" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Skonto (kundenspezifisch)</label>
+            <label htmlFor="kunde-skonto-prozent" className="block text-xs font-medium text-muted-foreground mb-1">Skonto (kundenspezifisch)</label>
             <div className="flex items-center gap-2">
-              <input id="kunde-skonto-prozent" type="number" min={0} max={100} step={0.5}
+              <Input id="kunde-skonto-prozent" type="number" min={0} max={100} step={0.5}
                 {...register('skonto_prozent', { setValueAs: v => v === '' || v == null ? null : parseFloat(v) })}
                 placeholder="z. B. 2"
-                className="w-20 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
-              <span className="text-xs text-slate-500 dark:text-slate-400">% innerhalb von</span>
-              <input id="kunde-skonto-tage" type="number" min={1} max={365}
+                className="w-20" />
+              <span className="text-xs text-muted-foreground">% innerhalb von</span>
+              <Input id="kunde-skonto-tage" type="number" min={1} max={365}
                 {...register('skonto_tage', { setValueAs: v => v === '' || v == null ? null : parseInt(v) })}
                 placeholder="z. B. 10"
-                className="w-20 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
-              <span className="text-xs text-slate-500 dark:text-slate-400">Tagen</span>
+                className="w-20" />
+              <span className="text-xs text-muted-foreground">Tagen</span>
             </div>
           </div>
 
-          <div className="col-span-2">
-            <label htmlFor="kunde-notizen" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Notizen</label>
-            <textarea id="kunde-notizen" {...register('notizen')} rows={2} className={inp} />
-          </div>
+          <Field className="col-span-2">
+            <FieldLabel htmlFor="kunde-notizen">Notizen</FieldLabel>
+            <Textarea id="kunde-notizen" {...register('notizen')} rows={2} />
+          </Field>
 
           <div className="col-span-2 flex gap-4">
-            <label htmlFor="kunde-ist-verein" className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300 cursor-pointer">
+            <label htmlFor="kunde-ist-verein" className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer">
               <input id="kunde-ist-verein" type="checkbox" {...register('ist_verein')} className="rounded" /> Verein
             </label>
-            <label htmlFor="kunde-ist-gemeinnuetzig" className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300 cursor-pointer">
+            <label htmlFor="kunde-ist-gemeinnuetzig" className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer">
               <input id="kunde-ist-gemeinnuetzig" type="checkbox" {...register('ist_gemeinnuetzig')} className="rounded" /> Gemeinnützig
             </label>
           </div>
 
           <div className="col-span-2">
-            <label htmlFor="kunde-zugferd-aktiv" className={`flex items-start gap-2 text-sm cursor-pointer ${zugferdAutoAktiv ? 'text-slate-400 dark:text-slate-500' : 'text-slate-600 dark:text-slate-300'}`}>
+            <label htmlFor="kunde-zugferd-aktiv" className={`flex items-start gap-2 text-sm cursor-pointer ${zugferdAutoAktiv ? 'text-muted-foreground' : 'text-muted-foreground'}`}>
               <input
                 id="kunde-zugferd-aktiv"
                 type="checkbox"
@@ -215,7 +216,7 @@ export function KundeErstellenModal({ onSave, onClose }: Props) {
                 ZUGFeRD / E-Rechnung
                 {zugferdAutoAktiv
                   ? <span className="ml-1 text-xs text-blue-500 dark:text-blue-400">(automatisch aktiv)</span>
-                  : <span className="ml-1 text-xs text-slate-400 dark:text-slate-500">PDF enthält maschinenlesbares XML</span>}
+                  : <span className="ml-1 text-xs text-muted-foreground">PDF enthält maschinenlesbares XML</span>}
               </span>
             </label>
             {zugferdOhneUstId && (
@@ -229,21 +230,21 @@ export function KundeErstellenModal({ onSave, onClose }: Props) {
         {mut.isError && <p className="text-red-600 text-xs">{(mut.error as Error).message}</p>}
 
         <div className="flex gap-3 pt-2">
-          <button
+          <Button variant="outline" size="lg"
             type="button"
             onClick={onClose}
-            className="flex-1 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-700"
+            className="flex-1"
           >
             Abbrechen
-          </button>
-          <button
+          </Button>
+          <Button size="lg"
             type="button"
             disabled={mut.isPending}
             onClick={() => handleSubmit(v => mut.mutate(v))()}
-            className="flex-1 bg-blue-600 text-white rounded-lg py-2 text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
+            className="flex-1"
           >
             {mut.isPending ? 'Wird angelegt…' : 'Anlegen'}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

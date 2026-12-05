@@ -2,8 +2,17 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { berechneZM, downloadZmCsv, getUnternehmen, type ZMErgebnis } from '../../api/client'
 import { ExportButtons } from '../../components/ExportButtons'
-import { useMxAuto } from '../../hooks/useAnsicht'
 import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
+import { SelectFeld } from '@/components/SelectFeld'
+import { Field, FieldLabel } from '@/components/ui/field'
+import { SegmentTabs } from '@/components/SegmentTabs'
+import { CalendarRangeIcon, Calendar03Icon } from '@hugeicons/core-free-icons'
+import { PageContainer, PageHeader } from '@/components/page/page'
+import { Button } from '@/components/button/components/button'
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { TabelleLeer } from '@/components/tabelle-leer'
+import { TitleCard } from '@/components/card/components/title-card'
+import { Alert, AlertDescription } from '@/components/alert/components/alert'
 
 const MONATE = ['', 'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni',
   'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember']
@@ -19,7 +28,6 @@ function datumFmt(iso: string): string {
 }
 
 export function ZMPage() {
-  const mxAuto = useMxAuto()
   const now = new Date()
   const [modus, setModus] = useState<'quartal' | 'monat'>('quartal')
   const [jahr, setJahr] = useState(now.getFullYear())
@@ -53,73 +61,61 @@ export function ZMPage() {
 
   if (unt?.ist_kleinunternehmer) {
     return (
-      <div className={`max-w-2xl ${mxAuto} px-6 py-8`}>
-        <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-4">Zusammenfassende Meldung (ZM)</h1>
-        <div className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-6 text-sm text-slate-600 dark:text-slate-300">
+      <PageContainer>
+        <PageHeader title="Zusammenfassende Meldung (ZM)" />
+        <Alert variant="info">
           Als Kleinunternehmer nach §19 UStG bist du von der Zusammenfassenden Meldung befreit.
-        </div>
-      </div>
+        </Alert>
+      </PageContainer>
     )
   }
 
   return (
-    <div className={`max-w-2xl ${mxAuto} px-6 py-8`}>
-      <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-1">Zusammenfassende Meldung (ZM)</h1>
-      <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
-        §18a UStG – Meldepflicht für innergemeinschaftliche Lieferungen und Dienstleistungen.
-        Einzureichen beim <a href="https://www.bzst.de" target="_blank" rel="noreferrer" className="text-blue-600 dark:text-blue-400 hover:underline">BZSt</a> (über ELSTER).
-      </p>
+    <PageContainer>
+      <PageHeader title="Zusammenfassende Meldung (ZM)" description={<>§18a UStG – Meldepflicht für innergemeinschaftliche Lieferungen und Dienstleistungen. Einzureichen beim <a href="https://www.bzst.de" target="_blank" rel="noreferrer" className="text-blue-600 dark:text-blue-400 hover:underline">BZSt</a> (über ELSTER).</>} />
 
-      {/* Zeitraum */}
-      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 mb-6">
+      <TitleCard heading="Zeitraum" headingAs="h2">
         <div className="flex flex-wrap items-end gap-3">
           <div>
             <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Typ</label>
-            <div className="flex rounded-lg border border-slate-200 dark:border-slate-600 overflow-hidden">
-              {(['quartal', 'monat'] as const).map(m => (
-                <button key={m} type="button" onClick={() => setModus(m)}
-                  className={`px-3 py-1.5 text-sm font-medium transition-colors ${modus === m ? 'bg-blue-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'}`}>
-                  {m === 'quartal' ? 'Quartal' : 'Monat'}
-                </button>
-              ))}
-            </div>
+            <SegmentTabs
+              value={modus}
+              onChange={setModus}
+              aria-label="Meldezeitraum"
+              tabs={[
+                { value: 'quartal', label: 'Quartal', icon: CalendarRangeIcon },
+                { value: 'monat', label: 'Monat', icon: Calendar03Icon },
+              ]}
+            />
           </div>
-          <div>
-            <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Jahr</label>
-            <select value={jahr} onChange={e => setJahr(Number(e.target.value))}
-              className="border border-slate-200 dark:border-slate-600 rounded-lg px-2 py-1.5 text-sm bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100">
+          <Field>
+            <FieldLabel htmlFor="zmpage-jahr">Jahr</FieldLabel>
+            <SelectFeld id="zmpage-jahr" value={jahr} onChange={e => setJahr(Number(e.target.value))}>
               {jahre.map(j => <option key={j} value={j}>{j}</option>)}
-            </select>
-          </div>
+            </SelectFeld>
+          </Field>
           {modus === 'quartal' ? (
-            <div>
-              <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Quartal</label>
-              <select value={quartal} onChange={e => setQuartal(Number(e.target.value))}
-                className="border border-slate-200 dark:border-slate-600 rounded-lg px-2 py-1.5 text-sm bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100">
+            <Field>
+              <FieldLabel htmlFor="zmpage-quartal">Quartal</FieldLabel>
+              <SelectFeld id="zmpage-quartal" value={quartal} onChange={e => setQuartal(Number(e.target.value))}>
                 {[1, 2, 3, 4].map(q => <option key={q} value={q}>Q{q}</option>)}
-              </select>
-            </div>
+              </SelectFeld>
+            </Field>
           ) : (
-            <div>
-              <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Monat</label>
-              <select value={monat} onChange={e => setMonat(Number(e.target.value))}
-                className="border border-slate-200 dark:border-slate-600 rounded-lg px-2 py-1.5 text-sm bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100">
+            <Field>
+              <FieldLabel htmlFor="zmpage-monat">Monat</FieldLabel>
+              <SelectFeld id="zmpage-monat" value={monat} onChange={e => setMonat(Number(e.target.value))}>
                 {MONATE.slice(1).map((m, i) => <option key={i + 1} value={i + 1}>{m}</option>)}
-              </select>
-            </div>
+              </SelectFeld>
+            </Field>
           )}
-          <button onClick={() => refetch()} disabled={isLoading}
-            className="px-4 py-1.5 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors">
+          <Button size="sm" onClick={() => refetch()} disabled={isLoading}>
             {isLoading ? 'Berechne…' : 'Berechnen'}
-          </button>
+          </Button>
         </div>
-      </div>
+      </TitleCard>
 
-      {error && (
-        <div className="bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-xl p-4 mb-6 text-sm text-red-700 dark:text-red-300">
-          {(error as Error).message}
-        </div>
-      )}
+      {error && <Alert variant="destructive">{(error as Error).message}</Alert>}
 
       {ergebnis && (
         <>
@@ -143,56 +139,53 @@ export function ZMPage() {
             )}
           </div>
 
-          {ergebnis.positionen.length === 0 ? (
-            <div className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-6 text-sm text-slate-500 dark:text-slate-400 text-center">
-              Keine innergemeinschaftlichen Lieferungen oder Dienstleistungen im Zeitraum.
-            </div>
-          ) : (
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden mb-4">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-700/50">
-                    <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">USt-IdNr.</th>
-                    <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Land</th>
-                    <th className="text-left px-4 py-2.5 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Kennz.</th>
-                    <th className="text-right px-4 py-2.5 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide" title="ohne MwSt">Betrag (Netto)</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-50 dark:divide-slate-700">
-                  {ergebnis.positionen.map((p, i) => (
-                    <tr key={i}>
-                      <td className="px-4 py-3 font-mono text-slate-800 dark:text-slate-100">{p.ust_idnr || '—'}</td>
-                      <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{p.land || '—'}</td>
-                      <td className="px-4 py-3">
-                        <span
-                          title={p.kennzeichen === 'L' ? 'L = Lieferung (Ware)' : 'S = sonstige Leistung (Dienstleistung)'}
-                          className={`inline-flex items-center justify-center w-6 h-6 rounded text-xs font-bold text-white cursor-help ${p.kennzeichen === 'L' ? 'bg-blue-600' : 'bg-purple-600'}`}
-                        >
-                          {p.kennzeichen}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-right font-medium tabular-nums text-slate-800 dark:text-slate-100">
-                        {euroFmt(p.betrag)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot>
-                  <tr className="border-t border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700/50">
-                    <td colSpan={3} className="px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200">Gesamt</td>
-                    <td className="px-4 py-2.5 text-right font-bold tabular-nums text-slate-800 dark:text-slate-100">{euroFmt(ergebnis.gesamt)}</td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
-          )}
+          <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>USt-IdNr.</TableHead>
+                  <TableHead>Land</TableHead>
+                  <TableHead>Kennz.</TableHead>
+                  <TableHead className="text-right" title="ohne MwSt">Betrag (Netto)</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {ergebnis.positionen.length === 0 && (
+                  <TabelleLeer spalten={4} text="Keine innergemeinschaftlichen Lieferungen oder Dienstleistungen im Zeitraum." />
+                )}
+                {ergebnis.positionen.map((p, i) => (
+                  <TableRow key={i}>
+                    <TableCell className="font-mono">{p.ust_idnr || '—'}</TableCell>
+                    <TableCell className="text-muted-foreground">{p.land || '—'}</TableCell>
+                    <TableCell>
+                      <span
+                        title={p.kennzeichen === 'L' ? 'L = Lieferung (Ware)' : 'S = sonstige Leistung (Dienstleistung)'}
+                        className={`inline-flex items-center justify-center w-6 h-6 rounded text-xs font-bold text-white cursor-help ${p.kennzeichen === 'L' ? 'bg-blue-600' : 'bg-purple-600'}`}
+                      >
+                        {p.kennzeichen}
+                      </span>
+                    </TableCell>
+                    <TableCell className="text-right font-medium">{euroFmt(p.betrag)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+              {ergebnis.positionen.length > 0 && (
+                <TableFooter>
+                  <TableRow>
+                    <TableCell colSpan={3} className="text-foreground font-semibold">Gesamt</TableCell>
+                    <TableCell className="text-foreground text-right font-bold">{euroFmt(ergebnis.gesamt)}</TableCell>
+                  </TableRow>
+                </TableFooter>
+              )}
+            </Table>
 
-          <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl p-4 text-sm text-amber-800 dark:text-amber-200">
+          <Alert variant="info">
+            <AlertDescription>
             <strong>L</strong> = Innergemeinschaftliche Lieferung · <strong>S</strong> = sonstige Leistung an EU-Unternehmer (§3a Abs. 2 UStG, Steuerschuld beim Kunden)<br/>
-            Melde die Beträge unter <a href="https://www.elster.de" target="_blank" rel="noreferrer" className="underline">ELSTER → Zusammenfassende Meldung</a> oder über das BZSt-Online-Portal.
-          </div>
+            Melde die Beträge unter <a href="https://www.elster.de" target="_blank" rel="noreferrer">ELSTER → Zusammenfassende Meldung</a> oder über das BZSt-Online-Portal.
+            </AlertDescription>
+          </Alert>
         </>
       )}
-    </div>
+    </PageContainer>
   )
 }

@@ -52,6 +52,7 @@ import { BankImportPage } from './pages/bank-import/BankImportPage'
 import { DatensmigrationsPage } from './pages/datenmigration/DatensmigrationsPage'
 import { AnsichtPage } from './pages/einstellungen/AnsichtPage'
 import { AnsichtContext, useAnsichtState } from './hooks/useAnsicht'
+import { Button } from '@/components/button/components/button'
 
 function AppRoutes() {
   const qc = useQueryClient()
@@ -320,14 +321,12 @@ export default function App() {
                   </div>
                 )}
                 <div className="flex justify-between">
-                  <button onClick={abbrechen}
-                    className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300">
+                  <Button variant="outline" size="lg" onClick={abbrechen}>
                     Abbrechen
-                  </button>
-                  <button onClick={schliessenOhneBackup}
-                    className="px-4 py-2 text-sm bg-emerald-600 text-white rounded-lg hover:bg-emerald-700">
+                  </Button>
+                  <Button size="lg" onClick={schliessenOhneBackup}>
                     App beenden
-                  </button>
+                  </Button>
                 </div>
               </>
             )}
@@ -345,19 +344,16 @@ export default function App() {
                   Laufwerk anstecken oder NAS starten und dann erneut versuchen.
                 </p>
                 <div className="flex gap-2 justify-between">
-                  <button onClick={abbrechen}
-                    className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300">
+                  <Button variant="outline" size="lg" onClick={abbrechen}>
                     Abbrechen
-                  </button>
+                  </Button>
                   <div className="flex gap-2">
-                    <button onClick={schliessenOhneBackup}
-                      className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300">
+                    <Button variant="outline" size="lg" onClick={schliessenOhneBackup}>
                       Trotzdem beenden
-                    </button>
-                    <button onClick={führeBackupUndSchliesseDurch}
-                      className="px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                    </Button>
+                    <Button size="lg" onClick={führeBackupUndSchliesseDurch}>
                       Erneut versuchen
-                    </button>
+                    </Button>
                   </div>
                 </div>
               </>

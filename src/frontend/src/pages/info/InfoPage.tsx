@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { CHANGELOG, type ChangelogVersion, type EintragTyp } from '../../data/changelog'
 import { useUpdateCheck } from '../../hooks/useUpdateCheck'
-import { useMxAuto } from '../../hooks/useAnsicht'
+import { PageContainer, PageHeader } from '@/components/page/page'
+import { Button } from '@/components/button/components/button'
+import { TitleCard } from '@/components/card/components/title-card'
 
 const TYP_CFG: Record<EintragTyp, { label: string; cls: string }> = {
   neu:          { label: 'Neu',          cls: 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300' },
@@ -51,23 +53,20 @@ function VersionsBlock({ v, defaultOffen }: { v: ChangelogVersion; defaultOffen:
 }
 
 export function InfoPage() {
-  const mxAuto = useMxAuto()
   const { updateAvailable, version, downloading, progress, installUpdate } = useUpdateCheck()
 
   return (
-    <div className={`p-6 max-w-3xl ${mxAuto} space-y-6`}>
-
-      {/* Header */}
-      <div className="flex items-center gap-4">
-        <img src="/logo.svg" alt="RechnungsFee" className="w-12 h-12 shrink-0" />
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">RechnungsFee</h1>
-          <div className="flex items-center gap-2 mt-0.5">
-            <span className="text-sm text-slate-500 dark:text-slate-400">Version {__APP_VERSION__}</span>
-            <span className="text-xs font-medium bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-300 px-2 py-0.5 rounded-full">Beta</span>
-          </div>
-        </div>
-      </div>
+    <PageContainer>
+      <PageHeader
+        title={<span className="flex items-center gap-4">
+          <img src="/logo.svg" alt="" className="w-12 h-12 shrink-0" />
+          RechnungsFee
+        </span>}
+        description={<span className="flex items-center gap-2">
+          Version {__APP_VERSION__}
+          <span className="text-xs font-medium bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-300 px-2 py-0.5 rounded-full">Beta</span>
+        </span>}
+      />
 
       {/* Update-Banner (nur Tauri-Prod, wenn Update verfügbar) */}
       {updateAvailable && (
@@ -94,20 +93,19 @@ export function InfoPage() {
             </div>
           </div>
           {!downloading && (
-            <button
+            <Button size="sm"
               type="button"
               onClick={installUpdate}
-              className="shrink-0 text-sm font-medium bg-green-600 hover:bg-green-700 text-white px-4 py-1.5 rounded-lg transition-colors"
+              className="shrink-0"
             >
               Jetzt installieren
-            </button>
+            </Button>
           )}
         </div>
       )}
 
       {/* Über RechnungsFee */}
-      <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-5 space-y-2">
-        <h2 className="font-bold text-slate-800 dark:text-slate-100">Über RechnungsFee</h2>
+      <TitleCard heading="Über RechnungsFee" headingAs="h2" contentClassName="p-5 space-y-2">
         <p className="text-sm text-slate-600 dark:text-slate-300">
           RechnungsFee ist eine <strong>Open-Source-Buchhaltungssoftware</strong> für
           Freiberufler, Selbstständige und Kleinunternehmer (§19 UStG). Sie unterstützt
@@ -117,11 +115,10 @@ export function InfoPage() {
         <p className="text-sm text-slate-500 dark:text-slate-400">
           Lizenz: <strong>AGPL-3.0</strong> · Alle Daten bleiben lokal auf deinem Gerät.
         </p>
-      </div>
+      </TitleCard>
 
       {/* Links */}
-      <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-5 space-y-3">
-        <h2 className="font-bold text-slate-800 dark:text-slate-100">Links</h2>
+      <TitleCard heading="Links" headingAs="h2" contentClassName="p-5 space-y-3">
         <div className="space-y-2">
           <a
             href="https://muggelbude.it/projects/rechnungsfee.html#handbuch"
@@ -178,7 +175,7 @@ export function InfoPage() {
             <span>Quellcode auf GitHub</span>
           </a>
         </div>
-      </div>
+      </TitleCard>
 
       {/* Beta-Disclaimer */}
       <div className="bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 rounded-xl px-5 py-4 flex gap-3">
@@ -201,6 +198,6 @@ export function InfoPage() {
         ))}
       </div>
 
-    </div>
+    </PageContainer>
   )
 }

@@ -1,8 +1,6 @@
 import { useState, useEffect } from 'react'
-import { useAnsicht } from '../../hooks/useAnsicht'
-import { useSplitterBreite } from '../../hooks/useSplitterBreite'
 import { useDetailBreite } from '../../hooks/useDetailBreite'
-import { DetailTrennlinie } from '../../components/DetailTrennlinie'
+import { SeitenPanel } from '@/components/seiten-panel'
 import { DateInput } from '../../components/DateInput'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams, useLocation } from 'react-router-dom'
@@ -16,6 +14,18 @@ import {
   type ArtikelSuche, type Rechnung,
 } from '../../api/client'
 import { ArtikelAutocomplete } from '../../components/ArtikelAutocomplete'
+import { Input } from '@/components/ui/input'
+import { SelectFeld } from '@/components/SelectFeld'
+import { Textarea } from '@/components/ui/textarea'
+import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
+import { PageContainer, PageHeader } from '@/components/page/page'
+import { Button } from '@/components/button/components/button'
+import { TitleCard } from '@/components/card/components/title-card'
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { TabelleLeer } from '@/components/tabelle-leer'
+import { LeerZustand } from '@/components/leer-zustand'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { Cancel01Icon, Invoice01Icon, MinusSignIcon, PlusSignIcon, RepeatIcon } from '@hugeicons/core-free-icons'
 
 // ---------------------------------------------------------------------------
 // Konstanten & Hilfsfunktionen
@@ -38,9 +48,6 @@ const INTERVALL_ICON: Record<string, string> = {
   quartalsweise: '📆',
   jaehrlich: '🗓️',
 }
-
-const inputCls = "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100 dark:placeholder-slate-400"
-const selectCls = `${inputCls} bg-white dark:bg-slate-700`
 
 type EingabeModus = 'netto' | 'brutto'
 
@@ -133,27 +140,25 @@ function PositionenTabelle({
   const [editingPreisIdx, setEditingPreisIdx] = useState<number | null>(null)
 
   const gesamt = berechneGesamt(positionen, eingabeModus)
-  const cellInput = "w-full border-0 outline-none bg-transparent text-slate-700 dark:text-slate-200 text-xs"
 
   return (
-    <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
-      <table className="w-full text-xs">
-        <thead className="bg-slate-50 dark:bg-slate-900">
-          <tr>
-            <th className="px-3 py-2 text-left text-slate-500 dark:text-slate-400 font-medium">Beschreibung</th>
-            <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium w-16">Menge</th>
-            <th className="px-3 py-2 text-left text-slate-500 dark:text-slate-400 font-medium w-20">Einheit</th>
-            <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium w-24" title={eingabeModus === 'netto' ? 'ohne MwSt' : 'mit MwSt'}>
+    <Table className="text-xs">
+        <TableHeader>
+          <TableRow>
+            <TableHead className="text-left">Beschreibung</TableHead>
+            <TableHead className="text-right w-16">Menge</TableHead>
+            <TableHead className="text-left w-20">Einheit</TableHead>
+            <TableHead className="text-right w-24" title={eingabeModus === 'netto' ? 'ohne MwSt' : 'mit MwSt'}>
               {eingabeModus === 'netto' ? 'Netto (€)' : 'Brutto (€)'}
-            </th>
-            <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium w-16">USt %</th>
-            <th className="px-3 py-2 w-8" />
-          </tr>
-        </thead>
-        <tbody>
+            </TableHead>
+            <TableHead className="text-right w-16">USt %</TableHead>
+            <TableHead className="w-8"><span className="sr-only">Aktionen</span></TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {positionen.map((pos, i) => (
-            <tr key={i} className="border-t border-slate-100 dark:border-slate-700">
-              <td className="px-2 py-1.5">
+            <TableRow key={i}>
+              <TableCell>
                 <ArtikelAutocomplete
                   value={pos.beschreibung}
                   onChange={v => update(i, 'beschreibung', v)}
@@ -161,36 +166,36 @@ function PositionenTabelle({
                   placeholder="Beschreibung oder Artikel suchen"
                   inputClassName="w-full border-0 outline-none bg-transparent text-slate-700 dark:text-slate-200 text-xs placeholder-slate-400 dark:placeholder-slate-500"
                 />
-              </td>
-              <td className="px-2 py-1.5">
+              </TableCell>
+              <TableCell>
                 <div className="flex items-center gap-0.5 justify-end">
-                  <button type="button" tabIndex={-1}
+                  <Button aria-label="Menge verringern" variant="ghost" size="icon-sm" type="button" tabIndex={-1}
                     onClick={() => update(i, 'menge', adjustMenge(pos.menge, -stepFuerEinheit(pos.einheit)))}
-                    className="text-slate-300 hover:text-blue-500 dark:text-slate-600 dark:hover:text-blue-400 leading-none shrink-0 text-base">−</button>
-                  <input value={pos.menge} onChange={e => update(i, 'menge', e.target.value)}
-                    type="text" className="w-8 border-0 outline-none bg-transparent text-center text-slate-700 dark:text-slate-200 text-xs" />
-                  <button type="button" tabIndex={-1}
+                    className="shrink-0"><HugeiconsIcon icon={MinusSignIcon} size={12} aria-hidden="true" /></Button>
+                  <Input value={pos.menge} onChange={e => update(i, 'menge', e.target.value)}
+                    type="text" className="w-8 border-0 bg-transparent text-center text-xs" />
+                  <Button aria-label="Menge erhöhen" variant="ghost" size="icon-sm" type="button" tabIndex={-1}
                     onClick={() => update(i, 'menge', adjustMenge(pos.menge, +stepFuerEinheit(pos.einheit)))}
-                    className="text-slate-300 hover:text-blue-500 dark:text-slate-600 dark:hover:text-blue-400 leading-none shrink-0 text-base">+</button>
+                    className="shrink-0"><HugeiconsIcon icon={PlusSignIcon} size={12} aria-hidden="true" /></Button>
                 </div>
-              </td>
-              <td className="px-2 py-1.5">
-                <input value={pos.einheit} onChange={e => update(i, 'einheit', e.target.value)}
-                  placeholder="Stk." className={cellInput} />
-              </td>
-              <td className="px-2 py-1.5">
-                <input
+              </TableCell>
+              <TableCell>
+                <Input value={pos.einheit} onChange={e => update(i, 'einheit', e.target.value)}
+                  placeholder="Stk." className="border-0 bg-transparent text-xs" />
+              </TableCell>
+              <TableCell>
+                <Input
                   value={editingPreisIdx === i ? pos.einzelpreis : formatPreis(pos.einzelpreis)}
                   onChange={e => onChange(positionen.map((p, idx) =>
                     idx === i ? { ...p, einzelpreis: e.target.value, artikel_id: null } : p))}
                   onFocus={() => setEditingPreisIdx(i)}
                   onBlur={() => setEditingPreisIdx(null)}
-                  type="text" placeholder="0,00" className={`${cellInput} text-right`} />
-              </td>
-              <td className="px-2 py-1.5">
-                <select value={pos.ust_satz} onChange={e => update(i, 'ust_satz', e.target.value)}
+                  type="text" placeholder="0,00" className="border-0 bg-transparent text-xs text-right" />
+              </TableCell>
+              <TableCell>
+                <SelectFeld value={pos.ust_satz} onChange={e => update(i, 'ust_satz', e.target.value)}
                   disabled={sperreUstAufNull}
-                  className={`${cellInput} text-right disabled:text-slate-400 dark:disabled:text-slate-500 disabled:cursor-not-allowed`}>
+                  className="w-full border-0 bg-transparent text-xs text-right">
                   {sperreUstAufNull ? (
                     <option value="0">0 % (§19)</option>
                   ) : (
@@ -198,41 +203,39 @@ function PositionenTabelle({
                       <option key={u.satz} value={u.satz}>{u.satz} %</option>
                     ))
                   )}
-                </select>
-              </td>
-              <td className="px-2 py-1.5 text-center">
+                </SelectFeld>
+              </TableCell>
+              <TableCell className="text-center">
                 {positionen.length > 1 && (
-                  <button type="button" onClick={() => onChange(positionen.filter((_, idx) => idx !== i))}
-                    className="text-slate-300 hover:text-red-500 text-base leading-none">×</button>
+                  <Button aria-label="Position entfernen" variant="ghost" size="icon-sm" type="button" onClick={() => onChange(positionen.filter((_, idx) => idx !== i))}><HugeiconsIcon icon={Cancel01Icon} size={14} aria-hidden="true" /></Button>
                 )}
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           ))}
-        </tbody>
-        <tfoot className="bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-700">
-          <tr>
-            <td colSpan={3} className="px-3 py-2 text-right text-slate-500 dark:text-slate-400" title="ohne MwSt">
-              Netto{eingabeModus === 'brutto' && <span className="text-slate-400 dark:text-slate-500"> (berechnet)</span>}
-            </td>
-            <td colSpan={3} className="px-3 py-2 text-right font-medium text-slate-700 dark:text-slate-200">
+        </TableBody>
+        <TableFooter>
+          <TableRow>
+            <TableCell colSpan={3} className="text-right text-muted-foreground" title="ohne MwSt">
+              Netto{eingabeModus === 'brutto' && <span> (berechnet)</span>}
+            </TableCell>
+            <TableCell colSpan={3} className="text-right font-medium">
               {gesamt.netto.toFixed(2).replace('.', ',')} €
-            </td>
-          </tr>
-          <tr className="border-t border-slate-100 dark:border-slate-700">
-            <td colSpan={3} className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 text-xs">USt</td>
-            <td colSpan={3} className="px-3 py-2 text-right text-slate-600 dark:text-slate-300">
+            </TableCell>
+          </TableRow>
+          <TableRow>
+            <TableCell colSpan={3} className="text-right text-muted-foreground">USt</TableCell>
+            <TableCell colSpan={3} className="text-right">
               {gesamt.ust.toFixed(2).replace('.', ',')} €
-            </td>
-          </tr>
-          <tr className="border-t border-slate-100 dark:border-slate-700">
-            <td colSpan={3} className="px-3 py-2 text-right font-semibold text-slate-700 dark:text-slate-200" title="mit MwSt">Brutto</td>
-            <td colSpan={3} className="px-3 py-2 text-right font-semibold text-slate-800 dark:text-slate-100">
+            </TableCell>
+          </TableRow>
+          <TableRow>
+            <TableCell colSpan={3} className="text-right font-semibold" title="mit MwSt">Brutto</TableCell>
+            <TableCell colSpan={3} className="text-right font-semibold">
               {gesamt.brutto.toFixed(2).replace('.', ',')} €
-            </td>
-          </tr>
-        </tfoot>
-      </table>
-    </div>
+            </TableCell>
+          </TableRow>
+        </TableFooter>
+    </Table>
   )
 }
 
@@ -389,90 +392,87 @@ function VorlageFormular({
 
   return (
     <form onSubmit={e => e.preventDefault()} className="space-y-5">
-      <div>
-        <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Bezeichnung *</label>
-        <input
+      <Field>
+        <FieldLabel htmlFor="vorlage-formular-bezeichnung">Bezeichnung *</FieldLabel>
+        <Input id="vorlage-formular-bezeichnung"
           value={bezeichnung}
           onChange={e => setBezeichnung(e.target.value)}
           placeholder="z. B. Webhosting Muster GmbH"
-          className={inputCls}
         />
-      </div>
+      </Field>
 
       <div className="grid grid-cols-2 gap-4">
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Intervall *</label>
-          <select value={intervall} onChange={e => setIntervall(e.target.value as 'taeglich' | 'woechentlich' | 'alle4wochen' | 'monatlich' | 'quartalsweise' | 'jaehrlich')} className={selectCls}>
+        <Field>
+          <FieldLabel htmlFor="vorlage-formular-intervall">Intervall *</FieldLabel>
+          <SelectFeld id="vorlage-formular-intervall" value={intervall} onChange={e => setIntervall(e.target.value as 'taeglich' | 'woechentlich' | 'alle4wochen' | 'monatlich' | 'quartalsweise' | 'jaehrlich')} className="w-full">
             <option value="taeglich">Täglich</option>
             <option value="woechentlich">Wöchentlich</option>
             <option value="alle4wochen">Alle 4 Wochen</option>
             <option value="monatlich">Monatlich</option>
             <option value="quartalsweise">Quartalsweise</option>
             <option value="jaehrlich">Jährlich</option>
-          </select>
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Erster / nächster Entwurf *</label>
-          <DateInput
+          </SelectFeld>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="vorlage-formular-erster-naechster-entwurf">Erster / nächster Entwurf *</FieldLabel>
+          <DateInput id="vorlage-formular-erster-naechster-entwurf"
             value={naechstesDatum}
             onChange={setNaechstesDatum}
-            className={inputCls}
           />
-        </div>
+        </Field>
       </div>
 
       <div className="grid grid-cols-2 gap-4">
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Kunde</label>
-          <select value={kundeId} onChange={e => setKundeId(e.target.value)} className={selectCls}>
+        <Field>
+          <FieldLabel htmlFor="vorlage-formular-kunde">Kunde</FieldLabel>
+          <SelectFeld id="vorlage-formular-kunde" value={kundeId} onChange={e => setKundeId(e.target.value)} className="w-full">
             <option value="">— Kein Kunde —</option>
             {kunden?.map(k => (
               <option key={k.id} value={k.id}>
                 {k.firmenname || [k.vorname, k.nachname].filter(Boolean).join(' ')}
               </option>
             ))}
-          </select>
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Zahlungsziel (Tage)</label>
-          <input
+          </SelectFeld>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="vorlage-formular-zahlungsziel-tage">Zahlungsziel (Tage)</FieldLabel>
+          <Input id="vorlage-formular-zahlungsziel-tage"
             type="number"
             value={zahlungsziel}
             onChange={e => setZahlungsziel(e.target.value)}
             placeholder="Unternehmens-Standard"
-            className={inputCls}
           />
-        </div>
+        </Field>
       </div>
 
-      <div>
-        <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Notizen</label>
-        <textarea
+      <Field>
+        <FieldLabel htmlFor="vorlage-formular-notizen">Notizen</FieldLabel>
+        <Textarea id="vorlage-formular-notizen"
           value={notizen}
           onChange={e => setNotizen(e.target.value)}
           rows={2}
-          className={`${inputCls} resize-none`}
+          className="resize-none"
           placeholder="Erscheint als Fußtext auf der Rechnung"
         />
-      </div>
+      </Field>
 
       {auftraegeAktiv && (
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Auftrag verknüpfen</label>
-          <select value={auftragId} onChange={e => setAuftragId(e.target.value)} className={selectCls}>
+        <Field>
+          <FieldLabel htmlFor="vorlage-formular-auftrag-verknuepfen">Auftrag verknüpfen</FieldLabel>
+          <SelectFeld id="vorlage-formular-auftrag-verknuepfen" value={auftragId} onChange={e => setAuftragId(e.target.value)} className="w-full">
             <option value="">— Kein Auftrag —</option>
             {auftraege.map(a => (
               <option key={a.id} value={a.id}>
                 {a.rechnungsnummer} · {a.kunde_name ?? ''}
               </option>
             ))}
-          </select>
+          </SelectFeld>
           {auftragId && (
-            <p className="text-xs text-teal-600 dark:text-teal-400 mt-1">
+            <FieldDescription>
               Der Auftrag wird auf „Laufend" gesetzt, solange diese Vorlage aktiv ist.
-            </p>
+            </FieldDescription>
           )}
-        </div>
+        </Field>
       )}
 
       {initial && (
@@ -484,11 +484,11 @@ function VorlageFormular({
             <div className="flex items-center gap-2 bg-slate-50 dark:bg-slate-900 rounded-lg px-3 py-2">
               <span className="text-slate-400 dark:text-slate-500 text-lg">📄</span>
               <span className="text-sm text-slate-700 dark:text-slate-200 flex-1 truncate">{initial.beleg_name}</span>
-              <button type="button" onClick={onVertragDelete}
+              <Button variant="ghost" size="sm" type="button" onClick={onVertragDelete}
                 disabled={isVertragUploading}
-                className="text-xs text-red-500 hover:text-red-700 dark:text-red-400 disabled:opacity-50 shrink-0">
+                className="shrink-0">
                 Entfernen
-              </button>
+              </Button>
             </div>
           ) : (
             <label className={`flex items-center gap-3 cursor-pointer rounded-lg border border-dashed border-slate-300 dark:border-slate-600 px-4 py-3 hover:border-blue-400 dark:hover:border-blue-600 transition-colors${isVertragUploading ? ' opacity-50 pointer-events-none' : ''}`}>
@@ -515,18 +515,18 @@ function VorlageFormular({
           <label className="text-sm font-medium text-slate-700 dark:text-slate-200">Positionen</label>
           <div className="flex items-center gap-3">
             {!istKleinunternehmer && (
-              <button type="button"
+              <Button variant="link" type="button"
                 onClick={() => setEingabeModus(eingabeModus === 'netto' ? 'brutto' : 'netto')}
-                className="text-xs text-blue-600 hover:text-blue-700 underline"
+                className="h-auto p-0"
                 title={eingabeModus === 'netto' ? 'mit MwSt' : 'ohne MwSt'}>
                 {eingabeModus === 'netto' ? 'Brutto eingeben' : 'Netto eingeben'}
-              </button>
+              </Button>
             )}
-            <button type="button"
+            <Button variant="link" type="button"
               onClick={() => setPositionen(prev => [...prev, leerPosition(defaultSatz)])}
-              className="text-xs text-blue-600 hover:text-blue-700 font-medium">
+              className="h-auto p-0">
               + Position hinzufügen
-            </button>
+            </Button>
           </div>
         </div>
         <PositionenTabelle
@@ -555,14 +555,13 @@ function VorlageFormular({
       {fehler && <p className="text-sm text-red-600">{fehler}</p>}
 
       <div className="flex gap-2">
-        <button type="button" onClick={onAbbrechen}
-          className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 dark:text-slate-300 transition-colors">
+        <Button variant="outline" size="lg" type="button" onClick={onAbbrechen}>
           Abbrechen
-        </button>
-        <button type="button" onClick={handleSpeichern} disabled={isSaving}
-          className="flex-1 px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors">
+        </Button>
+        <Button size="lg" type="button" onClick={handleSpeichern} disabled={isSaving}
+          className="flex-1">
           {isSaving ? 'Speichern…' : initial ? '✓ Speichern' : '✓ Vorlage erstellen'}
-        </button>
+        </Button>
       </div>
     </form>
   )
@@ -586,24 +585,23 @@ function VorlageKarte({
   }, 0)
 
   return (
-    <div className={`bg-white dark:bg-slate-800 rounded-xl border ${vorlage.aktiv ? 'border-slate-200 dark:border-slate-700' : 'border-slate-100 dark:border-slate-800 opacity-60'} p-5 space-y-3`}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="text-lg">{INTERVALL_ICON[vorlage.intervall] ?? '📄'}</span>
-          <div className="min-w-0">
-            <h3 className="font-semibold text-slate-800 dark:text-slate-100 truncate">{vorlage.bezeichnung}</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {INTERVALL_LABEL[vorlage.intervall]} · {vorlage.kunde_name ?? 'Kein Kunde'}
-            </p>
-          </div>
-        </div>
-        {vorlage.beendet && (
+    <TitleCard
+      heading={vorlage.bezeichnung}
+      headingAs="h2"
+      icon={<span className="text-lg">{INTERVALL_ICON[vorlage.intervall] ?? '📄'}</span>}
+      className={vorlage.aktiv ? undefined : 'opacity-60'}
+      contentClassName="space-y-3"
+      action={
+        vorlage.beendet ? (
           <span className="shrink-0 text-xs bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 px-2 py-0.5 rounded-full">Beendet</span>
-        )}
-        {!vorlage.aktiv && !vorlage.beendet && (
+        ) : !vorlage.aktiv ? (
           <span className="shrink-0 text-xs bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 px-2 py-0.5 rounded-full">Pausiert</span>
-        )}
-      </div>
+        ) : undefined
+      }
+    >
+      <p className="text-xs text-slate-500 dark:text-slate-400">
+        {INTERVALL_LABEL[vorlage.intervall]} · {vorlage.kunde_name ?? 'Kein Kunde'}
+      </p>
 
       <div className="grid grid-cols-3 gap-3 text-sm">
         <div>
@@ -656,17 +654,16 @@ function VorlageKarte({
       )}
 
       <div className="flex gap-2 pt-1">
-        <button onClick={e => { e.stopPropagation(); onEntwurfJetzt() }}
+        <Button variant="outline" size="sm" onClick={e => { e.stopPropagation(); onEntwurfJetzt() }}
           disabled={vorlage.beendet}
-          className="flex-1 px-3 py-1.5 text-xs font-medium bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+          className="flex-1">
           RE-Entwurf jetzt erstellen
-        </button>
-        <button onClick={e => { e.stopPropagation(); onPreisSync() }} title="Artikel-Preise auf aktuellen Stand bringen"
-          className="px-3 py-1.5 text-xs font-medium bg-slate-50 dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-600 transition-colors">
+        </Button>
+        <Button variant="outline" size="sm" onClick={e => { e.stopPropagation(); onPreisSync() }} title="Artikel-Preise auf aktuellen Stand bringen">
           Preise sync
-        </button>
+        </Button>
       </div>
-    </div>
+    </TitleCard>
   )
 }
 
@@ -710,29 +707,26 @@ function VorlageDetail({
           <p className="font-semibold text-slate-800 dark:text-slate-100 truncate max-w-[200px]">{vorlage.bezeichnung}</p>
           <p className="text-xs text-slate-400 dark:text-slate-500">{INTERVALL_LABEL[vorlage.intervall]} · {vorlage.kunde_name ?? 'Kein Kunde'}</p>
         </div>
-        <button onClick={onClose} className="text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 text-xl shrink-0">×</button>
+        <Button aria-label="Schließen" variant="ghost" size="icon-sm" onClick={onClose} className="shrink-0">×</Button>
       </div>
 
       <div className="p-5 space-y-4 flex-1 overflow-y-auto">
         {/* Schnellaktionen */}
         <div className="flex gap-2 flex-wrap">
           {!vorlage.beendet && (
-            <button onClick={onBearbeiten}
-              className="px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors">
+            <Button variant="outline" size="sm" onClick={onBearbeiten}>
               ✏️ Bearbeiten
-            </button>
+            </Button>
           )}
           {!vorlage.beendet && (
-            <button onClick={onBeenden}
-              className="px-3 py-1.5 text-xs border border-amber-300 dark:border-amber-700 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-900/20 text-amber-700 dark:text-amber-400 transition-colors">
+            <Button variant="outline" size="sm" onClick={onBeenden}>
               ⏹ Beenden
-            </button>
+            </Button>
           )}
           {kannLoeschen && (
-            <button onClick={onLoeschen}
-              className="px-3 py-1.5 text-xs border border-red-200 dark:border-red-800 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 text-red-500 dark:text-red-400 transition-colors">
+            <Button variant="outline" size="sm" onClick={onLoeschen}>
               Löschen
-            </button>
+            </Button>
           )}
         </div>
 
@@ -755,48 +749,44 @@ function VorlageDetail({
           <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">
             Generierte Rechnungen
           </p>
-          {isLoading && <p className="text-sm text-slate-400 dark:text-slate-500 py-4 text-center">Lade…</p>}
-          {!isLoading && rechnungen.length === 0 && (
-            <p className="text-sm text-slate-400 dark:text-slate-500 py-4 text-center">
-              Noch keine Rechnungen erstellt.
-            </p>
-          )}
-          {rechnungen.length > 0 && (
-            <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
-              <table className="w-full text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-900">
-                  <tr>
-                    <th className="px-3 py-2 text-left text-slate-500 dark:text-slate-400 font-medium">Datum</th>
-                    <th className="px-3 py-2 text-left text-slate-500 dark:text-slate-400 font-medium">Nummer</th>
-                    <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium" title="mit MwSt">Brutto</th>
-                    <th className="px-3 py-2 text-center text-slate-500 dark:text-slate-400 font-medium">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rechnungen.map(r => {
-                    const zs = ZS_LABEL[r.zahlungsstatus ?? 'offen'] ?? ZS_LABEL.offen
-                    return (
-                      <tr key={r.id}
-                        onClick={() => navigate(`/rechnungen?id=${r.id}`)}
-                        className="border-t border-slate-100 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer transition-colors">
-                        <td className="px-3 py-2 text-slate-500 dark:text-slate-400">{fmt(r.datum)}</td>
-                        <td className="px-3 py-2 font-mono text-slate-600 dark:text-slate-300">{r.rechnungsnummer ?? '—'}</td>
-                        <td className="px-3 py-2 text-right font-medium text-slate-700 dark:text-slate-200">
-                          {parseFloat(r.brutto_gesamt || '0').toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €
-                        </td>
-                        <td className="px-3 py-2 text-center">
-                          {r.ist_entwurf
-                            ? <span className="inline-block text-xs font-medium px-1.5 py-0.5 rounded border bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800">Entwurf</span>
-                            : <span className={`inline-block text-xs font-medium px-1.5 py-0.5 rounded border ${zs.cls}`}>{zs.label}</span>
-                          }
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
+          <Table className="text-xs">
+            <TableHeader>
+              <TableRow>
+                <TableHead className="text-left">Datum</TableHead>
+                <TableHead className="text-left">Nummer</TableHead>
+                <TableHead className="text-right" title="mit MwSt">Brutto</TableHead>
+                <TableHead className="text-center">Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {/* Laden und Leerzustand als Zeile, die Spaltenköpfe bleiben sichtbar */}
+              {isLoading ? (
+                <TabelleLeer spalten={4} laedt text="Lade…" />
+              ) : rechnungen.length === 0 && (
+                <TabelleLeer spalten={4} icon={Invoice01Icon} text="Noch keine Rechnungen erstellt." />
+              )}
+              {rechnungen.map(r => {
+                const zs = ZS_LABEL[r.zahlungsstatus ?? 'offen'] ?? ZS_LABEL.offen
+                return (
+                  <TableRow key={r.id}
+                    onClick={() => navigate(`/rechnungen?id=${r.id}`)}
+                    className="cursor-pointer">
+                    <TableCell className="text-muted-foreground">{fmt(r.datum)}</TableCell>
+                    <TableCell className="font-mono">{r.rechnungsnummer ?? '—'}</TableCell>
+                    <TableCell className="text-right font-medium">
+                      {parseFloat(r.brutto_gesamt || '0').toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €
+                    </TableCell>
+                    <TableCell className="text-center">
+                      {r.ist_entwurf
+                        ? <span className="inline-block text-xs font-medium px-1.5 py-0.5 rounded border bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800">Entwurf</span>
+                        : <span className={`inline-block text-xs font-medium px-1.5 py-0.5 rounded border ${zs.cls}`}>{zs.label}</span>
+                      }
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
+            </TableBody>
+          </Table>
         </div>
       </div>
     </div>
@@ -809,10 +799,9 @@ function VorlageDetail({
 
 export function WiederkehrendePage() {
   const qc = useQueryClient()
-  const { einstellungen } = useAnsicht()
-  const manuell = einstellungen.splitter === 'manuell'
-  const [splitterBreite, startSplitterDrag] = useSplitterBreite('wiederkehrend', 33)
-  const detailBreite = useDetailBreite('wiederkehrend')
+  const detailBreite = useDetailBreite('wiederkehrend', 512, 'w-[32rem]')
+  // Formular-Panel: ohne manuelle Breite doppelt so breit wie die Liste
+  const formularBreite = useDetailBreite('wiederkehrend-formular', 720, 'flex-[2]')
   const [searchParams, setSearchParams] = useSearchParams()
   const location = useLocation()
   const [formModus, setFormModus] = useState<'neu' | number | null>(null)
@@ -966,28 +955,26 @@ export function WiederkehrendePage() {
   return (
     <div className="flex h-full">
 
-      {/* Linke Seite – Liste (schrumpft wenn rechts etwas geöffnet ist) */}
-      <div
-        className={`${formModus !== null ? (manuell ? 'shrink-0' : 'w-1/3 min-w-[280px] shrink-0') : selVorlage ? 'flex-1' : 'flex-1'} flex flex-col border-e border-slate-200 dark:border-slate-700 min-w-0 overflow-hidden`}
-        style={formModus !== null && manuell ? { width: splitterBreite, minWidth: '220px' } : undefined}
-      >
+      {/* Seitenbereich; Formular und Detail erscheinen als eigene Karte daneben (SeitenPanel) */}
+      <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
+        <PageContainer className="min-h-0 flex-1">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-700 shrink-0">
-          <div className="flex items-center justify-between gap-3 mb-3">
-            <h1 className="text-xl font-bold text-slate-800 dark:text-slate-100">Wiederkehrende Rechnungen</h1>
-            <button
+        <PageHeader
+          title="Wiederkehrende Rechnungen"
+          actions={<>
+            <Button size="lg"
               onClick={() => { setFormModus('neu'); setSelId(null) }}
-              className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors shrink-0">
+              className="shrink-0">
               + Neue Vorlage
-            </button>
-          </div>
+            </Button>
+          </>}
+        >
           <div className="flex flex-wrap gap-2">
-            <input type="search" data-search-input placeholder="Bezeichnung oder Kunde suchen…"
+            <Input type="search" data-search-input placeholder="Bezeichnung oder Kunde suchen…"
               value={suche} onChange={e => setSuche(e.target.value)}
-              className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 flex-1 min-w-[140px]"
+              className="flex-1 min-w-[140px]"
             />
-            <select value={intervallFilter} onChange={e => setIntervallFilter(e.target.value)}
-              className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 bg-white dark:bg-slate-700">
+            <SelectFeld value={intervallFilter} onChange={e => setIntervallFilter(e.target.value)}>
               <option value="">Alle Intervalle</option>
               <option value="taeglich">Täglich</option>
               <option value="woechentlich">Wöchentlich</option>
@@ -995,19 +982,18 @@ export function WiederkehrendePage() {
               <option value="monatlich">Monatlich</option>
               <option value="quartalsweise">Quartalsweise</option>
               <option value="jaehrlich">Jährlich</option>
-            </select>
-            <select value={aktivFilter} onChange={e => setAktivFilter(e.target.value)}
-              className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 bg-white dark:bg-slate-700">
+            </SelectFeld>
+            <SelectFeld value={aktivFilter} onChange={e => setAktivFilter(e.target.value)}>
               <option value="">Aktiv &amp; Pausiert</option>
               <option value="aktiv">Nur aktive</option>
               <option value="pausiert">Nur pausierte</option>
               <option value="beendet">Beendete</option>
-            </select>
+            </SelectFeld>
           </div>
-        </div>
+        </PageHeader>
 
         {/* Liste – scrollbar */}
-        <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
+        <div className="flex-1 overflow-y-auto min-h-0 space-y-4">
           {/* Entwurf-Banner */}
           {letzterEntwurf && (
             <div className="bg-green-50 dark:bg-green-950 border border-green-200 dark:border-green-800 rounded-xl p-4 flex items-start gap-3">
@@ -1035,20 +1021,19 @@ export function WiederkehrendePage() {
           )}
 
           {isLoading ? (
-            <p className="text-sm text-slate-400 dark:text-slate-500">Lade Vorlagen…</p>
+            <LeerZustand laedt text="Lade Vorlagen…" />
           ) : vorlagen.length === 0 ? (
-            <div className="text-center py-16 text-slate-400 dark:text-slate-500 space-y-2">
-              <p className="text-4xl">🔁</p>
-              <p className="text-sm">Noch keine Vorlagen angelegt.</p>
-              <p className="text-xs">Erstelle eine Vorlage für regelmäßige Leistungen wie Hosting, Wartung oder Miete.</p>
-            </div>
+            <LeerZustand
+              icon={RepeatIcon}
+              text={<>Noch keine Vorlagen angelegt.<br />Erstelle eine Vorlage für regelmäßige Leistungen wie Hosting, Wartung oder Miete.</>}
+            />
           ) : vorlagenGefiltert.length === 0 ? (
-            <p className="text-sm text-slate-400 dark:text-slate-500 text-center py-8">Keine Vorlagen entsprechen dem Filter.</p>
+            <LeerZustand icon={RepeatIcon} text="Keine Vorlagen entsprechen dem Filter." />
           ) : (
             <div className={`grid gap-4 ${formModus !== null ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'}`}>
               {vorlagenGefiltert.map(v => (
                 <div key={v.id} onClick={() => { setSelId(v.id); setFormModus(null) }}
-                  className={`cursor-pointer rounded-xl transition-all ${selId === v.id ? 'ring-2 ring-blue-500' : ''}`}>
+                  className={`cursor-pointer rounded-2xl transition-all ${selId === v.id ? 'ring-2 ring-primary' : ''}`}>
                   <VorlageKarte
                     vorlage={v}
                     onEntwurfJetzt={() => entwurfMut.mutate(v.id)}
@@ -1059,24 +1044,20 @@ export function WiederkehrendePage() {
             </div>
           )}
         </div>
+        </PageContainer>
       </div>
 
-      {formModus !== null && manuell && (
-        <div
-          className="w-1 shrink-0 bg-slate-200 dark:bg-slate-700 hover:bg-indigo-400 dark:hover:bg-indigo-500 cursor-col-resize transition-colors select-none"
-          onMouseDown={startSplitterDrag}
-        />
-      )}
-
-      {/* Rechts: Formular */}
+      {/* Formular als eigene Karte rechts neben dem Seitenbereich */}
       {formModus !== null && (
-        <div className="flex-1 border-l border-slate-200 dark:border-slate-700 overflow-auto">
-          <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between">
-            <h3 className="font-semibold text-slate-800 dark:text-slate-100">
+        <SeitenPanel breite={formularBreite}>
+        <div className="min-h-0 flex-1 overflow-auto">
+          <div className="flex items-center justify-between gap-4 px-6 pt-6 pb-2">
+            <h2 className="text-foreground text-2xl font-normal tracking-tight">
               {formModus === 'neu' ? 'Neue Vorlage' : 'Vorlage bearbeiten'}
-            </h3>
-            <button onClick={() => setFormModus(null)}
-              className="text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 text-xl">×</button>
+            </h2>
+            <Button aria-label="Schließen" variant="ghost" size="icon" onClick={() => setFormModus(null)}>
+              <HugeiconsIcon icon={Cancel01Icon} size={18} />
+            </Button>
           </div>
           <div className="p-6">
             <VorlageFormular
@@ -1095,12 +1076,13 @@ export function WiederkehrendePage() {
             />
           </div>
         </div>
+        </SeitenPanel>
       )}
 
-      {/* Rechts: Detail-Panel */}
-      {selVorlage && formModus === null && <DetailTrennlinie detail={detailBreite} />}
+      {/* Detail-Panel nur bei Auswahl, als eigene Karte rechts neben dem Seitenbereich */}
       {selVorlage && formModus === null && (
-        <div style={detailBreite.style} className={`${detailBreite.breiteKlasse} shrink-0 border-l border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col`}>
+        <SeitenPanel breite={detailBreite} className="shrink-0">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           <VorlageDetail
             vorlage={selVorlage}
             onClose={() => setSelId(null)}
@@ -1109,6 +1091,7 @@ export function WiederkehrendePage() {
             onLoeschen={() => handleLoeschen(selVorlage.id, selVorlage.bezeichnung)}
           />
         </div>
+        </SeitenPanel>
       )}
     </div>
   )

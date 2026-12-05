@@ -1,8 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
-import { useAnsicht } from '../../hooks/useAnsicht'
-import { useSplitterBreite } from '../../hooks/useSplitterBreite'
 import { useDetailBreite } from '../../hooks/useDetailBreite'
-import { DetailTrennlinie } from '../../components/DetailTrennlinie'
+import { SeitenPanel } from '@/components/seiten-panel'
 import { DateInput } from '../../components/DateInput'
 import { letzteZahlungsdatumWahl, merkeZahlungsdatumWahl } from '../../utils/zahlungsdatumWahl'
 import { letzteZahlungsart, merkeZahlungsart } from '../../utils/zahlungsartWahl'
@@ -28,6 +26,18 @@ import { KundeErstellenModal } from '../../components/KundeErstellenModal'
 import { useRechnungVorschau } from '../../hooks/useRechnungVorschau'
 import type { RechnungVorschauRequest } from '../../api/client'
 import MarkdownTextfeld from '../../components/MarkdownTextfeld'
+import { Input } from '@/components/ui/input'
+import { SelectFeld } from '@/components/SelectFeld'
+import { Textarea } from '@/components/ui/textarea'
+import { Field, FieldLabel } from '@/components/ui/field'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { PageContainer, PageHeader } from '@/components/page/page'
+import { Button } from '@/components/button/components/button'
+import { Kennzahl, MetricPanel, MetricPanelGrid } from '@/components/kennzahl'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { Cancel01Icon, MinusSignIcon, PlusSignIcon } from '@hugeicons/core-free-icons'
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { TabelleLeer } from '@/components/tabelle-leer'
 
 // ---------------------------------------------------------------------------
 // Hilfsfunktionen
@@ -117,120 +127,117 @@ function PositionenTabelle({
   // 2 Nachkommastellen (nur die Anzeige - der Wert selbst bleibt für die Berechnung exakt).
   const [editingPreisIdx, setEditingPreisIdx] = useState<number | null>(null)
 
-  const cellInput = "w-full border-0 outline-none bg-transparent text-slate-700 dark:text-slate-200 text-xs"
-
   return (
-    <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
-      <table className="w-full text-xs">
-        <thead className="bg-slate-50 dark:bg-slate-900">
-          <tr>
-            {mitDatum && <th className="px-3 py-2 text-left text-slate-500 dark:text-slate-400 font-medium w-32">Datum</th>}
-            <th className="px-3 py-2 text-left text-slate-500 dark:text-slate-400 font-medium">Beschreibung</th>
-            <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium w-16">Menge</th>
-            <th className="px-3 py-2 text-left text-slate-500 dark:text-slate-400 font-medium w-20">Einheit</th>
-            <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium w-24" title={eingabeModus === 'netto' ? 'ohne MwSt' : 'mit MwSt'}>
-              {eingabeModus === 'netto' ? 'Netto (€)' : 'Brutto (€)'}
-            </th>
-            <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium w-16">Rabatt %</th>
-            <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium w-16">USt %</th>
-            <th className="px-3 py-2 w-8" />
-          </tr>
-        </thead>
-        <tbody>
-          {positionen.map((pos, i) => (
-            <tr key={i} className="border-t border-slate-100 dark:border-slate-700">
-              {mitDatum && (
-                <td className="px-2 py-1.5">
-                  <input type="date" value={pos.leistungsdatum ?? ''} aria-label="Leistungsdatum"
-                    onChange={e => update(i, 'leistungsdatum', e.target.value)} className={cellInput} />
-                </td>
+    <Table className="text-xs">
+      <TableHeader>
+        <TableRow>
+          {mitDatum && <TableHead className="text-left w-32">Datum</TableHead>}
+          <TableHead className="text-left">Beschreibung</TableHead>
+          <TableHead className="text-right w-16">Menge</TableHead>
+          <TableHead className="text-left w-20">Einheit</TableHead>
+          <TableHead className="text-right w-24" title={eingabeModus === 'netto' ? 'ohne MwSt' : 'mit MwSt'}>
+            {eingabeModus === 'netto' ? 'Netto (€)' : 'Brutto (€)'}
+          </TableHead>
+          <TableHead className="text-right w-16">Rabatt %</TableHead>
+          <TableHead className="text-right w-16">USt %</TableHead>
+          <TableHead className="w-8" />
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {positionen.map((pos, i) => (
+          <TableRow key={i}>
+            {mitDatum && (
+              <TableCell className="h-auto px-2 py-1.5">
+                <Input type="date" value={pos.leistungsdatum ?? ''} aria-label="Leistungsdatum"
+                  onChange={e => update(i, 'leistungsdatum', e.target.value)} className="border-0 bg-transparent text-xs" />
+              </TableCell>
+            )}
+            <TableCell className="h-auto px-2 py-1.5">
+              <ArtikelAutocomplete
+                value={pos.beschreibung}
+                onChange={v => update(i, 'beschreibung', v)}
+                onArtikelWahl={a => onArtikelWahl(i, a)}
+                placeholder="Beschreibung oder Artikel suchen"
+                inputClassName="w-full border-0 outline-none bg-transparent text-slate-700 dark:text-slate-200 text-xs placeholder-slate-400 dark:placeholder-slate-500"
+              />
+            </TableCell>
+            <TableCell className="h-auto px-2 py-1.5">
+              <div className="flex items-center gap-0.5 justify-end">
+                <Button aria-label="Menge verringern" variant="ghost" size="icon-sm" type="button" tabIndex={-1}
+                  onClick={() => update(i, 'menge', adjustMenge(pos.menge, -stepFuerEinheit(pos.einheit)))}
+                  className="shrink-0"><HugeiconsIcon icon={MinusSignIcon} size={14} aria-hidden="true" /></Button>
+                <Input value={pos.menge} onChange={e => update(i, 'menge', e.target.value)}
+                  type="text" className="w-8 border-0 bg-transparent text-center text-xs" />
+                <Button aria-label="Menge erhöhen" variant="ghost" size="icon-sm" type="button" tabIndex={-1}
+                  onClick={() => update(i, 'menge', adjustMenge(pos.menge, +stepFuerEinheit(pos.einheit)))}
+                  className="shrink-0"><HugeiconsIcon icon={PlusSignIcon} size={14} aria-hidden="true" /></Button>
+              </div>
+            </TableCell>
+            <TableCell className="h-auto px-2 py-1.5">
+              <Input value={pos.einheit} onChange={e => update(i, 'einheit', e.target.value)}
+                placeholder="Stk." className="border-0 bg-transparent text-xs" />
+            </TableCell>
+            <TableCell className="h-auto px-2 py-1.5">
+              <Input
+                value={editingPreisIdx === i ? pos.einzelpreis : formatPreis(pos.einzelpreis)}
+                onChange={e => update(i, 'einzelpreis', e.target.value)}
+                onFocus={() => setEditingPreisIdx(i)}
+                onBlur={() => setEditingPreisIdx(null)}
+                type="text" placeholder="0,00" className="border-0 bg-transparent text-xs text-right" />
+            </TableCell>
+            <TableCell className="h-auto px-2 py-1.5">
+              <Input value={pos.rabatt_prozent ?? ''} onChange={e => update(i, 'rabatt_prozent', e.target.value)}
+                type="text" placeholder="0" className="border-0 bg-transparent text-xs text-right" />
+            </TableCell>
+            <TableCell className="h-auto px-2 py-1.5">
+              {istKleinunternehmer ? (
+                <div className="text-right text-xs text-muted-foreground px-1">§19</div>
+              ) : (
+                <SelectFeld value={pos.ust_satz} onChange={e => update(i, 'ust_satz', e.target.value)}
+                  className="w-full border-0 bg-transparent text-xs text-right">
+                  {ustSaetze.map(u => (
+                    <option key={u.satz} value={u.satz}>{u.satz} %</option>
+                  ))}
+                </SelectFeld>
               )}
-              <td className="px-2 py-1.5">
-                <ArtikelAutocomplete
-                  value={pos.beschreibung}
-                  onChange={v => update(i, 'beschreibung', v)}
-                  onArtikelWahl={a => onArtikelWahl(i, a)}
-                  placeholder="Beschreibung oder Artikel suchen"
-                  inputClassName="w-full border-0 outline-none bg-transparent text-slate-700 dark:text-slate-200 text-xs placeholder-slate-400 dark:placeholder-slate-500"
-                />
-              </td>
-              <td className="px-2 py-1.5">
-                <div className="flex items-center gap-0.5 justify-end">
-                  <button type="button" tabIndex={-1}
-                    onClick={() => update(i, 'menge', adjustMenge(pos.menge, -stepFuerEinheit(pos.einheit)))}
-                    className="text-slate-300 hover:text-blue-500 dark:text-slate-600 dark:hover:text-blue-400 leading-none shrink-0 text-base">−</button>
-                  <input value={pos.menge} onChange={e => update(i, 'menge', e.target.value)}
-                    type="text" className="w-8 border-0 outline-none bg-transparent text-center text-slate-700 dark:text-slate-200 text-xs" />
-                  <button type="button" tabIndex={-1}
-                    onClick={() => update(i, 'menge', adjustMenge(pos.menge, +stepFuerEinheit(pos.einheit)))}
-                    className="text-slate-300 hover:text-blue-500 dark:text-slate-600 dark:hover:text-blue-400 leading-none shrink-0 text-base">+</button>
-                </div>
-              </td>
-              <td className="px-2 py-1.5">
-                <input value={pos.einheit} onChange={e => update(i, 'einheit', e.target.value)}
-                  placeholder="Stk." className={cellInput} />
-              </td>
-              <td className="px-2 py-1.5">
-                <input
-                  value={editingPreisIdx === i ? pos.einzelpreis : formatPreis(pos.einzelpreis)}
-                  onChange={e => update(i, 'einzelpreis', e.target.value)}
-                  onFocus={() => setEditingPreisIdx(i)}
-                  onBlur={() => setEditingPreisIdx(null)}
-                  type="text" placeholder="0,00" className={`${cellInput} text-right`} />
-              </td>
-              <td className="px-2 py-1.5">
-                <input value={pos.rabatt_prozent ?? ''} onChange={e => update(i, 'rabatt_prozent', e.target.value)}
-                  type="text" placeholder="0" className={`${cellInput} text-right`} />
-              </td>
-              <td className="px-2 py-1.5">
-                {istKleinunternehmer ? (
-                  <div className="text-right text-xs text-slate-400 dark:text-slate-500 px-1">§19</div>
-                ) : (
-                  <select value={pos.ust_satz} onChange={e => update(i, 'ust_satz', e.target.value)}
-                    className={`${cellInput} text-right`}>
-                    {ustSaetze.map(u => (
-                      <option key={u.satz} value={u.satz}>{u.satz} %</option>
-                    ))}
-                  </select>
-                )}
-              </td>
-              <td className="px-2 py-1.5 text-center">
-                {positionen.length > 1 && (
-                  <button type="button" onClick={() => onChange(positionen.filter((_, idx) => idx !== i))}
-                    className="text-slate-300 hover:text-red-500 text-base leading-none">×</button>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-        <tfoot className="bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-700">
-          {!istKleinunternehmer && (
-            <>
-              <tr>
-                <td colSpan={mitDatum ? 5 : 4} className="px-3 py-2 text-right text-slate-500 dark:text-slate-400" title="ohne MwSt">
-                  Netto{eingabeModus === 'brutto' && <span className="text-slate-400 dark:text-slate-500"> (berechnet)</span>}
-                </td>
-                <td colSpan={3} className="px-3 py-2 text-right font-medium text-slate-700 dark:text-slate-200">
-                  {summen.netto.toFixed(2).replace('.', ',')} €
-                </td>
-              </tr>
-              <tr className="border-t border-slate-100 dark:border-slate-700">
-                <td colSpan={mitDatum ? 5 : 4} className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 text-xs">USt</td>
-                <td colSpan={3} className="px-3 py-2 text-right text-slate-600 dark:text-slate-300">
-                  {summen.ust.toFixed(2).replace('.', ',')} €
-                </td>
-              </tr>
-            </>
-          )}
-          <tr className="border-t border-slate-100 dark:border-slate-700">
-            <td colSpan={mitDatum ? 5 : 4} className="px-3 py-2 text-right font-semibold text-slate-700 dark:text-slate-200" title="mit MwSt">Brutto</td>
-            <td colSpan={3} className="px-3 py-2 text-right font-semibold text-slate-800 dark:text-slate-100">
-              {summen.brutto.toFixed(2).replace('.', ',')} €
-            </td>
-          </tr>
-        </tfoot>
-      </table>
-    </div>
+            </TableCell>
+            <TableCell className="h-auto px-2 py-1.5 text-center">
+              {positionen.length > 1 && (
+                <Button aria-label="Position entfernen" variant="ghost" size="icon-sm" type="button" onClick={() => onChange(positionen.filter((_, idx) => idx !== i))}>
+                  <HugeiconsIcon icon={Cancel01Icon} size={14} aria-hidden="true" />
+                </Button>
+              )}
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+      <TableFooter>
+        {!istKleinunternehmer && (
+          <>
+            <TableRow>
+              <TableCell colSpan={mitDatum ? 5 : 4} className="h-9 text-right text-muted-foreground" title="ohne MwSt">
+                Netto{eingabeModus === 'brutto' && <span> (berechnet)</span>}
+              </TableCell>
+              <TableCell colSpan={3} className="h-9 text-right font-medium">
+                {summen.netto.toFixed(2).replace('.', ',')} €
+              </TableCell>
+            </TableRow>
+            <TableRow>
+              <TableCell colSpan={mitDatum ? 5 : 4} className="h-9 text-right text-muted-foreground text-xs">USt</TableCell>
+              <TableCell colSpan={3} className="h-9 text-right">
+                {summen.ust.toFixed(2).replace('.', ',')} €
+              </TableCell>
+            </TableRow>
+          </>
+        )}
+        <TableRow>
+          <TableCell colSpan={mitDatum ? 5 : 4} className="h-9 text-right font-semibold" title="mit MwSt">Brutto</TableCell>
+          <TableCell colSpan={3} className="h-9 text-right font-semibold">
+            {summen.brutto.toFixed(2).replace('.', ',')} €
+          </TableCell>
+        </TableRow>
+      </TableFooter>
+    </Table>
   )
 }
 
@@ -452,14 +459,14 @@ function ProformaFormular({
   return (
     <form onSubmit={(e) => e.preventDefault()} className="space-y-5">
       <div className="grid grid-cols-2 gap-4">
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Datum</label>
-          <DateInput value={datum} onChange={setDatum} className={inputCls} />
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Zahlungsziel</label>
-          <DateInput value={faelligAm} onChange={setFaelligAm} className={inputCls} />
-        </div>
+        <Field>
+          <FieldLabel htmlFor="proforma-formular-datum">Datum</FieldLabel>
+          <DateInput id="proforma-formular-datum" value={datum} onChange={setDatum} />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="proforma-formular-zahlungsziel">Zahlungsziel</FieldLabel>
+          <DateInput id="proforma-formular-zahlungsziel" value={faelligAm} onChange={setFaelligAm} />
+        </Field>
       </div>
 
       <div>
@@ -484,12 +491,12 @@ function ProformaFormular({
               placeholder="Kunde suchen oder frei eingeben…"
             />
           </div>
-          <button
+          <Button variant="outline" size="icon-sm"
             type="button"
             onClick={() => setShowNeuKunde(true)}
             title="Neuen Kunden anlegen"
-            className="shrink-0 px-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 text-base leading-none"
-          >+</button>
+            className="shrink-0"
+          >+</Button>
         </div>
         {showNeuKunde && (
           <KundeErstellenModal
@@ -539,18 +546,18 @@ function ProformaFormular({
         <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800/50 p-3 space-y-2">
           <p className="text-xs text-slate-500 dark:text-slate-400">Adresse des Einmalkunden (optional – erscheint im PDF)</p>
           <div className="flex gap-2">
-            <input type="text" value={partnerStrasse} onChange={e => setPartnerStrasse(e.target.value)} placeholder="Straße"
-              className="flex-1 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
-            <input type="text" value={partnerHausnummer} onChange={e => setPartnerHausnummer(e.target.value)} placeholder="Nr."
-              className="w-24 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+            <Input type="text" value={partnerStrasse} onChange={e => setPartnerStrasse(e.target.value)} placeholder="Straße"
+              className="flex-1" />
+            <Input type="text" value={partnerHausnummer} onChange={e => setPartnerHausnummer(e.target.value)} placeholder="Nr."
+              className="w-24" />
           </div>
           <div className="flex gap-2">
-            <input type="text" value={partnerPlz} onChange={e => setPartnerPlz(e.target.value)} placeholder="PLZ"
-              className="w-28 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
-            <input type="text" value={partnerOrt} onChange={e => setPartnerOrt(e.target.value)} placeholder="Ort"
-              className="flex-1 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
-            <input type="text" value={partnerLand} onChange={e => setPartnerLand(e.target.value.toUpperCase().slice(0, 2))} placeholder="DE" maxLength={2}
-              className="w-20 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 uppercase" />
+            <Input type="text" value={partnerPlz} onChange={e => setPartnerPlz(e.target.value)} placeholder="PLZ"
+              className="w-28" />
+            <Input type="text" value={partnerOrt} onChange={e => setPartnerOrt(e.target.value)} placeholder="Ort"
+              className="flex-1" />
+            <Input type="text" value={partnerLand} onChange={e => setPartnerLand(e.target.value.toUpperCase().slice(0, 2))} placeholder="DE" maxLength={2}
+              className="w-20 uppercase" />
           </div>
         </div>
       )}
@@ -559,16 +566,16 @@ function ProformaFormular({
         <div className="flex items-center justify-between mb-2">
           <label className="text-sm font-medium text-slate-700 dark:text-slate-200">Positionen *</label>
           <div className="flex items-center gap-3">
-            <button type="button" onClick={() => setEingabeModus(eingabeModus === 'netto' ? 'brutto' : 'netto')}
-              className="text-xs text-blue-600 hover:text-blue-700 underline"
+            <Button variant="link" type="button" onClick={() => setEingabeModus(eingabeModus === 'netto' ? 'brutto' : 'netto')}
+              className="h-auto p-0"
               title={eingabeModus === 'netto' ? 'mit MwSt' : 'ohne MwSt'}>
               {eingabeModus === 'netto' ? 'Brutto eingeben' : 'Netto eingeben'}
-            </button>
-            <button type="button"
+            </Button>
+            <Button variant="link" type="button"
               onClick={() => setPositionen(prev => [...prev, { ...leerePos(), ust_satz: defaultSatz }])}
-              className="text-xs text-blue-600 hover:text-blue-700 font-medium">
+              className="h-auto p-0">
               + Position hinzufügen
-            </button>
+            </Button>
           </div>
         </div>
         <PositionenTabelle
@@ -588,18 +595,20 @@ function ProformaFormular({
           <label className="text-sm font-medium text-slate-700 dark:text-slate-200">
             Rabatt{' '}<span className="text-slate-400 dark:text-slate-500 font-normal">(optional, auf Gesamtbetrag)</span>
           </label>
-          <div className="flex rounded-md overflow-hidden border border-slate-300 dark:border-slate-600 text-xs">
-            <button type="button"
-              onClick={() => { setRabattModus('prozent'); setRabatt('') }}
-              className={`px-2 py-1 ${rabattModus === 'prozent' ? 'bg-blue-600 text-white' : 'bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-600'}`}
-            >%</button>
-            <button type="button"
-              onClick={() => { setRabattModus('betrag'); setRabatt('') }}
-              className={`px-2 py-1 border-l border-slate-300 dark:border-slate-600 ${rabattModus === 'betrag' ? 'bg-blue-600 text-white' : 'bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-600'}`}
-            >€</button>
-          </div>
+          <ToggleGroup
+            type="single"
+            size="sm"
+            variant="outline"
+            spacing={0}
+            value={rabattModus}
+            onValueChange={(v) => { if (v) { setRabattModus(v as 'prozent' | 'betrag'); setRabatt('') } }}
+            aria-label="Rabatt in Prozent oder Euro"
+          >
+            <ToggleGroupItem value="prozent" className="h-6 px-2 text-xs">%</ToggleGroupItem>
+            <ToggleGroupItem value="betrag" className="h-6 px-2 text-xs">€</ToggleGroupItem>
+          </ToggleGroup>
         </div>
-        <input
+        <Input
           type="text"
           inputMode="decimal"
           max={rabattModus === 'prozent' ? 100 : undefined}
@@ -607,59 +616,57 @@ function ProformaFormular({
           value={rabatt}
           onChange={(e) => setRabatt(e.target.value)}
           placeholder={rabattModus === 'prozent' ? 'z. B. 5' : 'z. B. 50,00'}
-          className={inputCls}
         />
       </div>
 
-      <div>
-        <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Einleitungstext</label>
-        <MarkdownTextfeld value={einleitungstext} onChange={setEinleitungstext} vorschau aria-label="Einleitungstext"
+      <Field>
+        <FieldLabel htmlFor="proforma-formular-einleitungstext">Einleitungstext</FieldLabel>
+        <MarkdownTextfeld id="proforma-formular-einleitungstext" value={einleitungstext} onChange={setEinleitungstext} vorschau aria-label="Einleitungstext"
           rows={3} className={`${inputCls} resize-y`}
           placeholder="Erscheint vor der Positionstabelle. Leer = Standard aus den Einstellungen für Proforma-Rechnungen." />
-      </div>
+      </Field>
 
-      <div>
-        <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Schlusstext</label>
-        <MarkdownTextfeld value={schlusstext} onChange={setSchlusstext} vorschau aria-label="Schlusstext"
+      <Field>
+        <FieldLabel htmlFor="proforma-formular-schlusstext">Schlusstext</FieldLabel>
+        <MarkdownTextfeld id="proforma-formular-schlusstext" value={schlusstext} onChange={setSchlusstext} vorschau aria-label="Schlusstext"
           rows={3} className={`${inputCls} resize-y`}
           placeholder="Erscheint nach den Positionen/Summen. Leer = Standard aus den Einstellungen für Proforma-Rechnungen." />
-      </div>
+      </Field>
 
-      <div>
-        <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Notizen</label>
-        <textarea value={notizen} onChange={e => setNotizen(e.target.value)}
-          rows={3} className={`${inputCls} resize-none`}
+      <Field>
+        <FieldLabel htmlFor="proforma-formular-notizen">Notizen</FieldLabel>
+        <Textarea id="proforma-formular-notizen" value={notizen} onChange={e => setNotizen(e.target.value)}
+          rows={3} className="resize-none"
           placeholder="Erscheint als Fußtext auf dem PDF" />
-      </div>
+      </Field>
 
       {/* Issue #477: nur wenn überhaupt ein aktives Paket existiert (oder schon eins gewählt ist) */}
       {(!!paketId || !!pakete?.some(p => p.aktiv)) && (
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Dokumentenpaket</label>
-          <select value={paketId} onChange={e => setPaketId(e.target.value)} className={inputCls}>
+        <Field>
+          <FieldLabel htmlFor="proforma-formular-dokumentenpaket">Dokumentenpaket</FieldLabel>
+          <SelectFeld id="proforma-formular-dokumentenpaket" value={paketId} onChange={e => setPaketId(e.target.value)} className="w-full">
             <option value="">— Kein Paket —</option>
             {pakete?.filter(p => p.aktiv || p.id.toString() === paketId).map(p => (
               <option key={p.id} value={p.id}>{p.name}</option>
             ))}
-          </select>
-        </div>
+          </SelectFeld>
+        </Field>
       )}
 
       {fehler && <p className="text-sm text-red-600">{fehler}</p>}
 
       <div className="flex gap-2">
-        <button type="button" onClick={onAbbrechen}
-          className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 dark:text-slate-300 transition-colors">
+        <Button variant="outline" size="lg" type="button" onClick={onAbbrechen}>
           Abbrechen
-        </button>
-        <button type="button" disabled={laedt} onClick={(e) => submit(e, true)}
-          className="flex-1 px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 transition-colors">
+        </Button>
+        <Button variant="outline" size="lg" type="button" disabled={laedt} onClick={(e) => submit(e, true)}
+          className="flex-1">
           📝 Entwurf speichern
-        </button>
-        <button type="button" disabled={laedt} onClick={(e) => submit(e, false)}
-          className="flex-1 px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors">
+        </Button>
+        <Button size="lg" type="button" disabled={laedt} onClick={(e) => submit(e, false)}
+          className="flex-1">
           {laedt ? 'Speichern…' : initial ? '✓ Speichern' : '✓ Proforma erstellen'}
-        </button>
+        </Button>
       </div>
     </form>
   )
@@ -847,7 +854,7 @@ function ProformaDetail({
           <p className="font-semibold text-slate-800 dark:text-slate-100">{proforma.rechnungsnummer ?? '(keine Nummer)'}</p>
           <p className="text-xs text-slate-400 dark:text-slate-500">Proforma-Rechnung</p>
         </div>
-        <button onClick={onClose} className="text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 text-xl">×</button>
+        <Button aria-label="Schließen" variant="ghost" size="icon-sm" onClick={onClose}>×</Button>
       </div>
 
       {/* Inhalt */}
@@ -859,10 +866,10 @@ function ProformaDetail({
             <span className="text-sm text-amber-800 dark:text-amber-300">
               📝 <strong>Entwurf</strong> – noch nicht versendbar
             </span>
-            <button onClick={handleFinalisieren} disabled={finLaedt}
-              className="px-3 py-1 text-xs font-medium bg-amber-600 text-white rounded-lg hover:bg-amber-700 disabled:opacity-50 shrink-0">
+            <Button size="sm" onClick={handleFinalisieren} disabled={finLaedt}
+              className="shrink-0">
               {finLaedt ? '…' : 'Finalisieren'}
-            </button>
+            </Button>
           </div>
         )}
 
@@ -930,12 +937,12 @@ function ProformaDetail({
                   ? 'Über dein Standard-Mailprogramm lassen sich keine Anhänge übergeben. Mit SMTP oder Thunderbird gehen PDF und Dokumentenpaket automatisch mit.'
                   : 'Mit SMTP-Versand werden PDF und Dokumentenpakete automatisch als Anhang beigefügt.'}
               </p>
-              <button onClick={() => { setZeigSmtpHinweis(false); navigate('/unternehmen?tab=email') }}
-                className="mt-2 text-xs text-blue-600 dark:text-blue-400 underline hover:no-underline">
+              <Button variant="link" onClick={() => { setZeigSmtpHinweis(false); navigate('/unternehmen?tab=email') }}
+                className="h-auto p-0 mt-2">
                 Jetzt einrichten →
-              </button>
+              </Button>
             </div>
-            <button onClick={() => setZeigSmtpHinweis(false)} className="text-blue-400 hover:text-blue-600 dark:text-blue-500 dark:hover:text-blue-300 text-sm leading-none">✕</button>
+            <Button aria-label="Hinweis schließen" variant="ghost" size="icon-sm" onClick={() => setZeigSmtpHinweis(false)}>✕</Button>
           </div>
         )}
 
@@ -951,23 +958,21 @@ function ProformaDetail({
         {/* Mail-Eingabe */}
         {zeigMailEingabe && (
           <div className="flex gap-2 items-center">
-            <input
+            <Input
               type="email"
               value={mailAdresse}
               onChange={e => setMailAdresse(e.target.value)}
               placeholder="E-Mail-Adresse eingeben…"
-              className="flex-1 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 dark:bg-slate-700 dark:text-slate-100"
+              className="flex-1"
               autoFocus
               onKeyDown={e => e.key === 'Enter' && handleMail()}
             />
-            <button onClick={handleMail} disabled={!mailAdresse.trim()}
-              className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 disabled:opacity-50">
+            <Button size="sm" onClick={handleMail} disabled={!mailAdresse.trim()}>
               Öffnen
-            </button>
-            <button onClick={() => { setZeigMailEingabe(false); setMailAdresse('') }}
-              className="px-3 py-1.5 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg text-sm hover:bg-slate-50 dark:hover:bg-slate-700">
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => { setZeigMailEingabe(false); setMailAdresse('') }}>
               Abbrechen
-            </button>
+            </Button>
           </div>
         )}
 
@@ -976,50 +981,45 @@ function ProformaDetail({
           <div className="border border-green-200 dark:border-green-800 rounded-xl p-4 bg-green-50 dark:bg-green-950/30 space-y-3">
             <p className="text-sm font-medium text-green-800 dark:text-green-300">Zahlungseingang buchen</p>
             <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1">Zahlungsart</label>
-                <select value={zahlungsart} onChange={e => setZahlungsart(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-sm bg-white dark:bg-slate-700 dark:text-slate-100">
+              <Field>
+                <FieldLabel htmlFor="proforma-detail-zahlungsart">Zahlungsart</FieldLabel>
+                <SelectFeld id="proforma-detail-zahlungsart" value={zahlungsart} onChange={e => setZahlungsart(e.target.value)}
+                  className="w-full">
                   <option value="Bank">Bank</option>
                   <option value="PayPal">PayPal</option>
                   <option value="Karte">Karte</option>
                   <option value="Bar">Bar</option>
-                </select>
-              </div>
+                </SelectFeld>
+              </Field>
               <div>
                 <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1">Zahlungsdatum</label>
                 <div className="flex gap-1.5 mb-1.5">
-                  <button type="button"
-                    onClick={() => { setBezahltAm(heuteIso()); merkeZahlungsdatumWahl('heute') }}
-                    className="px-2 py-0.5 text-xs rounded-lg border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 transition-colors">
+                  <Button variant="outline" size="xs" type="button"
+                    onClick={() => { setBezahltAm(heuteIso()); merkeZahlungsdatumWahl('heute') }}>
                     Heute
-                  </button>
-                  <button type="button"
-                    onClick={() => { setBezahltAm(proforma.datum); merkeZahlungsdatumWahl('rechnungsdatum') }}
-                    className="px-2 py-0.5 text-xs rounded-lg border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 transition-colors">
+                  </Button>
+                  <Button variant="outline" size="xs" type="button"
+                    onClick={() => { setBezahltAm(proforma.datum); merkeZahlungsdatumWahl('rechnungsdatum') }}>
                     Proforma-Datum
-                  </button>
+                  </Button>
                   {leistungsdatum && (
-                    <button type="button"
-                      onClick={() => { setBezahltAm(leistungsdatum); merkeZahlungsdatumWahl('leistungsdatum') }}
-                      className="px-2 py-0.5 text-xs rounded-lg border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 transition-colors">
+                    <Button variant="outline" size="xs" type="button"
+                      onClick={() => { setBezahltAm(leistungsdatum); merkeZahlungsdatumWahl('leistungsdatum') }}>
                       Leistungsdatum
-                    </button>
+                    </Button>
                   )}
                 </div>
-                <DateInput value={bezahltAm} onChange={setBezahltAm}
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-sm dark:bg-slate-700 dark:text-slate-100" />
+                <DateInput value={bezahltAm} onChange={setBezahltAm} />
               </div>
             </div>
             <div className="flex gap-2">
-              <button onClick={() => setZeigZahlungsForm(false)}
-                className="px-3 py-1.5 text-sm border border-slate-300 dark:border-slate-600 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">
+              <Button variant="outline" size="sm" onClick={() => setZeigZahlungsForm(false)}>
                 Abbrechen
-              </button>
-              <button onClick={handleRechnungErstellen} disabled={konvLaedt}
-                className="flex-1 px-3 py-1.5 text-sm bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 font-medium">
+              </Button>
+              <Button size="sm" onClick={handleRechnungErstellen} disabled={konvLaedt}
+                className="flex-1">
                 {konvLaedt ? '⏳ Erstelle…' : '✓ Zahlung buchen & Rechnung erstellen'}
-              </button>
+              </Button>
             </div>
           </div>
         )}
@@ -1030,23 +1030,23 @@ function ProformaDetail({
             {proforma.angebot_zu_proforma_id && (
               <div className="flex items-center gap-2 text-sm">
                 <span className="text-slate-500 dark:text-slate-400">Aus Angebot:</span>
-                <button
+                <Button variant="link"
                   onClick={() => navigate(`/angebote?id=${proforma.angebot_zu_proforma_id}`)}
-                  className="text-blue-600 dark:text-blue-400 hover:underline font-medium"
+                  className="h-auto p-0"
                 >
                   {proforma.angebot_zu_proforma_nr ?? `ANG #${proforma.angebot_zu_proforma_id}`}
-                </button>
+                </Button>
               </div>
             )}
             {proforma.rechnung_zu_proforma_id && (
               <div className="flex items-center gap-2 text-sm">
                 <span className="text-slate-500 dark:text-slate-400">Rechnung erstellt:</span>
-                <button
+                <Button variant="link"
                   onClick={() => navigate(`/rechnungen?id=${proforma.rechnung_zu_proforma_id}`)}
-                  className="text-green-600 dark:text-green-400 hover:underline font-medium"
+                  className="h-auto p-0"
                 >
                   {proforma.rechnung_zu_proforma_nr ?? `RE #${proforma.rechnung_zu_proforma_id}`}
-                </button>
+                </Button>
               </div>
             )}
           </div>
@@ -1080,19 +1080,18 @@ function ProformaDetail({
         {proforma.positionen && proforma.positionen.length > 0 && (
           <div>
             <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">Positionen</p>
-            <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
-              <table className="w-full text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-900">
-                  <tr>
-                    <th className="px-3 py-2 text-left text-slate-500 dark:text-slate-400 font-medium">Beschreibung</th>
-                    <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium">Menge</th>
-                    <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium">Einzelpreis</th>
-                    <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium">USt</th>
-                    <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium" title="ohne MwSt">Netto</th>
-                    <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium" title="mit MwSt">Brutto</th>
-                  </tr>
-                </thead>
-                <tbody>
+            <Table className="text-xs">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="text-left">Beschreibung</TableHead>
+                    <TableHead className="text-right">Menge</TableHead>
+                    <TableHead className="text-right">Einzelpreis</TableHead>
+                    <TableHead className="text-right">USt</TableHead>
+                    <TableHead className="text-right" title="ohne MwSt">Netto</TableHead>
+                    <TableHead className="text-right" title="mit MwSt">Brutto</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {proforma.positionen.map((pos, i) => {
                     const posRabatt = parseFloat(pos.rabatt_prozent ?? '0') || 0
                     // pos.netto ist der eingegebene Einzelpreis, pos.brutto/pos.ust_betrag sind
@@ -1104,33 +1103,33 @@ function ProformaDetail({
                     const ustPos = parseFloat(pos.ust_betrag as any) || 0
                     const nettoPos = bruttoPos - ustPos
                     return (
-                    <tr key={i} className="border-t border-slate-100 dark:border-slate-700">
-                      <td className="px-3 py-2 text-slate-700 dark:text-slate-200 whitespace-pre-wrap">
+                    <TableRow key={i}>
+                      <TableCell className="whitespace-pre-wrap">
                         {pos.beschreibung}
                         {posRabatt > 0 && (
-                          <span className="text-slate-400 dark:text-slate-500 text-xs ml-1">(− {posRabatt} %)</span>
+                          <span className="text-muted-foreground text-xs ml-1">(− {posRabatt} %)</span>
                         )}
-                      </td>
-                      <td className="px-3 py-2 text-right text-slate-500 dark:text-slate-400">
+                      </TableCell>
+                      <TableCell className="text-right text-muted-foreground">
                         {formatMenge(pos.menge)}{pos.einheit ? ` ${pos.einheit}` : ''}
-                      </td>
-                      <td className="px-3 py-2 text-right text-slate-600 dark:text-slate-300">
+                      </TableCell>
+                      <TableCell className="text-right">
                         {(parseFloat(pos.netto as any) || 0).toFixed(2).replace('.', ',')} €
-                      </td>
-                      <td className="px-3 py-2 text-right text-slate-400 dark:text-slate-500">
+                      </TableCell>
+                      <TableCell className="text-right text-muted-foreground">
                         {pos.differenzbesteuerung ? '§25a' : `${pos.ust_satz}%`}
-                      </td>
-                      <td className="px-3 py-2 text-right text-slate-600 dark:text-slate-300">
+                      </TableCell>
+                      <TableCell className="text-right">
                         {nettoPos.toFixed(2).replace('.', ',')} €
-                      </td>
-                      <td className="px-3 py-2 text-right font-medium text-slate-700 dark:text-slate-200">
+                      </TableCell>
+                      <TableCell className="text-right font-medium">
                         {bruttoPos.toFixed(2).replace('.', ',')} €
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                     )
                   })}
-                </tbody>
-                <tfoot className="bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-700">
+                </TableBody>
+                <TableFooter>
                   {(() => {
                     const reRabattProz = parseFloat(String(proforma.rabatt_prozent ?? '0')) || 0
                     const reRabattBetrag = proforma.rabatt_betrag ? parseFloat(String(proforma.rabatt_betrag)) : null
@@ -1141,26 +1140,25 @@ function ProformaDetail({
                     const rabattBetrag = reRabattBetrag != null ? reRabattBetrag : zwischensumme * reRabattProz / 100
                     return (
                       <>
-                        <tr>
-                          <td colSpan={5} className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 text-xs">Zwischensumme</td>
-                          <td className="px-3 py-2 text-right text-slate-600 dark:text-slate-300">{zwischensumme.toFixed(2).replace('.', ',')} €</td>
-                        </tr>
-                        <tr>
-                          <td colSpan={5} className="px-3 py-2 text-right text-slate-400 dark:text-slate-500 text-xs">{rabattLbl}</td>
-                          <td className="px-3 py-2 text-right text-slate-400 dark:text-slate-500 text-xs">− {rabattBetrag.toFixed(2).replace('.', ',')} €</td>
-                        </tr>
+                        <TableRow>
+                          <TableCell colSpan={5} className="h-9 text-right text-muted-foreground text-xs">Zwischensumme</TableCell>
+                          <TableCell className="h-9 text-right">{zwischensumme.toFixed(2).replace('.', ',')} €</TableCell>
+                        </TableRow>
+                        <TableRow>
+                          <TableCell colSpan={5} className="h-9 text-right text-muted-foreground text-xs">{rabattLbl}</TableCell>
+                          <TableCell className="h-9 text-right text-muted-foreground text-xs">− {rabattBetrag.toFixed(2).replace('.', ',')} €</TableCell>
+                        </TableRow>
                       </>
                     )
                   })()}
-                  <tr>
-                    <td colSpan={5} className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium">Gesamt</td>
-                    <td className="px-3 py-2 text-right font-bold text-slate-800 dark:text-slate-100">
+                  <TableRow>
+                    <TableCell colSpan={5} className="h-9 text-right text-muted-foreground font-medium">Gesamt</TableCell>
+                    <TableCell className="h-9 text-right font-bold">
                       {brutto.toFixed(2).replace('.', ',')} €
-                    </td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
+                    </TableCell>
+                  </TableRow>
+                </TableFooter>
+            </Table>
           </div>
         )}
 
@@ -1197,10 +1195,9 @@ function ProformaDetail({
 
 export function ProformaPage() {
   const qc = useQueryClient()
-  const { einstellungen } = useAnsicht()
-  const manuell = einstellungen.splitter === 'manuell'
-  const [splitterBreite, startSplitterDrag] = useSplitterBreite('proforma', 33)
-  const detailBreite = useDetailBreite('proforma')
+  const detailBreite = useDetailBreite('proforma', 512, 'w-[32rem]')
+  // Formular-Panel: ohne manuelle Breite doppelt so breit wie die Liste
+  const formularBreite = useDetailBreite('proforma-formular', 720, 'flex-[2]')
   const [searchParams, setSearchParams] = useSearchParams()
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [filterId, setFilterId] = useState<number | null>(null)
@@ -1289,170 +1286,140 @@ export function ProformaPage() {
 
   return (
     <div className="flex h-full">
-      {/* Liste */}
-      <div
-        className={`${formModus ? (manuell ? 'shrink-0' : 'w-1/3 min-w-[260px] shrink-0') : 'flex-1'} flex flex-col border-e border-slate-200 dark:border-slate-700 min-w-0 min-h-0 transition-all`}
-        style={formModus && manuell ? { width: splitterBreite, minWidth: '220px' } : undefined}
-      >
+      {/* Seitenbereich; Formular und Detail erscheinen als eigene Karte daneben (SeitenPanel) */}
+      <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
+      <PageContainer className="min-h-0 flex-1">
         {/* Header – bleibt beim Scrollen stehen */}
-        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-700 shrink-0">
-          <div className="flex items-center justify-between gap-3 mb-3">
-            <div className="flex items-center gap-3">
-              <h1 className="text-xl font-bold text-slate-800 dark:text-slate-100">Proforma</h1>
-              {filterId && (
-                <button
-                  onClick={() => setFilterId(null)}
-                  className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-700 hover:bg-blue-200 dark:hover:bg-blue-800"
-                >
-                  Gefiltert × alle anzeigen
-                </button>
-              )}
-            </div>
-            <button
+        <PageHeader
+          title="Proforma"
+          actions={<>
+            {filterId && (
+              <Button variant="outline" size="xs"
+                onClick={() => setFilterId(null)}
+              >
+                Gefiltert × alle anzeigen
+              </Button>
+            )}
+            <Button size="lg"
               onClick={() => { setFormModus('neu'); setSelectedId(null) }}
-              className="px-4 py-2 text-sm font-medium bg-blue-600 hover:bg-blue-700 text-white rounded-xl"
             >
               + Neue Proforma
-            </button>
-          </div>
+            </Button>
+          </>}
+        >
           <div className="flex flex-wrap gap-2">
-            <input
+            <Input
               type="search"
               data-search-input
               placeholder="Nummer oder Kunde suchen…"
               value={suche}
               onChange={e => setSuche(e.target.value)}
-              className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 flex-1 min-w-[160px]"
+              className="flex-1 min-w-[160px]"
             />
-            <select
+            <SelectFeld
               value={statusFilter}
               onChange={e => setStatusFilter(e.target.value)}
-              className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
             >
               <option value="">Alle Status</option>
               <option value="offen">Offen</option>
               <option value="abgerechnet">Abgerechnet</option>
               <option value="entwurf">Entwurf</option>
-            </select>
+            </SelectFeld>
           </div>
-        </div>
+        </PageHeader>
 
         {/* Kennzahlen – bleibt beim Scrollen stehen */}
         {(proformas?.length ?? 0) > 0 && (
-          <div className="px-6 py-3 grid grid-cols-3 gap-3 border-b border-slate-100 dark:border-slate-800 shrink-0">
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">Proformas</p>
-              <p className="text-lg font-bold text-slate-800 dark:text-slate-100">{proformas!.length}</p>
-            </div>
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">Offen</p>
-              <p className="text-lg font-bold text-blue-600 dark:text-blue-400">
-                {proformas!.filter(p => !p.ist_entwurf && !p.rechnung_zu_proforma_id).length}
-              </p>
-            </div>
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">Abgerechnet</p>
-              <p className="text-lg font-bold text-green-600 dark:text-green-400">
-                {proformas!.filter(p => !!p.rechnung_zu_proforma_id).length}
-              </p>
-            </div>
-          </div>
+          <MetricPanel className="shrink-0">
+            <MetricPanelGrid columns={3}>
+              <Kennzahl label="Proformas" wert={proformas!.length} />
+              <Kennzahl label="Offen" wert={proformas!.filter(p => !p.ist_entwurf && !p.rechnung_zu_proforma_id).length} />
+              <Kennzahl label="Abgerechnet" wert={proformas!.filter(p => !!p.rechnung_zu_proforma_id).length} />
+            </MetricPanelGrid>
+          </MetricPanel>
         )}
 
-        <div ref={listContainerRef} tabIndex={0} className="flex-1 overflow-y-auto min-h-0 px-6 pb-6 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 dark:focus-visible:ring-blue-500 focus-visible:ring-offset-2 rounded-sm">
-          <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
-          {isLoading ? (
-            <div className="p-6 animate-pulse space-y-2">
-              {[1, 2, 3].map(i => <div key={i} className="h-12 bg-slate-100 dark:bg-slate-800 rounded" />)}
-            </div>
-          ) : !proformas?.length ? (
-            <div className="p-10 text-center">
-              <p className="text-slate-500 dark:text-slate-400">Noch keine Proforma-Rechnungen vorhanden.</p>
-              <p className="text-slate-400 dark:text-slate-500 text-sm mt-1">Klicke auf „+ Neue Proforma" oder erstelle eine aus einem Angebot.</p>
-            </div>
-          ) : !anzeigeProformas.length ? (
-            <div className="p-10 text-center">
-              <p className="text-slate-500 dark:text-slate-400">Keine Proformas für diese Filter.</p>
-              <button onClick={() => { setSuche(''); setStatusFilter('') }} className="mt-2 text-sm text-blue-600 hover:underline">Filter zurücksetzen</button>
-            </div>
-          ) : (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-slate-50 dark:bg-slate-900 border-b border-slate-100 dark:border-slate-700">
-                  <th className="px-5 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Datum</th>
-                  <th className="px-5 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Nummer</th>
-                  <th className="px-5 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Kunde</th>
-                  <th className="px-5 py-3 text-right text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide" title="mit MwSt">Brutto</th>
-                  <th className="px-5 py-3 text-center text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {anzeigeProformas.map(p => {
-                  const tageOffen = p.datum && !p.rechnung_zu_proforma_id
-                    ? Math.floor((Date.now() - new Date(p.datum).getTime()) / 86_400_000)
-                    : 0
-                  const ueberfaellig = tageOffen > 14
-                  return (
-                  <tr
-                    key={p.id}
-                    data-proforma-id={p.id}
-                    tabIndex={0}
-                    onClick={() => { setSelectedId(p.id); setFormModus(null) }}
-                    className={`border-b border-slate-50 dark:border-slate-700 last:border-0 cursor-pointer transition-colors focus:outline-none ${
-                      selectedId === p.id
-                        ? 'bg-blue-100 dark:bg-slate-600 border-l-2 border-l-blue-500'
-                        : ueberfaellig
-                          ? 'bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-950/50'
-                          : 'hover:bg-slate-50 dark:hover:bg-slate-700'
-                    }`}
-                  >
-                    <td className="px-5 py-3 text-slate-500 dark:text-slate-400">{formatDatum(p.datum)}</td>
-                    <td className="px-5 py-3 font-mono text-xs text-slate-400 dark:text-slate-500">
-                      {p.rechnungsnummer}
-                      {(p.herkunft_angebot_nr ?? p.herkunft_auftrag_nr) && (
-                        <span className="ml-1.5 text-[10px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded px-1">
-                          aus {p.herkunft_angebot_nr ?? p.herkunft_auftrag_nr}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-5 py-3 text-slate-700 dark:text-slate-200">{p.kunde_name ?? p.partner_freitext ?? '—'}</td>
-                    <td className="px-5 py-3 text-right text-slate-700 dark:text-slate-200">
-                      {(parseFloat(p.brutto_gesamt as any) || 0).toFixed(2).replace('.', ',')} €
-                    </td>
-                    <td className="px-5 py-3 text-center">
-                      {p.rechnung_zu_proforma_id
-                        ? <span title="Aus dieser Proforma-Rechnung wurde bereits eine echte Rechnung erstellt." className="inline-block text-xs font-medium px-2 py-0.5 rounded border bg-green-50 text-green-700 border-green-200 dark:bg-green-950 dark:text-green-300 dark:border-green-800">Abgerechnet</span>
-                        : ueberfaellig
-                          ? <span title={`Seit ${tageOffen} Tagen offen, noch nicht in eine Rechnung umgewandelt (ab 14 Tagen hervorgehoben). Kein Zusammenhang mit dem Mahnwesen.`} className="inline-block text-xs font-medium px-2 py-0.5 rounded border bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800">{tageOffen}d offen</span>
-                          : <span title="Noch nicht in eine Rechnung umgewandelt (weniger als 14 Tage seit dem Proforma-Datum)." className="inline-block text-xs font-medium px-2 py-0.5 rounded border bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950 dark:text-blue-300 dark:border-blue-800">Offen</span>
-                      }
-                    </td>
-                  </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          )}
-          </div>
+        <div ref={listContainerRef} tabIndex={0} className="flex-1 overflow-y-auto min-h-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 dark:focus-visible:ring-blue-500 focus-visible:ring-offset-2 rounded-sm">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="text-left">Datum</TableHead>
+                <TableHead className="text-left">Nummer</TableHead>
+                <TableHead className="text-left">Kunde</TableHead>
+                <TableHead className="text-right" title="mit MwSt">Brutto</TableHead>
+                <TableHead className="text-center">Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {/* Laden und Leerzustand als Zeile, die Spaltenköpfe bleiben sichtbar */}
+              {isLoading ? (
+                <TabelleLeer spalten={5} laedt text="Lade Proforma-Rechnungen…" />
+              ) : !proformas?.length ? (
+                <TabelleLeer spalten={5} text={<>Noch keine Proforma-Rechnungen vorhanden.<span className="mt-1 block">Klicke auf „+ Neue Proforma" oder erstelle eine aus einem Angebot.</span></>} />
+              ) : !anzeigeProformas.length && (
+                <TabelleLeer spalten={5} text="Keine Proformas für diese Filter."
+                  aktion={<Button variant="link" onClick={() => { setSuche(''); setStatusFilter('') }} className="h-auto p-0">Filter zurücksetzen</Button>} />
+              )}
+              {!isLoading && anzeigeProformas.map(p => {
+                const tageOffen = p.datum && !p.rechnung_zu_proforma_id
+                  ? Math.floor((Date.now() - new Date(p.datum).getTime()) / 86_400_000)
+                  : 0
+                const ueberfaellig = tageOffen > 14
+                return (
+                <TableRow
+                  key={p.id}
+                  data-proforma-id={p.id}
+                  tabIndex={0}
+                  onClick={() => { setSelectedId(p.id); setFormModus(null) }}
+                  className={`cursor-pointer focus:outline-none focus-visible:[&>td]:bg-muted ${
+                    selectedId === p.id
+                      ? '[&>td]:bg-primary/15! [&>td:first-child]:shadow-[inset_2px_0_0_var(--primary)]'
+                      : ueberfaellig
+                        ? '[&>td]:bg-amber-50! dark:[&>td]:bg-amber-950/30! hover:[&>td]:bg-amber-100! dark:hover:[&>td]:bg-amber-950/50!'
+                        : ''
+                  }`}
+                >
+                  <TableCell className="text-muted-foreground">{formatDatum(p.datum)}</TableCell>
+                  <TableCell className="font-mono text-xs text-muted-foreground">
+                    {p.rechnungsnummer}
+                    {(p.herkunft_angebot_nr ?? p.herkunft_auftrag_nr) && (
+                      <span className="ml-1.5 text-[10px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded px-1">
+                        aus {p.herkunft_angebot_nr ?? p.herkunft_auftrag_nr}
+                      </span>
+                    )}
+                  </TableCell>
+                  <TableCell>{p.kunde_name ?? p.partner_freitext ?? '—'}</TableCell>
+                  <TableCell className="text-right">
+                    {(parseFloat(p.brutto_gesamt as any) || 0).toFixed(2).replace('.', ',')} €
+                  </TableCell>
+                  <TableCell className="text-center">
+                    {p.rechnung_zu_proforma_id
+                      ? <span title="Aus dieser Proforma-Rechnung wurde bereits eine echte Rechnung erstellt." className="inline-block text-xs font-medium px-2 py-0.5 rounded border bg-green-50 text-green-700 border-green-200 dark:bg-green-950 dark:text-green-300 dark:border-green-800">Abgerechnet</span>
+                      : ueberfaellig
+                        ? <span title={`Seit ${tageOffen} Tagen offen, noch nicht in eine Rechnung umgewandelt (ab 14 Tagen hervorgehoben). Kein Zusammenhang mit dem Mahnwesen.`} className="inline-block text-xs font-medium px-2 py-0.5 rounded border bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800">{tageOffen}d offen</span>
+                        : <span title="Noch nicht in eine Rechnung umgewandelt (weniger als 14 Tage seit dem Proforma-Datum)." className="inline-block text-xs font-medium px-2 py-0.5 rounded border bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950 dark:text-blue-300 dark:border-blue-800">Offen</span>
+                    }
+                  </TableCell>
+                </TableRow>
+                )
+              })}
+            </TableBody>
+          </Table>
         </div>
+      </PageContainer>
       </div>
 
-      {formModus && manuell && (
-        <div
-          className="w-1 shrink-0 bg-slate-200 dark:bg-slate-700 hover:bg-indigo-400 dark:hover:bg-indigo-500 cursor-col-resize transition-colors select-none"
-          onMouseDown={startSplitterDrag}
-        />
-      )}
-
-      {/* Rechter Panel: Formular oder Detail */}
+      {/* Formular als eigene Karte rechts neben dem Seitenbereich */}
       {formModus && (
-        <div className="flex-1 border-l border-slate-200 dark:border-slate-700 overflow-auto">
-          <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between">
-            <h3 className="font-semibold text-slate-800 dark:text-slate-100">
+        <SeitenPanel breite={formularBreite}>
+        <div className="min-h-0 flex-1 overflow-auto">
+          <div className="flex items-center justify-between gap-4 px-6 pt-6 pb-2">
+            <h2 className="text-foreground text-2xl font-normal tracking-tight">
               {formModus === 'bearbeiten' ? 'Proforma bearbeiten' : 'Neue Proforma-Rechnung'}
-            </h3>
-            <button type="button" onClick={() => setFormModus(null)}
-              className="text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 text-xl">×</button>
+            </h2>
+            <Button aria-label="Schließen" variant="ghost" size="icon" type="button" onClick={() => setFormModus(null)}>
+              <HugeiconsIcon icon={Cancel01Icon} size={18} />
+            </Button>
           </div>
           <div className="p-6">
             <ProformaFormular
@@ -1463,12 +1430,13 @@ export function ProformaPage() {
             />
           </div>
         </div>
+        </SeitenPanel>
       )}
 
-      {/* Detail-Panel */}
-      {!formModus && selected && <DetailTrennlinie detail={detailBreite} />}
+      {/* Detail-Panel nur bei Auswahl, als eigene Karte rechts neben dem Seitenbereich */}
       {!formModus && selected && (
-        <div style={detailBreite.style} className={`${detailBreite.breiteKlasse} shrink-0 border-l border-slate-200 dark:border-slate-700 overflow-y-auto`}>
+        <SeitenPanel breite={detailBreite} className="shrink-0">
+        <div className="min-h-0 flex-1 overflow-hidden">
           <ProformaDetail
             proforma={selected}
             onEdit={() => setFormModus('bearbeiten')}
@@ -1476,6 +1444,7 @@ export function ProformaPage() {
             onDelete={handleDelete}
           />
         </div>
+        </SeitenPanel>
       )}
     </div>
   )

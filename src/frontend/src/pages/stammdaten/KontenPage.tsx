@@ -2,8 +2,10 @@ import { useState, useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { getKontenAlle, updateKonto, deleteKonto, getKontoDatevVorschlag, type Konto } from '../../api/client'
-import { useMxAuto } from '../../hooks/useAnsicht'
 import { KontoModal } from '../../components/KontoModal'
+import { PageContainer, PageHeader } from '@/components/page/page'
+import { Button } from '@/components/button/components/button'
+import { TitleCard } from '@/components/card/components/title-card'
 
 const KONTOARTEN: Record<Konto['kontoart'], { label: string; cls: string }> = {
   bank:                  { label: 'Bankkonto',             cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300' },
@@ -44,14 +46,14 @@ function DatevNummerVorschlag({ konto }: { konto: Konto }) {
         womöglich auf dem Konto für Geldtransit ({data.geldtransit}), wo sie sich mit Umbuchungen vermischen.
         Vorschlag: <strong>{data.kontonummer}</strong>.
       </p>
-      <button
+      <Button size="sm"
         type="button"
         onClick={() => uebernehmen.mutate(data.kontonummer!)}
         disabled={uebernehmen.isPending}
-        className="mt-1.5 px-2.5 py-1 rounded-lg bg-amber-600 text-white font-medium hover:bg-amber-700 disabled:opacity-50"
+        className="mt-1.5"
       >
         {data.kontonummer} übernehmen
-      </button>
+      </Button>
     </div>
   )
 }
@@ -61,7 +63,6 @@ function DatevNummerVorschlag({ konto }: { konto: Konto }) {
 // ---------------------------------------------------------------------------
 
 export function KontenPage() {
-  const mxAuto = useMxAuto()
   const qc = useQueryClient()
   const [modal, setModal] = useState<'neu' | Konto | null>(null)
   const [vorbelegung, setVorbelegung] = useState<{ iban?: string; kennung?: string; name?: string } | undefined>()
@@ -97,22 +98,18 @@ export function KontenPage() {
   })
 
   return (
-    <div className={`p-6 max-w-2xl ${mxAuto}`}>
-      {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100">Bankkonten</h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-            Bankkonten und Zahlungsdienstleister für den Bank-Import
-          </p>
-        </div>
-        <button
-          onClick={() => setModal('neu')}
-          className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors"
-        >
-          + Neues Konto
-        </button>
-      </div>
+    <PageContainer>
+      <PageHeader
+        title="Bankkonten"
+        description="Bankkonten und Zahlungsdienstleister für den Bank-Import"
+        actions={
+          <Button size="lg"
+            onClick={() => setModal('neu')}
+          >
+            + Neues Konto
+          </Button>
+        }
+      />
 
       {isLoading && <p className="text-slate-400 text-sm">Lade…</p>}
 
@@ -128,17 +125,29 @@ export function KontenPage() {
 
       <div className="space-y-3">
         {konten.map(k => (
-          <div
+          <TitleCard
             key={k.id}
-            className={`bg-white dark:bg-slate-800 border rounded-xl px-5 py-4 flex items-start justify-between gap-4 transition-opacity ${
-              k.aktiv
-                ? 'border-slate-200 dark:border-slate-700'
-                : 'border-slate-100 dark:border-slate-800 opacity-50'
-            }`}
+            heading={k.name}
+            className={`transition-opacity ${k.aktiv ? '' : 'opacity-50'}`}
+            action={
+              <div className="flex items-center gap-1">
+                <Button variant="ghost"
+                  onClick={() => setModal(k)}
+                  title="Bearbeiten"
+                >✏️</Button>
+                <Button variant="ghost"
+                  onClick={() => toggleAktiv.mutate(k)}
+                  title={k.aktiv ? 'Deaktivieren' : 'Aktivieren'}
+                >{k.aktiv ? '🔒' : '🔓'}</Button>
+                <Button variant="ghost"
+                  onClick={() => { setZuLoeschen(k); setLoeschFehler(null) }}
+                  title="Löschen"
+                >🗑️</Button>
+              </div>
+            }
           >
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-semibold text-slate-800 dark:text-slate-100">{k.name}</span>
                 {k.ist_standard && (
                   <span className="text-xs bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300 px-2 py-0.5 rounded-full font-medium">
                     Standard
@@ -169,24 +178,7 @@ export function KontenPage() {
               )}
               {!k.datev_kontonummer && k.aktiv && k.kontoart === 'zahlungsdienstleister' && <DatevNummerVorschlag konto={k} />}
             </div>
-            <div className="flex items-center gap-1 shrink-0 pt-0.5">
-              <button
-                onClick={() => setModal(k)}
-                title="Bearbeiten"
-                className="p-1.5 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
-              >✏️</button>
-              <button
-                onClick={() => toggleAktiv.mutate(k)}
-                title={k.aktiv ? 'Deaktivieren' : 'Aktivieren'}
-                className="p-1.5 text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
-              >{k.aktiv ? '🔒' : '🔓'}</button>
-              <button
-                onClick={() => { setZuLoeschen(k); setLoeschFehler(null) }}
-                title="Löschen"
-                className="p-1.5 text-slate-400 hover:text-red-600 dark:hover:text-red-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
-              >🗑️</button>
-            </div>
-          </div>
+          </TitleCard>
         ))}
       </div>
 
@@ -214,18 +206,17 @@ export function KontenPage() {
             </p>
             {loeschFehler && <p className="text-sm text-red-600 dark:text-red-400 mb-3">{loeschFehler}</p>}
             <div className="flex justify-end gap-3">
-              <button onClick={() => setZuLoeschen(null)} className="px-4 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors">
+              <Button variant="ghost" size="lg" onClick={() => setZuLoeschen(null)}>
                 Abbrechen
-              </button>
-              <button
+              </Button>
+              <Button variant="destructive" size="lg"
                 onClick={() => loeschen.mutate(zuLoeschen.id!)}
                 disabled={loeschen.isPending}
-                className="px-4 py-2 text-sm font-medium bg-red-600 hover:bg-red-700 disabled:bg-red-300 text-white rounded-lg transition-colors"
-              >{loeschen.isPending ? 'Löscht…' : 'Löschen'}</button>
+              >{loeschen.isPending ? 'Löscht…' : 'Löschen'}</Button>
             </div>
           </div>
         </div>
       )}
-    </div>
+    </PageContainer>
   )
 }

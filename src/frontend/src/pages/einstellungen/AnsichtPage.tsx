@@ -1,5 +1,6 @@
-import { istLinux, useAnsicht, useMxAuto, type AnsichtEinstellungen } from '../../hooks/useAnsicht'
+import { istLinux, useAnsicht, type AnsichtEinstellungen } from '../../hooks/useAnsicht'
 import { isTauri } from '../../api/client'
+import { PageContainer, PageHeader } from '@/components/page/page'
 
 function OptionCard({
   aktiv,
@@ -39,18 +40,14 @@ function OptionCard({
 
 export function AnsichtPage() {
   const { einstellungen, setEinstellungen } = useAnsicht()
-  const mxAuto = useMxAuto()
 
   function set(patch: Partial<AnsichtEinstellungen>) {
     setEinstellungen({ ...einstellungen, ...patch })
   }
 
   return (
-    <div className={`p-6 max-w-2xl ${mxAuto} space-y-8`}>
-      <div>
-        <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-1">Ansicht</h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400">Einstellungen werden sofort übernommen und pro Gerät gespeichert.</p>
-      </div>
+    <PageContainer>
+      <PageHeader title="Ansicht" description="Einstellungen werden sofort übernommen und pro Gerät gespeichert." />
 
       {/* Farbschema */}
       <section className="space-y-3">
@@ -73,6 +70,39 @@ export function AnsichtPage() {
             onClick={() => set({ farbschema: 'dunkel' })}
             titel="Dunkel"
             beschreibung="Immer dunkles Design, unabhängig von der Systemeinstellung."
+          />
+        </div>
+        <label className="flex items-start gap-3 px-4 py-3 rounded-xl border-2 border-border cursor-pointer">
+          <input
+            type="checkbox"
+            className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+            checked={einstellungen.hoherKontrast}
+            onChange={e => set({ hoherKontrast: e.target.checked })}
+          />
+          <span>
+            <span className="block text-sm font-medium text-foreground">Hoher Kontrast</span>
+            <span className="block text-xs text-muted-foreground mt-0.5">
+              Kräftigere Schrift, Rahmen und Fokusmarkierung – hell und dunkel, für jedes Theme.
+            </span>
+          </span>
+        </label>
+      </section>
+
+      {/* Theme */}
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wide">Theme</h2>
+        <div className="space-y-2">
+          <OptionCard
+            aktiv={einstellungen.design === 'neu'}
+            onClick={() => set({ design: 'neu' })}
+            titel="Neu (Standard)"
+            beschreibung="Das neue Design mit einklappbarer Seitenleiste und neutralen Grautönen."
+          />
+          <OptionCard
+            aktiv={einstellungen.design === 'klassisch'}
+            onClick={() => set({ design: 'klassisch' })}
+            titel="Klassisch"
+            beschreibung="Aussehen und Aufbau wie bisher, mit der gewohnten Seitenleiste."
           />
         </div>
       </section>
@@ -154,6 +184,6 @@ export function AnsichtPage() {
           </div>
         </section>
       )}
-    </div>
+    </PageContainer>
   )
 }

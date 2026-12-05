@@ -7,9 +7,24 @@ import { BuchungsHinweisDialog } from '../../components/BuchungsHinweisDialog'
 import { TagesabschlussDialog } from './TagesabschlussDialog'
 import { BuchungDetail } from './BuchungDetail'
 import { SchnellbuchungenLeiste } from './SchnellbuchungenLeiste'
-import { DateInput } from '../../components/DateInput'
+import { DateInput, DateRangeInput, MonthInput } from '../../components/DateInput'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { TabelleLeer } from '@/components/tabelle-leer'
+import { PageContainer, PageHeader } from '@/components/page/page'
+import { ExportButtons } from '@/components/ExportButtons'
 import { journalFilter } from '../../store/filterStore'
 import { betragPasst, jahresAuswahl } from '../../utils/betragssuche'
+import { Input } from '@/components/ui/input'
+import { SelectFeld } from '@/components/SelectFeld'
+import { SegmentTabs } from '@/components/SegmentTabs'
+import { Toggle } from '@/components/ui/toggle'
+import { Calendar03Icon, Calendar01Icon, CalendarAdd01Icon, Calendar04Icon, ArrowRight01Icon, ArrowUp01Icon, ArrowDown01Icon, Invoice03Icon, Link01Icon, LinkSquare02Icon, Cancel01Icon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { Button } from '@/components/button/components/button'
+import { Badge } from '@/components/status-badge/components/ui/badge'
+import { SeitenPanel } from '@/components/seiten-panel'
+import { useDetailBreite } from '../../hooks/useDetailBreite'
+import { cn } from 'cn'
 
 function formatEuro(val: string | number): string {
   const n = typeof val === 'string' ? parseFloat(val) : val
@@ -84,8 +99,7 @@ export function JournalPage() {
   const [showAbschluss, setShowAbschluss] = useState(false)
   const [bearbeitenEintrag, setBearbeitenEintrag] = useState<JournalEintrag | null>(null)
   const [aktiverEintragId, setAktiverEintragId] = useState<number | null>(null)
-  const [kassenbuchLaedt, setKassenbuchLaedt] = useState(false)
-  const [exportLaedt, setExportLaedt] = useState(false)
+  const detailBreite = useDetailBreite('journal')
   const [csvErfolg, setCsvErfolg] = useState<string | null>(null)
 
   const aktivesJahr = jahr
@@ -144,44 +158,34 @@ export function JournalPage() {
   }
 
   async function handleKassenbuchExport(format: 'pdf' | 'csv') {
-    setKassenbuchLaedt(true)
     setCsvErfolg(null)
-    try {
-      const { von, bis } = kassenbuchDatumsbereich()
-      const url = await getKassenbuchExportUrl(von, bis, format)
-      await openUrl(url)
-      if (format === 'csv') setCsvErfolg('Kassenbuch als CSV exportiert und in deinen Downloads gespeichert.')
-    } finally {
-      setKassenbuchLaedt(false)
-    }
+    const { von, bis } = kassenbuchDatumsbereich()
+    const url = await getKassenbuchExportUrl(von, bis, format)
+    await openUrl(url)
+    if (format === 'csv') setCsvErfolg('Kassenbuch als CSV exportiert und in deinen Downloads gespeichert.')
   }
 
   async function handleJournalExport(format: 'pdf' | 'csv') {
-    setExportLaedt(true)
     setCsvErfolg(null)
-    try {
-      const p: Parameters<typeof getJournalExportUrl>[0] = { format }
-      if (filterModus === 'monat') {
-        p.monat = monat
-      } else if (filterModus === 'datum') {
-        p.datum_von = datum
-        p.datum_bis = datum
-      } else if (filterModus === 'zeitraum') {
-        p.datum_von = datumVon
-        p.datum_bis = datumBis
-      } else {
-        p.datum_von = `${aktivesJahr}-01-01`
-        p.datum_bis = `${aktivesJahr}-12-31`
-      }
-      if (art) p.art = art
-      if (kategorieId) p.kategorie_id = Number(kategorieId)
-      if (zahlungsartTyp) p.zahlungsart_typ = zahlungsartTyp
-      const url = await getJournalExportUrl(p)
-      await openUrl(url)
-      if (format === 'csv') setCsvErfolg('Journal als CSV exportiert und in deinen Downloads gespeichert.')
-    } finally {
-      setExportLaedt(false)
+    const p: Parameters<typeof getJournalExportUrl>[0] = { format }
+    if (filterModus === 'monat') {
+      p.monat = monat
+    } else if (filterModus === 'datum') {
+      p.datum_von = datum
+      p.datum_bis = datum
+    } else if (filterModus === 'zeitraum') {
+      p.datum_von = datumVon
+      p.datum_bis = datumBis
+    } else {
+      p.datum_von = `${aktivesJahr}-01-01`
+      p.datum_bis = `${aktivesJahr}-12-31`
     }
+    if (art) p.art = art
+    if (kategorieId) p.kategorie_id = Number(kategorieId)
+    if (zahlungsartTyp) p.zahlungsart_typ = zahlungsartTyp
+    const url = await getJournalExportUrl(p)
+    await openUrl(url)
+    if (format === 'csv') setCsvErfolg('Journal als CSV exportiert und in deinen Downloads gespeichert.')
   }
 
   const { data: eintraege, isLoading } = useQuery({
@@ -237,6 +241,7 @@ export function JournalPage() {
     stornosAusblenden && gruppeIdFilter === null && (!!e.storniert || !!e.ist_storno)
   const eintraegeSichtbar = eintraegeGefiltert?.filter((e) => !stornoAusgeblendet(e))
   const anzahlAusgeblendet = (eintraegeGefiltert?.length ?? 0) - (eintraegeSichtbar?.length ?? 0)
+  const aktiverEintrag = eintraegeSichtbar?.find((e) => e.id === aktiverEintragId) ?? null
 
   const gruppenWurzeln = new Set(
     (eintraege ?? []).map(e => e.gruppe_id).filter((g): g is number => g != null)
@@ -276,227 +281,138 @@ export function JournalPage() {
   const saldo = sumEinnahmen - sumAusgaben
 
   return (
-    <div className="h-full flex flex-col">
+    <PageContainer className="h-full">
       {/* Kopf + Filter – bleibt stehen */}
-      <div className="shrink-0 px-6 pt-6 pb-4">
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100">Journal</h2>
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Journal-Export immer sichtbar */}
-          <div className="flex rounded-lg overflow-hidden border border-slate-300 dark:border-slate-600">
-            <button
-              onClick={() => handleJournalExport('pdf')}
-              disabled={exportLaedt}
-              title="Journal als PDF exportieren"
-              className="px-3 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
-            >
-              {exportLaedt ? '⏳' : '📄'} PDF
-            </button>
-            <div className="w-px bg-slate-300 dark:bg-slate-600" />
-            <button
-              onClick={() => handleJournalExport('csv')}
-              disabled={exportLaedt}
-              title="Journal als CSV exportieren"
-              className="px-3 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
-            >
-              CSV
-            </button>
-          </div>
-          {zahlungsartTyp === 'bar' && (
-            <div className="flex rounded-lg overflow-hidden border border-slate-300 dark:border-slate-600">
-              <button
-                onClick={() => handleKassenbuchExport('pdf')}
-                disabled={kassenbuchLaedt}
-                title="Kassenbuch als PDF exportieren"
-                className="px-3 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
-              >
-                {kassenbuchLaedt ? '⏳' : '📒'} Kassenbuch PDF
-              </button>
-              <div className="w-px bg-slate-300 dark:bg-slate-600" />
-              <button
-                onClick={() => handleKassenbuchExport('csv')}
-                disabled={kassenbuchLaedt}
-                title="Kassenbuch als CSV exportieren"
-                className="px-3 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
-              >
-                CSV
-              </button>
-            </div>
-          )}
-          <button
+      <PageHeader
+        title="Journal"
+        actions={<>
+          {/* Journal-Export immer, Kassenbuch nur bei „Nur Bar“ */}
+          <ExportButtons
+            onExport={handleJournalExport}
+            zusatz={zahlungsartTyp === 'bar' ? { was: 'Kassenbuch', onExport: handleKassenbuchExport } : undefined}
+          />
+          <Button variant="outline" size="lg"
             onClick={() => setShowAbschluss(true)}
-            className="border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg px-4 py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-800"
           >
             Tagesabschluss
-          </button>
-          <button
+          </Button>
+          <Button size="lg"
             onClick={() => setShowBuchung(true)}
-            className="bg-blue-600 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-blue-700"
           >
             + Neue Buchung
-          </button>
+          </Button>
           <SchnellbuchungenLeiste onAuswahl={handleSchnellbuchung} />
-        </div>
-      </div>
-
+        </>}
+      >
       {/* Filter */}
-      <div className="flex flex-wrap gap-3 mb-4 items-center">
+      <div className="flex flex-wrap gap-3 items-center">
         {/* Suche (Issue #565) – Strg+F fokussiert sie */}
-        <input
+        <Input
           type="search"
           data-search-input
           value={suche}
           onChange={(e) => setSuche(e.target.value)}
           placeholder="Suchen: Text, Belegnr., Betrag…"
           aria-label="Journal durchsuchen"
-          className={`min-w-[200px] rounded-lg px-3 py-1.5 text-sm focus:outline-none border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 placeholder:text-slate-400 ${
-            suche ? 'ring-2 ring-blue-500' : 'focus:ring-2 focus:ring-blue-500'
-          }`}
+          className="min-w-[200px]"
         />
         {/* Modus-Umschalter */}
-        <div className="flex rounded-lg border border-slate-300 dark:border-slate-600 overflow-hidden text-sm">
-          {(['monat', 'datum', 'zeitraum', 'alle'] as FilterModus[]).map((m) => (
-            <button
-              key={m}
-              onClick={() => setFilterModus(m)}
-              className={`px-3 py-1.5 capitalize transition-colors ${
-                filterModus === m
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-white text-slate-600 hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
-              }`}
-            >
-              {m === 'monat' ? 'Monat' : m === 'datum' ? 'Tag' : m === 'zeitraum' ? 'Zeitraum' : 'Jahr'}
-            </button>
-          ))}
-        </div>
+        <SegmentTabs<FilterModus>
+          value={filterModus}
+          onChange={setFilterModus}
+          aria-label="Filtermodus"
+          tabs={[
+            { value: 'monat', label: 'Monat', icon: Calendar03Icon },
+            { value: 'datum', label: 'Tag', icon: Calendar01Icon },
+            { value: 'zeitraum', label: 'Zeitraum', icon: CalendarAdd01Icon },
+            { value: 'alle', label: 'Jahr', icon: Calendar04Icon },
+          ]}
+        />
 
         {/* Datums-Eingabe je nach Modus */}
         {filterModus === 'monat' && (
-          <input
-            type="month"
-            value={monat}
-            onChange={(e) => setMonat(e.target.value)}
-            className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
-          />
+          <MonthInput value={monat} onChange={setMonat} />
         )}
         {filterModus === 'alle' && (
-          <select
+          <SelectFeld
             value={jahr}
             onChange={(e) => setJahr(Number(e.target.value))}
             aria-label="Jahr"
-            className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
           >
             {jahresAuswahl(bebuchteJahre, jahr).map((j) => <option key={j} value={j}>{j}</option>)}
-          </select>
+          </SelectFeld>
         )}
         {filterModus === 'datum' && (
           <DateInput
             value={datum}
             onChange={setDatum}
-            className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
           />
         )}
         {filterModus === 'zeitraum' && (
-          <div className="flex items-center gap-2">
-            <DateInput
-              value={datumVon}
-              onChange={setDatumVon}
-              className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
-            />
-            <span className="text-slate-400 dark:text-slate-500 text-sm">bis</span>
-            <DateInput
-              value={datumBis}
-              min={datumVon}
-              onChange={setDatumBis}
-              className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
-            />
-          </div>
+          <DateRangeInput von={datumVon} bis={datumBis} onChange={(v, b) => { setDatumVon(v); setDatumBis(b) }} />
         )}
 
         {/* Art */}
-        <select
+        <SelectFeld
           value={art}
           onChange={(e) => setArt(e.target.value as '' | 'Einnahme' | 'Ausgabe')}
-          className={`rounded-lg px-3 py-1.5 text-sm focus:outline-none border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 transition-shadow ${
-            art === 'Einnahme'
-              ? 'ring-2 ring-green-500'
-              : art === 'Ausgabe'
-              ? 'ring-2 ring-red-500'
-              : 'focus:ring-2 focus:ring-blue-500'
-          }`}
         >
           <option value="">Alle Arten</option>
           <option value="Einnahme">Einnahmen</option>
           <option value="Ausgabe">Ausgaben</option>
-        </select>
+        </SelectFeld>
 
         {/* Kategorie + Nur-bebuchte-Toggle als Button-Group */}
         <div className="flex">
-          <select
+          <SelectFeld
             value={kategorieId}
             onChange={(e) => setKategorieId(e.target.value)}
-            className={`rounded-l-lg px-3 py-1.5 text-sm focus:outline-none border border-r-0 border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 transition-shadow ${
-              kategorieId !== ''
-                ? 'ring-2 ring-blue-500'
-                : 'focus:ring-2 focus:ring-blue-500'
-            }`}
+            className="rounded-l-lg border-r-0"
           >
             <option value="">Alle Kategorien</option>
             {(kategorien ?? []).map((k) => (
               <option key={k.id} value={k.id}>{k.name}</option>
             ))}
-          </select>
-          <button
-            onClick={() => { setNurBebuchte(!nurBebuchte); setKategorieId('') }}
+          </SelectFeld>
+          <Toggle
+            variant="outline"
+            pressed={nurBebuchte}
+            onPressedChange={() => { setNurBebuchte(!nurBebuchte); setKategorieId('') }}
             title="Nur Kategorien anzeigen, die mindestens eine Buchung haben"
-            className={`rounded-r-lg px-3 py-1.5 text-sm border transition-colors whitespace-nowrap ${
-              nurBebuchte
-                ? 'bg-blue-600 text-white border-blue-600'
-                : 'border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
-            }`}
+            className="h-auto rounded-l-none"
           >
             Nur bebuchte
-          </button>
+          </Toggle>
         </div>
 
         {/* Zahlungsart */}
-        <select
+        <SelectFeld
           value={zahlungsartTyp}
           onChange={(e) => setZahlungsartTyp(e.target.value as '' | 'bar' | 'unbar')}
-          className={`rounded-lg px-3 py-1.5 text-sm focus:outline-none border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 transition-shadow ${
-            zahlungsartTyp !== ''
-              ? 'ring-2 ring-blue-500'
-              : 'focus:ring-2 focus:ring-blue-500'
-          }`}
         >
           <option value="">Bar &amp; Unbar</option>
           <option value="bar">Nur Bar</option>
           <option value="unbar">Nur Unbar</option>
-        </select>
+        </SelectFeld>
 
         {/* Issue #602: stornierte Buchungen ausblenden (nur Ansicht) */}
-        <button
-          onClick={() => setStornosAusblenden(!stornosAusblenden)}
-          aria-pressed={stornosAusblenden}
+        <Toggle
+          variant="outline"
+          pressed={stornosAusblenden}
+          onPressedChange={() => setStornosAusblenden(!stornosAusblenden)}
           title="Stornierte Buchungen und ihre Stornos ausblenden. Summen, Exporte und die Korrektur-Kette bleiben vollständig."
-          className={`rounded-lg px-3 py-1.5 text-sm border transition-colors whitespace-nowrap ${
-            stornosAusblenden
-              ? 'bg-blue-600 text-white border-blue-600'
-              : 'border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
-          }`}
         >
           Stornierte ausblenden
-        </button>
+        </Toggle>
 
         {/* Reset */}
         {hatAktiveFilter && (
-          <button
+          <Button variant="outline" size="icon-sm"
             onClick={resetFilter}
             title="Filter zurücksetzen"
-            className="border border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 rounded-lg px-2.5 py-1.5 text-sm hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
           >
             ✕
-          </button>
+          </Button>
         )}
 
         {/* Summen: Saldo links, dann Zugänge/Abgänge über den jeweiligen Spalten */}
@@ -515,10 +431,10 @@ export function JournalPage() {
           </div>
         )}
       </div>
-      </div>{/* Ende Kopf+Filter */}
+      </PageHeader>
 
       {csvErfolg && (
-        <div className="shrink-0 px-6 pb-3">
+        <div className="shrink-0">
           <div className="flex items-center gap-3 bg-green-50 dark:bg-green-950 border border-green-200 dark:border-green-800 rounded-lg px-4 py-2.5 text-sm text-green-800 dark:text-green-300">
             <span className="shrink-0">✓</span>
             <span>{csvErfolg}</span>
@@ -528,70 +444,69 @@ export function JournalPage() {
       )}
 
       {anzahlAusgeblendet > 0 && (
-        <div className="shrink-0 px-6 pb-3">
+        <div className="shrink-0">
           <div className="flex items-center gap-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-4 py-2 text-sm text-slate-600 dark:text-slate-300">
             <span>
               {anzahlAusgeblendet === 1 ? '1 Buchung ist' : `${anzahlAusgeblendet} Buchungen sind`} ausgeblendet (stornierte Buchungen und ihre Stornos). Die Summen oben zählen sie weiterhin mit.
             </span>
-            <button onClick={() => setStornosAusblenden(false)} className="ml-auto text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-200 font-medium whitespace-nowrap">
+            <Button variant="link" onClick={() => setStornosAusblenden(false)} className="h-auto p-0 ml-auto whitespace-nowrap">
               Einblenden
-            </button>
+            </Button>
           </div>
         </div>
       )}
 
       {gruppeIdFilter !== null && (
-        <div className="shrink-0 px-6 pb-3">
+        <div className="shrink-0">
           <div className="flex items-center gap-3 bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-800 rounded-lg px-4 py-2.5 text-sm text-blue-800 dark:text-blue-300">
-            <span className="shrink-0">🔗</span>
+            <HugeiconsIcon icon={Link01Icon} size={16} className="shrink-0" aria-hidden="true" />
             <span>Zeigt nur die Korrektur-Kette dieser Buchung – andere Filter (Datum/Kategorie/Art) sind währenddessen deaktiviert.</span>
-            <button onClick={() => setGruppeIdFilter(null)} className="ml-auto text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-200 font-medium">
+            <Button variant="link" onClick={() => setGruppeIdFilter(null)} className="h-auto p-0 ml-auto">
               Zurücksetzen ✕
-            </button>
+            </Button>
           </div>
         </div>
       )}
 
       {/* Tabelle – scrollbar */}
-      <div className="flex-1 overflow-y-auto min-h-0 px-6 pb-6">
-      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
-        {isLoading ? (
-          <p className="text-slate-400 dark:text-slate-500 text-sm p-5">Lade…</p>
-        ) : !eintraegeSichtbar?.length ? (
-          <p className="text-slate-400 dark:text-slate-500 text-sm p-5">
-            {anzahlAusgeblendet > 0
-              ? 'Im gewählten Zeitraum gibt es nur stornierte Buchungen, sie sind ausgeblendet.'
-              : sucheText && eintraege?.length
-              ? `Keine Buchung zu „${suche.trim()}“ im gewählten Zeitraum gefunden.`
-              : 'Keine Buchungen gefunden.'}
-          </p>
-        ) : (
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-left">
-                <th
-                  className="px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 w-28 cursor-pointer select-none hover:text-slate-700 dark:hover:text-slate-200"
-                  onClick={() => toggleSort('datum')}
-                  title="Nach Buchungsdatum sortieren"
-                >
-                  Datum {sortSpalte === 'datum' && (sortRichtung === 'asc' ? '↑' : '↓')}
-                </th>
-                <th
-                  className="px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 w-28 cursor-pointer select-none hover:text-slate-700 dark:hover:text-slate-200"
-                  onClick={() => toggleSort('belegdatum')}
-                  title="Nach Belegdatum sortieren (Rechnungsdatum, sofern vorhanden)"
-                >
-                  Belegdatum {sortSpalte === 'belegdatum' && (sortRichtung === 'asc' ? '↑' : '↓')}
-                </th>
-                <th className="px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 w-36">Belegnr.</th>
-                <th className="px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400">Beschreibung</th>
-                <th className="px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 w-24">Zahlung</th>
-                <th className="px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 text-right w-28">Einnahme</th>
-                <th className="px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 text-right w-28">Ausgabe</th>
-              </tr>
-            </thead>
-            <tbody>
-              {eintraegeSichtbar!.map((e) => {
+      <div className="flex-1 overflow-y-auto min-h-0">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead
+              className="w-28 cursor-pointer select-none hover:text-foreground"
+              onClick={() => toggleSort('datum')}
+              title="Nach Buchungsdatum sortieren"
+            >
+              Datum {sortSpalte === 'datum' && <HugeiconsIcon icon={sortRichtung === 'asc' ? ArrowUp01Icon : ArrowDown01Icon} size={14} className="ml-0.5 inline align-[-2px]" aria-label={sortRichtung === 'asc' ? 'aufsteigend' : 'absteigend'} />}
+            </TableHead>
+            <TableHead
+              className="w-28 cursor-pointer select-none hover:text-foreground"
+              onClick={() => toggleSort('belegdatum')}
+              title="Nach Belegdatum sortieren (Rechnungsdatum, sofern vorhanden)"
+            >
+              Belegdatum {sortSpalte === 'belegdatum' && <HugeiconsIcon icon={sortRichtung === 'asc' ? ArrowUp01Icon : ArrowDown01Icon} size={14} className="ml-0.5 inline align-[-2px]" aria-label={sortRichtung === 'asc' ? 'aufsteigend' : 'absteigend'} />}
+            </TableHead>
+            <TableHead className="w-36">Belegnr.</TableHead>
+            <TableHead>Beschreibung</TableHead>
+            <TableHead className="w-24">Zahlung</TableHead>
+            <TableHead className="w-28 text-right">Einnahme</TableHead>
+            <TableHead className="w-28 text-right">Ausgabe</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {/* Laden und Leerzustand als Zeile, die Spaltenköpfe bleiben sichtbar */}
+          {isLoading ? (
+            <TabelleLeer spalten={7} laedt text="Lade Buchungen…" />
+          ) : !eintraegeSichtbar?.length ? (
+            <TabelleLeer spalten={7} text={
+              anzahlAusgeblendet > 0
+                ? 'Im gewählten Zeitraum gibt es nur stornierte Buchungen, sie sind ausgeblendet.'
+                : sucheText && eintraege?.length
+                ? `Keine Buchung zu „${suche.trim()}“ im gewählten Zeitraum gefunden.`
+                : 'Keine Buchungen gefunden.'
+            } />
+          ) : eintraegeSichtbar.map((e) => {
                 const istAktiv = aktiverEintragId === e.id
                 const bereitsStorniert = !!e.storniert
                 const istStorno = !!e.ist_storno
@@ -607,29 +522,32 @@ export function JournalPage() {
                 const hatUst = (e.art === 'Einnahme' || istAusgabeAufEinnahmeKonto)
                   ? parseFloat(e.ust_betrag) > 0
                   : e.vorsteuerabzug && parseFloat(e.ust_betrag) > 0
-                const rowClass = `border-b border-slate-100 dark:border-slate-700 cursor-pointer select-none transition-colors ${
-                  istAktiv ? 'bg-blue-50 dark:bg-blue-950' : istStorno ? 'hover:bg-slate-50 dark:hover:bg-slate-700 opacity-60' : 'hover:bg-slate-50 dark:hover:bg-slate-700'
+                // Zellen haben die Kartenfarbe der Tabelle, darum die Hervorhebung auf den Zellen (!)
+                const rowClass = `cursor-pointer select-none ${
+                  istAktiv ? '[&>td]:bg-primary/10!' : istStorno ? 'opacity-60' : ''
                 }`
                 return (
                   <>
                     {/* Netto-Zeile */}
-                    <tr key={e.id} onClick={() => toggleEintrag(e.id)} className={rowClass}>
-                      <td className="px-4 py-3 text-slate-500 dark:text-slate-400">{formatDatum(e.datum)}</td>
-                      <td className="px-4 py-3 text-slate-500 dark:text-slate-400">{e.rechnung_datum ? formatDatum(e.rechnung_datum) : '–'}</td>
-                      <td className="px-4 py-3 font-mono text-xs text-slate-400 dark:text-slate-500 flex items-center gap-1">
-                        <span className={`inline-block w-3 text-slate-300 dark:text-slate-600 transition-transform ${istAktiv ? 'rotate-90' : ''}`}>▶</span>
+                    <TableRow key={e.id} onClick={() => toggleEintrag(e.id)} className={rowClass}>
+                      <TableCell className="text-muted-foreground">{formatDatum(e.datum)}</TableCell>
+                      <TableCell className="text-muted-foreground">{e.rechnung_datum ? formatDatum(e.rechnung_datum) : '–'}</TableCell>
+                      <TableCell className="text-muted-foreground font-mono text-xs">
+                        <HugeiconsIcon icon={ArrowRight01Icon} size={14} aria-hidden="true" className="mr-1 inline align-[-2px] opacity-60" />
                         {e.belegnr}
-                      </td>
-                      <td className="px-4 py-3 text-slate-700 dark:text-slate-200">
+                      </TableCell>
+                      <TableCell>
                         {e.beschreibung}
                         {e.rechnung_nr && e.rechnung_id && (
                           <button
                             type="button"
                             title="Zur Rechnung springen"
                             onClick={(ev) => { ev.stopPropagation(); navigate(`/rechnungen?open=${e.rechnung_id}`) }}
-                            className="ml-2 text-xs bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 rounded px-1.5 py-0.5 hover:bg-blue-100 dark:hover:bg-blue-900 transition-colors"
+                            className="ml-2 inline-flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 text-xs text-primary transition-colors hover:bg-primary/20"
                           >
-                            🧾 {e.rechnung_nr} ↗
+                            <HugeiconsIcon icon={Invoice03Icon} size={12} aria-hidden="true" />
+                            {e.rechnung_nr}
+                            <HugeiconsIcon icon={LinkSquare02Icon} size={12} aria-hidden="true" />
                           </button>
                         )}
                         {e.kategorie_name && (
@@ -646,64 +564,99 @@ export function JournalPage() {
                             type="button"
                             title="Nur die Korrektur-Kette dieser Buchung anzeigen"
                             onClick={(ev) => { ev.stopPropagation(); setGruppeIdFilter(e.gruppe_id ?? e.id) }}
-                            className="ml-2 text-xs bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 rounded px-1.5 py-0.5 hover:bg-blue-100 dark:hover:bg-blue-900 transition-colors"
+                            className="ml-2 inline-flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 text-xs text-primary transition-colors hover:bg-primary/20"
                           >
-                            🔗 Kette anzeigen
+                            <HugeiconsIcon icon={Link01Icon} size={12} aria-hidden="true" />
+                            Kette anzeigen
                           </button>
                         )}
-                      </td>
-                      <td className="px-4 py-3 text-slate-500 dark:text-slate-400">{e.zahlungsart}</td>
-                      <td className="px-4 py-3 text-right font-medium text-green-600">
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">{e.zahlungsart}</TableCell>
+                      <TableCell className="text-right font-medium text-green-600">
                         {e.art === 'Einnahme' ? formatEuro(hatUst ? e.netto_betrag : e.brutto_betrag) : ''}
-                      </td>
-                      <td className="px-4 py-3 text-right font-medium text-red-600">
+                      </TableCell>
+                      <TableCell className="text-right font-medium text-red-600">
                         {e.art === 'Ausgabe' ? formatEuro(hatUst ? e.netto_betrag : e.brutto_betrag) : ''}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                     {/* USt-Zeile */}
                     {hatUst && (
-                      <tr key={`${e.id}-ust`} onClick={() => toggleEintrag(e.id)} className={rowClass}>
-                        <td className="px-4 py-2 text-slate-400 dark:text-slate-500 text-xs"></td>
-                        <td className="px-4 py-2 text-slate-400 dark:text-slate-500 text-xs"></td>
-                        <td className="px-4 py-2 font-mono text-xs text-slate-300 dark:text-slate-600">
+                      <TableRow key={`${e.id}-ust`} onClick={() => toggleEintrag(e.id)} className={`${rowClass} [&>td]:h-9`}>
+                        <TableCell />
+                        <TableCell />
+                        <TableCell className="text-muted-foreground font-mono text-xs opacity-70">
                           {e.konto_ust_skr03 ?? ''}
-                        </td>
-                        <td className="px-4 py-2 text-xs text-slate-400 dark:text-slate-500 italic">
+                        </TableCell>
+                        <TableCell className="text-muted-foreground text-xs italic">
                           {/* 1776/1771 = Umsatzsteuer-Konto (auch bei Forderungsausfall art='Ausgabe', Issue #113) */}
                           {(e.art === 'Einnahme' || e.konto_ust_skr03 === '1776' || e.konto_ust_skr03 === '1771')
                             ? `Umsatzsteuer ${e.ust_satz} %`
                             : `Vorsteuer ${e.ust_satz} %`}
-                        </td>
-                        <td className="px-4 py-2"></td>
-                        <td className="px-4 py-2 text-right text-xs font-medium text-green-500 dark:text-green-700">
+                        </TableCell>
+                        <TableCell />
+                        <TableCell className="text-right text-xs font-medium text-green-600/80">
                           {e.art === 'Einnahme' ? formatEuro(e.ust_betrag) : ''}
-                        </td>
-                        <td className="px-4 py-2 text-right text-xs font-medium text-red-500 dark:text-red-700">
+                        </TableCell>
+                        <TableCell className="text-right text-xs font-medium text-red-600/80">
                           {e.art === 'Ausgabe' ? formatEuro(e.ust_betrag) : ''}
-                        </td>
-                      </tr>
-                    )}
-                    {istAktiv && (
-                      <BuchungDetail
-                        key={`detail-${e.id}`}
-                        eintrag={e}
-                        bereitsStorniert={bereitsStorniert}
-                        onClose={() => setAktiverEintragId(null)}
-                        onBearbeiten={(eintrag) => {
-                          setAktiverEintragId(null)
-                          setBearbeitenEintrag(eintrag)
-                          setShowBuchung(true)
-                        }}
-                      />
+                        </TableCell>
+                      </TableRow>
                     )}
                   </>
                 )
               })}
-            </tbody>
-          </table>
-        )}
-      </div>
+        </TableBody>
+      </Table>
       </div>{/* Ende Tabellen-Wrapper */}
+
+      {/* Buchungsdetails als eigene Karte rechts neben dem Seitenbereich */}
+      {aktiverEintrag && (
+        <SeitenPanel breite={detailBreite} className="shrink-0">
+          <div className="min-h-0 flex-1 overflow-auto">
+            <div className="flex shrink-0 flex-col px-5 pt-3 pb-4">
+              <div className="flex justify-end">
+                <Button onClick={() => setAktiverEintragId(null)} variant="ghost" size="icon" aria-label="Schließen" className="-mr-2">
+                  <HugeiconsIcon icon={Cancel01Icon} size={18} />
+                </Button>
+              </div>
+              <h2 className="text-foreground text-2xl font-normal tracking-tight">{aktiverEintrag.beschreibung}</h2>
+              <p className="text-muted-foreground mt-0.5 text-xs tabular-nums">
+                {formatDatum(aktiverEintrag.datum)} · <span className="font-mono">{aktiverEintrag.belegnr}</span>
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                <Badge shape="rounded" variant={aktiverEintrag.art === 'Einnahme' ? 'success' : 'destructive'}>
+                  {aktiverEintrag.art}
+                </Badge>
+                {aktiverEintrag.storniert && <Badge shape="rounded" variant="secondary">storniert</Badge>}
+                {aktiverEintrag.ist_storno && <Badge shape="rounded" variant="destructive">Storno</Badge>}
+              </div>
+              <p className={cn(
+                'mt-4 text-3xl leading-none font-semibold tracking-tight tabular-nums',
+                aktiverEintrag.art === 'Einnahme' ? 'text-success' : 'text-destructive',
+              )}>
+                {formatEuro(aktiverEintrag.brutto_betrag)}
+              </p>
+            </div>
+            {/* BuchungDetail rendert eine Tabellenzeile – hier in eine eigene Tabelle gesetzt und
+                auf das Panel-Layout umgestellt (untereinander statt nebeneinander, ohne Zeilenrahmen) */}
+            <table className="w-full text-sm [&_.gap-6]:flex-col [&_.gap-6]:gap-4 [&_.w-52]:w-full [&_td]:border-0 [&_td]:bg-transparent! [&_td]:px-5 [&_td]:pt-0 [&_td]:pb-5">
+              <tbody>
+                <BuchungDetail
+                  key={aktiverEintrag.id}
+                  eintrag={aktiverEintrag}
+                  bereitsStorniert={!!aktiverEintrag.storniert}
+                  onClose={() => setAktiverEintragId(null)}
+                  onBearbeiten={(eintrag) => {
+                    setAktiverEintragId(null)
+                    setBearbeitenEintrag(eintrag)
+                    setShowBuchung(true)
+                  }}
+                />
+              </tbody>
+            </table>
+          </div>
+        </SeitenPanel>
+      )}
 
       {showBuchung && (
         <BuchungForm
@@ -728,6 +681,6 @@ export function JournalPage() {
           onSuccess={() => setShowAbschluss(false)}
         />
       )}
-    </div>
+    </PageContainer>
   )
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState, useId } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   getKategorien, toggleKategorieAktiv,
@@ -9,7 +9,18 @@ import {
 import { InfoTooltip } from '../../components/InfoTooltip'
 import { AufteilungFeld } from '../../components/AufteilungFeld'
 import { EuerZeileSelect } from '../../components/EuerZeileSelect'
-import { useMxAuto } from '../../hooks/useAnsicht'
+import { Textarea } from '@/components/ui/textarea'
+import { Input } from '@/components/ui/input'
+import { SelectFeld } from '@/components/SelectFeld'
+import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
+import { PageContainer, PageHeader } from '@/components/page/page'
+import { Button } from '@/components/button/components/button'
+import { TitleCard } from '@/components/card/components/title-card'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { LeerZustand } from '@/components/leer-zustand'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { BubbleChatEditIcon, Cancel01Icon } from '@hugeicons/core-free-icons'
 
 const KONTENART_META: Record<string, { label: string; cls: string; beschreibung: string }> = {
   Erlös:   { label: 'Erlöse',   cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300', beschreibung: 'Betriebseinnahmen' },
@@ -68,20 +79,20 @@ function BeschreibungEditor({
   }
 
   return (
-    <tr className="bg-sky-50 dark:bg-sky-950/40">
-      <td colSpan={8} className="px-4 py-3">
+    <TableRow className="hover:[&>td]:bg-muted/40!">
+      <TableCell colSpan={8} className="bg-muted/40! h-auto py-3">
         <div className="space-y-2">
-          <p className="text-xs font-medium text-sky-700 dark:text-sky-300">
-            💬 Verwendungsbeispiele / Notizen zu „{kategorie.name}"
+          <p className="flex items-center gap-1.5 text-xs font-medium text-sky-700 dark:text-sky-300">
+            <HugeiconsIcon icon={BubbleChatEditIcon} size={14} aria-hidden="true" /> Verwendungsbeispiele / Notizen zu „{kategorie.name}"
           </p>
-          <textarea
+          <Textarea
             rows={3}
             autoFocus
             value={text}
             onChange={e => setText(e.target.value)}
             onFocus={e => { const l = e.currentTarget.value.length; e.currentTarget.setSelectionRange(l, l) }}
             placeholder="z. B. Büromaterial – Stifte, Papier, Druckerpatronen, Ordner …"
-            className="w-full text-sm border border-sky-300 dark:border-sky-700 rounded-lg px-3 py-2 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-sky-400 resize-y"
+            className="resize-y"
           />
           {mitAufteilung && (
             <div className="max-w-xl">
@@ -102,33 +113,31 @@ function BeschreibungEditor({
             </div>
           )}
           <div className="flex gap-2">
-            <button
+            <Button size="sm"
               type="button"
               onClick={() => { handleBlurOrSave(); onClose() }}
-              className="px-3 py-1.5 text-xs bg-sky-600 text-white rounded-lg hover:bg-sky-700"
             >
               Speichern
-            </button>
-            <button
+            </Button>
+            <Button variant="outline" size="sm"
               type="button"
               onClick={onClose}
-              className="px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700"
             >
               Schließen
-            </button>
+            </Button>
             {kategorie.beschreibung && (
-              <button
+              <Button variant="ghost" size="sm"
                 type="button"
                 onClick={() => { onSave(null); onClose() }}
-                className="px-3 py-1.5 text-xs text-red-400 hover:text-red-600 dark:hover:text-red-300 ml-auto"
+                className="ml-auto"
               >
                 Löschen
-              </button>
+              </Button>
             )}
           </div>
         </div>
-      </td>
-    </tr>
+      </TableCell>
+    </TableRow>
   )
 }
 
@@ -143,6 +152,7 @@ const LEER: KategorieCreate = {
 }
 
 function NeuDialog({ onClose, bearbeiten, hatEks }: { onClose: () => void; bearbeiten?: Kategorie; hatEks: boolean }) {
+  const feldId = useId()
   const [form, setForm] = useState<KategorieCreate>(bearbeiten ? {
     name: bearbeiten.name,
     kontenart: bearbeiten.kontenart,
@@ -177,20 +187,20 @@ function NeuDialog({ onClose, bearbeiten, hatEks }: { onClose: () => void; bearb
         <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">{bearbeiten ? 'Kategorie bearbeiten' : 'Neue Kategorie'}</h3>
 
         <div className="grid grid-cols-2 gap-3">
-          <div className="col-span-2">
-            <label className="text-xs font-medium text-slate-500 dark:text-slate-400">Bezeichnung *</label>
-            <input
-              className="mt-1 w-full border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 rounded-lg px-3 py-2 text-sm"
+          <Field className="col-span-2">
+            <FieldLabel htmlFor={`${feldId}-bezeichnung`}>Bezeichnung *</FieldLabel>
+            <Input id={`${feldId}-bezeichnung`}
+              className="mt-1"
               value={form.name}
               onChange={e => set('name', e.target.value)}
               placeholder="z.B. Fachzeitschriften"
             />
-          </div>
+          </Field>
 
-          <div>
-            <label className="text-xs font-medium text-slate-500 dark:text-slate-400">Kontenart *</label>
-            <select
-              className="mt-1 w-full border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 rounded-lg px-3 py-2 text-sm"
+          <Field>
+            <FieldLabel htmlFor={`${feldId}-kontenart`}>Kontenart *</FieldLabel>
+            <SelectFeld id={`${feldId}-kontenart`}
+              className="mt-1 w-full"
               value={form.kontenart}
               onChange={e => set('kontenart', e.target.value)}
             >
@@ -199,125 +209,124 @@ function NeuDialog({ onClose, bearbeiten, hatEks }: { onClose: () => void; bearb
               <option>Anlage</option>
               <option>Privat</option>
               <option value="Neutral">Neutral (durchlaufend)</option>
-            </select>
-          </div>
+            </SelectFeld>
+          </Field>
 
-          <div>
-            <label className="text-xs font-medium text-slate-500 dark:text-slate-400">USt-Satz Standard</label>
-            <select
-              className="mt-1 w-full border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 rounded-lg px-3 py-2 text-sm"
+          <Field>
+            <FieldLabel htmlFor={`${feldId}-ust-satz-standard`}>USt-Satz Standard</FieldLabel>
+            <SelectFeld id={`${feldId}-ust-satz-standard`}
+              className="mt-1 w-full"
               value={form.ust_satz_standard}
               onChange={e => set('ust_satz_standard', Number(e.target.value))}
             >
               <option value={0}>0 % (§19 / steuerfrei)</option>
               <option value={7}>7 %</option>
               <option value={19}>19 %</option>
-            </select>
-          </div>
+            </SelectFeld>
+          </Field>
 
-          <div>
-            <label className="text-xs font-medium text-slate-500 dark:text-slate-400">SKR03-Konto</label>
-            <input
-              className="mt-1 w-full border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 rounded-lg px-3 py-2 text-sm font-mono"
+          <Field>
+            <FieldLabel htmlFor={`${feldId}-skr03-konto`}>SKR03-Konto</FieldLabel>
+            <Input id={`${feldId}-skr03-konto`}
+              className="mt-1 font-mono"
               value={form.konto_skr03 ?? ''}
               onChange={e => set('konto_skr03', e.target.value)}
               placeholder="z.B. 4945"
               maxLength={10}
             />
-          </div>
+          </Field>
 
-          <div>
-            <label className="text-xs font-medium text-slate-500 dark:text-slate-400">SKR04-Konto</label>
-            <input
-              className="mt-1 w-full border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 rounded-lg px-3 py-2 text-sm font-mono"
+          <Field>
+            <FieldLabel htmlFor={`${feldId}-skr04-konto`}>SKR04-Konto</FieldLabel>
+            <Input id={`${feldId}-skr04-konto`}
+              className="mt-1 font-mono"
               value={form.konto_skr04 ?? ''}
               onChange={e => set('konto_skr04', e.target.value)}
               placeholder="z.B. 6821"
               maxLength={10}
             />
-          </div>
+          </Field>
 
-          <div>
-            <label className="text-xs font-medium text-slate-500 dark:text-slate-400">EÜR-Zeile</label>
-            <EuerZeileSelect
-              className="mt-1 w-full border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 rounded-lg px-3 py-2 text-sm"
+          <Field>
+            <FieldLabel htmlFor={`${feldId}-euer-zeile`}>EÜR-Zeile</FieldLabel>
+            <EuerZeileSelect id={`${feldId}-euer-zeile`}
+              className="mt-1 w-full"
               value={form.euer_zeile}
               onChange={v => set('euer_zeile', v ?? undefined)}
             />
             {/* Issue #470: Basis ist der Vordruck 2025, die EÜR rechnet für spätere Jahre selbst um */}
-            <p className="mt-1 text-[11px] text-slate-400 dark:text-slate-500">
+            <FieldDescription>
               Zeile laut Anlage EÜR 2025 – für spätere Jahre rechnet die EÜR-Auswertung automatisch auf den jeweiligen Vordruck um.
-            </p>
-          </div>
+            </FieldDescription>
+          </Field>
 
           {form.kontenart === 'Erlös' && (
-            <div className="col-span-2">
-              <label className="text-xs font-medium text-slate-500 dark:text-slate-400" htmlFor="kat-steuerfrei">
+            <Field className="col-span-2">
+              <FieldLabel htmlFor="kat-steuerfrei">
                 Steuerfrei nach § 3 EStG
-              </label>
-              <select
+              </FieldLabel>
+              <SelectFeld
                 id="kat-steuerfrei"
-                className="mt-1 w-full border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 rounded-lg px-3 py-2 text-sm"
+                className="mt-1 w-full"
                 value={form.steuerfrei_paragraf ?? ''}
                 onChange={e => setForm(f => ({ ...f, steuerfrei_paragraf: (e.target.value || null) as SteuerfreiParagraf | null }))}
               >
                 <option value="">nein</option>
                 <option value="3_26">§ 3 Nr. 26 – Übungsleiter, Ausbilder, Betreuer (Übungsleiterfreibetrag)</option>
                 <option value="3_26a">§ 3 Nr. 26a – andere ehrenamtliche Tätigkeit (Ehrenamtspauschale)</option>
-              </select>
+              </SelectFeld>
               {/* Issue #567: Einnahmen bleiben Betriebseinnahmen, der steuerfreie Teil mindert den Gewinn */}
-              <p className="mt-1 text-[11px] text-slate-400 dark:text-slate-500">
+              <FieldDescription>
                 Die Einnahmen zählen weiter zu den Betriebseinnahmen. Bis zum Freibetrag (2025: 3.000 € bzw. 840 €, ab 2026: 3.300 € bzw. 960 €) zieht die EÜR sie in der Gewinnermittlung wieder ab, und die Anlage S zeigt sie in Zeile 57.
-              </p>
-            </div>
+              </FieldDescription>
+            </Field>
           )}
 
           {hatEks && (
-            <div>
-              <label className="text-xs font-medium text-slate-500 dark:text-slate-400">EKS-Feld</label>
-              <input
-                className="mt-1 w-full border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 rounded-lg px-3 py-2 text-sm font-mono"
+            <Field>
+              <FieldLabel htmlFor={`${feldId}-eks-feld`}>EKS-Feld</FieldLabel>
+              <Input id={`${feldId}-eks-feld`}
+                className="mt-1 font-mono"
                 value={form.eks_kategorie ?? ''}
                 onChange={e => set('eks_kategorie', e.target.value)}
                 placeholder="z.B. B13 (optional)"
               />
-            </div>
+            </Field>
           )}
 
-          <div>
-            <label className="text-xs font-medium text-slate-500 dark:text-slate-400">Vorsteuer %</label>
-            <input
+          <Field>
+            <FieldLabel htmlFor={`${feldId}-vorsteuer`}>Vorsteuer %</FieldLabel>
+            <Input id={`${feldId}-vorsteuer`}
               type="number"
               min={0} max={100}
-              className="mt-1 w-full border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 rounded-lg px-3 py-2 text-sm"
+              className="mt-1"
               value={form.vorsteuer_prozent ?? 100}
               onChange={e => set('vorsteuer_prozent', Number(e.target.value))}
             />
-          </div>
+          </Field>
 
-          <div className="col-span-2">
-            <label className="text-xs font-medium text-slate-500 dark:text-slate-400">Verwendungsbeispiele (optional)</label>
-            <textarea
+          <Field className="col-span-2">
+            <FieldLabel htmlFor={`${feldId}-verwendungsbeispiele-optional`}>Verwendungsbeispiele (optional)</FieldLabel>
+            <Textarea id={`${feldId}-verwendungsbeispiele-optional`}
               rows={2}
-              className="mt-1 w-full border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 rounded-lg px-3 py-2 text-sm resize-none"
+              className="mt-1 resize-none"
               value={form.beschreibung ?? ''}
               onChange={e => set('beschreibung', e.target.value)}
               placeholder="z. B. was gehört in diese Kategorie, was nicht …"
             />
-          </div>
+          </Field>
         </div>
 
         {err && <p className="text-xs text-red-500">{err}</p>}
 
         <div className="flex justify-end gap-2 pt-2">
-          <button
+          <Button variant="outline" size="lg"
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
           >
             Abbrechen
-          </button>
-          <button
+          </Button>
+          <Button size="lg"
             type="button"
             disabled={!form.name || mut.isPending}
             onClick={() => mut.mutate({
@@ -325,10 +334,9 @@ function NeuDialog({ onClose, bearbeiten, hatEks }: { onClose: () => void; bearb
               // Issue #567: Steuerbefreiung nur bei Erlös-Kategorien
               steuerfrei_paragraf: form.kontenart === 'Erlös' ? (form.steuerfrei_paragraf ?? null) : null,
             })}
-            className="px-4 py-2 text-sm rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
           >
             {bearbeiten ? 'Speichern' : 'Anlegen'}
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -352,12 +360,8 @@ function KontoCellEdit({
 
   return (
     <div className="flex items-center gap-1">
-      <input
-        className={`w-16 font-mono text-xs border rounded px-1.5 py-0.5 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 ${
-          isModified
-            ? 'border-amber-400 dark:border-amber-500'
-            : 'border-slate-300 dark:border-slate-600'
-        }`}
+      <Input
+        className={["w-16 font-mono text-xs", (isModified ? "border-amber-400 dark:border-amber-500" : "")].filter(Boolean).join(' ')}
         value={local}
         maxLength={10}
         onChange={e => setLocal(e.target.value)}
@@ -392,7 +396,7 @@ function EuerZeileEdit({
   return (
     <EuerZeileSelect
       kompakt
-      className="w-28 text-xs border border-slate-300 dark:border-slate-600 rounded px-1 py-0.5 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
+      className="w-28 text-xs"
       value={value}
       onChange={v => { if (v !== (value ?? null)) onSave(v) }}
     />
@@ -404,7 +408,6 @@ function EuerZeileEdit({
 // ---------------------------------------------------------------------------
 
 export function KategorienPage() {
-  const mxAuto = useMxAuto()
   const [filter, setFilter] = useState('')
   const [nurAktive, setNurAktive] = useState(false)
   const [editModus, setEditModus] = useState(false)
@@ -478,48 +481,45 @@ export function KategorienPage() {
     .filter(g => g.liste.length > 0)
 
   return (
-    <div className={`p-6 max-w-4xl ${mxAuto}`}>
+    <PageContainer>
       {neuDialog && <NeuDialog onClose={() => setNeuDialog(false)} hatEks={hatEks} />}
       {bearbeitenKat && <NeuDialog onClose={() => setBearbeitenKat(null)} bearbeiten={bearbeitenKat} hatEks={hatEks} />}
 
-      {/* Header */}
-      <div className="mb-6">
-        <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100">Kategorien</h2>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-          {kategorien.length} Buchungskategorien mit SKR03/04-Konten und EÜR-Zuordnung
-        </p>
-      </div>
+      <PageHeader
+        title="Kategorien"
+        description={`${kategorien.length} Buchungskategorien mit SKR03/04-Konten und EÜR-Zuordnung`}
+      />
 
       {/* Toolbar */}
-      <div className="mb-5 flex items-center gap-3 flex-wrap">
-        <input
+      <div className="flex items-center gap-3 flex-wrap">
+        <Input
           type="search"
           data-search-input
           value={filter}
           onChange={e => setFilter(e.target.value)}
           placeholder={`Name, SKR-Konto${hatEks ? ', EKS' : ''} oder Beschreibung suchen …`}
-          className="w-full max-w-sm border border-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className="max-w-sm"
         />
-        <button
-          type="button"
-          onClick={() => setNurAktive(v => !v)}
-          className={`shrink-0 text-sm px-3 py-2 rounded-lg border transition-colors ${
-            nurAktive
-              ? 'bg-blue-600 text-white border-blue-600'
-              : 'border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
-          }`}
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          spacing={0}
+          value={nurAktive ? 'aktive' : 'alle'}
+          onValueChange={(v) => { if (v) setNurAktive(v === 'aktive') }}
+          aria-label="Kategorien filtern"
+          className="shrink-0"
         >
-          {nurAktive ? 'Nur aktive' : 'Alle'}
-        </button>
+          <ToggleGroupItem value="alle">Alle</ToggleGroupItem>
+          <ToggleGroupItem value="aktive">Nur aktive</ToggleGroupItem>
+        </ToggleGroup>
         <div className="ml-auto flex items-center gap-2">
-          <button
+          <Button variant="outline" size="lg"
             type="button"
             onClick={() => downloadKategorienPdf()}
-            className="text-sm px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
             title="Alle Kategorien als PDF exportieren (ohne Kontonummern)"
           >
             📄 PDF
-          </button>
+          </Button>
           <button
             type="button"
             onClick={() => { setEditModus(v => !v); setExpandedId(null) }}
@@ -531,68 +531,69 @@ export function KategorienPage() {
           >
             {editModus ? '✏️ Bearbeiten – aktiv' : 'Bearbeiten'}
           </button>
-          <button
+          <Button size="lg"
             type="button"
             onClick={() => setNeuDialog(true)}
-            className="text-sm px-3 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700"
           >
             + Neue Kategorie
-          </button>
+          </Button>
         </div>
       </div>
 
       {editModus && (
-        <div className="mb-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-xl px-4 py-3 text-xs text-amber-700 dark:text-amber-300">
+        <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-xl px-4 py-3 text-xs text-amber-700 dark:text-amber-300">
           Bearbeitungsmodus aktiv – SKR03/SKR04-Kontonummern, EÜR-Zeile und Verwendungsbeispiele können bearbeitet werden.
           Geänderte Konten sind <span className="font-semibold">orange</span> markiert. Mit ↩ zurück auf den Standardwert.
         </div>
       )}
 
-      {isLoading && <p className="text-slate-400 text-sm">Lade…</p>}
+      {isLoading && <LeerZustand laedt text="Lade…" />}
 
       {/* Gruppen */}
       <div className="space-y-8">
         {gruppen.map(({ art, liste }) => {
           const meta = KONTENART_META[art] ?? { label: art, cls: 'bg-slate-100 text-slate-600', beschreibung: '' }
           return (
-            <div key={art}>
-              <div className="flex items-center gap-2 mb-3">
-                <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${meta.cls}`}>
-                  {meta.label}
-                </span>
-                <span className="text-xs text-slate-400 dark:text-slate-500">{meta.beschreibung}</span>
-                <span className="text-xs text-slate-300 dark:text-slate-600 ml-auto">{liste.length} Kategorien</span>
-              </div>
-
-              <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="bg-slate-50 dark:bg-slate-900 text-xs text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
-                      <th className="text-left px-4 py-2.5 font-medium sticky left-0 bg-slate-50 dark:bg-slate-900 z-10">Bezeichnung</th>
-                      <th className="text-left px-3 py-2.5 font-medium w-28">SKR03</th>
-                      <th className="text-left px-3 py-2.5 font-medium w-28">SKR04</th>
-                      <th className="text-left px-3 py-2.5 font-medium w-24">EÜR-Zeile</th>
-                      {hatEks && <th className="text-left px-3 py-2.5 font-medium w-20">EKS</th>}
-                      <th className="text-left px-3 py-2.5 font-medium w-24">USt-Satz</th>
-                      <th className="text-left px-3 py-2.5 font-medium w-16">VSt %</th>
-                      <th className="px-3 py-2.5 w-28 text-right" />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {liste.map((k, i) => (
-                      <>
-                        <tr
-                          key={k.id}
-                          className={`border-b border-slate-100 dark:border-slate-700 last:border-0 transition-opacity ${
-                            !k.aktiv ? 'opacity-40' : ''
-                          } ${i % 2 === 0 ? '' : 'bg-slate-50/50 dark:bg-slate-900/30'}`}
+            // Pro Kontenart eine Karte; Farbpunkt im Kopf ersetzt das frühere Label-Pill
+            <TitleCard
+              key={art}
+              heading={meta.label}
+              headingAs="h2"
+              icon={<span className={`size-2.5 rounded-full ${meta.cls}`} />}
+              action={<span className="text-muted-foreground text-xs">{liste.length} Kategorien</span>}
+              contentClassName="p-0"
+            >
+              {meta.beschreibung && (
+                <p className="text-muted-foreground text-sm px-4 py-2.5 border-b border-slate-200 dark:border-slate-700">{meta.beschreibung}</p>
+              )}
+              <div className="p-3">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="text-left sticky left-0 bg-table-shell z-10">Bezeichnung</TableHead>
+                      <TableHead className="text-left w-28">SKR03</TableHead>
+                      <TableHead className="text-left w-28">SKR04</TableHead>
+                      <TableHead className="text-left w-24">EÜR-Zeile</TableHead>
+                      {hatEks && <TableHead className="text-left w-20">EKS</TableHead>}
+                      <TableHead className="text-left w-24">USt-Satz</TableHead>
+                      <TableHead className="text-left w-16">VSt %</TableHead>
+                      <TableHead className="w-28 text-right"><span className="sr-only">Aktionen</span></TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {liste.map((k) => (
+                      <Fragment key={k.id}>
+                        <TableRow
+                          className={`transition-opacity ${!k.aktiv ? 'opacity-40' : ''}`}
                         >
-                          <td className="px-4 py-2 sticky left-0 bg-white dark:bg-slate-800 z-10">
+                          <TableCell className="sticky left-0 z-10">
                             <div className="flex items-center gap-2">
                               {editModus && (
                                 <button
                                   type="button"
                                   title={k.beschreibung ? 'Verwendungsbeispiel bearbeiten' : 'Verwendungsbeispiel hinzufügen'}
+                                  aria-label={k.beschreibung ? 'Verwendungsbeispiel bearbeiten' : 'Verwendungsbeispiel hinzufügen'}
+                                  aria-expanded={expandedId === k.id}
                                   onClick={() => setExpandedId(expandedId === k.id ? null : k.id)}
                                   className={`shrink-0 text-sm leading-none transition-colors ${
                                     expandedId === k.id
@@ -602,10 +603,10 @@ export function KategorienPage() {
                                         : 'text-slate-300 dark:text-slate-600 hover:text-slate-400 dark:hover:text-slate-400'
                                   }`}
                                 >
-                                  💬
+                                  <HugeiconsIcon icon={BubbleChatEditIcon} size={16} aria-hidden="true" />
                                 </button>
                               )}
-                              <span className="text-slate-800 dark:text-slate-100">{k.name}</span>
+                              <span>{k.name}</span>
                               {k.beschreibung && expandedId !== k.id && (
                                 <InfoTooltip text={k.beschreibung} side="top" align="left" />
                               )}
@@ -620,10 +621,10 @@ export function KategorienPage() {
                                 </span>
                               )}
                             </div>
-                          </td>
+                          </TableCell>
 
                           {/* SKR03 */}
-                          <td className="px-3 py-2">
+                          <TableCell>
                             {editModus ? (
                               <KontoCellEdit
                                 key={`${k.id}-skr03-${k.konto_skr03 ?? ''}`}
@@ -634,14 +635,14 @@ export function KategorienPage() {
                                 onReset={() => resetMutation.mutate(k.id)}
                               />
                             ) : (
-                              <span className={`font-mono text-xs ${k.user_modified_skr03 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-600 dark:text-slate-300'}`}>
-                                {k.konto_skr03 ?? <span className="text-slate-300 dark:text-slate-600">—</span>}
+                              <span className={`font-mono text-xs ${k.user_modified_skr03 ? 'text-amber-600 dark:text-amber-400' : ''}`}>
+                                {k.konto_skr03 ?? <span className="text-muted-foreground">—</span>}
                               </span>
                             )}
-                          </td>
+                          </TableCell>
 
                           {/* SKR04 */}
-                          <td className="px-3 py-2">
+                          <TableCell>
                             {editModus ? (
                               <KontoCellEdit
                                 key={`${k.id}-skr04-${k.konto_skr04 ?? ''}`}
@@ -652,13 +653,13 @@ export function KategorienPage() {
                                 onReset={() => resetMutation.mutate(k.id)}
                               />
                             ) : (
-                              <span className={`font-mono text-xs ${k.user_modified_skr04 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-600 dark:text-slate-300'}`}>
-                                {k.konto_skr04 ?? <span className="text-slate-300 dark:text-slate-600">—</span>}
+                              <span className={`font-mono text-xs ${k.user_modified_skr04 ? 'text-amber-600 dark:text-amber-400' : ''}`}>
+                                {k.konto_skr04 ?? <span className="text-muted-foreground">—</span>}
                               </span>
                             )}
-                          </td>
+                          </TableCell>
 
-                          <td className="px-3 py-2 text-slate-500 dark:text-slate-400 text-xs">
+                          <TableCell className="text-muted-foreground text-xs">
                             {editModus ? (
                               <EuerZeileEdit
                                 key={`${k.id}-euer-${k.euer_zeile ?? 'null'}`}
@@ -671,21 +672,21 @@ export function KategorienPage() {
                             ) : (
                               k.euer_zeile
                                 ? <span>Zeile {k.euer_zeile}</span>
-                                : <span className="text-slate-300 dark:text-slate-600">—</span>
+                                : <span className="text-muted-foreground">—</span>
                             )}
-                          </td>
+                          </TableCell>
                           {hatEks && (
-                            <td className="px-3 py-2 font-mono text-xs">
+                            <TableCell className="font-mono text-xs">
                               {k.eks_kategorie
-                                ? <span className="text-slate-700 dark:text-slate-300">{k.eks_kategorie}</span>
-                                : <span className="text-slate-300 dark:text-slate-600">—</span>
+                                ? <span>{k.eks_kategorie}</span>
+                                : <span className="text-muted-foreground">—</span>
                               }
-                            </td>
+                            </TableCell>
                           )}
-                          <td className="px-3 py-2">
+                          <TableCell>
                             <UstBadge satz={k.ust_satz_standard} />
-                          </td>
-                          <td className="px-3 py-2 text-xs text-slate-500 dark:text-slate-400">
+                          </TableCell>
+                          <TableCell className="text-xs text-muted-foreground">
                             {Number(k.vorsteuer_prozent) === 100
                               ? '100 %'
                               : <span className="text-amber-600 dark:text-amber-400">{k.vorsteuer_prozent} %</span>
@@ -695,65 +696,59 @@ export function KategorienPage() {
                                 {parseFloat(k.aufteilung_prozent)} % aufgeteilt
                               </span>
                             )}
-                          </td>
-                          <td className="px-3 py-2 text-right">
+                          </TableCell>
+                          <TableCell className="text-right">
                             <div className="flex items-center justify-end gap-1.5">
                               {editModus && (k.user_modified_skr03 || k.user_modified_skr04) && (
-                                <button
+                                <Button variant="outline" size="sm"
                                   type="button"
                                   title="Kontonummern auf Standardwerte zurücksetzen"
                                   onClick={() => resetMutation.mutate(k.id)}
-                                  className="text-xs px-2 py-1 rounded border border-amber-300 text-amber-600 hover:bg-amber-50 dark:border-amber-600 dark:text-amber-400 dark:hover:bg-amber-950"
                                 >
                                   Reset
-                                </button>
+                                </Button>
                               )}
                               {editModus && !k.ist_system && loeschenId !== k.id && (
-                                <button
+                                <Button variant="outline" size="sm"
                                   type="button"
                                   onClick={() => setBearbeitenKat(k)}
-                                  className="text-xs px-2 py-1 rounded border border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:border-blue-400 hover:text-blue-600 dark:hover:text-blue-400"
                                 >
                                   Bearbeiten
-                                </button>
+                                </Button>
                               )}
                               {editModus && !k.ist_system && (
                                 loeschenId === k.id ? (
                                   <div className="flex items-center gap-1">
                                     <span className="text-xs text-red-500 dark:text-red-400">Löschen?</span>
-                                    <button
+                                    <Button variant="outline" size="sm"
                                       type="button"
                                       onClick={() => { deleteMutation.mutate(k.id); setLoeschenId(null) }}
-                                      className="text-xs px-2 py-1 rounded border border-red-400 bg-red-50 text-red-600 hover:bg-red-100 dark:border-red-600 dark:bg-red-950 dark:text-red-400"
                                     >
                                       Ja
-                                    </button>
-                                    <button
+                                    </Button>
+                                    <Button variant="outline" size="sm"
                                       type="button"
                                       onClick={() => { setLoeschenId(null); setLoeschFehler(null) }}
-                                      className="text-xs px-2 py-1 rounded border border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700"
                                     >
                                       Nein
-                                    </button>
+                                    </Button>
                                   </div>
                                 ) : loeschFehler?.id === k.id ? (
                                   <div className="flex items-center gap-1.5">
                                     <span className="text-xs text-red-600 dark:text-red-400 max-w-xs">{loeschFehler.msg}</span>
-                                    <button
+                                    <Button variant="ghost" size="icon-xs"
                                       type="button"
                                       onClick={() => setLoeschFehler(null)}
-                                      className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
                                       title="Schließen"
-                                    >✕</button>
+                                    ><HugeiconsIcon icon={Cancel01Icon} size={12} aria-hidden="true" /></Button>
                                   </div>
                                 ) : (
-                                  <button
+                                  <Button variant="outline" size="sm"
                                     type="button"
                                     onClick={() => { setLoeschenId(k.id); setLoeschFehler(null) }}
-                                    className="text-xs px-2 py-1 rounded border border-red-200 text-red-400 hover:border-red-400 hover:text-red-600 dark:border-red-800 dark:text-red-500 dark:hover:text-red-400"
                                   >
                                     Löschen
-                                  </button>
+                                  </Button>
                                 )
                               )}
                               {!editModus && (
@@ -771,8 +766,8 @@ export function KategorienPage() {
                                 </button>
                               )}
                             </div>
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
 
                         {/* Beschreibungs-Editor (aufgeklappt) */}
                         {expandedId === k.id && (
@@ -785,21 +780,21 @@ export function KategorienPage() {
                             onClose={() => setExpandedId(null)}
                           />
                         )}
-                      </>
+                      </Fragment>
                     ))}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
-            </div>
+            </TitleCard>
           )
         })}
       </div>
 
       {/* Legende */}
       {!isLoading && kategorien.length > 0 && (
-        <div className="mt-8 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-5 py-4 text-xs text-slate-500 dark:text-slate-400 space-y-1">
+        <div className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-5 py-4 text-xs text-slate-500 dark:text-slate-400 space-y-1">
           <p className="font-semibold text-slate-600 dark:text-slate-300 mb-2">Legende</p>
-          <p><span className="font-mono">ℹ</span> – Mouseover auf das Info-Icon zeigt Verwendungsbeispiele. Im Bearbeitungsmodus: 💬-Button zum Anpassen.</p>
+          <p><span className="font-mono">ℹ</span> – Mouseover auf das Info-Icon zeigt Verwendungsbeispiele. Im Bearbeitungsmodus: Sprechblasen-Button zum Anpassen.</p>
           <p><span className="font-mono">📄 PDF</span> – Alle Kategorien mit Beschreibungen als Nachschlageblatt exportieren (ohne Kontonummern).</p>
           <p><span className="font-mono">SKR03/04</span> – DATEV-Kontonummern (Standardkontenrahmen). Geänderte Werte erscheinen orange.</p>
           <p><span className="font-mono">EÜR-Zeile</span> – Zeile in der Einnahmen-Überschuss-Rechnung (Anlage EÜR)</p>
@@ -807,6 +802,6 @@ export function KategorienPage() {
           <p><span className="font-mono">VSt %</span> – Anteil der Vorsteuer der abgezogen wird (100 % = voller Abzug)</p>
         </div>
       )}
-    </div>
+    </PageContainer>
   )
 }

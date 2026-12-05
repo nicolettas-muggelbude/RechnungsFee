@@ -14,6 +14,11 @@ import {
   type ImportZeileAktion,
 } from '../api/client'
 import { Modal } from './Modal'
+import { SelectFeld } from '@/components/SelectFeld'
+import { Input } from '@/components/ui/input'
+import { Button } from '@/components/button/components/button'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { TabelleLeer } from '@/components/tabelle-leer'
 
 type ImportTyp = 'kunden' | 'lieferanten' | 'artikel'
 type Schritt = 1 | 2 | 3 | 4
@@ -176,20 +181,20 @@ export function ImportDialog({ typ, onClose }: ImportDialogProps) {
       title="CSV importieren"
       onClose={onClose}
       klickZumSchliessen={false}
-      panelClassName="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col [&_h3]:px-6 [&_h3]:pt-4 [&_h3]:mb-0"
+      panelClassName="bg-card rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col [&_h3]:px-6 [&_h3]:pt-4 [&_h3]:mb-0"
     >
       {/* Header */}
-      <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between shrink-0">
+      <div className="px-6 py-4 border-b border-border flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2 mt-1">
           {schrittLabels.map((label, i) => (
             <div key={i} className="flex items-center gap-1.5 text-xs">
-              <span className={`w-5 h-5 rounded-full flex items-center justify-center font-bold ${schritt === i + 1 ? 'bg-blue-600 text-white' : schritt > i + 1 ? 'bg-green-500 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-400'}`}>{i + 1}</span>
-              <span className={schritt === i + 1 ? 'text-slate-700 dark:text-slate-200' : 'text-slate-400 dark:text-slate-500'}>{label}</span>
-              {i < 3 && <span className="text-slate-300 dark:text-slate-600">›</span>}
+              <span className={`w-5 h-5 rounded-full flex items-center justify-center font-bold ${schritt === i + 1 ? 'bg-blue-600 text-white' : schritt > i + 1 ? 'bg-green-500 text-white' : 'bg-border text-muted-foreground'}`}>{i + 1}</span>
+              <span className={schritt === i + 1 ? 'text-foreground' : 'text-muted-foreground'}>{label}</span>
+              {i < 3 && <span className="text-muted-foreground">›</span>}
             </div>
           ))}
         </div>
-        <button onClick={onClose} aria-label="Dialog schließen" className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-2xl leading-none">×</button>
+        <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Dialog schließen">×</Button>
       </div>
 
       {/* Body */}
@@ -199,30 +204,30 @@ export function ImportDialog({ typ, onClose }: ImportDialogProps) {
         {/* Schritt 1 */}
         {schritt === 1 && (
           <div className="space-y-4">
-            <button onClick={musterDownload} className="inline-flex items-center gap-2 px-3 py-1.5 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300">
+            <Button variant="outline" size="sm" onClick={musterDownload}>
               <span className="material-symbols-outlined text-base">download</span>Muster-CSV herunterladen
-            </button>
+            </Button>
             <div
               onClick={() => dateiRef.current?.click()}
               onDragOver={e => e.preventDefault()}
               onDrop={e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) setDatei(f) }}
-              className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-colors ${datei ? 'border-blue-400 bg-blue-50 dark:bg-blue-900/20' : 'border-slate-300 dark:border-slate-600 hover:border-blue-400'}`}
+              className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-colors ${datei ? 'border-blue-400 bg-blue-50 dark:bg-blue-900/20' : 'border-border hover:border-blue-400'}`}
             >
               <input ref={dateiRef} type="file" accept=".csv,.txt" className="hidden" onChange={e => setDatei(e.target.files?.[0] ?? null)} />
-              <span className="material-symbols-outlined text-3xl text-slate-400">upload_file</span>
+              <span className="material-symbols-outlined text-3xl text-muted-foreground">upload_file</span>
               {datei ? <p className="mt-1 text-sm font-medium text-blue-700 dark:text-blue-300">{datei.name}</p>
-                     : <p className="mt-1 text-sm text-slate-400">CSV-Datei ablegen oder klicken</p>}
+                     : <p className="mt-1 text-sm text-muted-foreground">CSV-Datei ablegen oder klicken</p>}
             </div>
-            <label htmlFor="import-hat-header" className="flex items-center gap-2 cursor-pointer text-sm text-slate-700 dark:text-slate-300">
-              <input id="import-hat-header" type="checkbox" checked={hatHeader} onChange={e => setHatHeader(e.target.checked)} className="h-4 w-4 rounded border-slate-300 text-blue-600" />
+            <label htmlFor="import-hat-header" className="flex items-center gap-2 cursor-pointer text-sm text-foreground">
+              <input id="import-hat-header" type="checkbox" checked={hatHeader} onChange={e => setHatHeader(e.target.checked)} className="h-4 w-4 rounded border-border text-blue-600" />
               Erste Zeile ist Kopfzeile
             </label>
             {mappingVorlagen.filter(v => v.typ === typ).length > 0 && (
               <div className="space-y-1">
-                <p className="text-xs text-slate-500 dark:text-slate-400">Gespeichertes Mapping laden:</p>
+                <p className="text-xs text-muted-foreground">Gespeichertes Mapping laden:</p>
                 <div className="flex flex-wrap gap-2">
                   {mappingVorlagen.filter(v => v.typ === typ).map(v => (
-                    <button key={v.id} onClick={() => vorlageAnwenden(v)} className="px-3 py-1 text-xs rounded-full border border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300">{v.name}</button>
+                    <Button variant="outline" size="sm" key={v.id} onClick={() => vorlageAnwenden(v)}>{v.name}</Button>
                   ))}
                 </div>
               </div>
@@ -233,41 +238,41 @@ export function ImportDialog({ typ, onClose }: ImportDialogProps) {
         {/* Schritt 2 */}
         {schritt === 2 && spaltenInfo && (
           <div className="space-y-3">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase border-b border-slate-200 dark:border-slate-700">
-                  <th className="pb-2 pr-4">Spalte in CSV</th>
-                  <th className="pb-2 pr-4">Beispielwerte</th>
-                  <th className="pb-2">Zielfeld</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Spalte in CSV</TableHead>
+                  <TableHead>Beispielwerte</TableHead>
+                  <TableHead>Zielfeld</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {spaltenInfo.spaltennamen.length === 0 && <TabelleLeer spalten={3} text="Keine Spalten in der Datei erkannt." />}
                 {spaltenInfo.spaltennamen.map((sp, i) => (
-                  <tr key={sp}>
-                    <td className="py-1.5 pr-4 font-medium text-slate-700 dark:text-slate-300 text-xs">{sp}</td>
-                    <td className="py-1.5 pr-4 text-xs text-slate-400 dark:text-slate-500">{spaltenInfo.vorschau.slice(0, 2).map(r => r[i]).filter(Boolean).join(' · ')}</td>
-                    <td className="py-1.5">
-                      <select id={`import-mapping-${i}`} aria-label={`Zielfeld für CSV-Spalte ${sp}`} value={mapping[sp] ?? '__ignorieren__'} onChange={e => setMapping(m => ({ ...m, [sp]: e.target.value }))}
-                        className="text-xs border border-slate-300 dark:border-slate-600 rounded px-1.5 py-0.5 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                  <TableRow key={sp}>
+                    <TableCell className="text-xs font-medium">{sp}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{spaltenInfo.vorschau.slice(0, 2).map(r => r[i]).filter(Boolean).join(' · ')}</TableCell>
+                    <TableCell>
+                      <SelectFeld id={`import-mapping-${i}`} aria-label={`Zielfeld für CSV-Spalte ${sp}`} value={mapping[sp] ?? '__ignorieren__'} onChange={e => setMapping(m => ({ ...m, [sp]: e.target.value }))}
+                        className="text-xs">
                         <option value="__ignorieren__">— ignorieren —</option>
                         {felder.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}
-                      </select>
-                    </td>
-                  </tr>
+                      </SelectFeld>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
             {mappingSpeichernOffen ? (
               <div className="flex items-center gap-2">
-                <input id="import-mapping-name" aria-label="Name für Mapping-Vorlage" type="text" placeholder="Name für Mapping…" value={mappingName} onChange={e => setMappingName(e.target.value)}
-                  className="text-sm border border-slate-300 dark:border-slate-600 rounded px-2 py-1 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300" />
-                <button onClick={mappingSpeichern} className="px-3 py-1 bg-slate-700 text-white text-sm rounded hover:bg-slate-800">Speichern</button>
-                <button onClick={() => setMappingSpeichernOffen(false)} className="text-sm text-slate-400 hover:text-slate-600">Abbrechen</button>
+                <Input id="import-mapping-name" aria-label="Name für Mapping-Vorlage" type="text" placeholder="Name für Mapping…" value={mappingName} onChange={e => setMappingName(e.target.value)} />
+                <Button size="sm" onClick={mappingSpeichern}>Speichern</Button>
+                <Button variant="ghost" onClick={() => setMappingSpeichernOffen(false)}>Abbrechen</Button>
               </div>
             ) : (
-              <button onClick={() => setMappingSpeichernOffen(true)} className="text-xs text-slate-500 dark:text-slate-400 underline hover:text-slate-700 dark:hover:text-slate-200">
+              <Button variant="link" onClick={() => setMappingSpeichernOffen(true)} className="h-auto p-0">
                 Mapping für spätere Imports speichern
-              </button>
+              </Button>
             )}
           </div>
         )}
@@ -280,38 +285,40 @@ export function ImportDialog({ typ, onClose }: ImportDialogProps) {
               <span className="text-yellow-600 dark:text-yellow-400 font-medium">{vorschauZeilen.filter(z => z.status === 'duplikat').length} Duplikat</span>
               <span className="text-red-600 dark:text-red-400 font-medium">{vorschauZeilen.filter(z => z.status === 'fehler').length} Fehler</span>
             </div>
-            <div className="max-h-64 overflow-y-auto">
-              <table className="w-full text-xs">
-                <thead className="sticky top-0 bg-white dark:bg-slate-900">
-                  <tr className="text-left font-semibold text-slate-400 uppercase border-b border-slate-200 dark:border-slate-700">
-                    <th className="pb-1.5 pr-3">Z.</th><th className="pb-1.5 pr-3">Status</th><th className="pb-1.5 pr-3">Aktion</th><th className="pb-1.5">Daten</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            {/* Vertikal scrollt der Tabellen-Container selbst, damit der Kopf sticky bleibt */}
+            <div className="[&_[data-slot=table-container]]:max-h-64 [&_[data-slot=table-container]]:overflow-y-auto">
+              <Table className="text-xs">
+                <TableHeader className="sticky top-0 z-10 bg-table-shell">
+                  <TableRow>
+                    <TableHead>Z.</TableHead><TableHead>Status</TableHead><TableHead>Aktion</TableHead><TableHead>Daten</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {vorschauZeilen.length === 0 && <TabelleLeer spalten={4} text="Keine Zeilen in der Datei." />}
                   {vorschauZeilen.slice(0, VORSCHAU_MAX_ZEILEN).map(z => (
-                    <tr key={z.zeile}>
-                      <td className="py-1.5 pr-3 text-slate-400">{z.zeile}</td>
-                      <td className="py-1.5 pr-3"><StatusBadge status={z.status} /></td>
-                      <td className="py-1.5 pr-3">
-                        {z.status === 'fehler' ? <span className="text-red-500 text-xs">{z.fehler}</span> : (
-                          <select id={`import-aktion-${z.zeile}`} aria-label={`Aktion für Zeile ${z.zeile}`} value={aktionen[z.zeile] ?? 'ignorieren'} onChange={e => setAktionen(a => ({ ...a, [z.zeile]: e.target.value as ImportZeileAktion['aktion'] }))}
-                            className="border border-slate-300 dark:border-slate-600 rounded px-1.5 py-0.5 text-xs bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                    <TableRow key={z.zeile} className={z.status === 'fehler' ? '[&>td]:bg-destructive/10!' : undefined}>
+                      <TableCell className="text-muted-foreground">{z.zeile}</TableCell>
+                      <TableCell><StatusBadge status={z.status} /></TableCell>
+                      <TableCell>
+                        {z.status === 'fehler' ? <span className="text-destructive text-xs">{z.fehler}</span> : (
+                          <SelectFeld id={`import-aktion-${z.zeile}`} aria-label={`Aktion für Zeile ${z.zeile}`} value={aktionen[z.zeile] ?? 'ignorieren'} onChange={e => setAktionen(a => ({ ...a, [z.zeile]: e.target.value as ImportZeileAktion['aktion'] }))}
+                            className="text-xs">
                             <option value="übernehmen">Übernehmen</option>
                             <option value="ignorieren">Ignorieren</option>
                             {z.status === 'duplikat' && <option value="überschreiben">Überschreiben</option>}
-                          </select>
+                          </SelectFeld>
                         )}
-                      </td>
-                      <td className="py-1.5 text-slate-500 dark:text-slate-400">
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">
                         {Object.entries(z.daten).filter(([k]) => !k.startsWith('__')).slice(0, 3).map(([, v]) => v).filter(Boolean).join(' · ')}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
             {vorschauZeilen.length > VORSCHAU_MAX_ZEILEN && (
-              <p className="text-xs text-slate-400 dark:text-slate-500 text-center">
+              <p className="text-xs text-muted-foreground text-center">
                 Zeige die ersten {VORSCHAU_MAX_ZEILEN} von {vorschauZeilen.length} Zeilen – die restlichen {vorschauZeilen.length - VORSCHAU_MAX_ZEILEN} werden mit ihrer Standard-Aktion ebenfalls importiert.
               </p>
             )}
@@ -324,9 +331,9 @@ export function ImportDialog({ typ, onClose }: ImportDialogProps) {
             <div className="p-4 rounded-xl bg-green-50 dark:bg-green-900/20">
               <p className="font-semibold text-green-800 dark:text-green-300 mb-3">Import abgeschlossen</p>
               <div className="grid grid-cols-3 gap-4 text-center text-sm">
-                <div><p className="text-2xl font-bold text-green-700 dark:text-green-300">{ergebnis.importiert}</p><p className="text-slate-500">Importiert</p></div>
-                <div><p className="text-2xl font-bold text-blue-700 dark:text-blue-300">{ergebnis.aktualisiert}</p><p className="text-slate-500">Aktualisiert</p></div>
-                <div><p className="text-2xl font-bold text-slate-500">{ergebnis.ignoriert}</p><p className="text-slate-500">Ignoriert</p></div>
+                <div><p className="text-2xl font-bold text-green-700 dark:text-green-300">{ergebnis.importiert}</p><p className="text-muted-foreground">Importiert</p></div>
+                <div><p className="text-2xl font-bold text-blue-700 dark:text-blue-300">{ergebnis.aktualisiert}</p><p className="text-muted-foreground">Aktualisiert</p></div>
+                <div><p className="text-2xl font-bold text-muted-foreground">{ergebnis.ignoriert}</p><p className="text-muted-foreground">Ignoriert</p></div>
               </div>
             </div>
             {ergebnis.fehler.length > 0 && (
@@ -339,20 +346,19 @@ export function ImportDialog({ typ, onClose }: ImportDialogProps) {
       </div>
 
       {/* Footer */}
-      <div className="px-6 py-4 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between shrink-0">
-        <button onClick={onClose} className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-400">
+      <div className="px-6 py-4 border-t border-border flex items-center justify-between shrink-0">
+        <Button variant="outline" size="lg" onClick={onClose}>
           {schritt === 4 ? 'Schließen' : 'Abbrechen'}
-        </button>
+        </Button>
         <div className="flex items-center gap-2">
-          {schritt === 2 && <button onClick={() => setSchritt(1)} className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-400">Zurück</button>}
-          {schritt === 3 && <button onClick={() => setSchritt(2)} className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-400">Zurück</button>}
-          {schritt === 1 && <button onClick={weiterZuMapping} disabled={!datei} className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg disabled:opacity-50">Weiter</button>}
-          {schritt === 2 && <button onClick={weiterZuVorschau} className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg">Weiter zur Vorschau</button>}
+          {schritt === 2 && <Button variant="outline" size="lg" onClick={() => setSchritt(1)}>Zurück</Button>}
+          {schritt === 3 && <Button variant="outline" size="lg" onClick={() => setSchritt(2)}>Zurück</Button>}
+          {schritt === 1 && <Button size="lg" onClick={weiterZuMapping} disabled={!datei}>Weiter</Button>}
+          {schritt === 2 && <Button size="lg" onClick={weiterZuVorschau}>Weiter zur Vorschau</Button>}
           {schritt === 3 && (
-            <button onClick={importStarten} disabled={vorschauZeilen.filter(z => aktionen[z.zeile] !== 'ignorieren' && z.status !== 'fehler').length === 0}
-              className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg disabled:opacity-50">
+            <Button size="lg" onClick={importStarten} disabled={vorschauZeilen.filter(z => aktionen[z.zeile] !== 'ignorieren' && z.status !== 'fehler').length === 0}>
               {vorschauZeilen.filter(z => aktionen[z.zeile] !== 'ignorieren' && z.status !== 'fehler').length} Datensätze importieren
-            </button>
+            </Button>
           )}
         </div>
       </div>

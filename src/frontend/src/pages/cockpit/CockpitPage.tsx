@@ -1,14 +1,26 @@
 import { useState, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
-  BarChart, Bar, LineChart, Line, PieChart, Pie, Cell,
+  BarChart, Bar, PieChart, Pie, Cell,
   XAxis, YAxis, CartesianGrid, Tooltip as RechartsTip,
-  Legend, ResponsiveContainer,
+  ResponsiveContainer,
 } from 'recharts'
 import { getCockpit, type CockpitDaten } from '../../api/client'
-import { useMxAuto } from '../../hooks/useAnsicht'
 import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
 import { OffeneAnschaffungenHinweis } from '../../components/OffeneAnschaffungenHinweis'
+import { SelectFeld } from '@/components/SelectFeld'
+import { InfoTooltip } from '@/components/InfoTooltip'
+import { PageContainer, PageHeader } from '@/components/page/page'
+import { TitleCard } from '@/components/card/components/title-card'
+import { Alert } from '@/components/alert/components/alert'
+import { cn } from 'cn'
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { ArrowDown01Icon } from '@hugeicons/core-free-icons'
+import {
+  MetricPanel, MetricPanelChart, MetricPanelChartHeader, MetricPanelChartTitle, MetricPanelContent,
+  MetricPanelDelta, MetricPanelItem, MetricPanelToggle, MetricPanelToggleGroup, MetricPanelValue,
+} from '@/components/metric-panel/components/metric-panel'
 
 // ── Hilfsfunktionen ────────────────────────────────────────────────────────────
 
@@ -30,69 +42,88 @@ const DONUT_FARBEN = [
   '#14b8a6','#f97316','#84cc16','#06b6d4','#a855f7','#ef4444',
 ]
 
-// ── Info-Tooltip ───────────────────────────────────────────────────────────────
+// ── Kennzahlen mit Jahresverlauf ───────────────────────────────────────────────
 
-function InfoTooltip({ text, direction = 'down' }: { text: string; direction?: 'up' | 'down' }) {
-  const box = direction === 'down'
-    ? 'top-full left-1/2 -translate-x-1/2 mt-2'
-    : 'bottom-full left-1/2 -translate-x-1/2 mb-2'
-  const arrow = direction === 'down'
-    ? 'absolute bottom-full left-1/2 -translate-x-1/2 border-4 border-transparent border-b-slate-800 dark:border-b-slate-700'
-    : 'absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-slate-800 dark:border-t-slate-700'
+type KennzahlKey = 'einnahmen' | 'ausgaben' | 'gewinn' | 'marge'
+
+const KENNZAHLEN: { key: KennzahlKey; label: string; farbe: string; hell: string; hinweis: string }[] = [
+  { key: 'einnahmen', label: 'Einnahmen', farbe: '#10b981', hell: '#d1fae5',
+    hinweis: 'Summe aller Zahlungseingänge ohne Umsatzsteuer im gewählten Zeitraum.' },
+  { key: 'ausgaben', label: 'Ausgaben', farbe: '#f87171', hell: '#fee2e2',
+    hinweis: 'Summe aller Betriebsausgaben ohne abzugsfähige Vorsteuer im gewählten Zeitraum. Anschaffungen wie Software, Computer oder Fahrzeuge zählen über die Abschreibung (AfA) aus dem Anlagenverzeichnis, nicht mit dem Kaufpreis.' },
+  { key: 'gewinn', label: 'Gewinn', farbe: '#3b82f6', hell: '#dbeafe',
+    hinweis: 'Einnahmen minus Ausgaben (netto). Entspricht dem Überschuss in deiner EÜR für den gewählten Zeitraum.' },
+  { key: 'marge', label: 'Gewinnmarge', farbe: '#8b5cf6', hell: '#ede9fe',
+    hinweis: 'Anteil des Gewinns an den Einnahmen in Prozent. Je höher, desto effizienter wirtschaftest du.' },
+]
+
+function Kennzahlen({ data, jahr }: { data: CockpitDaten; jahr: number }) {
+  const [gewaehlt, setGewaehlt] = useState<KennzahlKey>('einnahmen')
+  const kennzahl = KENNZAHLEN.find((k) => k.key === gewaehlt) ?? KENNZAHLEN[0]
+  const istProzent = gewaehlt === 'marge'
+
+  const werte: Record<KennzahlKey, { text: string; negativ: boolean }> = {
+    einnahmen: { text: eur(data.kpis.einnahmen), negativ: false },
+    ausgaben: { text: eur(data.kpis.ausgaben), negativ: false },
+    gewinn: { text: eur(data.kpis.gewinn), negativ: data.kpis.gewinn < 0 },
+    marge: { text: pct(data.kpis.gewinn_marge_prozent), negativ: data.kpis.gewinn_marge_prozent < 0 },
+  }
+
+  const verlauf = data.monatsbalken.map((m) => ({
+    monat: m.monat,
+    in_periode: m.in_periode,
+    wert: gewaehlt === 'marge'
+      ? (m.einnahmen ? Math.round((m.gewinn / m.einnahmen) * 1000) / 10 : 0)
+      : m[gewaehlt],
+  }))
+
   return (
-    <span className="group relative inline-flex items-center ml-1 cursor-help">
-      <span className="material-symbols-outlined text-base text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 select-none">
-        info
-      </span>
-      <span className={`
-        pointer-events-none absolute ${box} z-50
-        w-64 rounded-lg bg-slate-800 dark:bg-slate-700 text-white text-xs px-3 py-2 shadow-xl
-        opacity-0 group-hover:opacity-100 transition-opacity duration-150
-      `}>
-        {text}
-        <span className={arrow} />
-      </span>
-    </span>
-  )
-}
-
-// ── KPI-Kachel ─────────────────────────────────────────────────────────────────
-
-function KpiCard({
-  label, wert, farbe, tooltip, prefix = '',
-}: {
-  label: string
-  wert: string
-  farbe: string
-  tooltip: string
-  prefix?: string
-}) {
-  return (
-    <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4">
-      <div className="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400 mb-2">
-        {label}
-        <InfoTooltip text={tooltip} />
-      </div>
-      <div className={`text-2xl font-bold tabular-nums ${farbe}`}>
-        {prefix}{wert}
-      </div>
-    </div>
-  )
-}
-
-// ── Recharts Custom-Tooltip ────────────────────────────────────────────────────
-
-function EurTooltip({ active, payload, label }: any) {
-  if (!active || !payload?.length) return null
-  return (
-    <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-lg shadow-xl p-3 text-sm">
-      <p className="font-semibold text-slate-700 dark:text-slate-200 mb-1">{label}</p>
-      {payload.map((p: any) => (
-        <p key={p.name} style={{ color: p.color }} className="tabular-nums">
-          {p.name}: {eur(p.value)} (netto)
-        </p>
-      ))}
-    </div>
+    <MetricPanel>
+      <MetricPanelToggleGroup aria-label="Kennzahl im Diagramm" value={gewaehlt} onValueChange={setGewaehlt}>
+        {KENNZAHLEN.map((k) => (
+          <MetricPanelItem key={k.key}>
+            {/* Toggle muss direktes Kind sein, sonst greift die Hervorhebung (has-[>[data-pressed]]) nicht */}
+            <MetricPanelToggle value={k.key}>{k.label}</MetricPanelToggle>
+            {/* Delta liegt über dem Toggle, so bleibt der Tooltip klickbar */}
+            <MetricPanelDelta className="absolute top-4 right-4">
+              <InfoTooltip text={k.hinweis} align="right" />
+            </MetricPanelDelta>
+            <MetricPanelContent>
+              <MetricPanelValue className={cn(werte[k.key].negativ && 'text-destructive')}>
+                {werte[k.key].text}
+              </MetricPanelValue>
+            </MetricPanelContent>
+          </MetricPanelItem>
+        ))}
+      </MetricPanelToggleGroup>
+      <MetricPanelChart aria-label={`${kennzahl.label} – Jahresverlauf ${jahr}`}>
+        <MetricPanelChartHeader>
+          <MetricPanelChartTitle>{kennzahl.label} – Jahresverlauf {jahr}</MetricPanelChartTitle>
+        </MetricPanelChartHeader>
+        <ResponsiveContainer width="100%" height={240}>
+          <BarChart data={verlauf} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+            <XAxis dataKey="monat" tick={{ fontSize: 12, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+            <YAxis
+              tickFormatter={istProzent ? (v: number) => `${v} %` : achse}
+              tick={{ fontSize: 11, fill: '#94a3b8' }}
+              axisLine={false}
+              tickLine={false}
+              width={48}
+            />
+            <RechartsTip
+              cursor={{ fill: 'var(--muted)', opacity: 0.4 }}
+              formatter={(v) => [istProzent ? pct(Number(v)) : `${eur(Number(v))} (netto)`, kennzahl.label]}
+            />
+            <Bar dataKey="wert" name={kennzahl.label} radius={[3, 3, 0, 0]}>
+              {verlauf.map((m, i) => (
+                <Cell key={i} fill={m.wert < 0 ? '#ef4444' : m.in_periode ? kennzahl.farbe : kennzahl.hell} />
+              ))}
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </MetricPanelChart>
+    </MetricPanel>
   )
 }
 
@@ -125,7 +156,6 @@ const MONATE_DE = ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt',
 // ── Hauptseite ─────────────────────────────────────────────────────────────────
 
 export function CockpitPage() {
-  const mxAuto = useMxAuto()
   const zr = useZeitraum()
 
   const { data, isLoading, error } = useQuery<CockpitDaten>({
@@ -135,104 +165,62 @@ export function CockpitPage() {
   })
 
   return (
-    <div className={`p-6 max-w-6xl ${mxAuto}`}>
-
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">
-            Unternehmer-Cockpit
-          </h1>
-          <div className="flex items-center gap-1 text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-            Alle Beträge netto (ohne Umsatzsteuer)
-            <InfoTooltip text="Netto bedeutet: ohne Umsatzsteuer. Die USt, die du auf Rechnungen ausweist, gehört dem Finanzamt – sie ist kein Gewinn. Hier siehst du deinen tatsächlichen Umsatz und Gewinn." />
-          </div>
-        </div>
-
-        {/* Zeitraum-Wahl */}
-        <div className="flex items-center gap-2 flex-wrap">
-          <select
+    <PageContainer>
+      <PageHeader
+        title="Unternehmer-Cockpit"
+        description={<span className="inline-flex items-center gap-1">
+          Alle Beträge netto (ohne Umsatzsteuer)
+          <InfoTooltip text="Netto bedeutet: ohne Umsatzsteuer. Die USt, die du auf Rechnungen ausweist, gehört dem Finanzamt – sie ist kein Gewinn. Hier siehst du deinen tatsächlichen Umsatz und Gewinn." />
+        </span>}
+        actions={<>
+          <SelectFeld
             value={zr.art}
             onChange={e => zr.setArt(e.target.value as Zeitraum)}
-            className="text-sm border border-slate-200 dark:border-slate-600 rounded-lg px-3 py-1.5 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200"
           >
             <option value="monat">Monat</option>
             <option value="quartal">Quartal</option>
             <option value="jahr">Jahr</option>
-          </select>
+          </SelectFeld>
 
           {zr.art === 'monat' && (
-            <select
+            <SelectFeld
               value={zr.monat}
               onChange={e => zr.setMonat(Number(e.target.value))}
-              className="text-sm border border-slate-200 dark:border-slate-600 rounded-lg px-3 py-1.5 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200"
             >
               {MONATE_DE.map((m, i) => (
                 <option key={i + 1} value={i + 1}>{m}</option>
               ))}
-            </select>
+            </SelectFeld>
           )}
 
           {zr.art === 'quartal' && (
-            <select
+            <SelectFeld
               value={zr.quartal}
               onChange={e => zr.setQuartal(Number(e.target.value))}
-              className="text-sm border border-slate-200 dark:border-slate-600 rounded-lg px-3 py-1.5 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200"
             >
               <option value={1}>Q1 (Jan–Mär)</option>
               <option value={2}>Q2 (Apr–Jun)</option>
               <option value={3}>Q3 (Jul–Sep)</option>
               <option value={4}>Q4 (Okt–Dez)</option>
-            </select>
+            </SelectFeld>
           )}
 
-          <select
+          <SelectFeld
             value={zr.jahr}
             onChange={e => zr.setJahr(Number(e.target.value))}
-            className="text-sm border border-slate-200 dark:border-slate-600 rounded-lg px-3 py-1.5 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200"
           >
             {zr.jahre.map(j => <option key={j} value={j}>{j}</option>)}
-          </select>
-        </div>
-      </div>
+          </SelectFeld>
+        </>}
+      />
 
       {isLoading && (
         <div className="text-center text-slate-400 py-16">Lade Auswertung…</div>
       )}
-      {error && (
-        <div className="text-center text-red-500 py-16">Fehler beim Laden der Daten</div>
-      )}
+      {error && <Alert variant="destructive">Fehler beim Laden der Daten</Alert>}
 
       {data && (
         <div className="space-y-6">
-
-          {/* KPI-Kacheln */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <KpiCard
-              label="Einnahmen"
-              wert={eur(data.kpis.einnahmen)}
-              farbe="text-emerald-600 dark:text-emerald-400"
-              tooltip="Summe aller Zahlungseingänge ohne Umsatzsteuer im gewählten Zeitraum."
-            />
-            <KpiCard
-              label="Ausgaben"
-              wert={eur(data.kpis.ausgaben)}
-              farbe="text-red-500 dark:text-red-400"
-              tooltip="Summe aller Betriebsausgaben ohne abzugsfähige Vorsteuer im gewählten Zeitraum. Anschaffungen wie Software, Computer oder Fahrzeuge zählen über die Abschreibung (AfA) aus dem Anlagenverzeichnis, nicht mit dem Kaufpreis."
-            />
-            <KpiCard
-              label="Gewinn"
-              wert={eur(data.kpis.gewinn)}
-              farbe={data.kpis.gewinn >= 0 ? 'text-blue-600 dark:text-blue-400' : 'text-red-600 dark:text-red-400'}
-              tooltip="Einnahmen minus Ausgaben (netto). Entspricht dem Überschuss in deiner EÜR für den gewählten Zeitraum."
-            />
-            <KpiCard
-              label="Gewinnmarge"
-              wert={pct(data.kpis.gewinn_marge_prozent)}
-              farbe={data.kpis.gewinn_marge_prozent >= 0 ? 'text-violet-600 dark:text-violet-400' : 'text-red-600 dark:text-red-400'}
-              tooltip="Anteil des Gewinns an den Einnahmen in Prozent. Je höher, desto effizienter wirtschaftest du."
-            />
-          </div>
 
           {/* Issue #607: Anlage-Käufe im Zeitraum ohne Eintrag im Anlagenverzeichnis */}
           <OffeneAnschaffungenHinweis
@@ -242,94 +230,13 @@ export function CockpitPage() {
             })}
           />
 
-          {/* Monatsbalken – Jahresverlauf */}
-          <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-5">
-            <h2 className="text-sm font-semibold text-slate-600 dark:text-slate-300 mb-4">
-              Einnahmen & Ausgaben – Jahresverlauf {zr.jahr}
-            </h2>
-            <ResponsiveContainer width="100%" height={240}>
-              <BarChart data={data.monatsbalken} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis
-                  dataKey="monat"
-                  tick={{ fontSize: 12, fill: '#94a3b8' }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  tickFormatter={achse}
-                  tick={{ fontSize: 11, fill: '#94a3b8' }}
-                  axisLine={false}
-                  tickLine={false}
-                  width={48}
-                />
-                <RechartsTip content={<EurTooltip />} />
-                <Legend
-                  formatter={(v) => <span className="text-xs text-slate-600 dark:text-slate-300">{v}</span>}
-                />
-                <Bar dataKey="einnahmen" name="Einnahmen" fill="#10b981" radius={[3,3,0,0]}>
-                  {data.monatsbalken.map((entry, i) => (
-                    <Cell
-                      key={i}
-                      fill={entry.in_periode ? '#10b981' : '#d1fae5'}
-                    />
-                  ))}
-                </Bar>
-                <Bar dataKey="ausgaben" name="Ausgaben" fill="#f87171" radius={[3,3,0,0]}>
-                  {data.monatsbalken.map((entry, i) => (
-                    <Cell
-                      key={i}
-                      fill={entry.in_periode ? '#f87171' : '#fee2e2'}
-                    />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          {/* Kennzahlen: die gewählte Kachel bestimmt das Diagramm darunter */}
+          <Kennzahlen data={data} jahr={zr.jahr} />
 
-          {/* Gewinnverlauf + Donut */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-
-            {/* Gewinnverlauf */}
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-5">
-              <h2 className="text-sm font-semibold text-slate-600 dark:text-slate-300 mb-4">
-                Gewinnverlauf {zr.jahr}
-              </h2>
-              <ResponsiveContainer width="100%" height={200}>
-                <LineChart data={data.monatsbalken} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis
-                    dataKey="monat"
-                    tick={{ fontSize: 11, fill: '#94a3b8' }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    tickFormatter={achse}
-                    tick={{ fontSize: 11, fill: '#94a3b8' }}
-                    axisLine={false}
-                    tickLine={false}
-                    width={48}
-                  />
-                  <RechartsTip content={<EurTooltip />} />
-                  <Line
-                    type="monotone"
-                    dataKey="gewinn"
-                    name="Gewinn"
-                    stroke="#3b82f6"
-                    strokeWidth={2}
-                    dot={{ r: 3, fill: '#3b82f6' }}
-                    activeDot={{ r: 5 }}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
+          <div className="grid grid-cols-1 gap-6">
 
             {/* Ausgaben nach Kategorie */}
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-5">
-              <h2 className="text-sm font-semibold text-slate-600 dark:text-slate-300 mb-4">
-                Ausgaben nach Kategorie
-              </h2>
+            <TitleCard heading="Ausgaben nach Kategorie" headingAs="h2">
               {data.ausgaben_kategorien.length === 0 ? (
                 <div className="flex items-center justify-center h-48 text-sm text-slate-400">
                   Keine Ausgaben im gewählten Zeitraum
@@ -376,16 +283,12 @@ export function CockpitPage() {
                   </div>
                 </div>
               )}
-            </div>
+            </TitleCard>
           </div>
 
           {/* Einnahmen nach USt-Satz */}
           {data.einnahmen_nach_ust.length > 0 && (
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-5">
-              <h2 className="text-sm font-semibold text-slate-600 dark:text-slate-300 mb-4">
-                Einnahmen nach Umsatzsteuersatz
-                <InfoTooltip text="Zeigt welcher Anteil deiner Einnahmen mit welchem USt-Satz versteuert wird. Relevant für die UStVA." />
-              </h2>
+            <TitleCard heading={<span className="inline-flex items-center gap-1">Einnahmen nach Umsatzsteuersatz <InfoTooltip text="Zeigt welcher Anteil deiner Einnahmen mit welchem USt-Satz versteuert wird. Relevant für die UStVA." /></span>} headingAs="h2">
               <div className="flex flex-wrap gap-6">
                 {data.einnahmen_nach_ust.map(u => (
                   <div key={u.satz} className="flex flex-col">
@@ -396,7 +299,7 @@ export function CockpitPage() {
                   </div>
                 ))}
               </div>
-            </div>
+            </TitleCard>
           )}
 
           {/* Detailtabelle */}
@@ -408,7 +311,7 @@ export function CockpitPage() {
 
         </div>
       )}
-    </div>
+    </PageContainer>
   )
 }
 
@@ -429,97 +332,90 @@ function KategorienTabelle({
   const ausgaben_gesamt = ausgaben_kategorien.reduce((s, k) => s + k.betrag, 0)
   const gewinn = einnahmen - ausgaben_gesamt
 
+  const anteil = (v: number) => einnahmen > 0 ? ((v / einnahmen) * 100).toFixed(1) + ' %' : '—'
+
   return (
-    <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700">
-      <button
-        onClick={() => setOffen(v => !v)}
-        className="w-full flex items-center justify-between px-5 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors rounded-xl"
-      >
-        <h2 className="text-sm font-semibold text-slate-600 dark:text-slate-300">
+    <section>
+      <h2>
+        <button
+          type="button"
+          aria-expanded={offen}
+          aria-controls="cockpit-detailansicht"
+          onClick={() => setOffen(v => !v)}
+          className="text-foreground hover:bg-muted flex w-full items-center justify-between rounded-lg px-1 py-2 text-left text-sm font-medium transition-colors"
+        >
           Detailansicht – {zeitraum_label}
-        </h2>
-        <span className={`material-symbols-outlined text-slate-400 transition-transform duration-200 ${offen ? 'rotate-180' : ''}`}>
-          expand_more
-        </span>
-      </button>
+          <HugeiconsIcon icon={ArrowDown01Icon} size={18}
+            className={cn('text-muted-foreground transition-transform duration-200', offen && 'rotate-180')} />
+        </button>
+      </h2>
 
       <div
+        id="cockpit-detailansicht"
         ref={contentRef}
         className="overflow-hidden transition-all duration-200"
         style={{ maxHeight: offen ? (contentRef.current?.scrollHeight ?? 2000) + 'px' : '0px' }}
       >
-        <div className="px-5 pb-5">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-slate-100 dark:border-slate-700">
-                <th className="text-left py-2 text-xs font-medium text-slate-500 dark:text-slate-400">Kategorie</th>
-                <th className="text-right py-2 text-xs font-medium text-slate-500 dark:text-slate-400" title="ohne MwSt">Betrag (netto)</th>
-                <th className="text-right py-2 text-xs font-medium text-slate-500 dark:text-slate-400">Anteil</th>
-              </tr>
-            </thead>
-            <tbody>
-              {/* Einnahmen-Zeile */}
-              <tr className="border-b border-slate-100 dark:border-slate-700">
-                <td colSpan={3} className="py-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wide">
-                  Einnahmen
-                </td>
-              </tr>
-              <tr className="border-b border-slate-100 dark:border-slate-700">
-                <td className="py-2 text-slate-700 dark:text-slate-200 pl-3">Betriebseinnahmen gesamt</td>
-                <td className="py-2 text-right tabular-nums text-emerald-600 dark:text-emerald-400 font-medium">
-                  {eur(einnahmen)}
-                </td>
-                <td className="py-2 text-right tabular-nums text-slate-400">100 %</td>
-              </tr>
+        <div className="pt-2">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Kategorie</TableHead>
+                <TableHead className="text-right" title="ohne MwSt">Betrag (netto)</TableHead>
+                <TableHead className="text-right">Anteil</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {/* Einnahmen */}
+              <TableRow>
+                <TableCell colSpan={3} className="text-muted-foreground h-9 text-xs font-medium">Einnahmen</TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell className="pl-7">Betriebseinnahmen gesamt</TableCell>
+                <TableCell className="text-right font-medium">{eur(einnahmen)}</TableCell>
+                <TableCell className="text-muted-foreground text-right">100 %</TableCell>
+              </TableRow>
 
               {/* Ausgaben */}
-              <tr className="border-b border-slate-100 dark:border-slate-700">
-                <td colSpan={3} className="py-2 text-xs font-semibold text-red-500 dark:text-red-400 uppercase tracking-wide">
-                  Ausgaben
-                </td>
-              </tr>
+              <TableRow>
+                <TableCell colSpan={3} className="text-muted-foreground h-9 text-xs font-medium">Ausgaben</TableCell>
+              </TableRow>
               {ausgaben_kategorien.map(k => (
-                <tr key={k.name} className="border-b border-slate-50 dark:border-slate-700/50 hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors">
-                  <td className="py-1.5 text-slate-600 dark:text-slate-300 pl-3">{k.name}</td>
-                  <td className="py-1.5 text-right tabular-nums text-slate-700 dark:text-slate-200">
-                    {eur(k.betrag)}
-                  </td>
-                  <td className="py-1.5 text-right tabular-nums text-slate-400">
-                    {einnahmen > 0 ? ((k.betrag / einnahmen) * 100).toFixed(1) + ' %' : '—'}
-                  </td>
-                </tr>
+                <TableRow key={k.name}>
+                  <TableCell className="pl-7">{k.name}</TableCell>
+                  <TableCell className="text-right">{eur(k.betrag)}</TableCell>
+                  <TableCell className="text-muted-foreground text-right">{anteil(k.betrag)}</TableCell>
+                </TableRow>
               ))}
               {ausgaben_kategorien.length === 0 && (
-                <tr>
-                  <td colSpan={3} className="py-3 text-center text-slate-400 text-xs pl-3">
+                <TableRow>
+                  <TableCell colSpan={3} className="text-muted-foreground pl-7 text-xs">
                     Keine Ausgaben im gewählten Zeitraum
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               )}
+            </TableBody>
 
-              {/* Summenzeilen */}
-              <tr className="border-t-2 border-slate-200 dark:border-slate-600">
-                <td className="py-2 text-slate-500 dark:text-slate-400 text-xs">Ausgaben gesamt</td>
-                <td className="py-2 text-right tabular-nums text-red-500 dark:text-red-400 font-medium">
-                  {eur(ausgaben_gesamt)}
-                </td>
-                <td className="py-2 text-right tabular-nums text-slate-400">
-                  {einnahmen > 0 ? ((ausgaben_gesamt / einnahmen) * 100).toFixed(1) + ' %' : '—'}
-                </td>
-              </tr>
-              <tr className="bg-slate-50 dark:bg-slate-700/50 rounded">
-                <td className="py-2.5 font-bold text-slate-700 dark:text-slate-100 pl-1">Gewinn / Verlust</td>
-                <td className={`py-2.5 text-right tabular-nums font-bold ${gewinn >= 0 ? 'text-blue-600 dark:text-blue-400' : 'text-red-600 dark:text-red-400'}`}>
+            {/* Summenzeilen */}
+            <TableFooter>
+              <TableRow>
+                <TableCell>Ausgaben gesamt</TableCell>
+                <TableCell className="text-foreground text-right font-medium">{eur(ausgaben_gesamt)}</TableCell>
+                <TableCell className="text-right">{anteil(ausgaben_gesamt)}</TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell className="text-foreground font-semibold">Gewinn / Verlust</TableCell>
+                <TableCell className={cn('text-right font-semibold', gewinn >= 0 ? 'text-foreground' : 'text-destructive')}>
                   {eur(gewinn)}
-                </td>
-                <td className={`py-2.5 text-right tabular-nums font-bold ${gewinn >= 0 ? 'text-blue-600 dark:text-blue-400' : 'text-red-600 dark:text-red-400'}`}>
-                  {einnahmen > 0 ? ((gewinn / einnahmen) * 100).toFixed(1) + ' %' : '—'}
-                </td>
-              </tr>
-            </tbody>
-          </table>
+                </TableCell>
+                <TableCell className={cn('text-right font-semibold', gewinn >= 0 ? 'text-foreground' : 'text-destructive')}>
+                  {anteil(gewinn)}
+                </TableCell>
+              </TableRow>
+            </TableFooter>
+          </Table>
         </div>
       </div>
-    </div>
+    </section>
   )
 }

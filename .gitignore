@@ -30,6 +30,9 @@ downloads/
 eggs/
 .eggs/
 lib/
+# Ausnahme: Frontend-Quellcode (shadcn/ui: @/lib/utils, Navigation, Komponenten-Helfer) - kein Python-Build-Ordner
+!src/frontend/src/lib/
+!src/frontend/src/components/**/lib/
 lib64/
 parts/
 sdist/

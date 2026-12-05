@@ -4,6 +4,10 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getTagesabschlussVorschau, createTagesabschluss, downloadTagesabschlussPdf } from '../../api/client'
+import { Input } from '@/components/ui/input'
+import { SelectFeld } from '@/components/SelectFeld'
+import { Field, FieldLabel, FieldError } from '@/components/ui/field'
+import { Button } from '@/components/button/components/button'
 
 const schema = z.object({
   ist_endbestand: z.string().refine((v) => !isNaN(parseFloat(v)) && parseFloat(v) >= 0, 'Betrag muss >= 0 sein'),
@@ -127,12 +131,11 @@ export function TagesabschlussDialog({ onClose, onSuccess, datum: datumProp }: P
             <p className="text-base font-semibold text-slate-800 dark:text-slate-100">Tagesabschluss gebucht!</p>
             <p className="text-sm text-slate-500 dark:text-slate-400">{datum.split('-').reverse().join('.')}</p>
             <div className="flex gap-2 mt-2">
-              <button
+              <Button variant="outline" size="lg"
                 onClick={() => downloadTagesabschlussPdf({ zeitraum: 'tag', wert: datum })}
-                className="flex items-center gap-1.5 px-3 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300"
               >
                 📄 PDF öffnen
-              </button>
+              </Button>
             </div>
           </div>
         )}
@@ -190,13 +193,13 @@ export function TagesabschlussDialog({ onClose, onSuccess, datum: datumProp }: P
                       return (
                         <div key={wert} className="grid grid-cols-[1fr_72px_88px] items-center px-3 py-1.5 gap-2 dark:bg-slate-800">
                           <span className="text-slate-700 dark:text-slate-200">{wert},00 €</span>
-                          <input
+                          <Input
                             type="number"
                             min="0"
                             value={scheine[wert] || ''}
                             onChange={(e) => setSchein(wert, parseInt(e.target.value) || 0)}
                             placeholder="0"
-                            className="border border-slate-300 rounded px-2 py-1 text-xs text-right w-full focus:outline-none focus:ring-1 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
+                            className="text-xs text-right"
                           />
                           <span className="text-right text-xs text-slate-500 dark:text-slate-400">
                             {betrag > 0 ? formatEuro(betrag) : '—'}
@@ -216,13 +219,13 @@ export function TagesabschlussDialog({ onClose, onSuccess, datum: datumProp }: P
                       return (
                         <div key={cent} className="grid grid-cols-[1fr_72px_88px] items-center px-3 py-1.5 gap-2 dark:bg-slate-800">
                           <span className="text-slate-700 dark:text-slate-200">{muenzLabel(cent)}</span>
-                          <input
+                          <Input
                             type="number"
                             min="0"
                             value={muenzen[cent] || ''}
                             onChange={(e) => setMuenze(cent, parseInt(e.target.value) || 0)}
                             placeholder="0"
-                            className="border border-slate-300 rounded px-2 py-1 text-xs text-right w-full focus:outline-none focus:ring-1 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
+                            className="text-xs text-right"
                           />
                           <span className="text-right text-xs text-slate-500 dark:text-slate-400">
                             {betrag > 0 ? formatEuro(betrag) : '—'}
@@ -243,25 +246,24 @@ export function TagesabschlussDialog({ onClose, onSuccess, datum: datumProp }: P
               </div>
 
               {/* Ist-Endbestand */}
-              <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+              <Field>
+                <FieldLabel htmlFor="tagesabschluss-dialog-ist-endbestand-gezaehlt">
                   Ist-Endbestand (gezählt) €
                   {hatZaehlung && (
                     <span className="ml-1.5 text-blue-500 dark:text-blue-400 font-normal">— aus Zählprotokoll übernommen</span>
                   )}
-                </label>
-                <input
+                </FieldLabel>
+                <Input id="tagesabschluss-dialog-ist-endbestand-gezaehlt"
                   type="number"
                   step="0.01"
                   min="0"
                   {...register('ist_endbestand')}
                   placeholder="0,00"
-                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
                 />
                 {errors.ist_endbestand && (
-                  <p className="text-red-500 text-xs mt-0.5">{errors.ist_endbestand.message}</p>
+                  <FieldError>{errors.ist_endbestand.message}</FieldError>
                 )}
-              </div>
+              </Field>
 
               {/* Differenz */}
               {istEndbestandStr && (
@@ -274,27 +276,26 @@ export function TagesabschlussDialog({ onClose, onSuccess, datum: datumProp }: P
               {/* Begründung bei Differenz */}
               {hatDifferenz && (
                 <>
-                  <div>
-                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Buchungsart der Differenz</label>
-                    <select
+                  <Field>
+                    <FieldLabel htmlFor="tagesabschluss-dialog-buchungsart-der-differenz">Buchungsart der Differenz</FieldLabel>
+                    <SelectFeld id="tagesabschluss-dialog-buchungsart-der-differenz"
                       {...register('differenz_buchungsart')}
-                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
+                      className="w-full"
                     >
                       <option value="">— wählen —</option>
                       <option value="Privatentnahme">Privatentnahme</option>
                       <option value="Aufwand">Aufwand</option>
                       <option value="Protokoll">Protokoll (Zählfehler)</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Begründung</label>
-                    <input
+                    </SelectFeld>
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="tagesabschluss-dialog-begruendung">Begründung</FieldLabel>
+                    <Input id="tagesabschluss-dialog-begruendung"
                       type="text"
                       {...register('differenz_begruendung')}
                       placeholder="Kurze Erläuterung…"
-                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100 dark:placeholder-slate-400"
                     />
-                  </div>
+                  </Field>
                 </>
               )}
 
@@ -310,30 +311,30 @@ export function TagesabschlussDialog({ onClose, onSuccess, datum: datumProp }: P
         {/* Footer */}
         <div className="px-6 py-4 shrink-0 border-t border-slate-100 dark:border-slate-700 flex gap-3">
           {gespeichert ? (
-            <button
+            <Button size="lg"
               type="button"
               onClick={onSuccess}
-              className="flex-1 bg-blue-600 text-white rounded-lg py-2 text-sm font-medium hover:bg-blue-700"
+              className="flex-1"
             >
               Fertig
-            </button>
+            </Button>
           ) : vorschau ? (
             <>
-              <button
+              <Button variant="outline" size="lg"
                 type="button"
                 onClick={onClose}
-                className="flex-1 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-700"
+                className="flex-1"
               >
                 Abbrechen
-              </button>
-              <button
+              </Button>
+              <Button size="lg"
                 type="submit"
                 form="tagesabschluss-form"
                 disabled={mutation.isPending}
-                className="flex-1 bg-blue-600 text-white rounded-lg py-2 text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
+                className="flex-1"
               >
                 {mutation.isPending ? 'Speichert…' : 'Abschluss buchen'}
-              </button>
+              </Button>
             </>
           ) : null}
         </div>

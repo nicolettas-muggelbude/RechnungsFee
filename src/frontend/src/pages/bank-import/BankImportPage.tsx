@@ -1,8 +1,8 @@
-import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
+import { useState, useCallback, useEffect, useMemo, useRef, useId } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { listen } from '@tauri-apps/api/event'
-import { DateInput } from '../../components/DateInput'
+import { DateInput, DateRangeInput, MonthInput } from '../../components/DateInput'
 import { KontoModal } from '../../components/KontoModal'
 import { bankImportFilter, type BankImportFilterModus } from '../../store/filterStore'
 import {
@@ -35,7 +35,16 @@ import {
 import { BuchungForm } from '../journal/BuchungForm'
 import { betragPasst, jahresAuswahl } from '../../utils/betragssuche'
 import { BuchungsHinweisDialog } from '../../components/BuchungsHinweisDialog'
-import { useMxAuto } from '../../hooks/useAnsicht'
+import { SelectFeld } from '@/components/SelectFeld'
+import { Input } from '@/components/ui/input'
+import { Field, FieldLabel } from '@/components/ui/field'
+import { SegmentTabs } from '@/components/SegmentTabs'
+import { Calendar04Icon, Calendar03Icon, Calendar01Icon, CalendarAdd01Icon, Undo02Icon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { TabelleLeer } from '@/components/tabelle-leer'
+import { PageContainer, PageHeader } from '@/components/page/page'
+import { Button } from '@/components/button/components/button'
 
 // Bei sehr großen Import-Dateien werden nur die ersten N Zeilen gerendert – ungebremstes
 // Rendern mehrerer Tausend Tabellenzeilen macht die App auf schwacher Hardware unbenutzbar.
@@ -66,13 +75,14 @@ function KontoSelect({ konten, value, mitLeerOption = false, onWahl }: {
   mitLeerOption?: boolean
   onWahl: (id: number) => void
 }) {
+  const feldId = useId()
   return (
-    <div>
-      <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">Konto</label>
-      <select
+    <Field>
+      <FieldLabel htmlFor={`${feldId}-konto`}>Konto</FieldLabel>
+      <SelectFeld id={`${feldId}-konto`}
         value={value || ''}
         onChange={e => onWahl(Number(e.target.value))}
-        className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100"
+        className="w-full"
       >
         {mitLeerOption && <option value="">– Konto wählen –</option>}
         {konten.map(k => (
@@ -80,8 +90,8 @@ function KontoSelect({ konten, value, mitLeerOption = false, onWahl }: {
             {k.name} ({k.anbieter}){k.kontotyp === 'mischkonto' ? ' – Mischkonto' : ''}
           </option>
         ))}
-      </select>
-    </div>
+      </SelectFeld>
+    </Field>
   )
 }
 
@@ -345,7 +355,7 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
               ))}
             </div>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xl leading-none">×</button>
+          <Button aria-label="Schließen" variant="ghost" size="icon-sm" onClick={onClose}>×</Button>
         </div>
 
         {/* Inhalt */}
@@ -391,19 +401,19 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
               </div>
 
               {/* Template (immer sichtbar, klein) */}
-              <div>
-                <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">Template</label>
-                <select
+              <Field>
+                <FieldLabel htmlFor="import-dialog-template">Template</FieldLabel>
+                <SelectFeld id="import-dialog-template"
                   value={templateId}
                   onChange={e => setTemplateId(e.target.value)}
-                  className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100"
+                  className="w-full"
                 >
                   <option value="">– automatisch erkennen –</option>
                   {templates.map(t => (
                     <option key={t.id} value={t.id}>{t.name} ({t.bank})</option>
                   ))}
-                </select>
-              </div>
+                </SelectFeld>
+              </Field>
 
               {/* Analyse-Ergebnis */}
               {!istMultiKonto && analyseStatus.art === 'iban_match' && (
@@ -436,18 +446,18 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
                     </div>
                   </div>
                   <div className="flex gap-2">
-                    <button
+                    <Button size="lg"
                       onClick={() => { navigate(`/konten?iban=${encodeURIComponent(analyseStatus.iban)}`); onClose() }}
-                      className="flex-1 px-3 py-2 text-sm font-medium bg-amber-600 text-white rounded-lg hover:bg-amber-700 transition-colors"
+                      className="flex-1"
                     >
                       Ja, Konto anlegen
-                    </button>
-                    <button
+                    </Button>
+                    <Button variant="outline" size="lg"
                       onClick={onClose}
-                      className="flex-1 px-3 py-2 text-sm border border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-900/30 transition-colors"
+                      className="flex-1"
                     >
                       Abbrechen
-                    </button>
+                    </Button>
                   </div>
                 </div>
               )}
@@ -461,16 +471,16 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
                         Konto „{analyseStatus.kontoName}“ über {analyseStatus.email} erkannt.
                       </p>
                       {!freieKontoauswahl && (
-                        <button
+                        <Button variant="link"
                           type="button"
                           onClick={() => {
                             setManuellKontoId(analyseStatus.kontoId)
                             setFreieKontoauswahl(true)
                           }}
-                          className="mt-1 text-xs font-medium text-green-700 dark:text-green-300 underline hover:no-underline"
+                          className="h-auto p-0 mt-1"
                         >
                           Anderes Konto wählen
-                        </button>
+                        </Button>
                       )}
                     </div>
                   </div>
@@ -597,13 +607,13 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
                     </p>
                   </div>
                   {analyseStatus.art === 'email_auswahl' && !freieKontoauswahl && (
-                    <button
+                    <Button variant="link"
                       type="button"
                       onClick={() => setFreieKontoauswahl(true)}
-                      className="text-xs font-medium text-green-700 dark:text-green-300 underline hover:no-underline"
+                      className="h-auto p-0"
                     >
                       Anderes Konto wählen
-                    </button>
+                    </Button>
                   )}
                   <KontoSelect
                     konten={sichtbareKonten}
@@ -633,58 +643,55 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
                   {txDuplikate > 0 && <span className="text-amber-600 dark:text-amber-400"> · {txDuplikate} Duplikat{txDuplikate > 1 ? 'e' : ''}</span>}
                 </p>
                 <div className="flex gap-2">
-                  <button
+                  <Button variant="link"
                     onClick={() => setAuswahl(new Set(vorschau.transaktionen.filter(t => !t.ist_duplikat).map(t => t.dedupe_hash)))}
-                    className="text-xs text-blue-600 dark:text-blue-400 hover:underline"
-                  >Alle</button>
+                    className="h-auto p-0"
+                  >Alle</Button>
                   <span className="text-slate-300 dark:text-slate-600">|</span>
-                  <button onClick={() => setAuswahl(new Set())} className="text-xs text-blue-600 dark:text-blue-400 hover:underline">Keine</button>
+                  <Button variant="link" onClick={() => setAuswahl(new Set())} className="h-auto p-0">Keine</Button>
                 </div>
               </div>
 
-              <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
-                <table className="w-full text-xs">
-                  <thead>
-                    <tr className="bg-slate-50 dark:bg-slate-700/50 text-slate-500 dark:text-slate-400">
-                      <th className="px-3 py-2 text-left w-8">
-                        <input type="checkbox" className="h-3 w-3"
-                          checked={auswahl.size === vorschau.transaktionen.filter(t => !t.ist_duplikat).length && auswahl.size > 0}
-                          onChange={e => e.target.checked
-                            ? setAuswahl(new Set(vorschau.transaktionen.filter(t => !t.ist_duplikat).map(t => t.dedupe_hash)))
-                            : setAuswahl(new Set())} />
-                      </th>
-                      <th className="px-3 py-2 text-left">Datum</th>
-                      <th className="px-3 py-2 text-right">Betrag</th>
-                      <th className="px-3 py-2 text-left">Partner</th>
-                      <th className="px-3 py-2 text-left">Verwendungszweck</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {vorschau.transaktionen.slice(0, VORSCHAU_MAX_ZEILEN).map(tx => (
-                      <tr key={tx.dedupe_hash}
-                        className={`border-t border-slate-100 dark:border-slate-700/50 ${
-                          tx.ist_duplikat ? 'opacity-40' : 'hover:bg-slate-50 dark:hover:bg-slate-700/30'
-                        }`}
-                      >
-                        <td className="px-3 py-1.5">
-                          {tx.ist_duplikat
-                            ? <span className="text-amber-500">↩</span>
-                            : <input type="checkbox" className="h-3 w-3"
-                                checked={auswahl.has(tx.dedupe_hash)}
-                                onChange={() => toggleAuswahl(tx.dedupe_hash)} />
-                          }
-                        </td>
-                        <td className="px-3 py-1.5 whitespace-nowrap text-slate-600 dark:text-slate-300">{datumFmt(tx.datum)}</td>
-                        <td className={`px-3 py-1.5 text-right font-mono font-medium whitespace-nowrap ${
-                          parseFloat(tx.betrag) >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'
-                        }`}>{euroFmt(tx.betrag)}</td>
-                        <td className="px-3 py-1.5 text-slate-700 dark:text-slate-200 max-w-[180px] truncate">{tx.partner_name ?? '–'}</td>
-                        <td className="px-3 py-1.5 text-slate-500 dark:text-slate-400 max-w-[200px] truncate">{tx.verwendungszweck ?? '–'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <Table className="text-xs">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-8 text-left">
+                      <input type="checkbox" className="h-3 w-3"
+                        checked={auswahl.size === vorschau.transaktionen.filter(t => !t.ist_duplikat).length && auswahl.size > 0}
+                        onChange={e => e.target.checked
+                          ? setAuswahl(new Set(vorschau.transaktionen.filter(t => !t.ist_duplikat).map(t => t.dedupe_hash)))
+                          : setAuswahl(new Set())} />
+                    </TableHead>
+                    <TableHead className="text-left">Datum</TableHead>
+                    <TableHead className="text-right">Betrag</TableHead>
+                    <TableHead className="text-left">Partner</TableHead>
+                    <TableHead className="text-left">Verwendungszweck</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {vorschau.transaktionen.length === 0 && <TabelleLeer spalten={5} text="Keine Transaktionen in der Datei." />}
+                  {vorschau.transaktionen.slice(0, VORSCHAU_MAX_ZEILEN).map(tx => (
+                    <TableRow key={tx.dedupe_hash}
+                      className={tx.ist_duplikat ? 'opacity-40' : auswahl.has(tx.dedupe_hash) ? '[&>td]:bg-primary/5!' : undefined}
+                    >
+                      <TableCell>
+                        {tx.ist_duplikat
+                          ? <HugeiconsIcon icon={Undo02Icon} size={14} className="text-warning" aria-label="Bereits importiert" />
+                          : <input type="checkbox" className="h-3 w-3"
+                              checked={auswahl.has(tx.dedupe_hash)}
+                              onChange={() => toggleAuswahl(tx.dedupe_hash)} />
+                        }
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">{datumFmt(tx.datum)}</TableCell>
+                      <TableCell className={`text-right font-mono font-medium whitespace-nowrap ${
+                        parseFloat(tx.betrag) >= 0 ? 'text-success' : 'text-destructive'
+                      }`}>{euroFmt(tx.betrag)}</TableCell>
+                      <TableCell className="max-w-[180px] truncate">{tx.partner_name ?? '–'}</TableCell>
+                      <TableCell className="text-muted-foreground max-w-[200px] truncate">{tx.verwendungszweck ?? '–'}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
               {vorschau.transaktionen.length > VORSCHAU_MAX_ZEILEN && (
                 <p className="text-xs text-slate-400 dark:text-slate-500 text-center">
                   Zeige die ersten {VORSCHAU_MAX_ZEILEN} von {vorschau.transaktionen.length} Zeilen – die restlichen {vorschau.transaktionen.length - VORSCHAU_MAX_ZEILEN} werden beim Import ebenfalls berücksichtigt.
@@ -764,26 +771,24 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
 
           {schritt === 1 && (
             <>
-              <button onClick={onClose} className="text-sm text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200">
+              <Button variant="ghost" onClick={onClose}>
                 Abbrechen
-              </button>
+              </Button>
               <div className="flex gap-2">
                 {analyseStatus.art === 'idle' || analyseStatus.art === 'laden' ? (
-                  <button
+                  <Button size="lg"
                     disabled={!datei || analyseStatus.art === 'laden'}
                     onClick={analysiere}
-                    className="px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-40"
                   >
                     {analyseStatus.art === 'laden' ? 'Analysiere…' : 'Analysieren'}
-                  </button>
+                  </Button>
                 ) : istMultiKonto || analyseStatus.art === 'iban_match' || analyseStatus.art === 'kein_iban' || analyseStatus.art === 'email_match' || analyseStatus.art === 'email_auswahl' ? (
-                  <button
+                  <Button size="lg"
                     disabled={istMultiKonto ? offeneGruppen.length > 0 : !aktuellesKontoId}
                     onClick={() => setSchritt(2)}
-                    className="px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-40"
                   >
                     Zur Vorschau →
-                  </button>
+                  </Button>
                 ) : null}
               </div>
             </>
@@ -791,26 +796,25 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
 
           {schritt === 2 && (
             <>
-              <button onClick={() => setSchritt(1)} className="text-sm text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200">
+              <Button variant="ghost" onClick={() => setSchritt(1)}>
                 ← Zurück
-              </button>
-              <button
+              </Button>
+              <Button size="lg"
                 disabled={txAuswahl.length === 0 || importMut.isPending || offeneGruppen.length > 0}
                 onClick={() => importMut.mutate()}
-                className="px-4 py-2 text-sm bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-40"
               >
                 {importMut.isPending ? 'Importiere…' : `${txAuswahl.length} Transaktionen importieren`}
-              </button>
+              </Button>
             </>
           )}
 
           {schritt === 3 && (
-            <button
+            <Button size="lg"
               onClick={() => onErfolg(importMut.data?.konten?.[0]?.konto_id ?? aktuellesKontoId!)}
-              className="ml-auto px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+              className="ml-auto"
             >
               {autoBuchenMut.isPending ? 'Zur Transaktionsliste (läuft noch…)' : 'Zur Transaktionsliste'}
-            </button>
+            </Button>
           )}
         </div>
 
@@ -886,26 +890,26 @@ function KlassifizierungAktionen({ tx, onSetzen, onUmbuchung, onUmbuchungRueckga
   }
 
   const umbuchungKnopf = (
-    <button
+    <Button variant="link"
       onClick={() => onUmbuchung(tx)}
       disabled={pending}
       title="Geld zwischen deinen eigenen Konten, z. B. aufs Rücklagenkonto, zu PayPal oder in die Kasse"
-      className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline disabled:opacity-40"
+      className="h-auto p-0"
     >
       Umbuchung
-    </button>
+    </Button>
   )
 
   if (!tx.ist_geschaeftlich || tx.ignoriert) {
     return (
       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1">
-        <button
+        <Button variant="link"
           onClick={() => onSetzen(tx, { ist_geschaeftlich: true, ignoriert: false })}
           disabled={pending}
-          className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline disabled:opacity-40"
+          className="h-auto p-0"
         >
           Zurücksetzen
-        </button>
+        </Button>
         {/* Bisher wurden Umbuchungen ignoriert - so lassen sie sich nachträglich buchen */}
         {tx.ignoriert && umbuchungKnopf}
         {notizKnopf}
@@ -915,21 +919,21 @@ function KlassifizierungAktionen({ tx, onSetzen, onUmbuchung, onUmbuchungRueckga
 
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1">
-      <button
+      <Button variant="link"
         onClick={() => onSetzen(tx, { ist_geschaeftlich: false, ignoriert: false })}
         disabled={pending}
-        className="text-[11px] text-slate-500 dark:text-slate-400 hover:underline disabled:opacity-40"
+        className="h-auto p-0"
       >
         Privat
-      </button>
+      </Button>
       {umbuchungKnopf}
-      <button
+      <Button variant="link"
         onClick={() => onSetzen(tx, { ist_geschaeftlich: true, ignoriert: true })}
         disabled={pending}
-        className="text-[11px] text-slate-500 dark:text-slate-400 hover:underline disabled:opacity-40"
+        className="h-auto p-0"
       >
         Ignorieren
-      </button>
+      </Button>
       {notizKnopf}
     </div>
   )
@@ -1023,14 +1027,12 @@ function UmbuchungDialog({ tx, onBuchen, onClose, pending }: {
         )}
 
         <div className="flex justify-end gap-2">
-          <button onClick={onClose}
-            className="px-4 py-2 text-sm text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700">
+          <Button variant="outline" size="lg" onClick={onClose}>
             Abbrechen
-          </button>
-          <button onClick={() => onBuchen(aktiv)} disabled={isLoading || pending}
-            className="px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-40 font-medium">
+          </Button>
+          <Button size="lg" onClick={() => onBuchen(aktiv)} disabled={isLoading || pending}>
             {pending ? 'Buche…' : 'Als Umbuchung buchen'}
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -1110,13 +1112,13 @@ function AbgleichDialog({ tx, vorschlaege, onZuordnen, onOhneRechnung, onClose, 
             </label>
           </fieldset>
         )}
-        <button
+        <Button size="sm"
           onClick={() => onZuordnen(v.rechnung_id, zeigeRestWahl && privat)}
           disabled={buchePending}
-          className="w-full mt-1 px-3 py-1.5 text-xs bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-40 font-medium transition-colors"
+          className="w-full mt-1"
         >
           {buchePending ? 'Buche…' : 'Als bezahlt markieren'}
-        </button>
+        </Button>
       </div>
     )
   }
@@ -1131,7 +1133,7 @@ function AbgleichDialog({ tx, vorschlaege, onZuordnen, onOhneRechnung, onClose, 
               {euroFmt(tx.betrag)} · {tx.partner_name ?? '–'}
             </p>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xl leading-none">×</button>
+          <Button aria-label="Schließen" variant="ghost" size="icon-sm" onClick={onClose}>×</Button>
         </div>
         <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
           {guteMatches.length === 1 && schwacheMatches.length === 0 && (
@@ -1156,13 +1158,13 @@ function AbgleichDialog({ tx, vorschlaege, onZuordnen, onOhneRechnung, onClose, 
           )}
         </div>
         <div className="px-6 py-4 border-t border-slate-200 dark:border-slate-700">
-          <button
+          <Button variant="outline" size="lg"
             onClick={onOhneRechnung}
             disabled={buchePending}
-            className="w-full py-2 text-sm text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 transition-colors"
+            className="w-full"
           >
             Ohne Rechnungsbezug buchen
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -1194,11 +1196,11 @@ function KategorieWahlDialog({ onBuchen, onClose, pending }: {
             die Kategorie wird auch an der Rechnung gespeichert.
           </p>
         </div>
-        <select
+        <SelectFeld
           value={kategorieId}
           onChange={e => setKategorieId(e.target.value)}
           aria-label="Kategorie"
-          className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
+          className="w-full"
         >
           <option value="">— Kategorie wählen —</option>
           <optgroup label="Betriebsausgaben">
@@ -1209,16 +1211,14 @@ function KategorieWahlDialog({ onBuchen, onClose, pending }: {
               {anlageKat.map(k => <option key={k.id} value={String(k.id)}>{k.name}</option>)}
             </optgroup>
           )}
-        </select>
+        </SelectFeld>
         <div className="flex justify-end gap-2">
-          <button onClick={onClose}
-            className="px-4 py-2 text-sm text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700">
+          <Button variant="outline" size="lg" onClick={onClose}>
             Abbrechen
-          </button>
-          <button onClick={() => onBuchen(Number(kategorieId))} disabled={!kategorieId || pending}
-            className="px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-40 font-medium">
+          </Button>
+          <Button size="lg" onClick={() => onBuchen(Number(kategorieId))} disabled={!kategorieId || pending}>
             {pending ? 'Buche…' : 'Buchen'}
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -1320,13 +1320,13 @@ function BuchungsCelle({ tx, ladendeTxId, buchePending, onBuchen }: BuchungsCell
         <span className="text-xs bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 rounded px-1.5 py-0.5 shrink-0">
           Zuordnung nötig
         </span>
-        <button
+        <Button variant="outline" size="sm"
           onClick={() => onBuchen(tx)}
           disabled={ladendeTxId === tx.id || buchePending}
-          className="text-xs px-2.5 py-1 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-700 rounded hover:bg-blue-100 dark:hover:bg-blue-900/50 disabled:opacity-40 transition-colors whitespace-nowrap"
+          className="whitespace-nowrap"
         >
           {ladendeTxId === tx.id ? 'Suche…' : 'Abgleichen'}
-        </button>
+        </Button>
       </div>
     )
   }
@@ -1678,81 +1678,56 @@ function Transaktionsliste({ konto }: { konto: Konto }) {
     <>
       <div className="flex flex-col gap-2 mb-3">
         <div className="flex items-center gap-3 flex-wrap">
-          <input
+          <Input
             type="search"
             placeholder="Partner, Verwendungszweck, Betrag…"
             value={suche}
             onChange={e => setSuche(e.target.value)}
-            className="flex-1 min-w-[180px] text-sm px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 placeholder:text-slate-400"
+            className="flex-1 min-w-[180px]"
           />
-          <div className="flex rounded-lg border border-slate-300 dark:border-slate-600 overflow-hidden text-sm">
-            {(['alle', 'jahr', 'monat', 'datum', 'zeitraum'] as BankImportFilterModus[]).map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => setFilterModus(m)}
-                className={`px-3 py-1.5 capitalize transition-colors ${
-                  filterModus === m
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-white text-slate-600 hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
-                }`}
-              >
-                {m === 'alle' ? 'Alle' : m === 'jahr' ? 'Jahr' : m === 'monat' ? 'Monat' : m === 'datum' ? 'Tag' : 'Zeitraum'}
-              </button>
-            ))}
-          </div>
+          <SegmentTabs<BankImportFilterModus>
+            value={filterModus}
+            onChange={setFilterModus}
+            aria-label="Zeitfilter"
+            tabs={[
+              { value: 'alle', label: 'Alle', icon: Calendar04Icon },
+              { value: 'jahr', label: 'Jahr', icon: Calendar04Icon },
+              { value: 'monat', label: 'Monat', icon: Calendar03Icon },
+              { value: 'datum', label: 'Tag', icon: Calendar01Icon },
+              { value: 'zeitraum', label: 'Zeitraum', icon: CalendarAdd01Icon },
+            ]}
+          />
           {filterModus === 'jahr' && (
-            <select
+            <SelectFeld
               value={jahr}
               onChange={e => setJahr(Number(e.target.value))}
               aria-label="Jahr"
-              className="text-sm px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200"
             >
               {jahresAuswahl(bebuchteJahre, jahr).map(j => <option key={j} value={j}>{j}</option>)}
-            </select>
+            </SelectFeld>
           )}
           {filterModus === 'monat' && (
-            <input
-              type="month"
-              value={monat}
-              onChange={e => setMonat(e.target.value)}
-              className="text-sm px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200"
-            />
+            <MonthInput value={monat} onChange={setMonat} />
           )}
           {filterModus === 'datum' && (
             <DateInput
               value={datum}
               onChange={setDatum}
-              className="text-sm px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200"
             />
           )}
           {filterModus === 'zeitraum' && (
-            <div className="flex items-center gap-2">
-              <DateInput
-                value={datumVon}
-                onChange={setDatumVon}
-                className="text-sm px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200"
-              />
-              <span className="text-xs text-slate-400">–</span>
-              <DateInput
-                value={datumBis}
-                min={datumVon}
-                onChange={setDatumBis}
-                className="text-sm px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200"
-              />
-            </div>
+            <DateRangeInput von={datumVon} bis={datumBis} onChange={(v, b) => { setDatumVon(v); setDatumBis(b) }} />
           )}
-          <select
+          <SelectFeld
             value={statusFilter}
             onChange={e => setStatusFilter(e.target.value as typeof statusFilter)}
-            className="text-sm px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200"
           >
             <option value="alle">Alle</option>
             <option value="offen">Offen</option>
             <option value="gebucht">Gebucht</option>
             <option value="privat">Privat</option>
             <option value="ignoriert">Ignoriert</option>
-          </select>
+          </SelectFeld>
           <button
             onClick={() => setZahnradOffen(v => !v)}
             title="Bereinigungseinstellungen"
@@ -1770,12 +1745,12 @@ function Transaktionsliste({ konto }: { konto: Konto }) {
           {gebuchte > 0 && <span className="text-green-600 dark:text-green-400">{gebuchte} gebucht</span>}
           {offene.length > 0 && <span className="text-amber-600 dark:text-amber-400">{offene.length} offen</span>}
           {txs.length < txsGesamt && (
-            <button
+            <Button variant="link"
               onClick={() => setLimit(l => l + 200)}
-              className="text-blue-600 dark:text-blue-400 hover:underline"
+              className="h-auto p-0"
             >
               Weitere laden ({txsGesamt - txs.length})
-            </button>
+            </Button>
           )}
         </div>
         )}
@@ -1786,21 +1761,21 @@ function Transaktionsliste({ konto }: { konto: Konto }) {
             <div className="flex flex-wrap gap-x-6 gap-y-2 mb-4">
               <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
                 Automatisch löschen nach
-                <input
+                <Input
                   type="number" min="1" placeholder="—"
                   value={berKonfig.tage ?? ''}
                   onChange={e => saveBerKonfig({ ...berKonfig, tage: e.target.value ? parseInt(e.target.value) : null })}
-                  className="w-16 text-sm px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-center"
+                  className="w-16 text-center"
                 />
                 Tagen
               </label>
               <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
                 Maximal
-                <input
+                <Input
                   type="number" min="0" placeholder="—"
                   value={berKonfig.maxN ?? ''}
                   onChange={e => saveBerKonfig({ ...berKonfig, maxN: e.target.value ? parseInt(e.target.value) : null })}
-                  className="w-16 text-sm px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-center"
+                  className="w-16 text-center"
                 />
                 gebuchte behalten
               </label>
@@ -1813,23 +1788,21 @@ function Transaktionsliste({ konto }: { konto: Konto }) {
               </p>
             )}
             <div className="flex gap-2 flex-wrap">
-              <button
+              <Button variant="outline" size="sm"
                 disabled={bereinigenAnzahl === 0 || bereinigeMut.isPending}
                 onClick={() => bereinigeMut.mutate(
                   (berKonfig.tage || berKonfig.maxN !== null) ? berVorschauIds : gebuchteList.map(t => t.id)
                 )}
-                className="text-sm px-3 py-1.5 bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-700 rounded-lg hover:bg-amber-100 dark:hover:bg-amber-900/50 disabled:opacity-40 transition-colors"
               >
                 {bereinigeMut.isPending ? 'Bereinige…' : `Jetzt bereinigen (${bereinigenAnzahl} Einträge)`}
-              </button>
+              </Button>
               {ungebuchteAnzahl > 0 && (
-                <button
+                <Button variant="outline" size="sm"
                   disabled={loescheUngebuechteMut.isPending}
                   onClick={() => loescheUngebuechteMut.mutate()}
-                  className="text-sm px-3 py-1.5 bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-700 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/50 disabled:opacity-40 transition-colors"
                 >
                   {loescheUngebuechteMut.isPending ? 'Lösche…' : `Ungebuchte löschen (${ungebuchteAnzahl})`}
-                </button>
+                </Button>
               )}
             </div>
           </div>
@@ -1844,68 +1817,61 @@ function Transaktionsliste({ konto }: { konto: Konto }) {
         }`}>{toast.text}</div>
       )}
 
-      {isLoading && (
-        <p className="text-sm text-slate-500 dark:text-slate-400 py-4">Lade Transaktionen…</p>
-      )}
-
-      {!isLoading && txs.length === 0 && (
-        <div className="py-12 text-center text-slate-400 dark:text-slate-500 text-sm">
-          {filterModus === 'alle' ? 'Noch keine Transaktionen importiert.' : 'Keine Transaktionen im gewählten Zeitraum.'}
-        </div>
-      )}
-
-      {!isLoading && txs.length > 0 && (
-      <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="bg-slate-50 dark:bg-slate-700/50 text-slate-500 dark:text-slate-400 text-xs">
-              <th className="px-4 py-2.5 text-left">Datum</th>
-              <th className="px-4 py-2.5 text-right">Bankbetrag</th>
-              <th className="px-4 py-2.5 text-left">Partner / Verwendungszweck</th>
-              <th className="px-4 py-2.5 text-left">Art</th>
-              <th className="px-4 py-2.5 text-left">Buchung / Zuordnung</th>
-            </tr>
-          </thead>
-          <tbody>
-            {gefilterteTxs.map(tx => (
-              <tr key={tx.id} className="border-t border-slate-100 dark:border-slate-700/50 hover:bg-slate-50 dark:hover:bg-slate-700/30">
-                <td className="px-4 py-2.5 whitespace-nowrap text-slate-600 dark:text-slate-300 text-xs">{datumFmt(tx.datum)}</td>
-                <td className={`px-4 py-2.5 text-right font-mono font-medium whitespace-nowrap text-sm ${
-                  parseFloat(tx.betrag) >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'
-                }`}>{euroFmt(tx.betrag)}</td>
-                <td className="px-4 py-2.5 max-w-[240px]">
-                  <p className="text-slate-700 dark:text-slate-200 truncate">{tx.partner_name ?? '–'}</p>
-                  <p className="text-xs text-slate-400 dark:text-slate-500 truncate">{tx.verwendungszweck ?? ''}</p>
-                  <NotizZelle
-                    key={`${tx.id}:${tx.notiz ?? ''}`}
-                    tx={tx}
-                    bearbeiten={notizEditId === tx.id}
-                    onBearbeiten={() => setNotizEditId(tx.id)}
-                    onFertig={() => setNotizEditId(null)}
-                    pending={notizMut.isPending && notizMut.variables?.tx.id === tx.id}
-                    onSpeichern={(t, notiz) => notizMut.mutate({ tx: t, notiz })}
-                  />
-                </td>
-                <td className="px-4 py-2.5">
-                  <KlassifizierungBadge tx={tx} />
-                  <KlassifizierungAktionen
-                    tx={tx}
-                    pending={klassifiziereMut.isPending || umbuchungMut.isPending || umbuchungRueckgaengigMut.isPending}
-                    onSetzen={(t, patch) => klassifiziereMut.mutate({ tx: t, patch })}
-                    onUmbuchung={setUmbuchungTx}
-                    onUmbuchungRueckgaengig={t => umbuchungRueckgaengigMut.mutate(t)}
-                    onNotiz={t => setNotizEditId(t.id)}
-                  />
-                </td>
-                <td className="px-4 py-2.5">
-                  <BuchungsCelle tx={tx} ladendeTxId={ladendeTxId} buchePending={bucheMut.isPending} onBuchen={t => abgleichMut.mutate(t)} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      )}
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="text-left">Datum</TableHead>
+            <TableHead className="text-right">Bankbetrag</TableHead>
+            <TableHead className="text-left">Partner / Verwendungszweck</TableHead>
+            <TableHead className="text-left">Art</TableHead>
+            <TableHead className="text-left">Buchung / Zuordnung</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {isLoading && <TabelleLeer spalten={5} laedt text="Lade Transaktionen…" />}
+          {!isLoading && txs.length === 0 && (
+            <TabelleLeer spalten={5} text={filterModus === 'alle' ? 'Noch keine Transaktionen importiert.' : 'Keine Transaktionen im gewählten Zeitraum.'} />
+          )}
+          {!isLoading && txs.length > 0 && gefilterteTxs.length === 0 && (
+            <TabelleLeer spalten={5} text="Keine Transaktionen für diesen Filter." />
+          )}
+          {!isLoading && gefilterteTxs.map(tx => (
+            <TableRow key={tx.id}>
+              <TableCell className="whitespace-nowrap text-xs">{datumFmt(tx.datum)}</TableCell>
+              <TableCell className={`text-right font-mono font-medium whitespace-nowrap ${
+                parseFloat(tx.betrag) >= 0 ? 'text-success' : 'text-destructive'
+              }`}>{euroFmt(tx.betrag)}</TableCell>
+              <TableCell className="h-auto max-w-[240px] py-2.5">
+                <p className="truncate">{tx.partner_name ?? '–'}</p>
+                <p className="text-xs text-muted-foreground truncate">{tx.verwendungszweck ?? ''}</p>
+                <NotizZelle
+                  key={`${tx.id}:${tx.notiz ?? ''}`}
+                  tx={tx}
+                  bearbeiten={notizEditId === tx.id}
+                  onBearbeiten={() => setNotizEditId(tx.id)}
+                  onFertig={() => setNotizEditId(null)}
+                  pending={notizMut.isPending && notizMut.variables?.tx.id === tx.id}
+                  onSpeichern={(t, notiz) => notizMut.mutate({ tx: t, notiz })}
+                />
+              </TableCell>
+              <TableCell className="h-auto py-2.5">
+                <KlassifizierungBadge tx={tx} />
+                <KlassifizierungAktionen
+                  tx={tx}
+                  pending={klassifiziereMut.isPending || umbuchungMut.isPending || umbuchungRueckgaengigMut.isPending}
+                  onSetzen={(t, patch) => klassifiziereMut.mutate({ tx: t, patch })}
+                  onUmbuchung={setUmbuchungTx}
+                  onUmbuchungRueckgaengig={t => umbuchungRueckgaengigMut.mutate(t)}
+                  onNotiz={t => setNotizEditId(t.id)}
+                />
+              </TableCell>
+              <TableCell className="h-auto py-2.5">
+                <BuchungsCelle tx={tx} ladendeTxId={ladendeTxId} buchePending={bucheMut.isPending} onBuchen={t => abgleichMut.mutate(t)} />
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
 
       {abgleichDialog && (
         <AbgleichDialog
@@ -1982,7 +1948,6 @@ function Transaktionsliste({ konto }: { konto: Konto }) {
 // ---------------------------------------------------------------------------
 
 export function BankImportPage() {
-  const mxAuto = useMxAuto()
   const qc = useQueryClient()
   const [dialogOffen, setDialogOffen] = useState(false)
   const [aktivesKontoId, setAktivesKontoId] = useState<number | null>(null)
@@ -2001,20 +1966,17 @@ export function BankImportPage() {
   }, [qc])
 
   return (
-    <div className={`max-w-5xl ${mxAuto} px-6 py-8`}>
-      <div className="flex items-start justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-1">Bank-Import</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">Kontoauszüge importieren und als Journal-Buchungen übernehmen.</p>
-        </div>
-        <button
+    <PageContainer>
+      <PageHeader
+        title="Bank-Import"
+        description="Kontoauszüge importieren und als Journal-Buchungen übernehmen."
+        actions={<Button size="lg"
           onClick={() => setDialogOffen(true)}
           disabled={geschaeftskonten.length === 0}
-          className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-40"
         >
           <span>+</span> CSV importieren
-        </button>
-      </div>
+        </Button>}
+      />
 
       {geschaeftskonten.length === 0 ? (
         <div className="bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 rounded-xl p-4 text-sm text-amber-700 dark:text-amber-300">
@@ -2052,6 +2014,6 @@ export function BankImportPage() {
           onErfolg={handleErfolg}
         />
       )}
-    </div>
+    </PageContainer>
   )
 }

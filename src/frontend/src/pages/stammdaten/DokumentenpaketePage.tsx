@@ -7,9 +7,11 @@ import {
   type DokumentenPaket, type PaketDatei,
 } from '../../api/client'
 import { openUrl } from '../../api/client'
-import { useMxAuto } from '../../hooks/useAnsicht'
-
-const inputCls = "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100 dark:placeholder-slate-400"
+import { Input } from '@/components/ui/input'
+import { Field, FieldLabel } from '@/components/ui/field'
+import { PageContainer, PageHeader } from '@/components/page/page'
+import { Button } from '@/components/button/components/button'
+import { TitleCard } from '@/components/card/components/title-card'
 
 // ---------------------------------------------------------------------------
 // Datei-Zeile innerhalb einer Gruppe
@@ -64,16 +66,16 @@ function DateiZeile({ paket, datei, index }: { paket: DokumentenPaket; datei: Pa
       <div className="flex-1 min-w-0">
         {editBez ? (
           <div className="flex gap-2 items-center">
-            <input
+            <Input
               type="text"
               value={bez}
               onChange={e => setBez(e.target.value)}
-              className="flex-1 rounded border border-slate-300 dark:border-slate-600 px-2 py-1 text-xs dark:bg-slate-700 dark:text-slate-100"
+              className="flex-1 text-xs"
               autoFocus
               onKeyDown={e => { if (e.key === 'Enter') updateMut.mutate(); if (e.key === 'Escape') setEditBez(false) }}
             />
-            <button onClick={() => updateMut.mutate()} className="text-xs text-blue-600 hover:underline">OK</button>
-            <button onClick={() => setEditBez(false)} className="text-xs text-slate-400 hover:underline">Abbruch</button>
+            <Button variant="link" onClick={() => updateMut.mutate()} className="h-auto p-0">OK</Button>
+            <Button variant="link" onClick={() => setEditBez(false)} className="h-auto p-0">Abbruch</Button>
           </div>
         ) : (
           <div className="flex items-baseline gap-2">
@@ -105,21 +107,18 @@ function DateiZeile({ paket, datei, index }: { paket: DokumentenPaket; datei: Pa
           className={pfeilCls}>
           <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
         </button>
-        <button onClick={handleOpen}
-          title="Öffnen"
-          className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 rounded">
+        <Button variant="ghost" size="icon-sm" onClick={handleOpen}
+          title="Öffnen">
           <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
-        </button>
-        <button onClick={() => { setBez(datei.bezeichnung ?? ''); setEditBez(true) }}
-          title="Umbenennen"
-          className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 rounded">
+        </Button>
+        <Button variant="ghost" size="icon-sm" onClick={() => { setBez(datei.bezeichnung ?? ''); setEditBez(true) }}
+          title="Umbenennen">
           <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
-        </button>
-        <button onClick={() => { if (confirm(`„${datei.bezeichnung || datei.original_name}" entfernen?`)) deleteMut.mutate() }}
-          title="Entfernen"
-          className="p-1.5 text-red-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950 rounded">
+        </Button>
+        <Button variant="ghost" size="icon-sm" onClick={() => { if (confirm(`„${datei.bezeichnung || datei.original_name}" entfernen?`)) deleteMut.mutate() }}
+          title="Entfernen">
           <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-        </button>
+        </Button>
       </div>
     </div>
   )
@@ -157,43 +156,41 @@ function DokumentHinzufuegen({ paket }: { paket: DokumentenPaket }) {
 
   if (!offen) {
     return (
-      <button
+      <Button variant="link"
         onClick={() => setOffen(true)}
-        className="mt-2 flex items-center gap-2 text-sm text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300"
+        className="h-auto p-0 mt-2"
       >
         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
         Dokument hinzufügen
-      </button>
+      </Button>
     )
   }
 
   return (
     <div className="mt-3 p-3 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700 space-y-3">
       <div className="flex gap-2 items-end flex-wrap">
-        <div className="flex-1 min-w-36">
-          <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">Bezeichnung <span className="text-slate-400">(optional, z.B. AGB)</span></label>
-          <input
+        <Field className="flex-1 min-w-36">
+          <FieldLabel htmlFor="dokument-hinzufuegen-bezeichnung">Bezeichnung <span className="font-normal text-muted-foreground">(optional, z.B. AGB)</span></FieldLabel>
+          <Input id="dokument-hinzufuegen-bezeichnung"
             type="text"
             value={bezeichnung}
             onChange={e => setBezeichnung(e.target.value)}
             placeholder="z.B. AGB, Datenschutzerklärung"
-            className={inputCls}
           />
-        </div>
+        </Field>
         <div className="flex gap-2">
           <input ref={fileRef} type="file" accept=".pdf,.jpg,.jpeg,.png" className="hidden" onChange={handleDatei} />
-          <button
+          <Button size="lg"
             type="button"
             onClick={() => fileRef.current?.click()}
             disabled={uploadMut.isPending}
-            className="px-3 py-2 text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50 whitespace-nowrap"
+            className="whitespace-nowrap"
           >
             {uploadMut.isPending ? 'Hochladen…' : 'PDF auswählen'}
-          </button>
-          <button type="button" onClick={() => setOffen(false)}
-            className="px-3 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">
+          </Button>
+          <Button variant="outline" size="lg" type="button" onClick={() => setOffen(false)}>
             Abbrechen
-          </button>
+          </Button>
         </div>
       </div>
       {fehler && <p className="text-xs text-red-600">{fehler}</p>}
@@ -229,40 +226,59 @@ function GruppenKarte({ paket }: { paket: DokumentenPaket }) {
   })
 
   return (
-    <div className={`bg-white dark:bg-slate-800 rounded-2xl border shadow-sm transition-opacity ${
-      paket.aktiv ? 'border-slate-200 dark:border-slate-700' : 'border-slate-100 dark:border-slate-800 opacity-60'
-    }`}>
-      {/* Gruppen-Header */}
-      <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-700">
+    // Eine Karte pro Gruppe; inaktive Gruppen abgeblendet, Aktionen im Kopf
+    <TitleCard
+      heading={paket.name}
+      headingAs="h2"
+      className={`transition-opacity ${paket.aktiv ? '' : 'opacity-60'}`}
+      contentClassName="p-0"
+      action={!editModus && (
+        <div className="flex gap-1 flex-shrink-0">
+          {paket.dateien.length > 0 && (
+            <Button variant="outline" size="sm" onClick={async () => openUrl(await getPaketVorschauUrl(paket.id, paket.name))}
+              title="Alle Dokumente als ein PDF ansehen und drucken">
+              Paket ansehen
+            </Button>
+          )}
+          <Button variant="outline" size="sm" onClick={() => setEditModus(true)}>
+            Umbenennen
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => toggleMut.mutate()} disabled={toggleMut.isPending}>
+            {paket.aktiv ? 'Deaktivieren' : 'Aktivieren'}
+          </Button>
+          <Button variant="outline" size="sm"
+            onClick={() => { if (confirm(`Gruppe „${paket.name}" und alle Dokumente darin löschen?`)) deleteMut.mutate() }}
+            disabled={deleteMut.isPending}>
+            Löschen
+          </Button>
+        </div>
+      )}
+    >
+      {/* Umbenennen-Formular bzw. Status und Beschreibung */}
+      <div className="px-5 py-3 border-b border-slate-100 dark:border-slate-700">
         {editModus ? (
           <div className="space-y-3">
-            <div>
-              <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Gruppenname</label>
-              <input type="text" value={name} onChange={e => setName(e.target.value)}
-                className={inputCls} autoFocus />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Beschreibung</label>
-              <input type="text" value={beschreibung} onChange={e => setBeschreibung(e.target.value)}
-                placeholder="z.B. Für alle B2B-Geschäftskunden"
-                className={inputCls} />
-            </div>
+            <Field>
+              <FieldLabel htmlFor="gruppen-karte-gruppenname">Gruppenname</FieldLabel>
+              <Input id="gruppen-karte-gruppenname" type="text" value={name} onChange={e => setName(e.target.value)} autoFocus />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="gruppen-karte-beschreibung">Beschreibung</FieldLabel>
+              <Input id="gruppen-karte-beschreibung" type="text" value={beschreibung} onChange={e => setBeschreibung(e.target.value)}
+                placeholder="z.B. Für alle B2B-Geschäftskunden" />
+            </Field>
             <div className="flex gap-2">
-              <button onClick={() => updateMut.mutate()} disabled={!name.trim() || updateMut.isPending}
-                className="px-3 py-1.5 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50">
+              <Button size="sm" onClick={() => updateMut.mutate()} disabled={!name.trim() || updateMut.isPending}>
                 Speichern
-              </button>
-              <button onClick={() => setEditModus(false)}
-                className="px-3 py-1.5 text-sm border border-slate-300 dark:border-slate-600 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => setEditModus(false)}>
                 Abbrechen
-              </button>
+              </Button>
             </div>
           </div>
         ) : (
-          <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="font-semibold text-slate-800 dark:text-slate-100 text-base">{paket.name}</h3>
                 {!paket.aktiv && (
                   <span className="text-[11px] bg-slate-100 dark:bg-slate-700 text-slate-500 rounded px-1.5 py-0.5">Inaktiv</span>
                 )}
@@ -271,33 +287,9 @@ function GruppenKarte({ paket }: { paket: DokumentenPaket }) {
                 </span>
               </div>
               {paket.beschreibung && (
-                <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">{paket.beschreibung}</p>
+                <p className="text-muted-foreground text-sm mt-0.5">{paket.beschreibung}</p>
               )}
             </div>
-            <div className="flex gap-1 flex-shrink-0">
-              {paket.dateien.length > 0 && (
-                <button onClick={async () => openUrl(await getPaketVorschauUrl(paket.id, paket.name))}
-                  title="Alle Dokumente als ein PDF ansehen und drucken"
-                  className="px-2.5 py-1.5 text-xs text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100 border border-slate-200 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700">
-                  Paket ansehen
-                </button>
-              )}
-              <button onClick={() => setEditModus(true)}
-                className="px-2.5 py-1.5 text-xs text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100 border border-slate-200 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700">
-                Umbenennen
-              </button>
-              <button onClick={() => toggleMut.mutate()} disabled={toggleMut.isPending}
-                className="px-2.5 py-1.5 text-xs text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100 border border-slate-200 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50">
-                {paket.aktiv ? 'Deaktivieren' : 'Aktivieren'}
-              </button>
-              <button
-                onClick={() => { if (confirm(`Gruppe „${paket.name}" und alle Dokumente darin löschen?`)) deleteMut.mutate() }}
-                disabled={deleteMut.isPending}
-                className="px-2.5 py-1.5 text-xs text-red-500 hover:text-red-700 border border-red-200 dark:border-red-800 rounded-lg hover:bg-red-50 dark:hover:bg-red-950 disabled:opacity-50">
-                Löschen
-              </button>
-            </div>
-          </div>
         )}
       </div>
 
@@ -318,7 +310,7 @@ function GruppenKarte({ paket }: { paket: DokumentenPaket }) {
         )}
         <DokumentHinzufuegen paket={paket} />
       </div>
-    </div>
+    </TitleCard>
   )
 }
 
@@ -327,7 +319,6 @@ function GruppenKarte({ paket }: { paket: DokumentenPaket }) {
 // ---------------------------------------------------------------------------
 
 export function DokumentenpaketePage() {
-  const mxAuto = useMxAuto()
   const qc = useQueryClient()
   const [zeigeNeuForm, setZeigeNeuForm] = useState(false)
   const [neuName, setNeuName] = useState('')
@@ -352,63 +343,61 @@ export function DokumentenpaketePage() {
   })
 
   return (
-    <div className={`p-6 max-w-3xl ${mxAuto} space-y-6`}>
-      <div>
-        <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-1">Dokumentenpakete</h1>
-        <p className="text-slate-500 dark:text-slate-400 text-sm">
-          Gruppen von Anhängen für Angebote, Aufträge, Rechnungen und Proforma-Rechnungen – z.B. Gruppe „B2B" mit AGB, Datenschutzerklärung und Leistungsverzeichnis.
-        </p>
-      </div>
+    <PageContainer>
+      <PageHeader
+        title="Dokumentenpakete"
+        description={'Gruppen von Anhängen für Angebote, Aufträge, Rechnungen und Proforma-Rechnungen – z.B. Gruppe „B2B" mit AGB, Datenschutzerklärung und Leistungsverzeichnis.'}
+      />
 
       {/* Neue Gruppe anlegen */}
       {zeigeNeuForm ? (
-        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-blue-200 dark:border-blue-800 shadow-sm p-5 space-y-4">
-          <h2 className="font-semibold text-slate-800 dark:text-slate-100">Neue Gruppe anlegen</h2>
-          <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Gruppenname *</label>
-            <input
+        <TitleCard
+          heading="Neue Gruppe anlegen"
+          headingAs="h2"
+          contentClassName="p-5 space-y-4"
+          footer={
+            <div className="flex gap-2">
+              <Button size="lg"
+                onClick={() => createMut.mutate()}
+                disabled={!neuName.trim() || createMut.isPending}
+              >
+                {createMut.isPending ? 'Anlegen…' : 'Gruppe anlegen'}
+              </Button>
+              <Button variant="outline" size="lg" onClick={() => { setZeigeNeuForm(false); setFehler(null) }}>
+                Abbrechen
+              </Button>
+            </div>
+          }
+        >
+          <Field>
+            <FieldLabel htmlFor="dokumentenpakete-page-gruppenname">Gruppenname *</FieldLabel>
+            <Input id="dokumentenpakete-page-gruppenname"
               type="text"
               value={neuName}
               onChange={e => setNeuName(e.target.value)}
               placeholder="z.B. B2B-Kunden, Privatkunden, EU-Ausland"
-              className={inputCls}
               autoFocus
               onKeyDown={e => { if (e.key === 'Enter' && neuName.trim()) createMut.mutate() }}
             />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Beschreibung</label>
-            <input
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="dokumentenpakete-page-beschreibung">Beschreibung</FieldLabel>
+            <Input id="dokumentenpakete-page-beschreibung"
               type="text"
               value={neuBeschreibung}
               onChange={e => setNeuBeschreibung(e.target.value)}
               placeholder="z.B. Für alle B2B-Geschäftskunden mit vollständigem Vertragswerk"
-              className={inputCls}
             />
-          </div>
+          </Field>
           {fehler && <p className="text-sm text-red-600">{fehler}</p>}
-          <div className="flex gap-2">
-            <button
-              onClick={() => createMut.mutate()}
-              disabled={!neuName.trim() || createMut.isPending}
-              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg disabled:opacity-50"
-            >
-              {createMut.isPending ? 'Anlegen…' : 'Gruppe anlegen'}
-            </button>
-            <button onClick={() => { setZeigeNeuForm(false); setFehler(null) }}
-              className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">
-              Abbrechen
-            </button>
-          </div>
-        </div>
+        </TitleCard>
       ) : (
-        <button
+        <Button size="lg"
           onClick={() => setZeigeNeuForm(true)}
-          className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
           Neue Gruppe anlegen
-        </button>
+        </Button>
       )}
 
       {/* Gruppen-Liste */}
@@ -429,6 +418,6 @@ export function DokumentenpaketePage() {
           {pakete?.map(p => <GruppenKarte key={p.id} paket={p} />)}
         </div>
       )}
-    </div>
+    </PageContainer>
   )
 }

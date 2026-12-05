@@ -1,7 +1,12 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { getNummernkreise, updateNummernkreis, getNummernkreisVorschau, getUnternehmen, type Nummernkreis } from '../../api/client'
-import { useMxAuto } from '../../hooks/useAnsicht'
+import { Input } from '@/components/ui/input'
+import { SelectFeld } from '@/components/SelectFeld'
+import { Field, FieldLabel } from '@/components/ui/field'
+import { PageContainer, PageHeader } from '@/components/page/page'
+import { Button } from '@/components/button/components/button'
+import { TitleCard } from '@/components/card/components/title-card'
 
 // Seit Issue #399 setzt der Code keinen Präfix mehr automatisch vor die Nummer (das Format
 // entscheidet allein) - die Vorlagen unten bieten deshalb zusätzlich eine Variante mit
@@ -51,7 +56,6 @@ interface EditState {
 }
 
 export function NummernkreisePage() {
-  const mxAuto = useMxAuto()
   const qc = useQueryClient()
   const [editId, setEditId] = useState<number | null>(null)
   const [editState, setEditState] = useState<EditState | null>(null)
@@ -119,16 +123,8 @@ export function NummernkreisePage() {
   const liveVorschau = vorschauQuery.data?.vorschau ?? ''
 
   return (
-    <div className={`p-6 max-w-2xl ${mxAuto}`}>
-      <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-1">Nummernkreise</h2>
-      <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
-        Lege fest, wie Belegnummern aufgebaut werden.
-        <span className="ml-1 font-mono bg-slate-100 dark:bg-slate-700 dark:text-slate-300 px-1 rounded text-xs">YY</span> = Jahreszahl 2-stellig,
-        <span className="ml-1 font-mono bg-slate-100 dark:bg-slate-700 dark:text-slate-300 px-1 rounded text-xs">YYYY</span> = 4-stellig,
-        <span className="ml-1 font-mono bg-slate-100 dark:bg-slate-700 dark:text-slate-300 px-1 rounded text-xs">MM</span> = Monat,
-        <span className="ml-1 font-mono bg-slate-100 dark:bg-slate-700 dark:text-slate-300 px-1 rounded text-xs">TT</span> = Tag,
-        <span className="ml-1 font-mono bg-slate-100 dark:bg-slate-700 dark:text-slate-300 px-1 rounded text-xs">#</span> = Nummernstelle (Anzahl bestimmt Stellen)
-      </p>
+    <PageContainer>
+      <PageHeader title="Nummernkreise" description={<>Lege fest, wie Belegnummern aufgebaut werden.<span className="ml-1 font-mono bg-slate-100 dark:bg-slate-700 dark:text-slate-300 px-1 rounded text-xs">YY</span> = Jahreszahl 2-stellig,<span className="ml-1 font-mono bg-slate-100 dark:bg-slate-700 dark:text-slate-300 px-1 rounded text-xs">YYYY</span> = 4-stellig,<span className="ml-1 font-mono bg-slate-100 dark:bg-slate-700 dark:text-slate-300 px-1 rounded text-xs">MM</span> = Monat,<span className="ml-1 font-mono bg-slate-100 dark:bg-slate-700 dark:text-slate-300 px-1 rounded text-xs">TT</span> = Tag,<span className="ml-1 font-mono bg-slate-100 dark:bg-slate-700 dark:text-slate-300 px-1 rounded text-xs">#</span> = Nummernstelle (Anzahl bestimmt Stellen)</>} />
 
       {isLoading ? (
         <p className="text-slate-400 text-sm">Lade…</p>
@@ -139,9 +135,16 @@ export function NummernkreisePage() {
             const gesperrtInaktiv = istWiederkehrend && !nk.aktiv
             const kannDeaktivieren = nk.naechste_nr <= 1
             return (
-            <div key={nk.id} className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-5">
-              {istWiederkehrend && (
-                <div className="flex items-center justify-between mb-4 pb-4 border-b border-slate-100 dark:border-slate-700">
+            // Pro Nummernkreis eine Karte; Aktiv-Schalter und Bearbeiten-Link im Kopf
+            <TitleCard
+              key={nk.id}
+              heading={nk.bezeichnung}
+              headingAs="h2"
+              contentClassName="p-5"
+              action={
+                <>
+                  {istWiederkehrend && (
+                  <>
                   <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 cursor-pointer">
                     <input
                       type="checkbox"
@@ -160,15 +163,25 @@ export function NummernkreisePage() {
                       🔒 dauerhaft aktiv
                     </span>
                   )}
-                </div>
-              )}
+                  </>
+                  )}
+                  {!gesperrtInaktiv && !(editId === nk.id && editState) && (
+                    <Button variant="link"
+                      onClick={() => openEdit(nk)}
+                      className="h-auto p-0"
+                    >
+                      Bearbeiten
+                    </Button>
+                  )}
+                </>
+              }
+            >
               {aktivFehler && istWiederkehrend && (
                 <p className="text-red-600 text-sm mb-3">{aktivFehler}</p>
               )}
               {gesperrtInaktiv ? (
                 <div className="opacity-50">
-                  <p className="font-medium text-slate-800 dark:text-slate-100">{nk.bezeichnung}</p>
-                  <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
+                  <p className="text-xs text-slate-400 dark:text-slate-500">
                     Wiederkehrende Rechnungen laufen aktuell im Nummernkreis der Ausgangsrechnungen mit.
                     Aktivieren, um eine eigene Nummernserie zu nutzen.
                   </p>
@@ -176,36 +189,35 @@ export function NummernkreisePage() {
               ) : editId === nk.id && editState ? (
                 /* Bearbeitungs-Modus */
                 <div className="space-y-4">
-                  <div>
-                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Bezeichnung</label>
-                    <input
+                  <Field>
+                    <FieldLabel htmlFor="nummernkreis-bezeichnung">Bezeichnung</FieldLabel>
+                    <Input
+                      id="nummernkreis-bezeichnung"
                       type="text"
                       value={editState.bezeichnung}
                       onChange={(e) => setEditState({ ...editState, bezeichnung: e.target.value })}
-                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
                     />
-                  </div>
+                  </Field>
 
                   <div>
                     <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Format</label>
                     <div className="flex gap-2">
-                      <input
+                      <Input
                         type="text"
                         value={editState.format}
                         onChange={(e) => setEditState({ ...editState, format: e.target.value })}
-                        className="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
+                        className="flex-1 font-mono"
                         placeholder="z.B. YY####"
                       />
-                      <select
+                      <SelectFeld
                         onChange={(e) => e.target.value && setEditState({ ...editState, format: e.target.value })}
-                        className="border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
                         value=""
                       >
                         <option value="">Vorlage…</option>
                         {formatBeispiele(nk.typ).map((b) => (
                           <option key={b.value} value={b.value}>{b.label}</option>
                         ))}
-                      </select>
+                      </SelectFeld>
                     </div>
                     {liveVorschau && (
                       <p className="mt-1.5 text-xs text-slate-500">
@@ -221,16 +233,16 @@ export function NummernkreisePage() {
                   </div>
 
                   <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Nächste Nummer</label>
-                      <input
+                    <Field>
+                      <FieldLabel htmlFor="nummernkreis-naechste-nummer">Nächste Nummer</FieldLabel>
+                      <Input
+                        id="nummernkreis-naechste-nummer"
                         type="number"
                         min={1}
                         value={editState.naechste_nr}
                         onChange={(e) => setEditState({ ...editState, naechste_nr: parseInt(e.target.value) || 1 })}
-                        className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100"
                       />
-                    </div>
+                    </Field>
                     <div className="flex items-end pb-2">
                       <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300 cursor-pointer">
                         <input
@@ -249,27 +261,25 @@ export function NummernkreisePage() {
                   )}
 
                   <div className="flex gap-3 pt-1">
-                    <button
+                    <Button variant="outline" size="lg"
                       onClick={() => { setEditId(null); setEditState(null) }}
-                      className="flex-1 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-700"
+                      className="flex-1"
                     >
                       Abbrechen
-                    </button>
-                    <button
+                    </Button>
+                    <Button size="lg"
                       onClick={handleSave}
                       disabled={mutation.isPending || !editState.format.includes('#')}
-                      className="flex-1 bg-blue-600 text-white rounded-lg py-2 text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
+                      className="flex-1"
                     >
                       {mutation.isPending ? 'Speichert…' : 'Speichern'}
-                    </button>
+                    </Button>
                   </div>
                 </div>
               ) : (
                 /* Anzeige-Modus */
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="font-medium text-slate-800 dark:text-slate-100">{nk.bezeichnung}</p>
-                    <div className="flex items-center gap-3 mt-1">
+                <div>
+                    <div className="flex items-center gap-3">
                       <span className="font-mono text-sm text-slate-500 dark:text-slate-400">{nk.format}</span>
                       {nk.vorschau && (
                         <span className="text-xs text-slate-400 dark:text-slate-500">
@@ -280,19 +290,12 @@ export function NummernkreisePage() {
                         <span className="text-xs text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-slate-700 px-1.5 py-0.5 rounded">jährlicher Reset</span>
                       )}
                     </div>
-                  </div>
-                  <button
-                    onClick={() => openEdit(nk)}
-                    className="text-sm text-blue-600 dark:text-blue-400 hover:underline"
-                  >
-                    Bearbeiten
-                  </button>
                 </div>
               )}
-            </div>
+            </TitleCard>
           )})}
         </div>
       )}
-    </div>
+    </PageContainer>
   )
 }

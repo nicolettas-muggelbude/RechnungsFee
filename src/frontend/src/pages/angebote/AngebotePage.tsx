@@ -1,8 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
-import { useAnsicht } from '../../hooks/useAnsicht'
-import { useSplitterBreite } from '../../hooks/useSplitterBreite'
 import { useDetailBreite } from '../../hooks/useDetailBreite'
-import { DetailTrennlinie } from '../../components/DetailTrennlinie'
+import { SeitenPanel } from '@/components/seiten-panel'
 import { DateInput } from '../../components/DateInput'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -26,6 +24,18 @@ import { ThunderbirdInstallHinweis } from '../../components/ThunderbirdInstallHi
 import { PaketMailtoWarnung } from '../../components/PaketMailtoWarnung'
 import { AbschlagErstellenKnopf, AbschlagListe } from '../../components/AbschlagAusDokument'
 import MarkdownTextfeld from '../../components/MarkdownTextfeld'
+import { Input } from '@/components/ui/input'
+import { SelectFeld } from '@/components/SelectFeld'
+import { Textarea } from '@/components/ui/textarea'
+import { Field, FieldLabel } from '@/components/ui/field'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { PageContainer, PageHeader } from '@/components/page/page'
+import { Button } from '@/components/button/components/button'
+import { Kennzahl, MetricPanel, MetricPanelGrid } from '@/components/kennzahl'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { Cancel01Icon, MinusSignIcon, PlusSignIcon } from '@hugeicons/core-free-icons'
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { TabelleLeer } from '@/components/tabelle-leer'
 
 // ---------------------------------------------------------------------------
 // Hilfsfunktionen
@@ -139,120 +149,117 @@ function PositionenTabelle({
   // 2 Nachkommastellen (nur die Anzeige - der Wert selbst bleibt für die Berechnung exakt).
   const [editingPreisIdx, setEditingPreisIdx] = useState<number | null>(null)
 
-  const cellInput = "w-full border-0 outline-none bg-transparent text-slate-700 dark:text-slate-200 text-xs"
-
   return (
-    <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
-      <table className="w-full text-xs">
-        <thead className="bg-slate-50 dark:bg-slate-900">
-          <tr>
-            {mitDatum && <th className="px-3 py-2 text-left text-slate-500 dark:text-slate-400 font-medium w-32">Datum</th>}
-            <th className="px-3 py-2 text-left text-slate-500 dark:text-slate-400 font-medium">Beschreibung</th>
-            <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium w-16">Menge</th>
-            <th className="px-3 py-2 text-left text-slate-500 dark:text-slate-400 font-medium w-20">Einheit</th>
-            <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium w-24" title={eingabeModus === 'netto' ? 'ohne MwSt' : 'mit MwSt'}>
-              {eingabeModus === 'netto' ? 'Netto (€)' : 'Brutto (€)'}
-            </th>
-            <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium w-16">Rabatt %</th>
-            <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium w-16">USt %</th>
-            <th className="px-3 py-2 w-8" />
-          </tr>
-        </thead>
-        <tbody>
-          {positionen.map((pos, i) => (
-            <tr key={i} className="border-t border-slate-100 dark:border-slate-700">
-              {mitDatum && (
-                <td className="px-2 py-1.5">
-                  <input type="date" value={pos.leistungsdatum ?? ''} aria-label="Leistungsdatum"
-                    onChange={e => update(i, 'leistungsdatum', e.target.value)} className={cellInput} />
-                </td>
+    <Table className="text-xs">
+      <TableHeader>
+        <TableRow>
+          {mitDatum && <TableHead className="text-left w-32">Datum</TableHead>}
+          <TableHead className="text-left">Beschreibung</TableHead>
+          <TableHead className="text-right w-16">Menge</TableHead>
+          <TableHead className="text-left w-20">Einheit</TableHead>
+          <TableHead className="text-right w-24" title={eingabeModus === 'netto' ? 'ohne MwSt' : 'mit MwSt'}>
+            {eingabeModus === 'netto' ? 'Netto (€)' : 'Brutto (€)'}
+          </TableHead>
+          <TableHead className="text-right w-16">Rabatt %</TableHead>
+          <TableHead className="text-right w-16">USt %</TableHead>
+          <TableHead className="w-8" />
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {positionen.map((pos, i) => (
+          <TableRow key={i}>
+            {mitDatum && (
+              <TableCell className="h-auto px-2 py-1.5">
+                <Input type="date" value={pos.leistungsdatum ?? ''} aria-label="Leistungsdatum"
+                  onChange={e => update(i, 'leistungsdatum', e.target.value)} className="border-0 bg-transparent text-xs" />
+              </TableCell>
+            )}
+            <TableCell className="h-auto px-2 py-1.5">
+              <ArtikelAutocomplete
+                value={pos.beschreibung}
+                onChange={v => update(i, 'beschreibung', v)}
+                onArtikelWahl={a => onArtikelWahl(i, a)}
+                placeholder="Beschreibung oder Artikel suchen"
+                inputClassName="w-full border-0 outline-none bg-transparent text-slate-700 dark:text-slate-200 text-xs placeholder-slate-400 dark:placeholder-slate-500"
+              />
+            </TableCell>
+            <TableCell className="h-auto px-2 py-1.5">
+              <div className="flex items-center gap-0.5 justify-end">
+                <Button aria-label="Menge verringern" variant="ghost" size="icon-sm" type="button" tabIndex={-1}
+                  onClick={() => update(i, 'menge', adjustMenge(pos.menge, -stepFuerEinheit(pos.einheit)))}
+                  className="shrink-0"><HugeiconsIcon icon={MinusSignIcon} size={14} aria-hidden="true" /></Button>
+                <Input value={pos.menge} onChange={e => update(i, 'menge', e.target.value)}
+                  type="text" className="w-8 border-0 bg-transparent text-center text-xs" />
+                <Button aria-label="Menge erhöhen" variant="ghost" size="icon-sm" type="button" tabIndex={-1}
+                  onClick={() => update(i, 'menge', adjustMenge(pos.menge, +stepFuerEinheit(pos.einheit)))}
+                  className="shrink-0"><HugeiconsIcon icon={PlusSignIcon} size={14} aria-hidden="true" /></Button>
+              </div>
+            </TableCell>
+            <TableCell className="h-auto px-2 py-1.5">
+              <Input value={pos.einheit} onChange={e => update(i, 'einheit', e.target.value)}
+                placeholder="Stk." className="border-0 bg-transparent text-xs" />
+            </TableCell>
+            <TableCell className="h-auto px-2 py-1.5">
+              <Input
+                value={editingPreisIdx === i ? pos.einzelpreis : formatPreis(pos.einzelpreis)}
+                onChange={e => update(i, 'einzelpreis', e.target.value)}
+                onFocus={() => setEditingPreisIdx(i)}
+                onBlur={() => setEditingPreisIdx(null)}
+                type="text" placeholder="0,00" className="border-0 bg-transparent text-xs text-right" />
+            </TableCell>
+            <TableCell className="h-auto px-2 py-1.5">
+              <Input value={pos.rabatt_prozent ?? ''} onChange={e => update(i, 'rabatt_prozent', e.target.value)}
+                type="text" placeholder="0" className="border-0 bg-transparent text-xs text-right" />
+            </TableCell>
+            <TableCell className="h-auto px-2 py-1.5">
+              {istKleinunternehmer ? (
+                <div className="text-right text-xs text-muted-foreground px-1">§19</div>
+              ) : (
+                <SelectFeld value={pos.ust_satz} onChange={e => update(i, 'ust_satz', e.target.value)}
+                  className="w-full border-0 bg-transparent text-xs text-right">
+                  {ustSaetze.map(u => (
+                    <option key={u.satz} value={u.satz}>{u.satz} %</option>
+                  ))}
+                </SelectFeld>
               )}
-              <td className="px-2 py-1.5">
-                <ArtikelAutocomplete
-                  value={pos.beschreibung}
-                  onChange={v => update(i, 'beschreibung', v)}
-                  onArtikelWahl={a => onArtikelWahl(i, a)}
-                  placeholder="Beschreibung oder Artikel suchen"
-                  inputClassName="w-full border-0 outline-none bg-transparent text-slate-700 dark:text-slate-200 text-xs placeholder-slate-400 dark:placeholder-slate-500"
-                />
-              </td>
-              <td className="px-2 py-1.5">
-                <div className="flex items-center gap-0.5 justify-end">
-                  <button type="button" tabIndex={-1}
-                    onClick={() => update(i, 'menge', adjustMenge(pos.menge, -stepFuerEinheit(pos.einheit)))}
-                    className="text-slate-300 hover:text-blue-500 dark:text-slate-600 dark:hover:text-blue-400 leading-none shrink-0 text-base">−</button>
-                  <input value={pos.menge} onChange={e => update(i, 'menge', e.target.value)}
-                    type="text" className="w-8 border-0 outline-none bg-transparent text-center text-slate-700 dark:text-slate-200 text-xs" />
-                  <button type="button" tabIndex={-1}
-                    onClick={() => update(i, 'menge', adjustMenge(pos.menge, +stepFuerEinheit(pos.einheit)))}
-                    className="text-slate-300 hover:text-blue-500 dark:text-slate-600 dark:hover:text-blue-400 leading-none shrink-0 text-base">+</button>
-                </div>
-              </td>
-              <td className="px-2 py-1.5">
-                <input value={pos.einheit} onChange={e => update(i, 'einheit', e.target.value)}
-                  placeholder="Stk." className={cellInput} />
-              </td>
-              <td className="px-2 py-1.5">
-                <input
-                  value={editingPreisIdx === i ? pos.einzelpreis : formatPreis(pos.einzelpreis)}
-                  onChange={e => update(i, 'einzelpreis', e.target.value)}
-                  onFocus={() => setEditingPreisIdx(i)}
-                  onBlur={() => setEditingPreisIdx(null)}
-                  type="text" placeholder="0,00" className={`${cellInput} text-right`} />
-              </td>
-              <td className="px-2 py-1.5">
-                <input value={pos.rabatt_prozent ?? ''} onChange={e => update(i, 'rabatt_prozent', e.target.value)}
-                  type="text" placeholder="0" className={`${cellInput} text-right`} />
-              </td>
-              <td className="px-2 py-1.5">
-                {istKleinunternehmer ? (
-                  <div className="text-right text-xs text-slate-400 dark:text-slate-500 px-1">§19</div>
-                ) : (
-                  <select value={pos.ust_satz} onChange={e => update(i, 'ust_satz', e.target.value)}
-                    className={`${cellInput} text-right`}>
-                    {ustSaetze.map(u => (
-                      <option key={u.satz} value={u.satz}>{u.satz} %</option>
-                    ))}
-                  </select>
-                )}
-              </td>
-              <td className="px-2 py-1.5 text-center">
-                {positionen.length > 1 && (
-                  <button type="button" onClick={() => onChange(positionen.filter((_, idx) => idx !== i))}
-                    className="text-slate-300 hover:text-red-500 text-base leading-none">×</button>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-        <tfoot className="bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-700">
-          {!istKleinunternehmer && (
-            <>
-              <tr>
-                <td colSpan={mitDatum ? 5 : 4} className="px-3 py-2 text-right text-slate-500 dark:text-slate-400" title="ohne MwSt">
-                  Netto{eingabeModus === 'brutto' && <span className="text-slate-400 dark:text-slate-500"> (berechnet)</span>}
-                </td>
-                <td colSpan={3} className="px-3 py-2 text-right font-medium text-slate-700 dark:text-slate-200">
-                  {summen.netto.toFixed(2).replace('.', ',')} €
-                </td>
-              </tr>
-              <tr className="border-t border-slate-100 dark:border-slate-700">
-                <td colSpan={mitDatum ? 5 : 4} className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 text-xs">USt</td>
-                <td colSpan={3} className="px-3 py-2 text-right text-slate-600 dark:text-slate-300">
-                  {summen.ust.toFixed(2).replace('.', ',')} €
-                </td>
-              </tr>
-            </>
-          )}
-          <tr className="border-t border-slate-100 dark:border-slate-700">
-            <td colSpan={mitDatum ? 5 : 4} className="px-3 py-2 text-right font-semibold text-slate-700 dark:text-slate-200" title="mit MwSt">Brutto</td>
-            <td colSpan={3} className="px-3 py-2 text-right font-semibold text-slate-800 dark:text-slate-100">
-              {summen.brutto.toFixed(2).replace('.', ',')} €
-            </td>
-          </tr>
-        </tfoot>
-      </table>
-    </div>
+            </TableCell>
+            <TableCell className="h-auto px-2 py-1.5 text-center">
+              {positionen.length > 1 && (
+                <Button aria-label="Position entfernen" variant="ghost" size="icon-sm" type="button" onClick={() => onChange(positionen.filter((_, idx) => idx !== i))}>
+                  <HugeiconsIcon icon={Cancel01Icon} size={14} aria-hidden="true" />
+                </Button>
+              )}
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+      <TableFooter>
+        {!istKleinunternehmer && (
+          <>
+            <TableRow>
+              <TableCell colSpan={mitDatum ? 5 : 4} className="h-9 text-right text-muted-foreground" title="ohne MwSt">
+                Netto{eingabeModus === 'brutto' && <span> (berechnet)</span>}
+              </TableCell>
+              <TableCell colSpan={3} className="h-9 text-right font-medium">
+                {summen.netto.toFixed(2).replace('.', ',')} €
+              </TableCell>
+            </TableRow>
+            <TableRow>
+              <TableCell colSpan={mitDatum ? 5 : 4} className="h-9 text-right text-muted-foreground text-xs">USt</TableCell>
+              <TableCell colSpan={3} className="h-9 text-right">
+                {summen.ust.toFixed(2).replace('.', ',')} €
+              </TableCell>
+            </TableRow>
+          </>
+        )}
+        <TableRow>
+          <TableCell colSpan={mitDatum ? 5 : 4} className="h-9 text-right font-semibold" title="mit MwSt">Brutto</TableCell>
+          <TableCell colSpan={3} className="h-9 text-right font-semibold">
+            {summen.brutto.toFixed(2).replace('.', ',')} €
+          </TableCell>
+        </TableRow>
+      </TableFooter>
+    </Table>
   )
 }
 
@@ -464,14 +471,14 @@ function AngebotFormular({
   return (
     <form onSubmit={(e) => e.preventDefault()} className="space-y-5">
       <div className="grid grid-cols-2 gap-4">
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Angebotsdatum</label>
-          <DateInput value={datum} onChange={setDatum} className={inputCls} />
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Gültig bis *</label>
-          <DateInput value={gueltigBis} onChange={setGueltigBis} className={inputCls} required />
-        </div>
+        <Field>
+          <FieldLabel htmlFor="angebot-formular-angebotsdatum">Angebotsdatum</FieldLabel>
+          <DateInput id="angebot-formular-angebotsdatum" value={datum} onChange={setDatum} />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="angebot-formular-gueltig-bis">Gültig bis *</FieldLabel>
+          <DateInput id="angebot-formular-gueltig-bis" value={gueltigBis} onChange={setGueltigBis} required />
+        </Field>
       </div>
 
       <div>
@@ -496,12 +503,12 @@ function AngebotFormular({
               placeholder="Kunde suchen oder frei eingeben…"
             />
           </div>
-          <button
+          <Button variant="outline" size="icon-sm"
             type="button"
             onClick={() => setShowNeuKunde(true)}
             title="Neuen Kunden anlegen"
-            className="shrink-0 px-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 text-base leading-none"
-          >+</button>
+            className="shrink-0"
+          >+</Button>
         </div>
         {showNeuKunde && (
           <KundeErstellenModal
@@ -543,46 +550,46 @@ function AngebotFormular({
         <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800/50 p-3 space-y-2">
           <p className="text-xs text-slate-500 dark:text-slate-400">Adresse des Einmalkunden (optional – erscheint im PDF)</p>
           <div className="flex gap-2">
-            <input type="text" value={partnerStrasse} onChange={e => setPartnerStrasse(e.target.value)} placeholder="Straße"
-              className="flex-1 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
-            <input type="text" value={partnerHausnummer} onChange={e => setPartnerHausnummer(e.target.value)} placeholder="Nr."
-              className="w-24 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+            <Input type="text" value={partnerStrasse} onChange={e => setPartnerStrasse(e.target.value)} placeholder="Straße"
+              className="flex-1" />
+            <Input type="text" value={partnerHausnummer} onChange={e => setPartnerHausnummer(e.target.value)} placeholder="Nr."
+              className="w-24" />
           </div>
           <div className="flex gap-2">
-            <input type="text" value={partnerPlz} onChange={e => setPartnerPlz(e.target.value)} placeholder="PLZ"
-              className="w-28 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
-            <input type="text" value={partnerOrt} onChange={e => setPartnerOrt(e.target.value)} placeholder="Ort"
-              className="flex-1 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
-            <input type="text" value={partnerLand} onChange={e => setPartnerLand(e.target.value.toUpperCase().slice(0, 2))} placeholder="DE" maxLength={2}
-              className="w-20 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 uppercase" />
+            <Input type="text" value={partnerPlz} onChange={e => setPartnerPlz(e.target.value)} placeholder="PLZ"
+              className="w-28" />
+            <Input type="text" value={partnerOrt} onChange={e => setPartnerOrt(e.target.value)} placeholder="Ort"
+              className="flex-1" />
+            <Input type="text" value={partnerLand} onChange={e => setPartnerLand(e.target.value.toUpperCase().slice(0, 2))} placeholder="DE" maxLength={2}
+              className="w-20 uppercase" />
           </div>
         </div>
       )}
 
-      <div>
-        <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Dokumentenpaket</label>
-        <select value={paketId} onChange={e => setPaketId(e.target.value)} className={selectCls}>
+      <Field>
+        <FieldLabel htmlFor="angebot-formular-dokumentenpaket">Dokumentenpaket</FieldLabel>
+        <SelectFeld id="angebot-formular-dokumentenpaket" value={paketId} onChange={e => setPaketId(e.target.value)} className="w-full">
           <option value="">— Kein Paket —</option>
           {pakete?.filter(p => p.aktiv).map(p => (
             <option key={p.id} value={p.id}>{p.name}</option>
           ))}
-        </select>
-      </div>
+        </SelectFeld>
+      </Field>
 
       <div>
         <div className="flex items-center justify-between mb-2">
           <label className="text-sm font-medium text-slate-700 dark:text-slate-200">Positionen *</label>
           <div className="flex items-center gap-3">
-            <button type="button" onClick={() => setEingabeModus(eingabeModus === 'netto' ? 'brutto' : 'netto')}
-              className="text-xs text-blue-600 hover:text-blue-700 underline"
+            <Button variant="link" type="button" onClick={() => setEingabeModus(eingabeModus === 'netto' ? 'brutto' : 'netto')}
+              className="h-auto p-0"
               title={eingabeModus === 'netto' ? 'mit MwSt' : 'ohne MwSt'}>
               {eingabeModus === 'netto' ? 'Brutto eingeben' : 'Netto eingeben'}
-            </button>
-            <button type="button"
+            </Button>
+            <Button variant="link" type="button"
               onClick={() => setPositionen(prev => [...prev, { ...leerePos(), ust_satz: defaultSatz }])}
-              className="text-xs text-blue-600 hover:text-blue-700 font-medium">
+              className="h-auto p-0">
               + Position hinzufügen
-            </button>
+            </Button>
           </div>
         </div>
         <PositionenTabelle
@@ -602,18 +609,20 @@ function AngebotFormular({
           <label className="text-sm font-medium text-slate-700 dark:text-slate-200">
             Rabatt{' '}<span className="text-slate-400 dark:text-slate-500 font-normal">(optional, auf Gesamtbetrag)</span>
           </label>
-          <div className="flex rounded-md overflow-hidden border border-slate-300 dark:border-slate-600 text-xs">
-            <button type="button"
-              onClick={() => { setRabattModus('prozent'); setRabatt('') }}
-              className={`px-2 py-1 ${rabattModus === 'prozent' ? 'bg-blue-600 text-white' : 'bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-600'}`}
-            >%</button>
-            <button type="button"
-              onClick={() => { setRabattModus('betrag'); setRabatt('') }}
-              className={`px-2 py-1 border-l border-slate-300 dark:border-slate-600 ${rabattModus === 'betrag' ? 'bg-blue-600 text-white' : 'bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-600'}`}
-            >€</button>
-          </div>
+          <ToggleGroup
+            type="single"
+            size="sm"
+            variant="outline"
+            spacing={0}
+            value={rabattModus}
+            onValueChange={(v) => { if (v) { setRabattModus(v as 'prozent' | 'betrag'); setRabatt('') } }}
+            aria-label="Rabatt in Prozent oder Euro"
+          >
+            <ToggleGroupItem value="prozent" className="h-6 px-2 text-xs">%</ToggleGroupItem>
+            <ToggleGroupItem value="betrag" className="h-6 px-2 text-xs">€</ToggleGroupItem>
+          </ToggleGroup>
         </div>
-        <input
+        <Input
           type="text"
           inputMode="decimal"
           max={rabattModus === 'prozent' ? 100 : undefined}
@@ -621,46 +630,44 @@ function AngebotFormular({
           value={rabatt}
           onChange={(e) => setRabatt(e.target.value)}
           placeholder={rabattModus === 'prozent' ? 'z. B. 5' : 'z. B. 50,00'}
-          className={inputCls}
         />
       </div>
 
-      <div>
-        <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Einleitungstext</label>
-        <MarkdownTextfeld value={einleitungstext} onChange={setEinleitungstext} vorschau aria-label="Einleitungstext"
+      <Field>
+        <FieldLabel htmlFor="angebot-formular-einleitungstext">Einleitungstext</FieldLabel>
+        <MarkdownTextfeld id="angebot-formular-einleitungstext" value={einleitungstext} onChange={setEinleitungstext} vorschau aria-label="Einleitungstext"
           rows={3} className={`${inputCls} resize-y`}
           placeholder="Erscheint vor der Positionstabelle. Leer = Standard aus den Einstellungen für Angebote." />
-      </div>
+      </Field>
 
-      <div>
-        <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Schlusstext</label>
-        <MarkdownTextfeld value={schlusstext} onChange={setSchlusstext} vorschau aria-label="Schlusstext"
+      <Field>
+        <FieldLabel htmlFor="angebot-formular-schlusstext">Schlusstext</FieldLabel>
+        <MarkdownTextfeld id="angebot-formular-schlusstext" value={schlusstext} onChange={setSchlusstext} vorschau aria-label="Schlusstext"
           rows={3} className={`${inputCls} resize-y`}
           placeholder="Erscheint nach den Positionen/Summen. Leer = Standard aus den Einstellungen für Angebote." />
-      </div>
+      </Field>
 
-      <div>
-        <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Notizen</label>
-        <textarea value={notizen} onChange={e => setNotizen(e.target.value)}
-          rows={3} className={`${inputCls} resize-none`}
+      <Field>
+        <FieldLabel htmlFor="angebot-formular-notizen">Notizen</FieldLabel>
+        <Textarea id="angebot-formular-notizen" value={notizen} onChange={e => setNotizen(e.target.value)}
+          rows={3} className="resize-none"
           placeholder="Erscheint als Fußtext auf dem PDF" />
-      </div>
+      </Field>
 
       {fehler && <p className="text-sm text-red-600">{fehler}</p>}
 
       <div className="flex gap-2">
-        <button type="button" onClick={onAbbrechen}
-          className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 dark:text-slate-300 transition-colors">
+        <Button variant="outline" size="lg" type="button" onClick={onAbbrechen}>
           Abbrechen
-        </button>
-        <button type="button" disabled={laedt} onClick={(e) => submit(e, true)}
-          className="flex-1 px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 transition-colors">
+        </Button>
+        <Button variant="outline" size="lg" type="button" disabled={laedt} onClick={(e) => submit(e, true)}
+          className="flex-1">
           📝 Entwurf speichern
-        </button>
-        <button type="button" disabled={laedt} onClick={(e) => submit(e, false)}
-          className="flex-1 px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors">
+        </Button>
+        <Button size="lg" type="button" disabled={laedt} onClick={(e) => submit(e, false)}
+          className="flex-1">
           {laedt ? 'Speichern…' : initial ? '✓ Speichern' : '✓ Angebot erstellen'}
-        </button>
+        </Button>
       </div>
     </form>
   )
@@ -885,7 +892,7 @@ function AngebotDetail({
           <p className="font-semibold text-slate-800 dark:text-slate-100">{angebot.rechnungsnummer ?? '(keine Nummer)'}</p>
           <p className="text-xs text-slate-400 dark:text-slate-500">Angebot</p>
         </div>
-        <button onClick={onClose} className="text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 text-xl">×</button>
+        <Button aria-label="Schließen" variant="ghost" size="icon-sm" onClick={onClose}>×</Button>
       </div>
 
       {/* Inhalt */}
@@ -897,10 +904,10 @@ function AngebotDetail({
             <span className="text-sm text-amber-800 dark:text-amber-300">
               📝 <strong>Entwurf</strong> – noch nicht versendbar
             </span>
-            <button onClick={handleFinalisieren} disabled={finLaedt}
-              className="px-3 py-1 text-xs font-medium bg-amber-600 text-white rounded-lg hover:bg-amber-700 disabled:opacity-50 shrink-0">
+            <Button size="sm" onClick={handleFinalisieren} disabled={finLaedt}
+              className="shrink-0">
               {finLaedt ? '…' : 'Finalisieren'}
-            </button>
+            </Button>
           </div>
         )}
 
@@ -1030,23 +1037,21 @@ function AngebotDetail({
         {/* Mail-Eingabe */}
         {zeigMailEingabe && (
           <div className="flex gap-2 items-center">
-            <input
+            <Input
               type="email"
               value={mailAdresse}
               onChange={e => setMailAdresse(e.target.value)}
               placeholder="E-Mail-Adresse eingeben…"
-              className="flex-1 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 dark:bg-slate-700 dark:text-slate-100"
+              className="flex-1"
               autoFocus
               onKeyDown={e => e.key === 'Enter' && handleMail()}
             />
-            <button onClick={handleMail} disabled={!mailAdresse.trim()}
-              className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 disabled:opacity-50">
+            <Button size="sm" onClick={handleMail} disabled={!mailAdresse.trim()}>
               Öffnen
-            </button>
-            <button onClick={() => { setZeigMailEingabe(false); setMailAdresse('') }}
-              className="px-3 py-1.5 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg text-sm hover:bg-slate-50 dark:hover:bg-slate-700">
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => { setZeigMailEingabe(false); setMailAdresse('') }}>
               Abbrechen
-            </button>
+            </Button>
           </div>
         )}
 
@@ -1071,12 +1076,12 @@ function AngebotDetail({
                   ? 'Über dein Standard-Mailprogramm lassen sich keine Anhänge übergeben. Mit SMTP oder Thunderbird gehen PDF und Dokumentenpaket automatisch mit.'
                   : 'Mit SMTP-Versand werden PDF und Dokumentenpakete automatisch als Anhang beigefügt.'}
               </p>
-              <button onClick={() => { setZeigSmtpHinweis(false); navigate('/unternehmen?tab=email') }}
-                className="mt-2 text-xs text-blue-600 dark:text-blue-400 underline hover:no-underline">
+              <Button variant="link" onClick={() => { setZeigSmtpHinweis(false); navigate('/unternehmen?tab=email') }}
+                className="h-auto p-0 mt-2">
                 Jetzt einrichten →
-              </button>
+              </Button>
             </div>
-            <button onClick={() => setZeigSmtpHinweis(false)} className="text-blue-400 hover:text-blue-600 dark:text-blue-500 dark:hover:text-blue-300 text-sm leading-none">✕</button>
+            <Button aria-label="Hinweis schließen" variant="ghost" size="icon-sm" onClick={() => setZeigSmtpHinweis(false)}>✕</Button>
           </div>
         )}
 
@@ -1133,19 +1138,18 @@ function AngebotDetail({
         {angebot.positionen && angebot.positionen.length > 0 && (
           <div>
             <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">Positionen</p>
-            <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
-              <table className="w-full text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-900">
-                  <tr>
-                    <th className="px-3 py-2 text-left text-slate-500 dark:text-slate-400 font-medium">Beschreibung</th>
-                    <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium">Menge</th>
-                    <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium">Einzelpreis</th>
-                    <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium">USt</th>
-                    <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium" title="ohne MwSt">Netto</th>
-                    <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium" title="mit MwSt">Brutto</th>
-                  </tr>
-                </thead>
-                <tbody>
+            <Table className="text-xs">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="text-left">Beschreibung</TableHead>
+                    <TableHead className="text-right">Menge</TableHead>
+                    <TableHead className="text-right">Einzelpreis</TableHead>
+                    <TableHead className="text-right">USt</TableHead>
+                    <TableHead className="text-right" title="ohne MwSt">Netto</TableHead>
+                    <TableHead className="text-right" title="mit MwSt">Brutto</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {angebot.positionen.map((pos, i) => {
                     const posRabatt = parseFloat(pos.rabatt_prozent ?? '0') || 0
                     // pos.netto ist der eingegebene Einzelpreis, pos.brutto/pos.ust_betrag sind
@@ -1157,33 +1161,33 @@ function AngebotDetail({
                     const ustPos = parseFloat(pos.ust_betrag as any) || 0
                     const nettoPos = bruttoPos - ustPos
                     return (
-                    <tr key={i} className="border-t border-slate-100 dark:border-slate-700">
-                      <td className="px-3 py-2 text-slate-700 dark:text-slate-200 whitespace-pre-wrap">
+                    <TableRow key={i}>
+                      <TableCell className="whitespace-pre-wrap">
                         {pos.beschreibung}
                         {posRabatt > 0 && (
-                          <span className="text-slate-400 dark:text-slate-500 text-xs ml-1">(− {posRabatt} %)</span>
+                          <span className="text-muted-foreground text-xs ml-1">(− {posRabatt} %)</span>
                         )}
-                      </td>
-                      <td className="px-3 py-2 text-right text-slate-500 dark:text-slate-400">
+                      </TableCell>
+                      <TableCell className="text-right text-muted-foreground">
                         {formatMenge(pos.menge)}{pos.einheit ? ` ${pos.einheit}` : ''}
-                      </td>
-                      <td className="px-3 py-2 text-right text-slate-600 dark:text-slate-300">
+                      </TableCell>
+                      <TableCell className="text-right">
                         {(parseFloat(pos.netto as any) || 0).toFixed(2).replace('.', ',')} €
-                      </td>
-                      <td className="px-3 py-2 text-right text-slate-400 dark:text-slate-500">
+                      </TableCell>
+                      <TableCell className="text-right text-muted-foreground">
                         {pos.differenzbesteuerung ? '§25a' : `${pos.ust_satz}%`}
-                      </td>
-                      <td className="px-3 py-2 text-right text-slate-600 dark:text-slate-300">
+                      </TableCell>
+                      <TableCell className="text-right">
                         {nettoPos.toFixed(2).replace('.', ',')} €
-                      </td>
-                      <td className="px-3 py-2 text-right font-medium text-slate-700 dark:text-slate-200">
+                      </TableCell>
+                      <TableCell className="text-right font-medium">
                         {bruttoPos.toFixed(2).replace('.', ',')} €
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                     )
                   })}
-                </tbody>
-                <tfoot className="bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-700">
+                </TableBody>
+                <TableFooter>
                   {(() => {
                     const reRabattProz = parseFloat(String(angebot.rabatt_prozent ?? '0')) || 0
                     const reRabattBetrag = angebot.rabatt_betrag ? parseFloat(String(angebot.rabatt_betrag)) : null
@@ -1194,26 +1198,25 @@ function AngebotDetail({
                     const rabattBetrag = reRabattBetrag != null ? reRabattBetrag : zwischensumme * reRabattProz / 100
                     return (
                       <>
-                        <tr>
-                          <td colSpan={5} className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 text-xs">Zwischensumme</td>
-                          <td className="px-3 py-2 text-right text-slate-600 dark:text-slate-300">{zwischensumme.toFixed(2).replace('.', ',')} €</td>
-                        </tr>
-                        <tr>
-                          <td colSpan={5} className="px-3 py-2 text-right text-slate-400 dark:text-slate-500 text-xs">{rabattLbl}</td>
-                          <td className="px-3 py-2 text-right text-slate-400 dark:text-slate-500 text-xs">− {rabattBetrag.toFixed(2).replace('.', ',')} €</td>
-                        </tr>
+                        <TableRow>
+                          <TableCell colSpan={5} className="h-9 text-right text-muted-foreground text-xs">Zwischensumme</TableCell>
+                          <TableCell className="h-9 text-right">{zwischensumme.toFixed(2).replace('.', ',')} €</TableCell>
+                        </TableRow>
+                        <TableRow>
+                          <TableCell colSpan={5} className="h-9 text-right text-muted-foreground text-xs">{rabattLbl}</TableCell>
+                          <TableCell className="h-9 text-right text-muted-foreground text-xs">− {rabattBetrag.toFixed(2).replace('.', ',')} €</TableCell>
+                        </TableRow>
                       </>
                     )
                   })()}
-                  <tr>
-                    <td colSpan={5} className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium">Gesamt</td>
-                    <td className="px-3 py-2 text-right font-bold text-slate-800 dark:text-slate-100">
+                  <TableRow>
+                    <TableCell colSpan={5} className="h-9 text-right text-muted-foreground font-medium">Gesamt</TableCell>
+                    <TableCell className="h-9 text-right font-bold">
                       {brutto.toFixed(2).replace('.', ',')} €
-                    </td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
+                    </TableCell>
+                  </TableRow>
+                </TableFooter>
+            </Table>
           </div>
         )}
 
@@ -1250,10 +1253,9 @@ function AngebotDetail({
 
 export function AngebotePage() {
   const qc = useQueryClient()
-  const { einstellungen } = useAnsicht()
-  const manuell = einstellungen.splitter === 'manuell'
-  const [splitterBreite, startSplitterDrag] = useSplitterBreite('angebote', 33)
-  const detailBreite = useDetailBreite('angebote')
+  const detailBreite = useDetailBreite('angebote', 512, 'w-[32rem]')
+  // Formular-Panel: ohne manuelle Breite doppelt so breit wie die Liste
+  const formularBreite = useDetailBreite('angebote-formular', 720, 'flex-[2]')
   const [searchParams, setSearchParams] = useSearchParams()
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [formModus, setFormModus] = useState<'neu' | 'bearbeiten' | null>(null)
@@ -1330,35 +1332,32 @@ export function AngebotePage() {
 
   return (
     <div className="flex h-full">
-      {/* Liste – schrumpft auf 1/3 wenn Formular aktiv */}
-      <div
-        className={`${formModus ? (manuell ? 'shrink-0' : 'w-1/3 min-w-[260px] shrink-0') : 'flex-1'} flex flex-col border-e border-slate-200 dark:border-slate-700 min-w-0 min-h-0 transition-all`}
-        style={formModus && manuell ? { width: splitterBreite, minWidth: '220px' } : undefined}
-      >
+      {/* Seitenbereich; Formular und Detail erscheinen als eigene Karte daneben (SeitenPanel) */}
+      <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
+      <PageContainer className="min-h-0 flex-1">
         {/* Header – bleibt beim Scrollen stehen */}
-        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-700 shrink-0">
-          <div className="flex items-center justify-between gap-3 mb-3">
-            <h1 className="text-xl font-bold text-slate-800 dark:text-slate-100">Angebote</h1>
-            <button
+        <PageHeader
+          title="Angebote"
+          actions={
+            <Button size="lg"
               onClick={() => { setFormModus('neu'); setSelectedId(null) }}
-              className="px-4 py-2 text-sm font-medium bg-blue-600 hover:bg-blue-700 text-white rounded-xl"
             >
               + Neues Angebot
-            </button>
-          </div>
+            </Button>
+          }
+        >
           <div className="flex flex-wrap gap-2">
-            <input
+            <Input
               type="search"
               data-search-input
               placeholder="Nummer oder Kunde suchen…"
               value={suche}
               onChange={e => setSuche(e.target.value)}
-              className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 flex-1 min-w-[160px]"
+              className="flex-1 min-w-[160px]"
             />
-            <select
+            <SelectFeld
               value={statusFilter}
               onChange={e => setStatusFilter(e.target.value)}
-              className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
             >
               <option value="">Alle Status</option>
               <option value="offen">Offen</option>
@@ -1366,111 +1365,87 @@ export function AngebotePage() {
               <option value="abgelehnt">Abgelehnt</option>
               <option value="abgelaufen">Abgelaufen</option>
               <option value="entwurf">Entwurf</option>
-            </select>
+            </SelectFeld>
           </div>
-        </div>
+        </PageHeader>
 
         {/* Kennzahlen – bleibt beim Scrollen stehen */}
         {(angebote?.length ?? 0) > 0 && (
-          <div className="px-6 py-3 grid grid-cols-3 gap-3 border-b border-slate-100 dark:border-slate-800 shrink-0">
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">Angebote</p>
-              <p className="text-lg font-bold text-slate-800 dark:text-slate-100">{angebote!.length}</p>
-            </div>
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">Offen</p>
-              <p className="text-lg font-bold text-blue-600 dark:text-blue-400">
-                {angebote!.filter(a => !a.ist_entwurf && a.angebot_status === 'offen').length}
-              </p>
-            </div>
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">Akzeptiert</p>
-              <p className="text-lg font-bold text-green-600 dark:text-green-400">
-                {angebote!.filter(a => !a.ist_entwurf && a.angebot_status === 'akzeptiert').length}
-              </p>
-            </div>
-          </div>
+          <MetricPanel className="shrink-0">
+            <MetricPanelGrid columns={3}>
+              <Kennzahl label="Angebote" wert={angebote!.length} />
+              <Kennzahl label="Offen" wert={angebote!.filter(a => !a.ist_entwurf && a.angebot_status === 'offen').length} />
+              <Kennzahl label="Akzeptiert" wert={angebote!.filter(a => !a.ist_entwurf && a.angebot_status === 'akzeptiert').length} />
+            </MetricPanelGrid>
+          </MetricPanel>
         )}
 
         {/* Tabelle */}
-        <div ref={listContainerRef} tabIndex={0} className="flex-1 overflow-y-auto min-h-0 px-6 pb-6 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 dark:focus-visible:ring-blue-500 focus-visible:ring-offset-2 rounded-sm">
-          <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
-          {isLoading ? (
-            <div className="p-6 animate-pulse space-y-2">
-              {[1, 2, 3].map(i => <div key={i} className="h-12 bg-slate-100 dark:bg-slate-800 rounded" />)}
-            </div>
-          ) : !angebote?.length ? (
-            <div className="p-10 text-center">
-              <p className="text-slate-500 dark:text-slate-400">Noch keine Angebote vorhanden.</p>
-              <p className="text-slate-400 dark:text-slate-500 text-sm mt-1">Klicke auf „+ Neues Angebot" um zu starten.</p>
-            </div>
-          ) : angeboteGefiltert.length === 0 ? (
-            <div className="p-10 text-center">
-              <p className="text-slate-500 dark:text-slate-400">Keine Angebote für diese Filter.</p>
-              <button onClick={() => { setSuche(''); setStatusFilter('') }} className="mt-2 text-sm text-blue-600 hover:underline">Filter zurücksetzen</button>
-            </div>
-          ) : (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-slate-50 dark:bg-slate-900 border-b border-slate-100 dark:border-slate-700">
-                  <th className="px-5 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Datum</th>
-                  <th className="px-5 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Nummer</th>
-                  <th className="px-5 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Gültig bis</th>
-                  <th className="px-5 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Kunde</th>
-                  <th className="px-5 py-3 text-right text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide" title="mit MwSt">Brutto</th>
-                  <th className="px-5 py-3 text-center text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {angeboteGefiltert.map(a => (
-                  <tr
-                    key={a.id}
-                    data-angebot-id={a.id}
-                    tabIndex={0}
-                    onClick={() => { setSelectedId(a.id); setFormModus(null) }}
-                    className={`border-b border-slate-50 dark:border-slate-700 last:border-0 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer transition-colors focus:outline-none ${
-                      selectedId === a.id ? 'bg-blue-100 dark:bg-slate-600 border-l-2 border-l-blue-500' : ''
-                    }`}
-                  >
-                    <td className="px-5 py-3 text-slate-500 dark:text-slate-400">{formatDatum(a.datum)}</td>
-                    <td className="px-5 py-3 font-mono text-xs text-slate-400 dark:text-slate-500">{a.rechnungsnummer}</td>
-                    <td className={`px-5 py-3 font-medium ${a.gueltig_bis && a.gueltig_bis < heuteIso() && a.angebot_status === 'offen' ? 'text-red-600 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}`}>
-                      {formatDatum(a.gueltig_bis)}
-                    </td>
-                    <td className="px-5 py-3 text-slate-700 dark:text-slate-200">{a.kunde_name ?? a.partner_freitext ?? '—'}</td>
-                    <td className="px-5 py-3 text-right text-slate-700 dark:text-slate-200">
-                      {(parseFloat(a.brutto_gesamt as any) || 0).toFixed(2).replace('.', ',')} €
-                    </td>
-                    <td className="px-5 py-3 text-center">
-                      {a.ist_entwurf
-                        ? <span className="inline-block text-xs font-medium px-2 py-0.5 rounded border bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800">Entwurf</span>
-                        : <StatusBadge status={a.angebot_status} />}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-          </div>
+        <div ref={listContainerRef} tabIndex={0} className="flex-1 overflow-y-auto min-h-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 dark:focus-visible:ring-blue-500 focus-visible:ring-offset-2 rounded-sm">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="text-left">Datum</TableHead>
+                <TableHead className="text-left">Nummer</TableHead>
+                <TableHead className="text-left">Gültig bis</TableHead>
+                <TableHead className="text-left">Kunde</TableHead>
+                <TableHead className="text-right" title="mit MwSt">Brutto</TableHead>
+                <TableHead className="text-center">Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {/* Laden und Leerzustand als Zeile, die Spaltenköpfe bleiben sichtbar */}
+              {isLoading ? (
+                <TabelleLeer spalten={6} laedt text="Lade Angebote…" />
+              ) : !angebote?.length ? (
+                <TabelleLeer spalten={6} text={<>Noch keine Angebote vorhanden.<span className="mt-1 block">Klicke auf „+ Neues Angebot" um zu starten.</span></>} />
+              ) : angeboteGefiltert.length === 0 && (
+                <TabelleLeer spalten={6} text="Keine Angebote für diese Filter."
+                  aktion={<Button variant="link" onClick={() => { setSuche(''); setStatusFilter('') }} className="h-auto p-0">Filter zurücksetzen</Button>} />
+              )}
+              {!isLoading && angeboteGefiltert.map(a => (
+                <TableRow
+                  key={a.id}
+                  data-angebot-id={a.id}
+                  tabIndex={0}
+                  onClick={() => { setSelectedId(a.id); setFormModus(null) }}
+                  className={`cursor-pointer focus:outline-none focus-visible:[&>td]:bg-muted ${
+                    selectedId === a.id ? '[&>td]:bg-primary/15! [&>td:first-child]:shadow-[inset_2px_0_0_var(--primary)]' : ''
+                  }`}
+                >
+                  <TableCell className="text-muted-foreground">{formatDatum(a.datum)}</TableCell>
+                  <TableCell className="font-mono text-xs text-muted-foreground">{a.rechnungsnummer}</TableCell>
+                  <TableCell className={`font-medium ${a.gueltig_bis && a.gueltig_bis < heuteIso() && a.angebot_status === 'offen' ? 'text-red-600 dark:text-red-400' : 'text-muted-foreground'}`}>
+                    {formatDatum(a.gueltig_bis)}
+                  </TableCell>
+                  <TableCell>{a.kunde_name ?? a.partner_freitext ?? '—'}</TableCell>
+                  <TableCell className="text-right">
+                    {(parseFloat(a.brutto_gesamt as any) || 0).toFixed(2).replace('.', ',')} €
+                  </TableCell>
+                  <TableCell className="text-center">
+                    {a.ist_entwurf
+                      ? <span className="inline-block text-xs font-medium px-2 py-0.5 rounded border bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800">Entwurf</span>
+                      : <StatusBadge status={a.angebot_status} />}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </div>
+      </PageContainer>
       </div>
 
-      {formModus && manuell && (
-        <div
-          className="w-1 shrink-0 bg-slate-200 dark:bg-slate-700 hover:bg-indigo-400 dark:hover:bg-indigo-500 cursor-col-resize transition-colors select-none"
-          onMouseDown={startSplitterDrag}
-        />
-      )}
-
-      {/* Rechter Panel: Formular oder Detail */}
+      {/* Formular als eigene Karte rechts neben dem Seitenbereich */}
       {formModus && (
-        <div className="flex-1 border-l border-slate-200 dark:border-slate-700 overflow-auto">
-          <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between">
-            <h3 className="font-semibold text-slate-800 dark:text-slate-100">
+        <SeitenPanel breite={formularBreite}>
+        <div className="min-h-0 flex-1 overflow-auto">
+          <div className="flex items-center justify-between gap-4 px-6 pt-6 pb-2">
+            <h2 className="text-foreground text-2xl font-normal tracking-tight">
               {formModus === 'bearbeiten' ? 'Angebot bearbeiten' : 'Neues Angebot'}
-            </h3>
-            <button type="button" onClick={() => { setFormModus(null); setVorKundeId(null) }}
-              className="text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 text-xl">×</button>
+            </h2>
+            <Button aria-label="Schließen" variant="ghost" size="icon" type="button" onClick={() => { setFormModus(null); setVorKundeId(null) }}>
+              <HugeiconsIcon icon={Cancel01Icon} size={18} />
+            </Button>
           </div>
           <div className="p-6">
             <AngebotFormular
@@ -1481,10 +1456,13 @@ export function AngebotePage() {
             />
           </div>
         </div>
+        </SeitenPanel>
       )}
-      {selected && !formModus && <DetailTrennlinie detail={detailBreite} />}
+
+      {/* Detail-Panel nur bei Auswahl, als eigene Karte rechts neben dem Seitenbereich */}
       {selected && !formModus && (
-        <div style={detailBreite.style} className={`${detailBreite.breiteKlasse} shrink-0 border-l border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col`}>
+        <SeitenPanel breite={detailBreite} className="shrink-0">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           <AngebotDetail
             angebot={selected}
             onEdit={() => setFormModus('bearbeiten')}
@@ -1492,6 +1470,7 @@ export function AngebotePage() {
             onDelete={handleDelete}
           />
         </div>
+        </SeitenPanel>
       )}
     </div>
   )

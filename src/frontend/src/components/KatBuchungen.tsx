@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getJournalBelegUrl, openUrl, type EUERKatBuchung } from '../api/client'
+import { Button } from '@/components/button/components/button'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { ArrowUpRight01Icon, CreditCardIcon, Invoice01Icon } from '@hugeicons/core-free-icons'
 
 function euroFmt(v: string): string {
   return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(parseFloat(v))
@@ -60,37 +63,40 @@ export function KatBuchungen({ buchungen, stornierteAusblenden = false }: { buch
   if (sichtbar.length === 0) return null
 
   const zeile = (b: EUERKatBuchung, stornoVariante: boolean, durchgestrichen: boolean) => (
-    <div key={`${b.id}-${stornoVariante}`} className={`flex items-center gap-2 pr-4 py-0.5 text-[11px] ${stornoVariante ? 'pl-20' : 'pl-14'}`}>
-      <span className="shrink-0 tabular-nums text-slate-300 dark:text-slate-600">{formatDatumKurz(b.datum)}</span>
-      <span className={`min-w-0 flex-1 truncate ${durchgestrichen ? 'text-slate-300 dark:text-slate-600 line-through' : 'text-slate-400 dark:text-slate-500'}`}>
+    <div key={`${b.id}-${stornoVariante}`} className={`flex items-center gap-2 py-0.5 pr-4 text-[11px] ${stornoVariante ? 'pl-12' : 'pl-6'}`}>
+      <span className="text-muted-foreground shrink-0 tabular-nums">{formatDatumKurz(b.datum)}</span>
+      <span className={`text-muted-foreground min-w-0 flex-1 truncate ${durchgestrichen ? 'line-through' : ''}`}>
         {b.beschreibung}
         {durchgestrichen && b.storno_belegnr && (
           <span className="ml-1.5 inline-block align-baseline rounded bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-400 text-[9px] px-1 py-px not-italic">
-            storniert ↯ {b.storno_belegnr}
+            storniert durch {b.storno_belegnr}
           </span>
         )}
       </span>
       <span className="shrink-0 flex items-center gap-1.5">
         {b.rechnung_id != null && b.rechnungsnummer && (
-          <button
+          <Button variant="ghost" size="xs"
             type="button"
             title="Zur Rechnung springen"
             onClick={() => navigate(`/rechnungen?open=${b.rechnung_id}`)}
-            className="text-[10px] bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 rounded px-1.5 py-0.5 hover:bg-blue-100 dark:hover:bg-blue-900 transition-colors"
           >
-            🧾 {b.rechnungsnummer} ↗
-          </button>
+            <HugeiconsIcon icon={Invoice01Icon} size={12} />
+            {b.rechnungsnummer}
+            <HugeiconsIcon icon={ArrowUpRight01Icon} size={12} />
+          </Button>
         )}
-        <button
+        <Button variant="ghost" size="xs"
           type="button"
           title="Zahlungsbeleg öffnen"
           onClick={() => oeffneZahlungsbeleg(b.id)}
-          className="text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 rounded px-1.5 py-0.5 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors font-mono"
+          className="font-mono"
         >
-          💳 {b.belegnr} ↗
-        </button>
+          <HugeiconsIcon icon={CreditCardIcon} size={12} />
+          {b.belegnr}
+          <HugeiconsIcon icon={ArrowUpRight01Icon} size={12} />
+        </Button>
       </span>
-      <span className={`shrink-0 tabular-nums ${parseFloat(b.betrag) < 0 ? 'text-red-500 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}`}>
+      <span className={`shrink-0 tabular-nums ${parseFloat(b.betrag) < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
         {euroFmt(b.betrag)}
       </span>
     </div>
@@ -98,7 +104,7 @@ export function KatBuchungen({ buchungen, stornierteAusblenden = false }: { buch
 
   return (
     <div className="pb-1.5">
-      {fehler && <p className="pl-14 pr-4 pb-1 text-[10px] text-red-600 dark:text-red-400">{fehler}</p>}
+      {fehler && <p className="text-destructive pb-1 pl-6 text-[10px]">{fehler}</p>}
       {sichtbar.map(g => (
         <div key={g.original.id} className={g.original.storniert ? 'opacity-60' : ''}>
           {zeile(g.original, false, g.original.storniert)}

@@ -1,9 +1,7 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { useAnsicht } from '../../hooks/useAnsicht'
-import { useSplitterBreite } from '../../hooks/useSplitterBreite'
 import { useDetailBreite } from '../../hooks/useDetailBreite'
-import { DetailTrennlinie } from '../../components/DetailTrennlinie'
+import { SeitenPanel } from '@/components/seiten-panel'
 import { DateInput } from '../../components/DateInput'
 import { ExportButtons } from '../../components/ExportButtons'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -13,6 +11,17 @@ import {
   type Anlagegut, type AnlagegutCreate, type AnlagegutTyp,
 } from '../../api/client'
 import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
+import { Input } from '@/components/ui/input'
+import { SelectFeld } from '@/components/SelectFeld'
+import { Textarea } from '@/components/ui/textarea'
+import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
+import { PageContainer, PageHeader } from '@/components/page/page'
+import { Button } from '@/components/button/components/button'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
+import { TabelleLeer } from '@/components/tabelle-leer'
+import { LeerZustand } from '@/components/leer-zustand'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { ArrowMoveDownRightIcon, Building03Icon, Cancel01Icon } from '@hugeicons/core-free-icons'
 
 const AKTUELLES_JAHR = new Date().getFullYear()
 
@@ -101,9 +110,6 @@ function AnlagegutFormular({
     })
   }
 
-  const inputCls = 'w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100'
-  const labelCls = 'block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1'
-
   return (
     <div className="space-y-4">
       {vorschlag?.journal_id && (
@@ -111,39 +117,39 @@ function AnlagegutFormular({
           Die Angaben stammen aus der Buchung. Prüfe sie kurz und lege das Wirtschaftsgut dann an.
         </p>
       )}
-      <div>
-        <label className={labelCls}>Bezeichnung *</label>
-        <input className={inputCls} value={form.bezeichnung} onChange={e => set('bezeichnung', e.target.value)} placeholder="z. B. Laptop Dell XPS, Ford Transit" />
-      </div>
+      <Field>
+        <FieldLabel htmlFor="anlagegut-formular-bezeichnung">Bezeichnung *</FieldLabel>
+        <Input id="anlagegut-formular-bezeichnung" value={form.bezeichnung} onChange={e => set('bezeichnung', e.target.value)} placeholder="z. B. Laptop Dell XPS, Ford Transit" />
+      </Field>
 
       <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className={labelCls}>Typ *</label>
-          <select className={inputCls} value={form.typ} onChange={e => set('typ', e.target.value)}>
+        <Field>
+          <FieldLabel htmlFor="anlagegut-formular-typ">Typ *</FieldLabel>
+          <SelectFeld id="anlagegut-formular-typ" className="w-full" value={form.typ} onChange={e => set('typ', e.target.value)}>
             <option value="sonstig">Sonstiges Anlagevermögen</option>
             <option value="edv">EDV / Software</option>
             <option value="kfz">Kraftfahrzeug (KFZ)</option>
-          </select>
-        </div>
-        <div>
-          <label className={labelCls}>Kaufdatum *</label>
-          <DateInput className={inputCls} value={form.kaufdatum} onChange={(v) => set('kaufdatum', v)} />
-        </div>
+          </SelectFeld>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="anlagegut-formular-kaufdatum">Kaufdatum *</FieldLabel>
+          <DateInput id="anlagegut-formular-kaufdatum" value={form.kaufdatum} onChange={(v) => set('kaufdatum', v)} />
+        </Field>
       </div>
 
       <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className={labelCls}>Kaufpreis netto (€) *</label>
-          <input type="number" min="0" step="0.01" className={inputCls} value={form.kaufpreis_netto} onChange={e => set('kaufpreis_netto', e.target.value)} />
-        </div>
-        <div>
-          <label className={labelCls}>Nutzungsdauer (Jahre) *</label>
-          <input type="number" min="1" max="50" className={inputCls} value={form.nutzungsdauer_jahre} onChange={e => {
+        <Field>
+          <FieldLabel htmlFor="anlagegut-formular-kaufpreis-netto">Kaufpreis netto (€) *</FieldLabel>
+          <Input id="anlagegut-formular-kaufpreis-netto" type="number" min="0" step="0.01" value={form.kaufpreis_netto} onChange={e => set('kaufpreis_netto', e.target.value)} />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="anlagegut-formular-nutzungsdauer-jahre">Nutzungsdauer (Jahre) *</FieldLabel>
+          <Input id="anlagegut-formular-nutzungsdauer-jahre" type="number" min="1" max="50" value={form.nutzungsdauer_jahre} onChange={e => {
             const n = parseInt(e.target.value)
             set('nutzungsdauer_jahre', Number.isNaN(n) ? '' : n)
           }} />
-          <p className="text-xs text-slate-400 mt-1">AfA-Tabelle BMF: KFZ=6, Büromöbel=13. Computerhardware und Software: 1 Jahr zulässig (BMF-Schreiben).</p>
-        </div>
+          <FieldDescription>AfA-Tabelle BMF: KFZ=6, Büromöbel=13. Computerhardware und Software: 1 Jahr zulässig (BMF-Schreiben).</FieldDescription>
+        </Field>
       </div>
 
       {/* Issue #578: Sofortabzug für Computerhardware/Software mit Nutzungsdauer 1 Jahr */}
@@ -162,10 +168,10 @@ function AnlagegutFormular({
         </label>
       )}
 
-      <div>
-        <label className={labelCls}>AfA-Methode</label>
-        <select
-          className={inputCls}
+      <Field>
+        <FieldLabel htmlFor="anlagegut-formular-afa-methode">AfA-Methode</FieldLabel>
+        <SelectFeld id="anlagegut-formular-afa-methode"
+          className="w-full"
           value={form.afa_methode}
           disabled={!istDegressivMoeglich(form.kaufdatum) && form.afa_methode !== 'degressiv'}
           onChange={e => set('afa_methode', e.target.value)}
@@ -174,35 +180,35 @@ function AnlagegutFormular({
           <option value="degressiv" disabled={!istDegressivMoeglich(form.kaufdatum)}>
             Degressiv (bis zu 30 % vom Restbuchwert)
           </option>
-        </select>
-        <p className="text-xs text-slate-400 mt-1">
+        </SelectFeld>
+        <FieldDescription>
           {istDegressivMoeglich(form.kaufdatum)
             ? 'Investitionsbooster §7 Abs. 2 EStG: wechselt automatisch zu linear, sobald das günstiger ist.'
             : 'Degressive AfA nur für Anschaffungen zwischen 01.07.2025 und 31.12.2027 (Investitionsbooster §7 Abs. 2 EStG).'}
-        </p>
-      </div>
+        </FieldDescription>
+      </Field>
 
       {form.typ === 'kfz' && (
         <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className={labelCls}>Kennzeichen</label>
-            <input className={inputCls} value={form.kennzeichen ?? ''} onChange={e => set('kennzeichen', e.target.value || null)} placeholder="z. B. M-AB 1234" />
-          </div>
-          <div>
-            <label className={labelCls}>Privatanteil % <span className="font-normal text-slate-400">(Nettomethode)</span></label>
-            <input type="number" min="0" max="100" step="1" className={inputCls} value={form.privat_anteil_prozent} onChange={e => set('privat_anteil_prozent', e.target.value)} />
-            <p className="text-xs text-slate-400 mt-1">
+          <Field>
+            <FieldLabel htmlFor="anlagegut-formular-kennzeichen">Kennzeichen</FieldLabel>
+            <Input id="anlagegut-formular-kennzeichen" value={form.kennzeichen ?? ''} onChange={e => set('kennzeichen', e.target.value || null)} placeholder="z. B. M-AB 1234" />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="anlagegut-formular-privatanteil">Privatanteil % <span className="font-normal text-muted-foreground">(Nettomethode)</span></FieldLabel>
+            <Input id="anlagegut-formular-privatanteil" type="number" min="0" max="100" step="1" value={form.privat_anteil_prozent} onChange={e => set('privat_anteil_prozent', e.target.value)} />
+            <FieldDescription>
               Kürzt die absetzbare AfA um den privaten Anteil (Nettomethode). <strong className="text-slate-500">Nicht</strong> für die 1%-Regelung – bei der 1%-Regelung bleibt dieses Feld 0, die private Nutzung wird stattdessen monatlich als Einnahme im Journal gebucht.
-            </p>
-          </div>
+            </FieldDescription>
+          </Field>
         </div>
       )}
 
       <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className={labelCls}>Verkauft am</label>
-          <DateInput className={inputCls} value={form.verkauft_am ?? ''} onChange={(v) => set('verkauft_am', v || null)} />
-        </div>
+        <Field>
+          <FieldLabel htmlFor="anlagegut-formular-verkauft-am">Verkauft am</FieldLabel>
+          <DateInput id="anlagegut-formular-verkauft-am" value={form.verkauft_am ?? ''} onChange={(v) => set('verkauft_am', v || null)} />
+        </Field>
         <div className="flex items-end pb-1">
           <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300 cursor-pointer">
             <input type="checkbox" checked={form.aktiv} onChange={e => set('aktiv', e.target.checked)} className="w-4 h-4 rounded" />
@@ -211,16 +217,16 @@ function AnlagegutFormular({
         </div>
       </div>
 
-      <div>
-        <label className={labelCls}>Notizen</label>
-        <textarea className={`${inputCls} resize-none`} rows={2} value={form.notizen ?? ''} onChange={e => set('notizen', e.target.value || null)} />
-      </div>
+      <Field>
+        <FieldLabel htmlFor="anlagegut-formular-notizen">Notizen</FieldLabel>
+        <Textarea id="anlagegut-formular-notizen" className="resize-none" rows={2} value={form.notizen ?? ''} onChange={e => set('notizen', e.target.value || null)} />
+      </Field>
 
       <div className="flex gap-3 pt-2">
-        <button onClick={onAbbrechen} className="flex-1 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 rounded-lg py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-700">
+        <Button variant="outline" size="lg" onClick={onAbbrechen} className="flex-1">
           Abbrechen
-        </button>
-        <button
+        </Button>
+        <Button size="lg"
           onClick={() => {
             const nd = form.nutzungsdauer_jahre
             if (form.bezeichnung && form.kaufdatum && parseFloat(String(form.kaufpreis_netto)) > 0 && nd !== '' && nd >= 1) {
@@ -228,10 +234,10 @@ function AnlagegutFormular({
             }
           }}
           disabled={!form.bezeichnung || !form.kaufdatum || parseFloat(String(form.kaufpreis_netto)) <= 0 || form.nutzungsdauer_jahre === '' || form.nutzungsdauer_jahre < 1}
-          className="flex-1 bg-blue-600 text-white rounded-lg py-2 text-sm font-medium hover:bg-blue-700 disabled:opacity-40"
+          className="flex-1"
         >
           {initial ? 'Speichern' : 'Anlegen'}
-        </button>
+        </Button>
       </div>
     </div>
   )
@@ -241,7 +247,7 @@ function AnlagegutFormular({
 // AfA-Plan-Modal
 // ---------------------------------------------------------------------------
 function AfaPlanModal({ gut, onClose }: { gut: Anlagegut; onClose: () => void }) {
-  const { data: plan = [] } = useQuery({
+  const { data: plan = [], isLoading } = useQuery({
     queryKey: ['afa-plan', gut.id],
     queryFn: () => getAfaPlan(gut.id),
   })
@@ -261,41 +267,49 @@ function AfaPlanModal({ gut, onClose }: { gut: Anlagegut; onClose: () => void })
               {privat > 0 && ` · ${privat.toFixed(0)} % Privatanteil`}
             </p>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 text-xl">✕</button>
+          <Button aria-label="Schließen" variant="ghost" size="icon-sm" onClick={onClose}>✕</Button>
         </div>
 
         <div className="overflow-y-auto flex-1">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-slate-50 dark:bg-slate-700 border-b border-slate-200 dark:border-slate-600">
-                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-slate-400">Jahr</th>
-                <th className="px-4 py-2.5 text-right text-xs font-semibold text-slate-500 dark:text-slate-400">AfA brutto</th>
-                {privat > 0 && <th className="px-4 py-2.5 text-right text-xs font-semibold text-slate-500 dark:text-slate-400">AfA abziehbar</th>}
-                <th className="px-4 py-2.5 text-right text-xs font-semibold text-slate-500 dark:text-slate-400">Restwert Ende</th>
-              </tr>
-            </thead>
-            <tbody>
-              {plan.map((z, i) => (
-                <tr key={z.jahr} className={`border-b border-slate-100 dark:border-slate-700 ${z.jahr === AKTUELLES_JAHR ? 'bg-blue-50 dark:bg-blue-950/30' : i % 2 === 0 ? '' : 'bg-slate-50 dark:bg-slate-800/50'}`}>
-                  <td className="px-4 py-2">
-                    <span className={z.jahr === AKTUELLES_JAHR ? 'font-bold text-blue-700 dark:text-blue-400' : 'text-slate-700 dark:text-slate-300'}>{z.jahr}</span>
-                    {z.jahr === AKTUELLES_JAHR && <span className="ml-1.5 text-xs bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 px-1.5 py-0.5 rounded-full">aktuell</span>}
-                    {z.wechsel_zu_linear && (
-                      <span
-                        className="ml-1.5 text-xs bg-amber-100 dark:bg-amber-900 text-amber-700 dark:text-amber-300 px-1.5 py-0.5 rounded-full"
-                        title="Ab hier ist linear günstiger als degressiv – automatischer Wechsel"
-                      >
-                        ↳ Wechsel zu linear
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-4 py-2 text-right text-slate-700 dark:text-slate-300">{euro(z.afa_brutto)}</td>
-                  {privat > 0 && <td className="px-4 py-2 text-right font-medium text-slate-800 dark:text-slate-200">{euro(z.afa_abziehbar)}</td>}
-                  <td className="px-4 py-2 text-right text-slate-500 dark:text-slate-400">{euro(z.restbuchwert_ende)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="p-3">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="text-left">Jahr</TableHead>
+                  <TableHead className="text-right">AfA brutto</TableHead>
+                  {privat > 0 && <TableHead className="text-right">AfA abziehbar</TableHead>}
+                  <TableHead className="text-right">Restwert Ende</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {/* Laden und Leerzustand als Zeile, die Spaltenköpfe bleiben sichtbar */}
+                {isLoading ? (
+                  <TabelleLeer spalten={privat > 0 ? 4 : 3} laedt text="Lade AfA-Plan…" />
+                ) : plan.length === 0 && (
+                  <TabelleLeer spalten={privat > 0 ? 4 : 3} text="Kein AfA-Plan vorhanden." />
+                )}
+                {plan.map(z => (
+                  <TableRow key={z.jahr} className={z.jahr === AKTUELLES_JAHR ? '[&>td]:bg-primary/10! [&>td:first-child]:shadow-[inset_2px_0_0_var(--primary)]' : undefined}>
+                    <TableCell>
+                      <span className={z.jahr === AKTUELLES_JAHR ? 'font-bold text-primary' : ''}>{z.jahr}</span>
+                      {z.jahr === AKTUELLES_JAHR && <span className="ml-1.5 text-xs bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 px-1.5 py-0.5 rounded-full">aktuell</span>}
+                      {z.wechsel_zu_linear && (
+                        <span
+                          className="ml-1.5 inline-flex items-center gap-0.5 text-xs bg-amber-100 dark:bg-amber-900 text-amber-700 dark:text-amber-300 px-1.5 py-0.5 rounded-full"
+                          title="Ab hier ist linear günstiger als degressiv – automatischer Wechsel"
+                        >
+                          <HugeiconsIcon icon={ArrowMoveDownRightIcon} size={12} aria-hidden="true" /> Wechsel zu linear
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right">{euro(z.afa_brutto)}</TableCell>
+                    {privat > 0 && <TableCell className="text-right font-medium">{euro(z.afa_abziehbar)}</TableCell>}
+                    <TableCell className="text-right text-muted-foreground">{euro(z.restbuchwert_ende)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         </div>
 
         {vollAbgeschrieben && (
@@ -313,10 +327,8 @@ function AfaPlanModal({ gut, onClose }: { gut: Anlagegut; onClose: () => void })
 // ---------------------------------------------------------------------------
 export function AnlageverzeichnisPage() {
   const qc = useQueryClient()
-  const { einstellungen } = useAnsicht()
-  const manuell = einstellungen.splitter === 'manuell'
-  const [splitterBreite, startSplitterDrag] = useSplitterBreite('anlageverzeichnis', 50)
   const detailBreite = useDetailBreite('anlageverzeichnis')
+  const formularBreite = useDetailBreite('anlageverzeichnis-formular', 560, 'w-[36rem]')
   const [jahr, setJahr] = useState(AKTUELLES_JAHR)
   const buchungsjahre = useBuchungsjahre()  // Issue #589
   const [formModus, setFormModus] = useState<'neu' | 'bearbeiten' | null>(null)
@@ -382,33 +394,26 @@ export function AnlageverzeichnisPage() {
 
   return (
     <div className="flex h-full overflow-hidden">
-      {/* Linke Spalte */}
-      <div
-        className={`${formModus ? (manuell ? 'shrink-0' : 'w-1/2 min-w-[320px] shrink-0') : 'flex-1'} flex flex-col border-e border-slate-200 dark:border-slate-700 overflow-hidden`}
-        style={formModus && manuell ? { width: splitterBreite, minWidth: '280px' } : undefined}
-      >
+      {/* Seitenbereich; Formular und Detail erscheinen als eigene Karte daneben (SeitenPanel) */}
+      <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
+      <PageContainer className="min-h-0 flex-1 overflow-hidden">
 
         {/* Kopf */}
-        <div className="shrink-0 p-4 border-b border-slate-200 dark:border-slate-700">
-          <div className="flex items-center justify-between mb-3">
-            <div>
-              <h1 className="text-lg font-bold text-slate-800 dark:text-slate-100">Anlagenverzeichnis</h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400">Anlage AVEÜR – Abschreibungsplan</p>
-            </div>
-            <div className="flex gap-2 items-center">
-              <select value={jahr} onChange={e => setJahr(parseInt(e.target.value))}
-                className="border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 text-sm dark:bg-slate-700 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                {buchungsjahre.map(y => (
-                  <option key={y} value={y}>{y}</option>
-                ))}
-              </select>
-              <ExportButtons formats={['pdf']} onExport={handlePdf} />
-              <button onClick={() => { setFormModus('neu'); setSelId(null) }}
-                className="bg-blue-600 text-white rounded-lg px-3 py-1.5 text-sm font-medium hover:bg-blue-700">
-                + Neu
-              </button>
-            </div>
-          </div>
+        <PageHeader
+          title="Anlagenverzeichnis"
+          description="Anlage AVEÜR – Abschreibungsplan"
+          actions={<>
+            <SelectFeld value={jahr} onChange={e => setJahr(parseInt(e.target.value))}>
+              {buchungsjahre.map(y => (
+                <option key={y} value={y}>{y}</option>
+              ))}
+            </SelectFeld>
+            <ExportButtons formats={['pdf']} onExport={handlePdf} size="icon-sm" />
+            <Button size="sm" onClick={() => { setFormModus('neu'); setSelId(null) }}>
+              + Neu
+            </Button>
+          </>}
+        >
 
           {gueter.length > 0 && (
             <div className="flex items-center gap-2 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-lg px-3 py-2">
@@ -417,16 +422,15 @@ export function AnlageverzeichnisPage() {
               <span className="text-xs text-blue-500 dark:text-blue-500">→ EÜR Zeile 33</span>
             </div>
           )}
-        </div>
+        </PageHeader>
 
         {/* Liste nach Typ */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-5">
+        <div className="flex-1 overflow-y-auto min-h-0 space-y-5">
           {gueter.length === 0 && (
-            <div className="text-center py-16 text-slate-400 dark:text-slate-500">
-              <p className="text-4xl mb-3">🏛️</p>
-              <p className="text-sm font-medium mb-1">Noch keine Wirtschaftsgüter erfasst</p>
-              <p className="text-xs">Füge KFZ, EDV-Anlagen oder sonstige Wirtschaftsgüter hinzu</p>
-            </div>
+            <LeerZustand
+              icon={Building03Icon}
+              text={<><span className="font-medium text-foreground">Noch keine Wirtschaftsgüter erfasst</span><br />Füge KFZ, EDV-Anlagen oder sonstige Wirtschaftsgüter hinzu</>}
+            />
           )}
           {TYP_GRUPPEN.map(({ key, label, icon }) => {
             const gruppe = gueter.filter(g => g.typ === key)
@@ -441,7 +445,7 @@ export function AnlageverzeichnisPage() {
                     return (
                       <div key={g.id}
                         onClick={() => { setSelId(g.id); setFormModus(null) }}
-                        className={`cursor-pointer rounded-xl border p-3 transition-all ${selId === g.id ? 'ring-2 ring-blue-500 border-blue-300 dark:border-blue-700' : 'border-slate-200 dark:border-slate-700'} bg-white dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600`}>
+                        className={`cursor-pointer rounded-[14px] border border-table-card-border bg-table-card shadow-table-card p-3 transition-all hover:border-border ${selId === g.id ? 'ring-2 ring-primary' : ''}`}>
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <p className="font-medium text-sm text-slate-800 dark:text-slate-100 truncate">
@@ -472,21 +476,22 @@ export function AnlageverzeichnisPage() {
             )
           })}
         </div>
+      </PageContainer>
       </div>
 
-      {formModus && manuell && (
-        <div
-          className="w-1 shrink-0 bg-slate-200 dark:bg-slate-700 hover:bg-indigo-400 dark:hover:bg-indigo-500 cursor-col-resize transition-colors select-none"
-          onMouseDown={startSplitterDrag}
-        />
-      )}
-
-      {/* Rechte Spalte – Formular */}
+      {/* Formular als eigene Karte rechts neben dem Seitenbereich */}
       {formModus && (
-        <div className="flex-1 overflow-y-auto p-6 border-l border-slate-200 dark:border-slate-700">
-          <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100 mb-5">
-            {formModus === 'neu' ? 'Wirtschaftsgut anlegen' : 'Wirtschaftsgut bearbeiten'}
-          </h2>
+        <SeitenPanel breite={formularBreite}>
+        <div className="min-h-0 flex-1 overflow-auto">
+          <div className="flex items-center justify-between gap-4 px-6 pt-6 pb-2">
+            <h2 className="text-foreground text-2xl font-normal tracking-tight">
+              {formModus === 'neu' ? 'Wirtschaftsgut anlegen' : 'Wirtschaftsgut bearbeiten'}
+            </h2>
+            <Button aria-label="Schließen" variant="ghost" size="icon" onClick={() => { setFormModus(null); vorschlagSchliessen() }}>
+              <HugeiconsIcon icon={Cancel01Icon} size={18} />
+            </Button>
+          </div>
+          <div className="p-6">
           <AnlagegutFormular
             key={formModus === 'neu' ? `neu-${ausJournal ?? ''}` : `bearbeiten-${selGut?.id}`}
             initial={formModus === 'bearbeiten' ? selGut : undefined}
@@ -496,19 +501,24 @@ export function AnlageverzeichnisPage() {
               : selGut && updateMut.mutate({ id: selGut.id, data: d })}
             onAbbrechen={() => { setFormModus(null); vorschlagSchliessen() }}
           />
+          </div>
         </div>
+        </SeitenPanel>
       )}
 
-      {/* Rechte Spalte – Detail */}
-      {formModus === null && selGut && <DetailTrennlinie detail={detailBreite} />}
+      {/* Detail als eigene Karte rechts neben dem Seitenbereich */}
       {formModus === null && selGut && (
-        <div style={detailBreite.style} className={`${detailBreite.breiteKlasse} shrink-0 border-l border-slate-200 dark:border-slate-700 overflow-y-auto p-5`}>
+        <SeitenPanel breite={detailBreite} className="shrink-0">
+        <div className="min-h-0 flex-1 overflow-hidden">
+        <div className="h-full overflow-y-auto p-5">
           <div className="flex items-start justify-between mb-4">
             <div>
-              <h2 className="font-semibold text-slate-800 dark:text-slate-100 text-sm">{selGut.bezeichnung}</h2>
-              <p className="text-xs text-slate-500 mt-0.5">{TYP_LABEL[selGut.typ]}</p>
+              <h2 className="font-semibold text-foreground text-sm">{selGut.bezeichnung}</h2>
+              <p className="text-xs text-muted-foreground mt-0.5">{TYP_LABEL[selGut.typ]}</p>
             </div>
-            <button onClick={() => setSelId(null)} className="text-slate-400 hover:text-slate-600">✕</button>
+            <Button aria-label="Schließen" variant="ghost" size="icon" onClick={() => setSelId(null)}>
+              <HugeiconsIcon icon={Cancel01Icon} size={18} />
+            </Button>
           </div>
 
           <div className="space-y-2 text-sm mb-5">
@@ -522,32 +532,34 @@ export function AnlageverzeichnisPage() {
               ...(selGut.verkauft_am ? [['Verkauft am', fmt(selGut.verkauft_am)]] : []),
             ].map(([k, v]) => (
               <div key={k} className="flex justify-between">
-                <span className="text-slate-500 dark:text-slate-400">{k}</span>
-                <span className="font-medium text-slate-800 dark:text-slate-200">{v}</span>
+                <span className="text-muted-foreground">{k}</span>
+                <span className="font-medium text-foreground">{v}</span>
               </div>
             ))}
           </div>
 
           {selGut.notizen && (
-            <div className="bg-slate-50 dark:bg-slate-700/50 rounded-lg p-3 text-xs text-slate-600 dark:text-slate-300 mb-4">
+            <div className="bg-muted rounded-lg p-3 text-xs text-muted-foreground mb-4">
               {selGut.notizen}
             </div>
           )}
 
-          <button
+          <Button variant="outline" size="lg"
             onClick={() => setPlanGut(selGut)}
-            className="w-full mb-2 border border-blue-300 dark:border-blue-700 text-blue-700 dark:text-blue-300 rounded-lg py-2 text-sm hover:bg-blue-50 dark:hover:bg-blue-950/30">
+            className="w-full mb-2">
             📅 Abschreibungsplan anzeigen
-          </button>
-          <button onClick={() => setFormModus('bearbeiten')}
-            className="w-full mb-2 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-700">
+          </Button>
+          <Button variant="outline" size="lg" onClick={() => setFormModus('bearbeiten')}
+            className="w-full mb-2">
             Bearbeiten
-          </button>
-          <button onClick={() => { if (confirm(`„${selGut.bezeichnung}" wirklich löschen?`)) deleteMut.mutate(selGut.id) }}
-            className="w-full border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 rounded-lg py-2 text-sm hover:bg-red-50 dark:hover:bg-red-950/30">
+          </Button>
+          <Button variant="outline" size="lg" onClick={() => { if (confirm(`„${selGut.bezeichnung}" wirklich löschen?`)) deleteMut.mutate(selGut.id) }}
+            className="w-full">
             Löschen
-          </button>
+          </Button>
         </div>
+        </div>
+        </SeitenPanel>
       )}
 
       {planGut && <AfaPlanModal gut={planGut} onClose={() => setPlanGut(null)} />}

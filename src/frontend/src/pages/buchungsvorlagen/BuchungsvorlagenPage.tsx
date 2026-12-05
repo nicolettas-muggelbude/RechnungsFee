@@ -1,8 +1,6 @@
-import { useState } from 'react'
-import { useAnsicht } from '../../hooks/useAnsicht'
-import { useSplitterBreite } from '../../hooks/useSplitterBreite'
+import { useState, useId } from 'react'
 import { useDetailBreite } from '../../hooks/useDetailBreite'
-import { DetailTrennlinie } from '../../components/DetailTrennlinie'
+import { SeitenPanel } from '@/components/seiten-panel'
 import { DateInput } from '../../components/DateInput'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -18,6 +16,16 @@ import {
 } from '../../api/client'
 import { LieferantErstellenModal } from '../../components/LieferantErstellenModal'
 import { BuchungsHinweisDialog } from '../../components/BuchungsHinweisDialog'
+import { Input } from '@/components/ui/input'
+import { SelectFeld } from '@/components/SelectFeld'
+import { Textarea } from '@/components/ui/textarea'
+import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
+import { PageContainer, PageHeader } from '@/components/page/page'
+import { Button } from '@/components/button/components/button'
+import { TitleCard } from '@/components/card/components/title-card'
+import { LeerZustand } from '@/components/leer-zustand'
+import { HugeiconsIcon } from '@hugeicons/react'
+import { BookOpen01Icon, Cancel01Icon } from '@hugeicons/core-free-icons'
 
 // ---------------------------------------------------------------------------
 // Konstanten
@@ -116,9 +124,6 @@ function fromVorlage(v: Buchungsvorlage): FormData {
   }
 }
 
-const inputCls = 'w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100'
-const selectCls = inputCls
-
 function VorlageFormular({
   initial,
   onSave,
@@ -136,6 +141,7 @@ function VorlageFormular({
   konten: { id: number; bezeichnung: string; kontoart: string }[]
   kunden: { id: number; name: string }[]
 }) {
+  const feldId = useId()
   const qc = useQueryClient()
   const [form, setForm] = useState<FormData>(initial ? fromVorlage(initial) : leereForm())
   const [showNeuLieferant, setShowNeuLieferant] = useState(false)
@@ -191,11 +197,11 @@ function VorlageFormular({
 
   return (
     <form onSubmit={submit} className="space-y-4">
-      <div>
-        <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Bezeichnung *</label>
-        <input value={form.bezeichnung} onChange={e => set('bezeichnung', e.target.value)}
-          placeholder="z. B. Büromiete, Eigenverbrauch Telefon" required className={inputCls} />
-      </div>
+      <Field>
+        <FieldLabel htmlFor={`${feldId}-bezeichnung`}>Bezeichnung *</FieldLabel>
+        <Input id={`${feldId}-bezeichnung`} value={form.bezeichnung} onChange={e => set('bezeichnung', e.target.value)}
+          placeholder="z. B. Büromiete, Eigenverbrauch Telefon" required />
+      </Field>
 
       {/* Art: Einnahme / Ausgabe */}
       <div>
@@ -215,61 +221,61 @@ function VorlageFormular({
       </div>
 
       <div className="grid grid-cols-2 gap-4">
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Modus *</label>
-          <select value={form.modus}
+        <Field>
+          <FieldLabel htmlFor={`${feldId}-modus`}>Modus *</FieldLabel>
+          <SelectFeld id={`${feldId}-modus`} value={form.modus}
             onChange={e => set('modus', e.target.value as 'direkt' | 'beleg')}
             disabled={form.art === 'Einnahme'}
-            className={selectCls + (form.art === 'Einnahme' ? ' opacity-50 cursor-not-allowed' : '')}>
+            className={["w-full", (form.art === 'Einnahme' ? "opacity-50 cursor-not-allowed" : "")].filter(Boolean).join(' ')}>
             <option value="direkt">Direkt buchen (Dauerauftrag/SEPA)</option>
             <option value="beleg" disabled={form.art === 'Einnahme'}>Warte auf Beleg (monatl. Rechnung)</option>
-          </select>
+          </SelectFeld>
           {form.art === 'Einnahme' && (
-            <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Einnahmen werden immer direkt gebucht.</p>
+            <FieldDescription>Einnahmen werden immer direkt gebucht.</FieldDescription>
           )}
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Intervall *</label>
-          <select value={form.intervall} onChange={e => set('intervall', e.target.value as 'taeglich' | 'alle4wochen' | 'woechentlich' | 'monatlich' | 'quartalsweise' | 'jaehrlich')} className={selectCls}>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor={`${feldId}-intervall`}>Intervall *</FieldLabel>
+          <SelectFeld id={`${feldId}-intervall`} value={form.intervall} onChange={e => set('intervall', e.target.value as 'taeglich' | 'alle4wochen' | 'woechentlich' | 'monatlich' | 'quartalsweise' | 'jaehrlich')} className="w-full">
             <option value="taeglich">Täglich</option>
             <option value="woechentlich">Wöchentlich</option>
             <option value="alle4wochen">Alle 4 Wochen</option>
             <option value="monatlich">Monatlich</option>
             <option value="quartalsweise">Quartalsweise</option>
             <option value="jaehrlich">Jährlich</option>
-          </select>
-        </div>
+          </SelectFeld>
+        </Field>
       </div>
 
       <div className="grid grid-cols-2 gap-4">
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Nächste Fälligkeit *</label>
-          <DateInput value={form.naechstes_datum} onChange={(v) => set('naechstes_datum', v)} required className={inputCls} />
-        </div>
+        <Field>
+          <FieldLabel htmlFor={`${feldId}-naechste-faelligkeit`}>Nächste Fälligkeit *</FieldLabel>
+          <DateInput id={`${feldId}-naechste-faelligkeit`} value={form.naechstes_datum} onChange={(v) => set('naechstes_datum', v)} required />
+        </Field>
         {/* Issue #566: Kunde bei Einnahme-Vorlagen (z. B. Honorar aus Honorarvertrag) */}
         {form.art === 'Einnahme' && (
-          <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1" htmlFor="bv-kunde">Kunde</label>
-            <select id="bv-kunde" value={form.kunde_id ?? ''}
-              onChange={e => set('kunde_id', e.target.value ? Number(e.target.value) : null)} className={selectCls}>
+          <Field>
+            <FieldLabel htmlFor="bv-kunde">Kunde</FieldLabel>
+            <SelectFeld id="bv-kunde" value={form.kunde_id ?? ''}
+              onChange={e => set('kunde_id', e.target.value ? Number(e.target.value) : null)} className="w-full">
               <option value="">– kein Kunde –</option>
               {kunden.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}
-            </select>
-          </div>
+            </SelectFeld>
+          </Field>
         )}
         {form.art === 'Ausgabe' && (
           <div>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Lieferant</label>
             <div className="flex gap-1">
-              <select value={form.lieferant_id ?? ''} onChange={e => set('lieferant_id', e.target.value ? Number(e.target.value) : null)} className={selectCls + ' flex-1'}>
+              <SelectFeld value={form.lieferant_id ?? ''} onChange={e => set('lieferant_id', e.target.value ? Number(e.target.value) : null)} className="w-full flex-1">
                 <option value="">– kein Lieferant –</option>
                 {lieferanten.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
-              </select>
-              <button type="button" onClick={() => setShowNeuLieferant(true)}
+              </SelectFeld>
+              <Button variant="outline" size="icon-sm" type="button" onClick={() => setShowNeuLieferant(true)}
                 title="Neuen Lieferanten anlegen"
-                className="shrink-0 px-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 text-base leading-none">
+                className="shrink-0">
                 +
-              </button>
+              </Button>
             </div>
             {showNeuLieferant && (
               <LieferantErstellenModal
@@ -286,18 +292,18 @@ function VorlageFormular({
       </div>
 
       <div className="grid grid-cols-3 gap-3">
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1" title={form.ist_brutto ? 'mit MwSt' : 'ohne MwSt'}>
+        <Field>
+          <FieldLabel htmlFor={`${feldId}-feld`} title={form.ist_brutto ? 'mit MwSt' : 'ohne MwSt'}>
             {form.ist_brutto ? 'Brutto-Betrag *' : 'Netto-Betrag *'}
-          </label>
-          <input type="number" step="0.01" min="0" value={form.betrag}
-            onChange={e => set('betrag', e.target.value)} placeholder="0,00 (variabel)" className={inputCls} />
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">USt-Satz (%)</label>
-          <select value={form.ust_satz} onChange={e => set('ust_satz', e.target.value)}
+          </FieldLabel>
+          <Input id={`${feldId}-feld`} type="number" step="0.01" min="0" value={form.betrag}
+            onChange={e => set('betrag', e.target.value)} placeholder="0,00 (variabel)" />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor={`${feldId}-ust-satz`}>USt-Satz (%)</FieldLabel>
+          <SelectFeld id={`${feldId}-ust-satz`} value={form.ust_satz} onChange={e => set('ust_satz', e.target.value)}
             disabled={sperreUstAufNull}
-            className={selectCls + (sperreUstAufNull ? ' opacity-50 cursor-not-allowed' : '')}>
+            className={["w-full", (sperreUstAufNull ? "opacity-50 cursor-not-allowed" : "")].filter(Boolean).join(' ')}>
             {sperreUstAufNull ? (
               <option value="0">0 % (§19)</option>
             ) : (
@@ -307,8 +313,8 @@ function VorlageFormular({
                 <option value="19">19 %</option>
               </>
             )}
-          </select>
-        </div>
+          </SelectFeld>
+        </Field>
         <div className="flex items-end pb-1">
           <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 cursor-pointer">
             <input type="checkbox" checked={form.ist_brutto} onChange={e => set('ist_brutto', e.target.checked)}
@@ -319,36 +325,36 @@ function VorlageFormular({
       </div>
 
       <div className="grid grid-cols-2 gap-4">
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
+        <Field>
+          <FieldLabel htmlFor={`${feldId}-kategorie`}>
             Kategorie ({form.art === 'Einnahme' ? 'Erlös' : 'Aufwand'})
-          </label>
-          <select value={form.kategorie_id ?? ''} onChange={e => set('kategorie_id', e.target.value ? Number(e.target.value) : null)} className={selectCls}>
+          </FieldLabel>
+          <SelectFeld id={`${feldId}-kategorie`} value={form.kategorie_id ?? ''} onChange={e => set('kategorie_id', e.target.value ? Number(e.target.value) : null)} className="w-full">
             <option value="">– keine Kategorie –</option>
             {relevanteKategorien.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}
-          </select>
-        </div>
+          </SelectFeld>
+        </Field>
         {direkt && (
-          <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1" htmlFor="bv-zahlungsart">Zahlungsart</label>
-            <select id="bv-zahlungsart" value={form.zahlungsart}
-              onChange={e => set('zahlungsart', e.target.value as FormData['zahlungsart'])} className={selectCls}>
+          <Field>
+            <FieldLabel htmlFor="bv-zahlungsart">Zahlungsart</FieldLabel>
+            <SelectFeld id="bv-zahlungsart" value={form.zahlungsart}
+              onChange={e => set('zahlungsart', e.target.value as FormData['zahlungsart'])} className="w-full">
               <option value="Bank">Bank</option>
               <option value="Bar">Bar</option>
               <option value="Karte">Karte</option>
               <option value="PayPal">PayPal</option>
-            </select>
-          </div>
+            </SelectFeld>
+          </Field>
         )}
         {(!direkt || kontoWaehlbar) && (
-          <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1" htmlFor="bv-konto">Konto</label>
-            <select id="bv-konto" value={form.konto_id ?? ''} onChange={e => set('konto_id', e.target.value ? Number(e.target.value) : null)} className={selectCls}>
+          <Field>
+            <FieldLabel htmlFor="bv-konto">Konto</FieldLabel>
+            <SelectFeld id="bv-konto" value={form.konto_id ?? ''} onChange={e => set('konto_id', e.target.value ? Number(e.target.value) : null)} className="w-full">
               <option value="">– kein Konto –</option>
               {(direkt ? passendeKonten : konten.filter(k => k.kontoart === 'bank')).map(k =>
                 <option key={k.id} value={k.id}>{k.bezeichnung ?? ''}</option>)}
-            </select>
-          </div>
+            </SelectFeld>
+          </Field>
         )}
       </div>
       {direkt && form.zahlungsart === 'Bar' && form.art === 'Ausgabe' && (
@@ -357,11 +363,11 @@ function VorlageFormular({
         </p>
       )}
 
-      <div>
-        <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Notizen</label>
-        <textarea value={form.notizen} onChange={e => set('notizen', e.target.value)}
-          rows={2} placeholder="z. B. Vertragsnummer, Kostenstelle…" className={inputCls} />
-      </div>
+      <Field>
+        <FieldLabel htmlFor={`${feldId}-notizen`}>Notizen</FieldLabel>
+        <Textarea id={`${feldId}-notizen`} value={form.notizen} onChange={e => set('notizen', e.target.value)}
+          rows={2} placeholder="z. B. Vertragsnummer, Kostenstelle…" />
+      </Field>
 
       <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 cursor-pointer">
         <input type="checkbox" checked={form.aktiv} onChange={e => set('aktiv', e.target.checked)}
@@ -370,14 +376,13 @@ function VorlageFormular({
       </label>
 
       <div className="flex gap-2 pt-2">
-        <button type="submit"
-          className="flex-1 px-4 py-2 text-sm font-medium bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
+        <Button size="lg" type="submit"
+          className="flex-1">
           {initial ? 'Speichern' : 'Vorlage erstellen'}
-        </button>
-        <button type="button" onClick={onAbbrechen}
-          className="px-4 py-2 text-sm font-medium border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors">
+        </Button>
+        <Button variant="outline" size="lg" type="button" onClick={onAbbrechen}>
           Abbrechen
-        </button>
+        </Button>
       </div>
     </form>
   )
@@ -396,21 +401,14 @@ function VorlageKarte({ vorlage, onBuchen, onEingangsrechnung }: {
   const betragNum = parseFloat(vorlage.betrag)
 
   return (
-    <div className={`bg-white dark:bg-slate-800 rounded-xl border ${
-      vorlage.aktiv ? 'border-slate-200 dark:border-slate-700' : 'border-slate-100 dark:border-slate-800 opacity-60'
-    } p-5 space-y-3`}>
-
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="text-lg">{INTERVALL_ICON[vorlage.intervall] ?? '📒'}</span>
-          <div className="min-w-0">
-            <h3 className="font-semibold text-slate-800 dark:text-slate-100 truncate">{vorlage.bezeichnung}</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {INTERVALL_LABEL[vorlage.intervall]} · {vorlage.lieferant_name ?? vorlage.kategorie_name ?? 'Keine Kategorie'}
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-1 shrink-0">
+    <TitleCard
+      heading={vorlage.bezeichnung}
+      headingAs="h2"
+      icon={<span className="text-lg">{INTERVALL_ICON[vorlage.intervall] ?? '📒'}</span>}
+      className={vorlage.aktiv ? undefined : 'opacity-60'}
+      contentClassName="space-y-3"
+      action={(!vorlage.aktiv || faellig) ? (
+        <div className="flex items-center gap-1">
           {!vorlage.aktiv && (
             <span className="text-xs bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 px-2 py-0.5 rounded-full">Pausiert</span>
           )}
@@ -418,7 +416,11 @@ function VorlageKarte({ vorlage, onBuchen, onEingangsrechnung }: {
             <span className="text-xs bg-orange-100 dark:bg-orange-950 text-orange-700 dark:text-orange-300 px-2 py-0.5 rounded-full font-medium">Fällig</span>
           )}
         </div>
-      </div>
+      ) : undefined}
+    >
+      <p className="text-xs text-slate-500 dark:text-slate-400">
+        {INTERVALL_LABEL[vorlage.intervall]} · {vorlage.lieferant_name ?? vorlage.kategorie_name ?? 'Keine Kategorie'}
+      </p>
 
       <div className="grid grid-cols-3 gap-3 text-sm">
         <div>
@@ -467,21 +469,21 @@ function VorlageKarte({ vorlage, onBuchen, onEingangsrechnung }: {
 
       <div className="flex gap-2 pt-1">
         {vorlage.modus === 'direkt' ? (
-          <button
+          <Button variant="outline" size="sm"
             onClick={e => { e.stopPropagation(); onBuchen() }}
             disabled={betragNum === 0}
-            className="flex-1 px-3 py-1.5 text-xs font-medium bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+            className="flex-1">
             📒 Jetzt buchen
-          </button>
+          </Button>
         ) : (
-          <button
+          <Button variant="outline" size="sm"
             onClick={e => { e.stopPropagation(); onEingangsrechnung() }}
-            className="flex-1 px-3 py-1.5 text-xs font-medium bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors">
+            className="flex-1">
             📥 Eingangsrechnung erfassen
-          </button>
+          </Button>
         )}
       </div>
-    </div>
+    </TitleCard>
   )
 }
 
@@ -502,11 +504,11 @@ function BelegDropzone({ dateien, onChange, vertrag }: {
       {dateien.map((d, i) => (
         <div key={`${d.name}-${i}`} className="flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-900 rounded-lg px-3 py-2.5 border border-slate-200 dark:border-slate-700">
           <span className="text-sm text-slate-600 dark:text-slate-300 truncate">📎 {d.name}</span>
-          <button type="button" onClick={() => onChange(dateien.filter((_, j) => j !== i))}
-            className="shrink-0 text-xs text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300"
+          <Button variant="ghost" size="icon-xs" type="button" onClick={() => onChange(dateien.filter((_, j) => j !== i))}
+            className="shrink-0"
             title="Entfernen" aria-label={`${d.name} entfernen`}>
             🗑
-          </button>
+          </Button>
         </div>
       ))}
       <label className="flex items-center gap-2 cursor-pointer text-sm text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-900 rounded-lg px-3 py-2.5 border border-dashed border-slate-300 dark:border-slate-600 hover:border-blue-400 dark:hover:border-blue-500 transition-colors">
@@ -576,15 +578,13 @@ function VorlageDetail({
       <div className="flex items-center justify-between">
         <h2 className="font-semibold text-slate-800 dark:text-slate-100 text-base truncate">{vorlage.bezeichnung}</h2>
         <div className="flex gap-2 shrink-0">
-          <button onClick={onBearbeiten}
-            className="px-3 py-1.5 text-xs font-medium border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors">
+          <Button variant="outline" size="sm" onClick={onBearbeiten}>
             ✏️ Bearbeiten
-          </button>
+          </Button>
           {vorlage.erstellte_buchungen === 0 && (
-            <button onClick={onLoeschen}
-              className="px-3 py-1.5 text-xs font-medium border border-red-200 dark:border-red-800 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 text-red-500 dark:text-red-400 transition-colors">
+            <Button variant="outline" size="sm" onClick={onLoeschen}>
               Löschen
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -630,10 +630,10 @@ function VorlageDetail({
               ? 'Betrag ist variabel – bitte zuerst den Betrag in der Vorlage eintragen.'
               : `Erstellt einen Journal-Eintrag über ${betragNum.toLocaleString('de-DE', { minimumFractionDigits: 2 })} € und rückt das Datum um ein Intervall vor.`}
           </p>
-          <button onClick={onBuchen} disabled={betragNum === 0}
-            className="w-full px-3 py-2 text-sm font-medium bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+          <Button size="lg" onClick={onBuchen} disabled={betragNum === 0}
+            className="w-full">
             📒 Jetzt buchen
-          </button>
+          </Button>
         </div>
       )}
 
@@ -662,12 +662,12 @@ function VorlageDetail({
             <input type="file" accept=".pdf,.jpg,.jpeg,.png" className="hidden" disabled={ocrLaed}
               onChange={e => { if (e.target.files?.[0]) handleRechnungsUpload(e.target.files[0]) }} />
           </label>
-          <button
+          <Button variant="link"
             onClick={() => navigate(`/rechnungen?typ=eingang&vorlage=${vorlage.id}`)}
-            className="w-full text-xs text-slate-400 dark:text-slate-500 hover:text-blue-600 dark:hover:text-blue-400 transition-colors py-1"
+            className="h-auto p-0 w-full"
           >
             Ohne Beleg manuell eingeben →
-          </button>
+          </Button>
         </div>
       )}
 
@@ -677,8 +677,8 @@ function VorlageDetail({
         {vorlage.beleg_id ? (
           <div className="flex items-center justify-between p-2 bg-slate-50 dark:bg-slate-700 rounded-lg">
             <span className="text-sm text-slate-700 dark:text-slate-200 truncate">📄 {vorlage.beleg_name}</span>
-            <button onClick={onBelegLoeschen}
-              className="text-xs text-red-500 hover:text-red-700 dark:text-red-400 ml-2 shrink-0">Entfernen</button>
+            <Button variant="ghost" size="sm" onClick={onBelegLoeschen}
+              className="ml-2 shrink-0">Entfernen</Button>
           </div>
         ) : (
           <label className="flex items-center gap-2 cursor-pointer p-2 border border-dashed border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">
@@ -699,10 +699,8 @@ function VorlageDetail({
 export default function BuchungsvorlagenPage() {
   const qc = useQueryClient()
   const navigate = useNavigate()
-  const { einstellungen } = useAnsicht()
-  const manuell = einstellungen.splitter === 'manuell'
-  const [splitterBreite, startSplitterDrag] = useSplitterBreite('buchungsvorlagen', 33)
   const detailBreite = useDetailBreite('buchungsvorlagen')
+  const formularBreite = useDetailBreite('buchungsvorlagen-formular', 560, 'w-[36rem]')
   const [selId, setSelId] = useState<number | null>(null)
   const [formModus, setFormModus] = useState<'neu' | 'bearbeiten' | null>(null)
   const [suche, setSuche] = useState('')
@@ -806,60 +804,58 @@ export default function BuchungsvorlagenPage() {
 
   return (
     <div className="flex h-full overflow-hidden">
-      {/* Linke Spalte – Liste */}
-      <div
-        className={`${formModus ? (manuell ? 'shrink-0' : 'w-1/3 min-w-[260px] shrink-0') : 'flex-1'} flex flex-col border-e border-slate-200 dark:border-slate-700 min-w-0 overflow-hidden`}
-        style={formModus && manuell ? { width: splitterBreite, minWidth: '220px' } : undefined}
-      >
+      {/* Seitenbereich; Formular und Detail erscheinen als eigene Karte daneben (SeitenPanel) */}
+      <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
+      <PageContainer className="min-h-0 min-w-0 flex-1 overflow-hidden">
 
         {/* Kopfzeile */}
-        <div className="p-4 border-b border-slate-200 dark:border-slate-700">
-          <div className="flex items-center justify-between mb-3">
-            <div>
-              <h1 className="text-lg font-bold text-slate-800 dark:text-slate-100">Buchungsvorlagen</h1>
-              {faelligCount > 0 && (
-                <p className="text-xs text-orange-600 dark:text-orange-400 font-medium mt-0.5">
-                  ⚠️ {faelligCount} Vorlage{faelligCount > 1 ? 'n' : ''} fällig
-                </p>
-              )}
-            </div>
-            <button onClick={() => { setFormModus('neu'); setSelId(null) }}
-              className="px-3 py-1.5 text-sm font-medium bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors shrink-0">
+        <PageHeader
+          title="Buchungsvorlagen"
+          description={faelligCount > 0 && (
+            <span className="text-xs text-orange-600 dark:text-orange-400 font-medium">
+              ⚠️ {faelligCount} Vorlage{faelligCount > 1 ? 'n' : ''} fällig
+            </span>
+          )}
+          actions={
+            <Button size="sm" onClick={() => { setFormModus('neu'); setSelId(null) }}
+              className="shrink-0">
               + Neue Vorlage
-            </button>
-          </div>
-
-          <input data-search-input value={suche} onChange={e => setSuche(e.target.value)}
-            placeholder="Suche…" className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 mb-2" />
+            </Button>
+          }
+          className="gap-2"
+        >
+          <Input data-search-input value={suche} onChange={e => setSuche(e.target.value)}
+            placeholder="Suche…" />
 
           <div className="flex gap-2">
-            <select value={aktivFilter} onChange={e => setAktivFilter(e.target.value as 'alle' | 'aktiv' | 'inaktiv')}
-              className="flex-1 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 text-xs focus:outline-none dark:bg-slate-700 dark:text-slate-100">
+            <SelectFeld value={aktivFilter} onChange={e => setAktivFilter(e.target.value as 'alle' | 'aktiv' | 'inaktiv')}
+              className="flex-1 text-xs">
               <option value="aktiv">Nur aktive</option>
               <option value="alle">Alle</option>
               <option value="inaktiv">Nur inaktive</option>
-            </select>
-            <select value={modusFilter} onChange={e => setModusFilter(e.target.value as '' | 'direkt' | 'beleg')}
-              className="flex-1 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 text-xs focus:outline-none dark:bg-slate-700 dark:text-slate-100">
+            </SelectFeld>
+            <SelectFeld value={modusFilter} onChange={e => setModusFilter(e.target.value as '' | 'direkt' | 'beleg')}
+              className="flex-1 text-xs">
               <option value="">Alle Modi</option>
               <option value="direkt">⚡ Direkt</option>
               <option value="beleg">📄 Beleg</option>
-            </select>
+            </SelectFeld>
           </div>
-        </div>
+        </PageHeader>
 
         {/* Liste */}
-        <div className={`flex-1 overflow-y-auto p-4 grid gap-4 content-start ${formModus ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'}`}>
+        <div className={`flex-1 overflow-y-auto min-h-0 grid gap-4 content-start ${formModus ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'}`}>
           {gefiltert.length === 0 && (
-            <div className="col-span-full text-center py-12 text-slate-400 dark:text-slate-500">
-              <p className="text-3xl mb-2">📒</p>
-              <p className="text-sm">{vorlagen.length === 0 ? 'Noch keine Buchungsvorlagen angelegt' : 'Keine Vorlagen gefunden'}</p>
-            </div>
+            <LeerZustand
+              className="col-span-full"
+              icon={BookOpen01Icon}
+              text={vorlagen.length === 0 ? 'Noch keine Buchungsvorlagen angelegt' : 'Keine Vorlagen gefunden'}
+            />
           )}
           {gefiltert.map(v => (
             <div key={v.id}
               onClick={() => { setSelId(v.id); setFormModus(null) }}
-              className={`cursor-pointer rounded-xl transition-all ${selId === v.id ? 'ring-2 ring-blue-500' : ''}`}>
+              className={`cursor-pointer rounded-2xl transition-all ${selId === v.id ? 'ring-2 ring-primary' : ''}`}>
               <VorlageKarte
                 vorlage={v}
                 onBuchen={() => handleBuchen(v.id)}
@@ -868,21 +864,24 @@ export default function BuchungsvorlagenPage() {
             </div>
           ))}
         </div>
+      </PageContainer>
       </div>
 
-      {formModus && manuell && (
-        <div
-          className="w-1 shrink-0 bg-slate-200 dark:bg-slate-700 hover:bg-indigo-400 dark:hover:bg-indigo-500 cursor-col-resize transition-colors select-none"
-          onMouseDown={startSplitterDrag}
-        />
-      )}
-
-      {/* Rechte Spalte – Formular */}
+      {/* Formular als eigene Karte rechts neben dem Seitenbereich */}
       {formModus && (
-        <div className="flex-1 border-l border-slate-200 dark:border-slate-700 overflow-y-auto p-6">
+        <SeitenPanel breite={formularBreite}>
+        <div className="min-h-0 flex-1 overflow-auto">
+          <div className="flex items-center justify-between gap-4 px-6 pt-6 pb-2">
+            <h2 className="text-foreground text-2xl font-normal tracking-tight">
+              {formModus === 'neu' ? 'Neue Vorlage' : 'Vorlage bearbeiten'}
+            </h2>
+            <Button aria-label="Schließen" variant="ghost" size="icon" onClick={() => setFormModus(null)}>
+              <HugeiconsIcon icon={Cancel01Icon} size={18} />
+            </Button>
+          </div>
+          <div className="p-6">
           {formModus === 'neu' && (
             <>
-              <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100 mb-5">Neue Vorlage</h2>
               <VorlageFormular
                 kategorien={kategorien as { id: number; name: string; kontenart: string }[]}
                 lieferanten={lieferanten.map(l => ({ id: l.id!, name: l.firmenname }))}
@@ -895,7 +894,6 @@ export default function BuchungsvorlagenPage() {
           )}
           {formModus === 'bearbeiten' && selVorlage && (
             <>
-              <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100 mb-5">Vorlage bearbeiten</h2>
               <VorlageFormular
                 initial={selVorlage}
                 kategorien={kategorien as { id: number; name: string; kontenart: string }[]}
@@ -907,13 +905,16 @@ export default function BuchungsvorlagenPage() {
               />
             </>
           )}
+          </div>
         </div>
+        </SeitenPanel>
       )}
 
-      {/* Rechte Spalte – Detail (schmal) */}
-      {formModus === null && selVorlage && <DetailTrennlinie detail={detailBreite} />}
+      {/* Detail als eigene Karte rechts neben dem Seitenbereich */}
       {formModus === null && selVorlage && (
-        <div style={detailBreite.style} className={`${detailBreite.breiteKlasse} shrink-0 border-l border-slate-200 dark:border-slate-700 overflow-y-auto p-6`}>
+        <SeitenPanel breite={detailBreite} className="shrink-0">
+        <div className="min-h-0 flex-1 overflow-hidden">
+        <div className="h-full overflow-y-auto p-6">
           <VorlageDetail
             vorlage={selVorlage}
             onBearbeiten={() => setFormModus('bearbeiten')}
@@ -923,6 +924,8 @@ export default function BuchungsvorlagenPage() {
             onBelegLoeschen={() => belegLoeschenMut.mutate(selVorlage.id)}
           />
         </div>
+        </div>
+        </SeitenPanel>
       )}
 
       {buchungsHinweis && (
@@ -948,14 +951,12 @@ export default function BuchungsvorlagenPage() {
                 </div>
                 <BelegDropzone dateien={buchenBelegDateien} onChange={setBuchenBelegDateien} vertrag={buchungsBestaetigung.vertrag} />
                 <div className="flex gap-3 justify-end mt-4">
-                  <button onClick={() => { setBuchungsBestaetigung(null); setBuchenBelegDateien([]) }}
-                    className="px-4 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">
+                  <Button variant="outline" size="lg" onClick={() => { setBuchungsBestaetigung(null); setBuchenBelegDateien([]) }}>
                     Abbrechen
-                  </button>
-                  <button onClick={() => handleBuchenBestaetigen(buchungsBestaetigung.id)} disabled={buchenBelegHochladen}
-                    className="px-4 py-2 text-sm rounded-lg bg-orange-600 text-white hover:bg-orange-700 font-medium disabled:opacity-50">
+                  </Button>
+                  <Button size="lg" onClick={() => handleBuchenBestaetigen(buchungsBestaetigung.id)} disabled={buchenBelegHochladen}>
                     {buchenBelegHochladen ? 'Beleg wird hochgeladen…' : 'Trotzdem buchen'}
-                  </button>
+                  </Button>
                 </div>
               </>
             ) : (
@@ -966,14 +967,12 @@ export default function BuchungsvorlagenPage() {
                 </p>
                 <BelegDropzone dateien={buchenBelegDateien} onChange={setBuchenBelegDateien} vertrag={buchungsBestaetigung.vertrag} />
                 <div className="flex gap-3 justify-end mt-4">
-                  <button onClick={() => { setBuchungsBestaetigung(null); setBuchenBelegDateien([]) }}
-                    className="px-4 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">
+                  <Button variant="outline" size="lg" onClick={() => { setBuchungsBestaetigung(null); setBuchenBelegDateien([]) }}>
                     Abbrechen
-                  </button>
-                  <button onClick={() => handleBuchenBestaetigen(buchungsBestaetigung.id)} disabled={buchenBelegHochladen}
-                    className="px-4 py-2 text-sm rounded-lg bg-blue-600 text-white hover:bg-blue-700 font-medium disabled:opacity-50">
+                  </Button>
+                  <Button size="lg" onClick={() => handleBuchenBestaetigen(buchungsBestaetigung.id)} disabled={buchenBelegHochladen}>
                     {buchenBelegHochladen ? 'Beleg wird hochgeladen…' : 'Jetzt buchen'}
-                  </button>
+                  </Button>
                 </div>
               </>
             )}
