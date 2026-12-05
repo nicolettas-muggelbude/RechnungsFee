@@ -253,7 +253,10 @@ def update_artikel(artikel_id: int, data: ArtikelUpdate, db: Session = Depends(g
     bestand_kommentar = update.pop("bestand_kommentar", None)
     alter_bestand = Decimal(artikel.bestand_aktuell or 0)
 
-    if update.get("lager_aktiv"):
+    # Nur das Einschalten prüfen: ein bereits lagergeführter Artikel bleibt bearbeitbar,
+    # wenn die Lagerführung im Unternehmen später abgeschaltet wird (das Formular sendet
+    # lager_aktiv unverändert mit).
+    if update.get("lager_aktiv") and not artikel.lager_aktiv:
         _prüfe_lagerfuehrung(True, db.query(Unternehmen).first())
 
     differenzbesteuerung = update.get("differenzbesteuerung", artikel.differenzbesteuerung)

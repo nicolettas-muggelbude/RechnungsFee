@@ -343,3 +343,41 @@ def test_korrektur_ohne_lagerfuehrung_erzeugt_keine_bewegung(db):
     update_artikel(artikel.id, ArtikelUpdate(bestand_aktuell=Decimal("9")), db=db)
 
     assert db.query(Lagerbewegung).count() == 0
+
+
+# ---------------------------------------------------------------------------
+# Lagerführung im Unternehmen abschalten: bestehende Artikel bleiben bearbeitbar
+# ---------------------------------------------------------------------------
+
+def test_bestehender_lagerartikel_bleibt_bearbeitbar(db):
+    """Das Formular sendet lager_aktiv unverändert mit – das darf kein 409 auslösen,
+    wenn die Lagerführung im Unternehmen abgeschaltet wurde."""
+    from api.artikel import update_artikel
+    from api.schemas_artikel import ArtikelUpdate
+
+    db.query(Unternehmen).one().lagerführung_aktiv = False
+    db.commit()
+    assert _artikel(db).lager_aktiv is True
+
+    geaendert = update_artikel(
+        _artikel(db).id,
+        ArtikelUpdate(bezeichnung="Schraube M8", lager_aktiv=True),
+        db=db,
+    )
+
+    assert geaendert.bezeichnung == "Schraube M8"
+    assert geaendert.lager_aktiv is True
+
+
+def test_lagerfuehrung_einschalten_bleibt_gesperrt(db):
+    from api.artikel import update_artikel
+    from api.schemas_artikel import ArtikelUpdate
+
+    db.query(Unternehmen).one().lagerführung_aktiv = False
+    artikel = _artikel(db)
+    artikel.lager_aktiv = False
+    db.commit()
+
+    with pytest.raises(HTTPException) as fehler:
+        update_artikel(artikel.id, ArtikelUpdate(lager_aktiv=True), db=db)
+    assert fehler.value.status_code == 409
