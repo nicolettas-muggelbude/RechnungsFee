@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { berechneEUER, berechneEUERDetail, getEUERPdfUrl, getJournalBelegUrl, getUnternehmen, openUrl, type EUERErgebnis, type EUERDetailErgebnis, type EUERKatBuchung } from '../../api/client'
+import { berechneEUER, berechneEUERDetail, getEUERPdfUrl, getUnternehmen, openUrl, type EUERErgebnis, type EUERDetailErgebnis, type EUERKatBuchung } from '../../api/client'
+import { KatBuchungen } from '../../components/KatBuchungen'
 import { ExportButtons } from '../../components/ExportButtons'
 import { OffeneAnschaffungenHinweis } from '../../components/OffeneAnschaffungenHinweis'
 import { formatWirtschaftsjahrLabel } from '../../utils/wirtschaftsjahr'
@@ -9,12 +9,11 @@ import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
 import { SelectFeld } from '@/components/SelectFeld'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { PageContainer, PageHeader } from '@/components/page/page'
-import { Button } from '@/components/button/components/button'
 import { TitleCard } from '@/components/card/components/title-card'
 import { TableCell, TableRow } from '@/components/table/components/table'
 import { ZeilenTabelle, Zeile, SummenZeile, ErgebnisZeile } from '@/components/zeilen-tabelle'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { ArrowUpRight01Icon, CreditCardIcon, Invoice01Icon, Search01Icon } from '@hugeicons/core-free-icons'
+import { Search01Icon } from '@hugeicons/core-free-icons'
 import { Toggle } from '@/components/ui/toggle'
 
 const ABSCHNITT_LABEL: Record<string, string> = {
@@ -28,113 +27,24 @@ function euroFmt(v: string | number): string {
   return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(n)
 }
 
-function formatDatumKurz(iso: string): string {
-  const [y, m, d] = iso.split('-')
-  return `${d}.${m}.${y}`
-}
-
-/** Einzelposten einer Kategorie als Tabellenzeile: Rechnungs- und Zahlungsnummer mit Link. Storno-Gegenbuchungen
- *  werden als eingerückte Unterzeile direkt unter ihr Original gebündelt (Badge „storniert"
- *  am Original); mit stornierteAusblenden werden komplette Paare (Original + Gegenbuchung)
- *  zusammen ausgeblendet, nie einzeln - nur so summiert die Liste weiterhin zur Kategorie-Summe. */
-function KatBuchungen({ buchungen, stornierteAusblenden }: { buchungen: EUERKatBuchung[]; stornierteAusblenden: boolean }) {
-  const navigate = useNavigate()
-  const [fehler, setFehler] = useState<string | null>(null)
-
-  async function oeffneZahlungsbeleg(id: number) {
-    setFehler(null)
-    try { await openUrl(await getJournalBelegUrl(id)) }
-    catch (e) { setFehler(e instanceof Error ? e.message : 'Zahlungsbeleg konnte nicht geöffnet werden') }
-  }
-
-  // Paarbildung: Gegenbuchung -> ihr Original (über storno_von_belegnr = Belegnr. des Originals)
-  const eintraege = new Map(buchungen.map(b => [b.belegnr, b]))
-  const gruppiert: { original: EUERKatBuchung; gegenbuchung: EUERKatBuchung | null }[] = []
-  for (const b of buchungen) {
-    if (b.ist_storno) {
-      const original = b.storno_von_belegnr ? eintraege.get(b.storno_von_belegnr) : undefined
-      if (original) {
-        const paar = gruppiert.find(g => g.original === original)
-        if (paar) paar.gegenbuchung = b
-        else gruppiert.push({ original, gegenbuchung: b })
-        continue
-      }
-      // Original nicht in derselben Kategorie/Zeitrums-Sicht (z. B. Storno in anderem Jahr):
-      // Gegenbuchung bleibt als eigene Zeile sichtbar.
-      gruppiert.push({ original: b, gegenbuchung: null })
-    } else {
-      gruppiert.push({ original: b, gegenbuchung: null })
-    }
-  }
-  // Original hat die Gegenbuchung als Eigenschaft (storniert/storno_belegnr) - nachträglich verdrahten,
-  // falls die Gegenbuchung im gleichen Durchlauf schon einer anderen Original-Referenz zugeordnet war
-  for (const g of gruppiert) {
-    if (!g.gegenbuchung && g.original.storniert && g.original.storno_belegnr) {
-      g.gegenbuchung = eintraege.get(g.original.storno_belegnr) ?? null
-    }
-  }
-
-  const sichtbar = stornierteAusblenden
-    ? gruppiert.filter(g => !(g.original.storniert || (g.original.ist_storno && g.gegenbuchung == null)))
-    : gruppiert
-
-  if (sichtbar.length === 0) return null
-
-  const zeile = (b: EUERKatBuchung, stornoVariante: boolean, durchgestrichen: boolean) => (
-    <div key={`${b.id}-${stornoVariante}`} className={`flex items-center gap-2 py-0.5 text-[11px] ${stornoVariante ? 'pl-12' : 'pl-6'}`}>
-      <span className="text-muted-foreground shrink-0 tabular-nums">{formatDatumKurz(b.datum)}</span>
-      <span className={`min-w-0 flex-1 truncate ${durchgestrichen ? 'text-muted-foreground line-through' : 'text-muted-foreground'}`}>
-        {b.beschreibung}
-        {durchgestrichen && b.storno_belegnr && (
-          <span className="ml-1.5 inline-block align-baseline rounded bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-400 text-[9px] px-1 py-px not-italic">
-            storniert durch {b.storno_belegnr}
-          </span>
-        )}
-      </span>
-      <span className="shrink-0 flex items-center gap-1.5">
-        {b.rechnung_id != null && b.rechnungsnummer && (
-          <Button variant="ghost" size="xs"
-            type="button"
-            title="Zur Rechnung springen"
-            onClick={() => navigate(`/rechnungen?open=${b.rechnung_id}`)}
-          >
-            <HugeiconsIcon icon={Invoice01Icon} size={12} />
-            {b.rechnungsnummer}
-            <HugeiconsIcon icon={ArrowUpRight01Icon} size={12} />
-          </Button>
-        )}
-        <Button variant="ghost" size="xs"
-          type="button"
-          title="Zahlungsbeleg öffnen"
-          onClick={() => oeffneZahlungsbeleg(b.id)}
-          className="font-mono"
-        >
-          <HugeiconsIcon icon={CreditCardIcon} size={12} />
-          {b.belegnr}
-          <HugeiconsIcon icon={ArrowUpRight01Icon} size={12} />
-        </Button>
-      </span>
-      <span className={`shrink-0 tabular-nums ${parseFloat(b.betrag) < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
-        {euroFmt(b.betrag)}
-      </span>
-    </div>
-  )
-
+/** Einzelposten einer Kategorie als Tabellenzeile unter der Kategorie (Liste: components/KatBuchungen). */
+function KatBuchungenZeile({ buchungen, stornierteAusblenden }: { buchungen: EUERKatBuchung[]; stornierteAusblenden: boolean }) {
   return (
     <TableRow>
       <TableCell className="h-auto" />
       <TableCell colSpan={2} className="h-auto pl-8">
-        <div className="pb-1.5">
-          {fehler && <p className="text-destructive pb-1 pl-6 text-[10px]">{fehler}</p>}
-          {sichtbar.map(g => (
-            <div key={g.original.id} className={g.original.storniert ? 'opacity-60' : ''}>
-              {zeile(g.original, false, g.original.storniert)}
-              {g.gegenbuchung && zeile(g.gegenbuchung, true, false)}
-            </div>
-          ))}
-        </div>
+        <KatBuchungen buchungen={buchungen} stornierteAusblenden={stornierteAusblenden} />
       </TableCell>
     </TableRow>
+  )
+}
+
+/** Issue #617: Zeile 63 „nicht abziehbar“ (Kz 165) – nachrichtlich, nicht in der Summe. */
+function BewirtungNichtAbziehbar({ ergebnis }: { ergebnis: EUERErgebnis }) {
+  const betrag = parseFloat(ergebnis.bewirtung_nicht_abziehbar ?? '0')
+  if (!betrag) return null
+  return (
+    <Zeile nr={ergebnis.zeile_bewirtung} label="Bewirtung nicht abziehbar (Kz 165) – nicht in der Summe" wert={euroFmt(betrag)} klein />
   )
 }
 
@@ -269,12 +179,17 @@ export function EUERPage() {
                           </TableCell>
                         </TableRow>
                         {/* Einzelposten: Rechnungsnummer (→ Rechnung) und Zahlungsnummer (→ Zahlungsbeleg) */}
-                        <KatBuchungen buchungen={k.buchungen} stornierteAusblenden={stornierteAusblenden} />
+                        <KatBuchungenZeile buchungen={k.buchungen} stornierteAusblenden={stornierteAusblenden} />
                       </Fragment>
                     ))}
+                    {z.zeile === ergebnis.zeile_bewirtung && <BewirtungNichtAbziehbar ergebnis={ergebnis} />}
                   </Fragment>
                 )
               })}
+              {/* Issue #617: ohne abziehbaren Teil fehlt die Zeile selbst - Hinweis trotzdem zeigen */}
+              {abschnitt === 'B' && !zeilen.some(z => z.zeile === ergebnis.zeile_bewirtung) && (
+                <BewirtungNichtAbziehbar ergebnis={ergebnis} />
+              )}
             </ZeilenTabelle>
           ))}
 

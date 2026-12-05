@@ -150,6 +150,8 @@ def dsgvo_export(kunde_id: int, db: Session = Depends(get_db)):
             "land": kunde.land,
             "email": kunde.email,
             "telefon": kunde.telefon,
+            "mobil": kunde.mobil,
+            "webseite": kunde.webseite,
             "ust_idnr": kunde.ust_idnr,
             "ist_verein": kunde.ist_verein,
             "ist_gemeinnuetzig": kunde.ist_gemeinnuetzig,
@@ -241,7 +243,7 @@ def dsgvo_pdf_kunde(kunde_id: int, db: Session) -> tuple[bytes, str]:
         "nachname": kunde.nachname, "strasse": kunde.strasse,
         "hausnummer": kunde.hausnummer, "plz": kunde.plz,
         "ort": kunde.ort, "land": kunde.land, "email": kunde.email,
-        "telefon": kunde.telefon, "ust_idnr": kunde.ust_idnr,
+        "telefon": kunde.telefon, "mobil": kunde.mobil, "webseite": kunde.webseite, "ust_idnr": kunde.ust_idnr,
         "notizen": kunde.notizen,
     }
     rechnungen_dicts = [
@@ -271,7 +273,7 @@ def dsgvo_pdf_kunde(kunde_id: int, db: Session) -> tuple[bytes, str]:
 
 _PERSONENFELDER_KUNDE = (
     "anrede", "anrede_individuell", "vorname", "nachname", "strasse", "hausnummer", "plz", "ort",
-    "ust_idnr", "ust_idnr_validierung_datum", "steuernummer_ausland", "email", "telefon",
+    "ust_idnr", "ust_idnr_validierung_datum", "steuernummer_ausland", "email", "telefon", "mobil", "webseite",
     "bescheinigung_paragraph", "bescheinigung_nummer", "bescheinigung_behoerde",
     "bescheinigung_gueltig_bis", "z_hd", "notizen", "leitweg_id", "mahnsperre_bis", "mahnsperre_grund",
 )
@@ -1004,6 +1006,11 @@ def update_kunde(kunde_id: int, data: KundeUpdate, db: Session = Depends(get_db)
     if not kunde:
         raise HTTPException(status_code=404, detail="Kunde nicht gefunden.")
     dump = data.model_dump(exclude_none=True)
+    for _feld in ("webseite", "mobil", "telefon"):  # Issue #630: geleertes Feld ("" → None) auch speichern
+        if _feld in data.model_fields_set:
+            dump[_feld] = getattr(data, _feld)
+    if "zahlungsziel_tage" in data.model_fields_set:  # Issue #633: leer = zurück zum Standard
+        dump["zahlungsziel_tage"] = data.zahlungsziel_tage
     neue_nr = dump.get("kundennummer")
     if neue_nr and neue_nr != kunde.kundennummer:
         if db.query(Kunde).filter(Kunde.kundennummer == neue_nr, Kunde.id != kunde_id).first():

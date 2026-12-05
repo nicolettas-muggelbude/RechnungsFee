@@ -10,8 +10,9 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from database.connection import get_db
-from database.models import Forderung, Journaleintrag, Kategorie, Rechnung
+from database.models import Forderung, Journaleintrag, Kategorie, Rechnung, Unternehmen
 from utils.signatur import signatur_journaleintrag
+from utils.verrechnungskonto import neutrale_buchung, ueber_verrechnungskonto, verknuepfe
 from .journal import _felder_aus_data, _naechste_belegnr
 from .rechnungen import _aktualisiere_zahlungsstatus, _berechne_vorsteuer, _erloes_kategorie, _partner_name, _ust_konto
 from database.models import Lieferant
@@ -49,6 +50,8 @@ class ForderungResponse(BaseModel):
     ausgleich_journal_id: Optional[int] = None
     notiz: Optional[str] = None
     erstellt_am: datetime
+    # Nebenfund Issue #502: Überschuss liegt auf dem Verrechnungskonto (False = Altbestand)
+    ueber_verrechnungskonto: bool = False
 
     model_config = {"from_attributes": True}
 
@@ -161,6 +164,9 @@ def forderung_ausbuchen(
     # Guthaben ohne Bank-Zahlung) bleiben unverändert: heutiges Datum, Zahlungsart „Keine“.
     datum, zahlungsart, konto_id = date_type.today(), "Keine", None
     beschreibung_standard = f"Forderungsausfall Lieferantenguthaben #{f.id}"
+    # Nebenfund Issue #502: liegt der Überschuss schon auf dem Verrechnungskonto (Bank → Verrechnungs-
+    # konto beim Entstehen), wird von dort ausgebucht - eine zweite Bankbuchung wäre doppelt
+    neuer_weg = ueber_verrechnungskonto(db, f)
     if kat.kontenart == "Privat":
         if f.typ != "lieferantenguthaben":
             raise HTTPException(
@@ -173,27 +179,34 @@ def forderung_ausbuchen(
                 detail="Eine Privateinlage passt hier nicht – bitte eine Entnahme-Kategorie wählen.",
             )
         zahlung = db.query(Journaleintrag).filter(Journaleintrag.id == f.journal_id).first() if f.journal_id else None
-        if zahlung and zahlung.zahlungsart == "Bank":
+        if zahlung and zahlung.zahlungsart == "Bank" and not neuer_weg:
             datum, zahlungsart, konto_id = zahlung.datum, "Bank", zahlung.konto_id
         beschreibung_standard = f"Privater Anteil Lieferantenguthaben #{f.id}"
 
     beschreibung = data.notiz or beschreibung_standard
-    journal_data = JournalEintragCreate(
-        datum=datum,
-        beschreibung=beschreibung,
-        kategorie_id=data.kategorie_id,
-        zahlungsart=zahlungsart,
-        art="Ausgabe",
-        brutto_betrag=f.betrag,
-        ust_satz=Decimal("0"),
-        vorsteuerabzug=False,
-    )
-    felder = _felder_aus_data(journal_data, db)
-    belegnr = _naechste_belegnr(db, datum)
-    eintrag = Journaleintrag(belegnr=belegnr, konto_id=konto_id, immutable=False, **felder)
-    eintrag.signatur = signatur_journaleintrag(eintrag)
-    db.add(eintrag)
-    db.flush()
+    if neuer_weg:
+        eintrag = neutrale_buchung(
+            db, datum=datum, beschreibung=beschreibung, art="Ausgabe", betrag=f.betrag,
+            zahlungsart="Verrechnung", kategorie_id=data.kategorie_id,
+        )
+        verknuepfe(db, f, eintrag, "aufloesung", f.betrag)
+    else:
+        journal_data = JournalEintragCreate(
+            datum=datum,
+            beschreibung=beschreibung,
+            kategorie_id=data.kategorie_id,
+            zahlungsart=zahlungsart,
+            art="Ausgabe",
+            brutto_betrag=f.betrag,
+            ust_satz=Decimal("0"),
+            vorsteuerabzug=False,
+        )
+        felder = _felder_aus_data(journal_data, db)
+        belegnr = _naechste_belegnr(db, datum)
+        eintrag = Journaleintrag(belegnr=belegnr, konto_id=konto_id, immutable=False, **felder)
+        eintrag.signatur = signatur_journaleintrag(eintrag)
+        db.add(eintrag)
+        db.flush()
 
     f.status = "ausgebucht"
     f.ausgleich_journal_id = eintrag.id
@@ -265,7 +278,11 @@ def forderung_verrechnen(
         kat_id = _erloes_kategorie(db, rechnung)[0]
     art = "Einnahme" if ist_einnahme else "Ausgabe"
     bezeichnung = "Kundenguthaben" if ist_einnahme else "Lieferantenguthaben"
-    vst_abzug = not ist_einnahme and ust_satz > 0
+    # Issue #613: Kleinunternehmer §19 UStG nie mit Vorsteuerabzug (wie die normale Zahlung,
+    # Issue #397) - der USt-Satz bleibt der reale des Lieferanten, die Ausgabe zählt brutto
+    unternehmen = db.query(Unternehmen).first()
+    ist_ku = bool(unternehmen and unternehmen.ist_kleinunternehmer)
+    vst_abzug = not ist_einnahme and ust_satz > 0 and not ist_ku
 
     kat = db.query(Kategorie).filter(Kategorie.id == kat_id).first() if kat_id else None
     konto_ust_skr03, konto_ust_skr04 = _ust_konto(art, ust_satz) if ust_satz > 0 else (None, None)
@@ -294,12 +311,17 @@ def forderung_verrechnen(
         vorsteuer_betrag=_berechne_vorsteuer(ust_betrag, vst_abzug, kat),
         brutto_betrag=betrag,
         vorsteuerabzug=vst_abzug,
+        steuerbefreiung_grund="§19 UStG" if ist_ku else None,
         rechnung_id=rechnung.id,
         immutable=True,
     )
     eintrag.signatur = signatur_journaleintrag(eintrag)
     db.add(eintrag)
     db.flush()
+    # Nebenfund Issue #502: Gegenkonto im DATEV-Export ist das Verrechnungskonto. Altbestand ohne
+    # Entstehungsbuchung ebenfalls (Erlös/Aufwand samt Steuer sonst nicht im Export) - der Export
+    # meldet dann, dass die ursprüngliche Überzahlung (Bank an Verrechnungskonto) nachzubuchen ist
+    verknuepfe(db, f, eintrag, "aufloesung" if ueber_verrechnungskonto(db, f) else "altbestand", betrag)
 
     rechnung.bezahlt_betrag = (rechnung.bezahlt_betrag or Decimal("0")) + betrag
     _aktualisiere_zahlungsstatus(rechnung)

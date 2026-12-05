@@ -1,12 +1,14 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { KatBuchungen } from '../../components/KatBuchungen'
 import { berechneKontenuebersicht, getKontenuebersichtExportUrl, openUrl, type KontenuebersichtErgebnis } from '../../api/client'
 import { DateRangeInput, MonthInput } from '../../components/DateInput'
 import { ExportButtons } from '../../components/ExportButtons'
 import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
 import { SelectFeld } from '@/components/SelectFeld'
 import { SegmentTabs } from '@/components/SegmentTabs'
-import { Calendar04Icon, Calendar03Icon, CalendarAdd01Icon } from '@hugeicons/core-free-icons'
+import { ArrowDown01Icon, ArrowRight01Icon, Calendar04Icon, Calendar03Icon, CalendarAdd01Icon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/table/components/table'
 import { TabelleLeer } from '@/components/tabelle-leer'
 import { TitleCard } from '@/components/card/components/title-card'
@@ -50,6 +52,16 @@ export function KontenuebersichtPage() {
 
   const gesamtsumme = ergebnis?.zeilen.reduce((s, z) => s + parseFloat(z.summe), 0) ?? 0
 
+  const [aufgeklappt, setAufgeklappt] = useState<Set<number>>(new Set())
+  function umschalten(kategorieId: number) {
+    setAufgeklappt(prev => {
+      const neu = new Set(prev)
+      if (neu.has(kategorieId)) neu.delete(kategorieId)
+      else neu.add(kategorieId)
+      return neu
+    })
+  }
+
   async function handleExport(format: 'pdf' | 'csv') {
     const url = await getKontenuebersichtExportUrl(von, bis, format)
     await openUrl(url)
@@ -57,7 +69,7 @@ export function KontenuebersichtPage() {
 
   return (
     <PageContainer>
-      <PageHeader title="Kontenübersicht" description={<>Alle im Zeitraum gebuchten Kategorien mit {ergebnis?.kontenrahmen ?? 'SKR'}-Kontonummer, Anzahl Buchungen und Summe. Für das Kontenblatt zu einem einzelnen Konto nutze den Journal-Filter.</>} />
+      <PageHeader title="Kontenübersicht" description={<>Alle im Zeitraum gebuchten Kategorien mit {ergebnis?.kontenrahmen ?? 'SKR'}-Kontonummer, Anzahl Buchungen und Summe. Ein Klick auf eine Kategorie zeigt ihre Buchungen.</>} />
 
       <TitleCard heading="Zeitraum" headingAs="h2">
         <div className="flex flex-wrap gap-3 items-center">
@@ -117,14 +129,36 @@ export function KontenuebersichtPage() {
             {ergebnis.zeilen.length === 0 && (
               <TabelleLeer spalten={4} text="Keine Buchungen im gewählten Zeitraum." />
             )}
-            {ergebnis.zeilen.map(z => (
-              <TableRow key={z.kategorie_id}>
-                <TableCell>{z.kategorie_name}</TableCell>
-                <TableCell className="text-muted-foreground">{z.kontonummer ?? '–'}</TableCell>
-                <TableCell className="text-right">{z.anzahl}</TableCell>
-                <TableCell className="text-right">{euroFmt(z.summe)}</TableCell>
-              </TableRow>
-            ))}
+            {ergebnis.zeilen.map(z => {
+              const offen = aufgeklappt.has(z.kategorie_id)
+              return (
+                <Fragment key={z.kategorie_id}>
+                  {/* Issue #628: Klick klappt die Buchungen der Kategorie auf (wie in der EÜR) */}
+                  <TableRow onClick={() => umschalten(z.kategorie_id)} aria-expanded={offen} className="cursor-pointer">
+                    <TableCell>
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); umschalten(z.kategorie_id) }}
+                        className="inline-flex items-center gap-1 text-left"
+                      >
+                        <HugeiconsIcon icon={offen ? ArrowDown01Icon : ArrowRight01Icon} size={14} className="text-muted-foreground" />
+                        {z.kategorie_name}
+                      </button>
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">{z.kontonummer ?? '–'}</TableCell>
+                    <TableCell className="text-right">{z.anzahl}</TableCell>
+                    <TableCell className="text-right">{euroFmt(z.summe)}</TableCell>
+                  </TableRow>
+                  {offen && (
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell colSpan={4} className="h-auto pt-1">
+                        <KatBuchungen buchungen={z.buchungen} />
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </Fragment>
+              )
+            })}
           </TableBody>
           {ergebnis.zeilen.length > 0 && (
             <TableFooter>

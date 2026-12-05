@@ -32,12 +32,18 @@ import { Cancel01Icon, Invoice01Icon, MinusSignIcon, PlusSignIcon, RepeatIcon } 
 // ---------------------------------------------------------------------------
 
 const INTERVALL_LABEL: Record<string, string> = {
+  taeglich: 'Täglich',
+  woechentlich: 'Wöchentlich',
+  alle4wochen: 'Alle 4 Wochen',
   monatlich: 'Monatlich',
   quartalsweise: 'Quartalsweise',
   jaehrlich: 'Jährlich',
 }
 
 const INTERVALL_ICON: Record<string, string> = {
+  taeglich: '🕐',
+  woechentlich: '🔁',
+  alle4wochen: '🔂',
   monatlich: '📅',
   quartalsweise: '📆',
   jaehrlich: '🗓️',
@@ -398,7 +404,10 @@ function VorlageFormular({
       <div className="grid grid-cols-2 gap-4">
         <Field>
           <FieldLabel htmlFor="vorlage-formular-intervall">Intervall *</FieldLabel>
-          <SelectFeld id="vorlage-formular-intervall" value={intervall} onChange={e => setIntervall(e.target.value as 'monatlich' | 'quartalsweise' | 'jaehrlich')} className="w-full">
+          <SelectFeld id="vorlage-formular-intervall" value={intervall} onChange={e => setIntervall(e.target.value as 'taeglich' | 'woechentlich' | 'alle4wochen' | 'monatlich' | 'quartalsweise' | 'jaehrlich')} className="w-full">
+            <option value="taeglich">Täglich</option>
+            <option value="woechentlich">Wöchentlich</option>
+            <option value="alle4wochen">Alle 4 Wochen</option>
             <option value="monatlich">Monatlich</option>
             <option value="quartalsweise">Quartalsweise</option>
             <option value="jaehrlich">Jährlich</option>
@@ -967,6 +976,9 @@ export function WiederkehrendePage() {
             />
             <SelectFeld value={intervallFilter} onChange={e => setIntervallFilter(e.target.value)}>
               <option value="">Alle Intervalle</option>
+              <option value="taeglich">Täglich</option>
+              <option value="woechentlich">Wöchentlich</option>
+              <option value="alle4wochen">Alle 4 Wochen</option>
               <option value="monatlich">Monatlich</option>
               <option value="quartalsweise">Quartalsweise</option>
               <option value="jaehrlich">Jährlich</option>

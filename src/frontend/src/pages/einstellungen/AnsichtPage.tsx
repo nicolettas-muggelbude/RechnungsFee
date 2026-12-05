@@ -1,4 +1,5 @@
-import { useAnsicht, type AnsichtEinstellungen } from '../../hooks/useAnsicht'
+import { istLinux, useAnsicht, type AnsichtEinstellungen } from '../../hooks/useAnsicht'
+import { isTauri } from '../../api/client'
 import { PageContainer, PageHeader } from '@/components/page/page'
 
 function OptionCard({
@@ -162,6 +163,27 @@ export function AnsichtPage() {
           />
         </div>
       </section>
+
+      {/* Issue #618: nur Linux - eingebauter PDF-Betrachter (WebKitGTK) bleibt auf manchen Rechnern leer */}
+      {isTauri() && istLinux() && (
+        <section className="space-y-3">
+          <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wide">PDFs öffnen</h2>
+          <div className="space-y-2">
+            <OptionCard
+              aktiv={!einstellungen.pdfExtern}
+              onClick={() => set({ pdfExtern: false })}
+              titel="Im RechnungsFee-Fenster (Standard)"
+              beschreibung="Rechnungen, Berichte und Belege öffnen sich in einem eigenen Fenster von RechnungsFee."
+            />
+            <OptionCard
+              aktiv={einstellungen.pdfExtern}
+              onClick={() => set({ pdfExtern: true })}
+              titel="Im eigenen PDF-Programm"
+              beschreibung="PDFs öffnen sich in deinem Standard-PDF-Programm (z. B. Atril, Evince, Okular). Hilfreich, wenn das RechnungsFee-Fenster leer bleibt."
+            />
+          </div>
+        </section>
+      )}
     </PageContainer>
   )
 }

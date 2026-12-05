@@ -76,7 +76,8 @@ Wenn du einen Bug findest:
    - Schritte zur Reproduktion
    - Erwartetes vs. tatsächliches Verhalten
    - Screenshots (wenn hilfreich)
-   - System-Info (OS, Browser, Version)
+   - System-Info: RechnungsFee-Version, Betriebssystem, Installationsart (Installer, AppImage, `install-linux.sh`, DMG)
+   - bei Fehlern im Hintergrund gern die Logdatei `logs/backend.log` aus deinem Profilordner (siehe [Datenpfade](#datenpfade))
 
 ### ✨ Feature Requests
 
@@ -93,11 +94,22 @@ Feature-Wünsche sind willkommen! Bitte:
 
 1. **Fork** das Repository
 2. **Clone** deinen Fork: `git clone https://github.com/DEIN-NAME/RechnungsFee.git`
-3. **Branch** erstellen: `git checkout -b feature/dein-feature-name`
+3. **Branch** vom passenden Basis-Branch erstellen (siehe [Branches](#-branches)), z. B.:
+   `git checkout -b feature/dein-feature-name origin/main`
 4. **Entwickeln** und testen
 5. **Commit** mit aussagekräftiger Nachricht
 6. **Push** zu deinem Fork: `git push origin feature/dein-feature-name`
-7. **Pull Request** öffnen
+7. **Pull Request** gegen denselben Basis-Branch öffnen
+
+### 🌿 Branches
+
+| Branch | Inhalt | PRs für … |
+|--------|--------|-----------|
+| `main` | 0.7.x – laufende Version | Fehlerbehebungen, kleinere Funktionen |
+| `release/0.8.0` | v0.8.0 | Barrierefreiheit, Tastatursteuerung, neues Design (#455, #614) |
+| `release/0.9.0` | v0.9.0 | öffentliche REST-API, MCP-Server, Konnektoren (#513, #429) |
+
+Unsicher, wohin dein Beitrag gehört? Frag einfach im Issue nach.
 
 ### 📖 Dokumentation verbessern
 
@@ -192,38 +204,66 @@ Datum;Partner;Verwendungszweck;Betrag
 
 ### Voraussetzungen
 
-- **Python 3.12+**
-- **Node.js 22+**
-- **Rust + Cargo** (nur für Tauri-Build, nicht für Web-Entwicklung nötig)
+- **Python 3.12+** (Releases werden mit 3.14 gebaut)
+- **Node.js 22.12+** (Vite 8)
 - **Git**
+- **Rust + Cargo** und die Tauri-Systempakete – nur für die Desktop-App, nicht für die Entwicklung im Browser. Unter Debian/Ubuntu:
+  ```bash
+  sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file libssl-dev \
+    libayatana-appindicator3-dev librsvg2-dev
+  ```
+  Andere Systeme: [Tauri-Docs](https://tauri.app/start/prerequisites/)
+- optional: **Tesseract OCR** für gescannte Belege (`sudo apt install tesseract-ocr tesseract-ocr-deu`)
 
-### Setup
+### Einmalig einrichten
 
 ```bash
-# Repository klonen
 git clone https://github.com/nicolettas-muggelbude/RechnungsFee.git
 cd RechnungsFee
-```
 
-**Terminal 1 – Backend:**
-
-```bash
+# Backend
 cd src/backend
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-uvicorn main:app --port 8002 --reload
+python3 -m venv .venv
+source .venv/bin/activate             # Windows: .venv\Scripts\activate
+pip install -r requirements-dev.txt   # enthält requirements.txt + pytest
+
+# Frontend
+cd ../frontend
+npm install
+
+# Tauri-CLI (Repo-Wurzel, nur für die Desktop-App)
+cd ../..
+npm install
 ```
 
-**Terminal 2 – Frontend:**
+### Starten
+
+**Schnellstart (empfohlen):** `scripts/dev-start.sh` startet Backend und Frontend mit einem Sitzungstoken – genau wie im Release – und beendet das Backend bei Strg+C mit:
 
 ```bash
-cd src/frontend
-npm install
-npm run dev
+scripts/dev-start.sh             # Backend + Frontend im Browser (http://localhost:5173)
+scripts/dev-start.sh --tauri     # Backend + Desktop-Fenster
+scripts/dev-start.sh --backend   # nur Backend, gibt das Token für curl-Tests aus
 ```
 
-Dann Browser öffnen: **http://localhost:5173**
+Für die fish-Shell gibt es `scripts/dev-start.fish`.
+
+> **WSL (WSLg):** Fehlt im Tauri-Fenster der Mauszeiger oder ist er riesig, das Cursor-Theme mitgeben:
+> `XCURSOR_THEME=Adwaita XCURSOR_SIZE=24 scripts/dev-start.sh --tauri`
+
+**Einzeln (zwei Terminals):**
+
+```bash
+# Terminal 1 – Backend (ohne Token-Prüfung im Entwicklungsmodus)
+cd src/backend && .venv/bin/uvicorn main:app --port 8002 --reload
+
+# Terminal 2 – Frontend im Browser (leitet /api per Vite-Proxy an Port 8002)
+cd src/frontend && npm run dev
+# … oder die Desktop-App, aus der Repo-Wurzel (startet Vite selbst)
+npm run tauri:dev
+```
+
+**Desktop-App:** Tauri erwartet beim Kompilieren den Backend-Sidecar unter `src-tauri/binaries/`. Beim ersten Mal also einmal bauen: `bash scripts/build-sidecar.sh` (Windows: `pwsh scripts/build-sidecar.ps1`). Im Entwicklungsmodus nutzt die App trotzdem das separat gestartete Backend auf Port 8002.
 
 ### Ports
 
@@ -231,24 +271,37 @@ Dann Browser öffnen: **http://localhost:5173**
 |--------|-----|
 | Frontend (Vite) | http://localhost:5173 |
 | Backend (FastAPI) | http://localhost:8002 |
-| API-Docs (Swagger) | http://localhost:8002/docs |
+| API-Docs (Swagger) | http://localhost:8002/docs (nur im Entwicklungsmodus) |
 
-### Datenpfade (Linux/macOS)
+### Datenpfade
 
-```
-~/.local/share/RechnungsFee/rechnungsfee.db   ← Datenbank
-~/.local/share/RechnungsFee/uploads/          ← Belegdateien
-~/.local/share/RechnungsFee/backups/          ← automatische Backups
-```
+Seit v0.6.0 liegen die Daten je Profil in einem eigenen Ordner (Profilmanager):
 
-### Tauri-App bauen (optional)
+| System | Profilordner |
+|--------|--------------|
+| Linux | `~/.local/share/RechnungsFee/profile/<Name>/` |
+| macOS | `~/Library/Application Support/RechnungsFee/profile/<Name>/` |
+| Windows | `%APPDATA%\RechnungsFee\profile\<Name>\` |
+
+Darin: `rechnungsfee.db` (Datenbank), `uploads/` (Belege), `backups/` (automatische Backups), `logs/backend.log`.
+
+Für die Entwicklung empfiehlt sich ein eigenes Testprofil, damit echte Daten unberührt bleiben.
+
+### Tests
 
 ```bash
-cd src/frontend
-npm run tauri build
+cd src/backend && .venv/bin/python -m pytest -q   # Backend
+cd src/frontend && npx tsc -b                      # Frontend-Typprüfung (wie im Build)
+cd src/frontend && npm run lint                    # ESLint (noch mit Altlasten, Aufräumen ist für v0.8.0 geplant)
 ```
 
-Voraussetzung: Rust + Cargo installiert (`rustup.rs`), Tauri-Abhängigkeiten je nach OS (siehe [Tauri-Docs](https://tauri.app/start/prerequisites/)).
+`npx tsc --noEmit` reicht nicht: Die `tsconfig.json` im Frontend enthält nur Verweise, ohne `-b` wird nichts geprüft.
+
+### Desktop-App bauen (optional)
+
+```bash
+npm run tauri:build    # aus der Repo-Wurzel, baut vorher den Sidecar
+```
 
 ---
 
@@ -263,11 +316,13 @@ By submitting a pull request you agree that your contribution may be used under 
 ### Checkliste vor dem PR
 
 - [ ] Code läuft lokal ohne Fehler
+- [ ] `pytest` und `npx tsc -b` laufen durch (siehe [Tests](#tests))
 - [ ] Tests geschrieben (falls zutreffend)
 - [ ] Dokumentation aktualisiert
 - [ ] UI-Änderungen halten sich an die [Design Language](docs/14-design-language.md)
 - [ ] Commit-Nachrichten sind aussagekräftig
-- [ ] Branch ist aktuell mit `main`
+- [ ] Branch ist aktuell mit dem Ziel-Branch (`main`, `release/0.8.0` oder `release/0.9.0`)
+- [ ] Neue Spalte, Tabelle oder Kategorie? Dann Migration nach den Regeln in [CLAUDE.md](CLAUDE.md) („DB-Schema-Versionierung“) – die Nummer passen wir beim Merge an
 
 ### PR-Beschreibung
 
@@ -296,39 +351,45 @@ Bitte beschreibe:
 - **Keine Magic Numbers** - nutze Konstanten
 - **DRY** (Don't Repeat Yourself)
 
+### Projekt-Regeln (wichtig)
+
+- **Geldbeträge nie als `float`** – im Backend `Decimal`, in der Datenbank `NUMERIC(12,2)`
+- **UI-Texte in Du-Ansprache** (nicht Sie)
+- **GoBD:** finalisierte Belege und versiegelte Buchungen werden nie geändert, Korrekturen laufen über Storno
+- **Datenpfad** immer über `APP_DATA_DIR` aus `database.connection`, nie hartkodiert (Profilmanager)
+- **PDF-Endpunkte**, die in der App angezeigt werden: `Content-Disposition: inline`
+- Weitere Regeln und Hintergründe stehen in [CLAUDE.md](CLAUDE.md)
+
 ### Python (Backend)
 
 ```python
-# PEP 8 Style Guide befolgen
-# Type Hints nutzen
-def calculate_tax(amount: float, rate: float) -> float:
-    """Berechnet Steuerbetrag."""
-    return amount * rate
+from decimal import Decimal
 
-# Black als Formatter
-# Ruff als Linter
+# PEP 8, Type Hints, Docstrings auf Deutsch
+def berechne_ust(netto: Decimal, satz: Decimal) -> Decimal:
+    """Umsatzsteuer zu einem Nettobetrag, kaufmännisch gerundet."""
+    return (netto * satz / 100).quantize(Decimal("0.01"))
 ```
 
 ### TypeScript/React (Frontend)
 
 ```typescript
-// ESLint + Prettier
-// Functional Components + Hooks
-interface InvoiceProps {
-  id: string;
-  amount: number;
+// ESLint, Functional Components + Hooks, TanStack Query für API-Zugriffe
+interface RechnungProps {
+  id: number
+  betrag: string   // Beträge kommen als String vom Backend (Decimal)
 }
 
-export function Invoice({ id, amount }: InvoiceProps) {
+export function Rechnung({ id, betrag }: RechnungProps) {
   // ...
 }
 ```
 
 ### Benennung
 
-- **Variablen**: `snake_case` (Python), `camelCase` (TypeScript)
-- **Funktionen**: Verben (z.B. `calculateTotal`, `fetchInvoices`)
-- **Klassen**: PascalCase (z.B. `InvoiceManager`)
+- Fachbegriffe auf **Deutsch** wie im übrigen Code (`rechnung`, `kategorie`, `journal`, `buche_vorlage`)
+- **Variablen und Funktionen**: `snake_case` (Python), `camelCase` (TypeScript)
+- **Klassen und Komponenten**: PascalCase (z. B. `RechnungResponse`, `BuchungForm`)
 - **Konstanten**: `UPPER_SNAKE_CASE`
 
 ---
@@ -348,6 +409,8 @@ Dort sind verbindlich definiert:
 - Dos & Don'ts
 
 Neue Komponenten und Seiten dürfen keine eigenen Farben oder Abstände erfinden, sondern nutzen ausschließlich die dort beschriebenen Muster.
+
+> **Hinweis:** Mit v0.8.0 bekommt RechnungsFee ein neues Design auf Basis von shadcn/ui mit Farb-Tokens und Themes (#614). Für größere UI-Beiträge bitte vorher dort abstimmen, damit nichts doppelt gebaut wird.
 
 ---
 
@@ -404,15 +467,15 @@ docs: README um Installation erweitert
 
 ### Vor der Frage
 
-- 📖 Dokumentation lesen (README, Wiki)
+- 📖 Dokumentation lesen (README, [Wiki](https://github.com/nicolettas-muggelbude/RechnungsFee/wiki))
 - 🔍 Issues durchsuchen
 - 💬 Discussions durchsuchen
 
 ### Hilfe bekommen
 
-- **Allgemeine Fragen**: [GitHub Discussions](https://github.com/nicolettas-muggelbude/RechnungsFee/discussions)
+- **Allgemeine Fragen und Austausch**: [RechnungsFee-Community](https://community.rechnungsfee.app) oder [GitHub Discussions](https://github.com/nicolettas-muggelbude/RechnungsFee/discussions)
 - **Bug Reports**: [GitHub Issues](https://github.com/nicolettas-muggelbude/RechnungsFee/issues)
-- **Entwickler-Fragen**: Discussions mit Label `question`
+- **Entwickler-Fragen**: Discussions mit Label `question` oder direkt im passenden Issue
 
 ---
 

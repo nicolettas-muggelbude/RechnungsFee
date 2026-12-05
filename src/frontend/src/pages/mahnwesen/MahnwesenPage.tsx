@@ -5,7 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   getMahnwesenKundenUebersicht, getMahnwesenEinstellungen, mahnungVorschau, mahnungErstellen,
   mahnungVorschauGebuehr, mahnungErstellenGebuehr, bezahleMahngebuehrKunde, mahnungZahlungErfassen,
-  getKundeMahnungen, deleteMahnung, getMahnungPdfUrl, downloadMahnungPdfForMail, getMahnungZusatzanhaenge, getMahnungZusatzanhangUrl, downloadMahnungZusatzanhang, openUrl, meldeMahnungVerlauf,
+  getKundeMahnungen, deleteMahnung, getMahnungPdfUrl, vergebeMahnnummer,downloadMahnungPdfForMail, getMahnungZusatzanhaenge, getMahnungZusatzanhangUrl, downloadMahnungZusatzanhang, openUrl, meldeMahnungVerlauf,
   getUnternehmen, isTauri, openInPdfWindow, setMahnsperre, clearMahnsperre, downloadInkassoPaket,
   type MahnwesenKundeUebersicht, type MahnwesenRechnungMini, type MahnungVorschau,
   type MahnungHistorieItem, type Mahnung, type Unternehmen, type MahnungZahlungResult, type Mahnstufe,
@@ -75,7 +75,8 @@ function mahnungStatusLabel(status: string): string {
  *  Hauptfenster erzeugte blob:-URL nicht auflösen und blieb weiß (wie Rechnungen, Issue #371).
  *  Der Status „versendet“ wird serverseitig beim Laden der Adresse gesetzt. */
 async function mahnungDrucken(m: { id: number; mahnnummer?: string | null }, qc: ReturnType<typeof useQueryClient>) {
-  const url = await getMahnungPdfUrl(m.id, false, m.mahnnummer)
+  const mahnnummer = m.mahnnummer ?? (await vergebeMahnnummer(m.id)).mahnnummer  // Issue #621
+  const url = await getMahnungPdfUrl(m.id, false, mahnnummer)
   void meldeMahnungVerlauf(m.id, { art: 'mahnung_gedruckt', kanal: 'druck' })  // Issue #596
   setTimeout(() => {
     qc.invalidateQueries({ queryKey: ['mahnwesen-kunden'] })
@@ -100,6 +101,7 @@ async function mahnungMailFallback(
     window.alert('Für diesen Kunden ist keine E-Mail-Adresse hinterlegt.')
     return
   }
+  const mahnnummer = m.mahnnummer ?? (await vergebeMahnnummer(m.id)).mahnnummer  // Issue #621
   await downloadMahnungPdfForMail(m.id)
   // Issue #582: Zusatzanhänge der Stufe ebenfalls herunterladen (zum Anhängen von Hand)
   try {
@@ -113,7 +115,7 @@ async function mahnungMailFallback(
   qc.invalidateQueries({ queryKey: ['mahnwesen-kunden'] })
   qc.invalidateQueries({ queryKey: ['rechnungen'] })
   // Issue #561: dieselbe Vorlage wie im SMTP-Dialog (Stufe → Mailvorlage „Mahnung“ → Standard)
-  const vorlage = mahnungMailVorlage(m, unternehmen, mahnstufen)
+  const vorlage = mahnungMailVorlage({ ...m, mahnnummer }, unternehmen, mahnstufen)
   const subject = encodeURIComponent(vorlage.betreff)
   const body = encodeURIComponent(vorlage.text)
   const mailtoUrl = `mailto:${m.kunde_email}?subject=${subject}&body=${body}`
@@ -139,11 +141,12 @@ async function mahnungThunderbird(
     return
   }
   try {
-    const vorlage = mahnungMailVorlage(m, unternehmen, mahnstufen)
-    const pdfUrl = await getMahnungPdfUrl(m.id, false, m.mahnnummer)
+    const mahnnummer = m.mahnnummer ?? (await vergebeMahnnummer(m.id)).mahnnummer  // Issue #621
+    const vorlage = mahnungMailVorlage({ ...m, mahnnummer }, unternehmen, mahnstufen)
+    const pdfUrl = await getMahnungPdfUrl(m.id, false, mahnnummer)
     const zusatz = await getMahnungZusatzanhaenge(m.id)
     const anhaenge = [
-      { url: pdfUrl, dateiname: `${(m.mahnnummer || 'Mahnung').replace(/[/ ]/g, '_')}.pdf` },
+      { url: pdfUrl, dateiname: `${(mahnnummer || 'Mahnung').replace(/[/ ]/g, '_')}.pdf` },
       ...await Promise.all(zusatz.map(async (a) => ({ url: await getMahnungZusatzanhangUrl(m.id, a.index), dateiname: a.dateiname }))),
     ]
     await sendeUeberThunderbird({ an: m.kunde_email, betreff: vorlage.betreff, text: vorlage.text, anhaenge })
@@ -211,8 +214,11 @@ function KundeDetail({
   const stufeBezeichnung = (stufe: number): string =>
     einst?.mahnstufen.find((s) => s.stufe === stufe)?.bezeichnung ?? `Stufe ${stufe}`
 
+  // Issue #635: Stufe dieser Rechnung (bei „nie zusammenfassen“ auch höhere Stufen je Rechnung)
+  const stufeFuer = (rechnungId: number): number =>
+    kunde.rechnungen.find((r) => r.rechnung_id === rechnungId)?.faellige_stufe ?? 1
   const zeVorschauMut = useMutation({
-    mutationFn: (rechnungId: number) => mahnungVorschau([rechnungId], 1),
+    mutationFn: (rechnungId: number) => mahnungVorschau([rechnungId], stufeFuer(rechnungId)),
     onSuccess: (v) => setZeVorschau(v),
   })
   const vorschauMut = useMutation({
@@ -477,7 +483,7 @@ function KundeDetail({
                               </div>
                               <Button size="sm"
                                 type="button"
-                                onClick={() => erstellenMut.mutate({ rechnungId: rm.rechnung_id, stufe: 1 })}
+                                onClick={() => erstellenMut.mutate({ rechnungId: rm.rechnung_id, stufe: stufeFuer(rm.rechnung_id) })}
                                 disabled={erstellenMut.isPending}
                                 className="w-full"
                               >

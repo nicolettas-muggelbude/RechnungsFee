@@ -32,12 +32,18 @@ import { BookOpen01Icon, Cancel01Icon } from '@hugeicons/core-free-icons'
 // ---------------------------------------------------------------------------
 
 const INTERVALL_LABEL: Record<string, string> = {
+  taeglich: 'Täglich',
+  alle4wochen: 'Alle 4 Wochen',
+  woechentlich: 'Wöchentlich',
   monatlich: 'Monatlich',
   quartalsweise: 'Quartalsweise',
   jaehrlich: 'Jährlich',
 }
 
 const INTERVALL_ICON: Record<string, string> = {
+  taeglich: '🕐',
+  alle4wochen: '🔂',
+  woechentlich: '🔁',
   monatlich: '📅',
   quartalsweise: '🗓️',
   jaehrlich: '📆',
@@ -70,7 +76,7 @@ type FormData = {
   betrag: string
   ist_brutto: boolean
   ust_satz: string
-  intervall: 'monatlich' | 'quartalsweise' | 'jaehrlich'
+  intervall: 'taeglich' | 'alle4wochen' | 'woechentlich' | 'monatlich' | 'quartalsweise' | 'jaehrlich'
   naechstes_datum: string
   aktiv: boolean
   modus: 'direkt' | 'beleg'
@@ -230,7 +236,10 @@ function VorlageFormular({
         </Field>
         <Field>
           <FieldLabel htmlFor={`${feldId}-intervall`}>Intervall *</FieldLabel>
-          <SelectFeld id={`${feldId}-intervall`} value={form.intervall} onChange={e => set('intervall', e.target.value as 'monatlich' | 'quartalsweise' | 'jaehrlich')} className="w-full">
+          <SelectFeld id={`${feldId}-intervall`} value={form.intervall} onChange={e => set('intervall', e.target.value as 'taeglich' | 'alle4wochen' | 'woechentlich' | 'monatlich' | 'quartalsweise' | 'jaehrlich')} className="w-full">
+            <option value="taeglich">Täglich</option>
+            <option value="woechentlich">Wöchentlich</option>
+            <option value="alle4wochen">Alle 4 Wochen</option>
             <option value="monatlich">Monatlich</option>
             <option value="quartalsweise">Quartalsweise</option>
             <option value="jaehrlich">Jährlich</option>

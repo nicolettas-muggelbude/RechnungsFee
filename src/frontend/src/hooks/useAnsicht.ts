@@ -9,13 +9,25 @@ export interface AnsichtEinstellungen {
   /** Hoher Kontrast: eigener Token-Satz, gilt für jedes Theme in hell und dunkel. */
   hoherKontrast: boolean
   menueFarben: boolean
+  /** Issue #618: PDFs unter Linux im Standard-PDF-Programm öffnen statt im eigenen Fenster */
+  pdfExtern: boolean
 }
 
 export type Design = 'neu' | 'klassisch'
 export const DESIGNS: Design[] = ['neu', 'klassisch']
 
 const STORAGE_KEY = 'ansicht_einstellungen'
-const DEFAULTS: AnsichtEinstellungen = { ausrichtung: 'links', splitter: 'auto', farbschema: 'system', design: 'neu', hoherKontrast: false, menueFarben: false }
+const DEFAULTS: AnsichtEinstellungen = { ausrichtung: 'links', splitter: 'auto', farbschema: 'system', design: 'neu', hoherKontrast: false, menueFarben: false, pdfExtern: false }
+
+/** Linux-Desktop-App (WebKitGTK) – nur dort gibt es die Einstellung „PDFs im eigenen Programm öffnen“. */
+export function istLinux(): boolean {
+  return typeof navigator !== 'undefined' && /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent)
+}
+
+/** Für Aufrufer außerhalb von React (openInPdfWindow): Einstellung direkt aus dem Speicher. */
+export function pdfExternAktiv(): boolean {
+  return istLinux() && laden().pdfExtern
+}
 
 export function applyTheme(farbschema: 'system' | 'hell' | 'dunkel') {
   const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches

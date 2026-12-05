@@ -214,6 +214,23 @@ HEADER_LINE_Y = 43.0
 BLOCK_X = L_MARGIN + 95
 BLOCK_W = PAGE_W - R_MARGIN - BLOCK_X
 
+# Absenderblock oben rechts (Rechnungsvorlagen + Mahnung): Zeilenabstand der kleinen Zeilen
+KOPF_ZEILE_H       = 4.0
+KOPF_ZEILE_MIN_H   = 3.4   # 8-pt-Schrift bleibt bei diesem Abstand gut lesbar
+KOPF_LUFT_ZU_LINIE = 1.5
+
+
+def kopf_zeilenabstand(top: float, namens_hoehe: float, anzahl_kleine_zeilen: int) -> float:
+    """Issue #623: Mit Firma, Inhaber, Berufsbezeichnung, Anschrift, Telefon, E-Mail und Web
+    reichte der Absenderblock bis 44 mm und damit über die Trennlinie bei 43 mm. Passen die
+    kleinen Zeilen mit dem üblichen Abstand nicht mehr darüber, rücken sie enger zusammen -
+    bei weniger Angaben bleibt das Bild wie bisher. Trennlinie und Adressfeld bleiben an ihrer
+    festen Position (Anschriftfeld nach DIN 5008)."""
+    if anzahl_kleine_zeilen <= 0:
+        return KOPF_ZEILE_H
+    platz = HEADER_LINE_Y - KOPF_LUFT_ZU_LINIE - top - namens_hoehe
+    return max(KOPF_ZEILE_MIN_H, min(KOPF_ZEILE_H, platz / anzahl_kleine_zeilen))
+
 FOOTER_H = 28.0
 
 
@@ -450,16 +467,43 @@ class RechnungPDFBase(FPDF):
     # -------------------------------------------------------------------------
 
     def _positionshoehe(self, beschreibungen: list[tuple[float, str]], zeilen_h: float,
-                        min_h: float, versatz: float, zusatz: float) -> float:
+                        min_h: float, versatz: float, zusatz: float,
+                        art_nr: tuple[float, str] | None = None) -> float:
         """Vorab berechnete Höhe einer Positionszeile: die längste mehrzeilige Spalte
-        (Beschreibung, ggf. Art.-Nr.) im aktuellen Font, mindestens min_h, plus Zusatz
-        (Rabatt-Unterzeile, Abstand)."""
+        (Beschreibung im aktuellen Font, ggf. Art.-Nr. in ihrer angepassten Schriftgröße),
+        mindestens min_h, plus Zusatz (Rabatt-Unterzeile, Abstand)."""
         zeilen = max(
             (len(self.multi_cell(breite, zeilen_h, text or "", align="L", dry_run=True, output="LINES"))
              for breite, text in beschreibungen),
             default=1,
         )
+        if art_nr:
+            breite, text = art_nr
+            basis = self.font_size_pt
+            self.set_font_size(self._art_nr_groesse(text, breite))
+            zeilen = max(zeilen, len(self.multi_cell(breite, zeilen_h, text or "", align="L",
+                                                     dry_run=True, output="LINES")))
+            self.set_font_size(basis)
         return max(min_h, versatz + zeilen * zeilen_h) + zusatz
+
+    # Issue #626: lange Artikelnummern (z. B. ART-2026-0023) passen nicht in die Spalte „Art.-Nr.“ -
+    # die Schrift wird bis ART_NR_MIN_PT kleiner, erst danach bricht die Nummer um
+    ART_NR_MIN_PT = 7.0
+
+    def _art_nr_groesse(self, text: str, breite: float) -> float:
+        basis = self.font_size_pt
+        verfuegbar = breite - 2 * self.c_margin
+        w = self.get_string_width(text or "")
+        if w <= verfuegbar:
+            return basis
+        return max(self.ART_NR_MIN_PT, basis * verfuegbar / w * 0.995)
+
+    def _art_nr_zelle(self, breite: float, h: float, text: str) -> None:
+        """Art.-Nr. in die Spalte schreiben (Cursor danach rechts daneben, gleiche Höhe)."""
+        basis = self.font_size_pt
+        self.set_font_size(self._art_nr_groesse(text, breite))
+        self.multi_cell(breite, h, text, new_x="RIGHT", new_y="TOP", align="L")
+        self.set_font_size(basis)
 
     def _umbruch_vor_position(self, hoehe: float, kopf_hoehe: float, vor_umbruch=None) -> bool:
         """Fügt vor einer Position einen Seitenumbruch ein, wenn sie nicht mehr vollständig auf die
@@ -522,22 +566,17 @@ class RechnungPDFBase(FPDF):
 
         self.set_font("DejaVu", "", 8)
         self.set_text_color(*TEXT_GRAU)
-        if berufsbezeichnung:
-            self.set_xy(BLOCK_X, y)
-            self.cell(BLOCK_W, 4.0, berufsbezeichnung, align="L")
-            y += 4.0
-        for zeile in filter(None, [strasse, plz_ort]):
-            self.set_xy(BLOCK_X, y)
-            self.cell(BLOCK_W, 4.0, zeile, align="L")
-            y += 4.0
-        for zeile in filter(None, [
+        kleine_zeilen = list(filter(None, [
+            berufsbezeichnung, strasse, plz_ort,
             f"Tel: {telefon}" if telefon else "",
             f"E-Mail: {email}" if email else "",
             f"Web: {webseite}" if webseite else "",
-        ]):
+        ]))
+        zeile_h = kopf_zeilenabstand(top, y - top, len(kleine_zeilen))  # Issue #623
+        for zeile in kleine_zeilen:
             self.set_xy(BLOCK_X, y)
-            self.cell(BLOCK_W, 4.0, zeile, align="L")
-            y += 4.0
+            self.cell(BLOCK_W, zeile_h, zeile, align="L")
+            y += zeile_h
 
         self.set_draw_color(*GRAU_RAND)
         self.line(L_MARGIN, HEADER_LINE_Y, PAGE_W - R_MARGIN, HEADER_LINE_Y)

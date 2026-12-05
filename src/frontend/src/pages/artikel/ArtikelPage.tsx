@@ -460,11 +460,14 @@ export function ArtikelFormModal({
         // abgeleitet) - bei §25a sind Netto=Brutto ohnehin identisch, daher immer 'brutto'.
         vk_eingabe: v.differenzbesteuerung ? 'brutto' : vkEingabe,
         vk_netto: !v.differenzbesteuerung && vkEingabe === 'netto' && vkNetto ? vkNetto : undefined,
-        ek_netto: hatEK(v.typ) && v.ek_netto ? v.ek_netto : undefined,
-        lieferant_id: hatLieferant(v.typ) && v.lieferant_id ? Number(v.lieferant_id) : undefined,
-        lieferanten_artikelnr: hatLieferant(v.typ) ? v.lieferanten_artikelnr || undefined : undefined,
-        hersteller: hatHersteller(v.typ) ? v.hersteller || undefined : undefined,
-        artikelcode: v.artikelcode || undefined,  // Issue #562: eigene Artikelnummer für alle Typen
+        // Geleerte Felder als null senden: beim Ändern übernimmt das Backend nur mitgeschickte
+        // Felder, undefined ließ den alten Wert stehen. Felder, die der Typ nicht hat, bleiben
+        // undefined (unverändert).
+        ek_netto: hatEK(v.typ) ? v.ek_netto || null : undefined,
+        lieferant_id: hatLieferant(v.typ) ? (v.lieferant_id ? Number(v.lieferant_id) : null) : undefined,
+        lieferanten_artikelnr: hatLieferant(v.typ) ? v.lieferanten_artikelnr || null : undefined,
+        hersteller: hatHersteller(v.typ) ? v.hersteller || null : undefined,
+        artikelcode: v.artikelcode?.trim() || null,  // Issue #562: eigene Artikelnummer für alle Typen
         beschreibung: v.beschreibung || null,
         gruppe_id: v.gruppe_id ? Number(v.gruppe_id) : null,
         differenzbesteuerung: v.differenzbesteuerung,

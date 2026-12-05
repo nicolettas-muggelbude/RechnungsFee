@@ -37,7 +37,7 @@ from api.nummernkreise import naechste_nummer
 router = APIRouter(prefix="/api/wiederkehrend", tags=["Wiederkehrend"])
 
 Q = Decimal("0.01")
-INTERVALLE = {"monatlich", "quartalsweise", "jaehrlich"}
+INTERVALLE = {"taeglich", "woechentlich", "alle4wochen", "monatlich", "quartalsweise", "jaehrlich"}
 
 
 # ---------------------------------------------------------------------------
@@ -133,6 +133,12 @@ class VorlageResponse(BaseModel):
 
 def _naechstes_datum(von: date, intervall: str) -> date:
     """Rückt naechstes_datum um ein Intervall vor (ohne dateutil-Abhängigkeit)."""
+    if intervall == "taeglich":
+        return von + timedelta(days=1)
+    if intervall == "woechentlich":
+        return von + timedelta(days=7)
+    if intervall == "alle4wochen":
+        return von + timedelta(days=28)
     if intervall in ("monatlich", "quartalsweise"):
         monate = 1 if intervall == "monatlich" else 3
         total = von.month + monate
@@ -241,6 +247,9 @@ def _erstelle_entwurf(vorlage: Rechnungsvorlage, db: Session) -> tuple[int, str,
     unt = db.query(Unternehmen).first()
     ist_kleinunternehmer = unt.ist_kleinunternehmer if unt else False
     zt = vorlage.zahlungsziel_tage
+    if zt is None:  # Issue #633: dann das Zahlungsziel des Kunden, sonst der Standard
+        from .rechnungen import kunden_zahlungsziel
+        zt = kunden_zahlungsziel(db, vorlage.kunde_id)
     if zt is None and unt:
         zt = int(getattr(unt, "standard_zahlungsziel", 14) or 14)
 
@@ -288,8 +297,6 @@ def _erstelle_entwurf(vorlage: Rechnungsvorlage, db: Session) -> tuple[int, str,
     positionen_raw: list[dict] = json.loads(vorlage.positionen_json or "[]")
     preisaenderungen: list[dict] = []
     gemeldete_artikel: set[int] = set()
-    netto_sum = Decimal("0.00")
-    ust_sum = Decimal("0.00")
     pos_nr = 0
 
     for periode in perioden:
@@ -316,13 +323,8 @@ def _erstelle_entwurf(vorlage: Rechnungsvorlage, db: Session) -> tuple[int, str,
                     netto = art.vk_netto.quantize(Q, ROUND_HALF_UP)
                     ust_satz = art.steuersatz
 
-            if ist_kleinunternehmer or ust_satz == 0:
-                ust_betrag = Decimal("0.00")
-                brutto = netto
+            if ist_kleinunternehmer:
                 ust_satz = Decimal("0")
-            else:
-                ust_betrag = (netto * ust_satz / 100).quantize(Q, ROUND_HALF_UP)
-                brutto = netto + ust_betrag
 
             menge = Decimal(str(p.get("menge", "1"))).quantize(Decimal("0.001"), ROUND_HALF_UP)
             if mehrere_perioden:
@@ -337,21 +339,20 @@ def _erstelle_entwurf(vorlage: Rechnungsvorlage, db: Session) -> tuple[int, str,
                 einheit=p.get("einheit", "Stück"),
                 netto=netto,
                 ust_satz=ust_satz,
-                ust_betrag=ust_betrag,
-                brutto=brutto,
+                ust_betrag=Decimal("0.00"),
+                brutto=Decimal("0.00"),
             ))
-            netto_sum += netto * menge
-            ust_sum += ust_betrag * menge
 
-    rechnung.netto_gesamt = netto_sum.quantize(Q, ROUND_HALF_UP)
-    rechnung.ust_gesamt = ust_sum.quantize(Q, ROUND_HALF_UP)
-    rechnung.brutto_gesamt = (rechnung.netto_gesamt + rechnung.ust_gesamt).quantize(Q, ROUND_HALF_UP)
     # Issue #492: steuerfrei nach § 4 UStG, wenn Befreiungsgrund in den Stammdaten und alle
     # erzeugten Positionen 0 % tragen (gleiche Regel wie bei Umwandlungen)
-    from .rechnungen import steuerfrei_4_vorgabe
+    from .rechnungen import _neu_berechnen, steuerfrei_4_vorgabe
     db.flush()
     db.refresh(rechnung)
     rechnung.steuerfrei_4 = steuerfrei_4_vorgabe(db, False, rechnung.positionen)
+    # Issue #634: Positionswerte und Summen über die gemeinsame Berechnung (#332) - ust_betrag/brutto
+    # der Position sind die Positionssumme (Menge × Einzelpreis), nicht der Stückpreis. Vorher
+    # rechnete der Generator selbst je Stück; die E-Rechnung zeigte dadurch 1,10 € statt 13,20 €.
+    _neu_berechnen(rechnung, db)
     db.commit()
     db.refresh(rechnung)
     return rechnung.id, rechnungsnummer, preisaenderungen

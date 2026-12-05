@@ -357,11 +357,37 @@ export function ExportPage() {
                 {datevErgebnis.verrechnung > 0 && (
                   <p role="alert" className="mt-2 text-xs text-red-700 dark:text-red-300">
                     Davon {datevErgebnis.verrechnung} Guthaben-Verrechnung{datevErgebnis.verrechnung !== 1 ? 'en' : ''}:
-                    Diese Buchungen enthalten Aufwand bzw. Erlös samt Steuer, haben aber noch kein Gegenkonto und
-                    fehlen deshalb im Export. Bitte deinem Steuerbüro melden
+                    Diese Buchungen enthalten Aufwand bzw. Erlös samt Steuer. Sie gehören zu Guthaben, die vor
+                    dem Verrechnungskonto (v0.7.16) entstanden sind, haben deshalb kein Gegenkonto und fehlen im
+                    Export. Bitte deinem Steuerbüro melden
                     {datevErgebnis.verrechnung_belege.length > 0 && <> (Belegnummern: {datevErgebnis.verrechnung_belege.join(', ')}
                       {datevErgebnis.verrechnung > datevErgebnis.verrechnung_belege.length && ' …'})</>}.
                   </p>
+                )}
+                {datevErgebnis.nachbuchen.length > 0 && (
+                  <div role="alert" className="mt-2 text-xs text-amber-700 dark:text-amber-300">
+                    <p>
+                      {datevErgebnis.nachbuchen.length} Verrechnung{datevErgebnis.nachbuchen.length !== 1 ? 'en' : ''} älterer
+                      Guthaben {datevErgebnis.nachbuchen.length !== 1 ? 'sind' : 'ist'} gegen das Verrechnungskonto exportiert.
+                      Die ursprüngliche Überzahlung wurde damals nicht gebucht – bitte dein Steuerbüro, sie zum
+                      Zahlungsdatum vom Bankkonto auf das Verrechnungskonto nachzubuchen, sonst bleibt dort ein Saldo stehen:
+                    </p>
+                    <ul className="mt-1 list-disc pl-5">
+                      {datevErgebnis.nachbuchen.map(t => <li key={t}>{t}</li>)}
+                    </ul>
+                  </div>
+                )}
+                {datevErgebnis.privat_13b.length > 0 && (
+                  <div role="alert" className="mt-2 text-xs text-amber-700 dark:text-amber-300">
+                    <p>
+                      Reverse Charge mit privatem Anteil zu 7 %: Der private Teil ist als Privatentnahme exportiert,
+                      die Umsatzsteuer auf diesen Teil aber nicht (dafür gibt es keinen passenden BU-Schlüssel).
+                      Bitte teile sie deinem Steuerbüro mit:
+                    </p>
+                    <ul className="mt-1 list-disc pl-5">
+                      {datevErgebnis.privat_13b.map(t => <li key={t}>{t}</li>)}
+                    </ul>
+                  </div>
                 )}
                 {datevErgebnis.geldtransit_kollision > 0 && (
                   <p role="alert" className="mt-2 text-xs text-amber-700 dark:text-amber-300">

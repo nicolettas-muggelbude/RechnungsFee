@@ -34,12 +34,28 @@ _KONTO_SPALTEN = {
 }
 
 
+class KontenuebersichtBuchung(BaseModel):
+    """Issue #628: Einzelbuchung einer Kategorie zum Aufklappen (Format wie EUERKatBuchung)."""
+    id: int
+    datum: date
+    belegnr: str
+    beschreibung: str
+    betrag: str
+    rechnung_id: int | None = None
+    rechnungsnummer: str | None = None
+    storniert: bool = False        # stornierte Paare zählen hier nie mit
+    storno_belegnr: str | None = None
+    ist_storno: bool = False
+    storno_von_belegnr: str | None = None
+
+
 class KontenuebersichtZeile(BaseModel):
     kategorie_id: int
     kategorie_name: str
     kontonummer: str | None
     anzahl: int
     summe: str
+    buchungen: list[KontenuebersichtBuchung] = []
 
 
 class KontenuebersichtErgebnis(BaseModel):
@@ -80,9 +96,11 @@ def _kontenuebersicht_zeilen(von: date, bis: date, db: Session) -> tuple[str, li
             "kontonummer": getattr(kat, konto_spalte_attr),
             "anzahl": 0,
             "summe": Decimal("0"),
+            "buchungen": [],
         })
         g["anzahl"] += 1
         g["summe"] += e.brutto_betrag
+        g["buchungen"].append(e)
 
     zeilen = [
         KontenuebersichtZeile(
@@ -91,6 +109,16 @@ def _kontenuebersicht_zeilen(von: date, bis: date, db: Session) -> tuple[str, li
             kontonummer=g["kontonummer"],
             anzahl=g["anzahl"],
             summe=str(g["summe"].quantize(Q, ROUND_HALF_UP)),
+            # Issue #628: Einzelbuchungen zum Aufklappen, chronologisch
+            buchungen=[
+                KontenuebersichtBuchung(
+                    id=e.id, datum=e.datum, belegnr=e.belegnr, beschreibung=e.beschreibung,
+                    betrag=str(e.brutto_betrag.quantize(Q, ROUND_HALF_UP)),
+                    rechnung_id=e.rechnung_id,
+                    rechnungsnummer=e.rechnung.rechnungsnummer if e.rechnung else None,
+                )
+                for e in sorted(g["buchungen"], key=lambda b: (b.datum, b.belegnr or ""))
+            ],
         )
         for kat_id, g in gruppen.items()
     ]

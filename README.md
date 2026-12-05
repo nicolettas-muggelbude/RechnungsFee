@@ -127,42 +127,84 @@ Die aktuelle Roadmap mit allen abgeschlossenen und geplanten Features findest du
 
 ### Voraussetzungen
 
-- Python 3.12+
-- Node.js 22+
-- Rust + Cargo (für Tauri)
+- Python 3.12+ (Releases werden mit 3.14 gebaut)
+- Node.js 22.12+ (Vite 8)
+- Rust + Cargo (nur für die Desktop-App)
+- Linux, für die Desktop-App zusätzlich die Tauri-Systempakete, z. B. unter Debian/Ubuntu:
+  ```bash
+  sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file libssl-dev \
+    libayatana-appindicator3-dev librsvg2-dev
+  ```
+- optional: Tesseract OCR für gescannte Belege (`sudo apt install tesseract-ocr tesseract-ocr-deu`)
 
-### Backend starten
+### Einmalig einrichten
 
 ```bash
+# Backend
 cd src/backend
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-uvicorn main:app --port 8002 --reload
-```
+python3 -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements-dev.txt   # enthält requirements.txt + pytest
 
-API läuft unter `http://localhost:8002` · Swagger-Docs: `http://localhost:8002/docs`
-
-### Frontend starten
-
-```bash
-cd src/frontend
+# Frontend
+cd ../frontend
 npm install
-npm run dev
+
+# Tauri-CLI (Repo-Wurzel, nur für die Desktop-App)
+cd ../..
+npm install
 ```
 
-App läuft unter `http://localhost:5173`
+### Schnellstart (empfohlen)
 
-### Tauri Desktop-App (Entwicklungsmodus)
+`scripts/dev-start.sh` startet Backend und Frontend mit einem Sitzungstoken – genau wie im Release – und beendet das Backend bei Strg+C mit:
 
 ```bash
-# Sidecar-Binary zuerst bauen
-bash scripts/build-sidecar.sh      # Linux
-# pwsh scripts/build-sidecar.ps1  # Windows
-
-cd src/frontend
-npm run tauri dev
+scripts/dev-start.sh             # Backend + Frontend im Browser (http://localhost:5173)
+scripts/dev-start.sh --tauri     # Backend + Desktop-Fenster
+scripts/dev-start.sh --backend   # nur Backend, gibt das Token für curl-Tests aus
 ```
+
+Für die fish-Shell gibt es `scripts/dev-start.fish`.
+
+> **WSL (WSLg):** Fehlt im Tauri-Fenster der Mauszeiger oder ist er riesig, das Cursor-Theme mitgeben:
+> `XCURSOR_THEME=Adwaita XCURSOR_SIZE=24 scripts/dev-start.sh --tauri`
+
+### Einzeln starten
+
+```bash
+# Backend (Port 8002, ohne Token-Prüfung im Entwicklungsmodus)
+cd src/backend && .venv/bin/uvicorn main:app --port 8002 --reload
+
+# Frontend im Browser (zweites Terminal) – leitet /api per Vite-Proxy an Port 8002
+cd src/frontend && npm run dev
+
+# oder Desktop-App (zweites Terminal, aus der Repo-Wurzel) – startet Vite selbst
+npm run tauri:dev
+```
+
+API: `http://localhost:8002` · Swagger-Docs: `http://localhost:8002/docs` (nur im Entwicklungsmodus)
+
+**Hinweis zur Desktop-App:** Tauri erwartet beim Kompilieren den Backend-Sidecar unter `src-tauri/binaries/`. Beim ersten Mal also einmal bauen (`bash scripts/build-sidecar.sh`, Windows: `pwsh scripts/build-sidecar.ps1`). Im Entwicklungsmodus nutzt die App trotzdem das separat gestartete Backend auf Port 8002 – ein veralteter Sidecar stört nicht.
+
+### Tests
+
+```bash
+cd src/backend && .venv/bin/python -m pytest -q   # Backend
+cd src/frontend && npx tsc -b                      # Frontend-Typprüfung (wie im Build)
+```
+
+`npx tsc --noEmit` reicht nicht: Die `tsconfig.json` im Frontend enthält nur Verweise, ohne `-b` wird nichts geprüft.
+
+### Branches
+
+| Branch | Inhalt |
+|--------|--------|
+| `main` | 0.7.x – Fehlerbehebungen und kleinere Funktionen |
+| `release/0.8.0` | Barrierefreiheit, Tastatursteuerung und neues Design |
+| `release/0.9.0` | öffentliche REST-API, MCP-Server, Konnektoren |
+
+Pull Requests bitte gegen den passenden Branch richten.
 
 ---
 

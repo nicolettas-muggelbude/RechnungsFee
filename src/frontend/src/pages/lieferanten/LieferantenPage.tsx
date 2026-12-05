@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom'
 import { ImportDialog } from '../../components/ImportDialog'
 import { useDetailBreite } from '../../hooks/useDetailBreite'
 import { SeitenPanel } from '@/components/seiten-panel'
+import { WebseiteLink } from '../../components/WebseiteLink'
 import { UstIdnrPruefung } from '../../components/UstIdnrPruefung'
 import { LandCombobox } from '../../components/LandCombobox'
 import { DsgvoMailButton } from '../../components/DsgvoMailButton'
@@ -45,6 +46,8 @@ const schema = z.object({
   ust_idnr_validierung_datum: z.string().nullable().optional(),
   email: z.string().email('Ungültige E-Mail').optional().or(z.literal('')),
   telefon: z.string().optional(),
+  mobil: z.string().optional(),
+  webseite: z.string().optional(),
   lieferantennummer: z.string().optional(),
   z_hd: z.string().optional(),
   notizen: z.string().optional(),
@@ -55,7 +58,7 @@ type FormValues = z.infer<typeof schema>
 const EMPTY: FormValues = {
   firmenname: '', vorname: '', nachname: '', strasse: '', hausnummer: '',
   plz: '', ort: '', land: 'DE', ust_idnr: '', ust_idnr_validiert: false, ust_idnr_validierung_datum: null,
-  email: '', telefon: '',
+  email: '', telefon: '', mobil: '', webseite: '',
   lieferantennummer: '', z_hd: '', notizen: '',
 }
 
@@ -468,7 +471,7 @@ function LieferantDetail({ lieferant, initialTab }: { lieferant: Lieferant; init
             )}
 
             {/* Kontakt */}
-            {(lieferant.email || lieferant.telefon) && (
+            {(lieferant.email || lieferant.telefon || lieferant.mobil || lieferant.webseite) && (
               <div>
                 <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wide mb-2">Kontakt</p>
                 <div className="grid grid-cols-1 gap-2">
@@ -482,6 +485,18 @@ function LieferantDetail({ lieferant, initialTab }: { lieferant: Lieferant; init
                     <div>
                       <p className="text-xs text-slate-400 dark:text-slate-500">Telefon</p>
                       <p className="text-sm text-slate-700 dark:text-slate-200">{lieferant.telefon}</p>
+                    </div>
+                  )}
+                  {lieferant.mobil && (
+                    <div>
+                      <p className="text-xs text-slate-400 dark:text-slate-500">Mobil</p>
+                      <p className="text-sm text-slate-700 dark:text-slate-200">{lieferant.mobil}</p>
+                    </div>
+                  )}
+                  {lieferant.webseite && (
+                    <div>
+                      <p className="text-xs text-slate-400 dark:text-slate-500">Webseite</p>
+                      <WebseiteLink url={lieferant.webseite} />
                     </div>
                   )}
                 </div>
@@ -600,7 +615,7 @@ export function LieferantenPage() {
       strasse: l.strasse ?? '', hausnummer: l.hausnummer ?? '', plz: l.plz ?? '',
       ort: l.ort ?? '', land: l.land, ust_idnr: l.ust_idnr ?? '',
       ust_idnr_validiert: l.ust_idnr_validiert ?? false, ust_idnr_validierung_datum: l.ust_idnr_validierung_datum ?? null,
-      email: l.email ?? '', telefon: l.telefon ?? '',
+      email: l.email ?? '', telefon: l.telefon ?? '', mobil: l.mobil ?? '', webseite: l.webseite ?? '',
       lieferantennummer: l.lieferantennummer ?? '', z_hd: l.z_hd ?? '', notizen: l.notizen ?? '',
     })
     setShowForm(true)
@@ -616,7 +631,8 @@ export function LieferantenPage() {
 
   function onSubmit(values: FormValues) {
     const clean = Object.fromEntries(
-      Object.entries(values).map(([k, v]) => [k, v === '' ? undefined : v])
+      // Issue #630: Webseite als "" mitschicken, sonst ließe sie sich nicht mehr leeren
+      Object.entries(values).map(([k, v]) => [k, v === '' && k !== 'webseite' && k !== 'mobil' && k !== 'telefon' ? undefined : v])
     ) as Partial<Lieferant>
     if (editLieferant?.id) {
       updateMutation.mutate({ id: editLieferant.id, data: clean })
@@ -812,6 +828,14 @@ export function LieferantenPage() {
                 <Field>
                   <FieldLabel htmlFor="lieferanten-page-telefon">Telefon</FieldLabel>
                   <Input id="lieferanten-page-telefon" type="text" {...register('telefon')} />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="lieferanten-page-mobil">Mobil</FieldLabel>
+                  <Input id="lieferanten-page-mobil" type="text" {...register('mobil')} />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="lieferanten-page-webseite">Webseite</FieldLabel>
+                  <Input id="lieferanten-page-webseite" type="text" {...register('webseite')} placeholder="www.beispiel.de" />
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="lieferanten-page-lieferantennummer">Lieferantennummer</FieldLabel>

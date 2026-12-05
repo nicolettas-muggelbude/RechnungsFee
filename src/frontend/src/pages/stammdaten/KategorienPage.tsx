@@ -3,10 +3,11 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   getKategorien, toggleKategorieAktiv,
   updateKategorieKonten, resetKategorieKonten, createKategorie, updateKategorie, deleteKategorie,
-  updateKategorieBeschreibung, downloadKategorienPdf, getUnternehmen,
+  updateKategorieBeschreibung, updateKategorieAufteilung, downloadKategorienPdf, getUnternehmen,
   type Kategorie, type KategorieCreate, type SteuerfreiParagraf,
 } from '../../api/client'
 import { InfoTooltip } from '../../components/InfoTooltip'
+import { AufteilungFeld } from '../../components/AufteilungFeld'
 import { EuerZeileSelect } from '../../components/EuerZeileSelect'
 import { Textarea } from '@/components/ui/textarea'
 import { Input } from '@/components/ui/input'
@@ -45,19 +46,35 @@ function UstBadge({ satz }: { satz: number }) {
 
 function BeschreibungEditor({
   kategorie,
+  alleKategorien,
   onSave,
+  onSaveAufteilung,
   onClose,
 }: {
   kategorie: Kategorie
+  alleKategorien: Kategorie[]
   onSave: (text: string | null) => void
+  onSaveAufteilung: (prozent: number, zielId: number | null) => void
   onClose: () => void
 }) {
   const [text, setText] = useState(kategorie.beschreibung ?? '')
+  // Issue #617: Voreinstellung der Aufteilung - nur bei Ausgaben- und Anlagekategorien
+  const mitAufteilung = kategorie.kontenart === 'Aufwand' || kategorie.kontenart === 'Anlage'
+  const [prozent, setProzent] = useState(kategorie.aufteilung_prozent ? String(parseFloat(kategorie.aufteilung_prozent)) : '')
+  const [ziel, setZiel] = useState(kategorie.aufteilung_kategorie_id ? String(kategorie.aufteilung_kategorie_id) : '')
 
   function handleBlurOrSave() {
     const val = text.trim() || null
     if (val !== (kategorie.beschreibung ?? null)) {
       onSave(val)
+    }
+    if (mitAufteilung) {
+      const p = parseFloat(prozent.replace(',', '.')) || 0
+      const altP = kategorie.aufteilung_prozent ? parseFloat(kategorie.aufteilung_prozent) : 0
+      const zielId = p && ziel ? Number(ziel) : null
+      if (p !== altP || zielId !== (kategorie.aufteilung_kategorie_id ?? null)) {
+        onSaveAufteilung(p, zielId)
+      }
     }
   }
 
@@ -77,6 +94,24 @@ function BeschreibungEditor({
             placeholder="z. B. Büromaterial – Stifte, Papier, Druckerpatronen, Ordner …"
             className="resize-y"
           />
+          {mitAufteilung && (
+            <div className="max-w-xl">
+              <AufteilungFeld
+                id={`aufteilung-${kategorie.id}`}
+                prozent={prozent}
+                setProzent={setProzent}
+                ziel={ziel}
+                setZiel={setZiel}
+                kategorien={alleKategorien}
+                quelleId={String(kategorie.id)}
+                ist13b={false}
+                klein
+              />
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                Voreinstellung für Eingangsrechnungen und Journalbuchungen mit dieser Kategorie, dort änderbar.
+              </p>
+            </div>
+          )}
           <div className="flex gap-2">
             <Button size="sm"
               type="button"
@@ -423,6 +458,14 @@ export function KategorienPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['kategorien'] }),
   })
 
+  // Issue #617: Voreinstellung der Aufteilung
+  const aufteilungMutation = useMutation({
+    mutationFn: ({ id, p, zielId }: { id: number; p: number; zielId: number | null }) =>
+      updateKategorieAufteilung(id, p, zielId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['kategorien'] }),
+    onError: (e: Error) => alert(e.message),
+  })
+
   const suchtext = filter.toLowerCase()
   const gefiltert = kategorien.filter(k =>
     (nurAktive ? k.aktiv : true) &&
@@ -648,6 +691,11 @@ export function KategorienPage() {
                               ? '100 %'
                               : <span className="text-amber-600 dark:text-amber-400">{k.vorsteuer_prozent} %</span>
                             }
+                            {k.aufteilung_prozent && (
+                              <span className="block" title="Voreinstellung: Anteil wird auf eine andere Kategorie gebucht">
+                                {parseFloat(k.aufteilung_prozent)} % aufgeteilt
+                              </span>
+                            )}
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="flex items-center justify-end gap-1.5">
@@ -726,7 +774,9 @@ export function KategorienPage() {
                           <BeschreibungEditor
                             key={`desc-${k.id}`}
                             kategorie={k}
+                            alleKategorien={kategorien}
                             onSave={text => beschreibungMutation.mutate({ id: k.id, text })}
+                            onSaveAufteilung={(p, zielId) => aufteilungMutation.mutate({ id: k.id, p, zielId })}
                             onClose={() => setExpandedId(null)}
                           />
                         )}

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { letzteZahlungsart, merkeZahlungsart } from '../../utils/zahlungsartWahl'
 import { DateInput } from '../../components/DateInput'
 import { InfoTooltip } from '../../components/InfoTooltip'
+import { AufteilungFeld, kategorieMitVorgabe, useAufteilungVorgabe } from '../../components/AufteilungFeld'
 import { KategorieErstellenModal } from '../../components/KategorieErstellenModal'
 import { getKontorahmenModus, katLabel, KONTORAHMEN_LS_KEY, type KontorahmenModus } from '../../utils/kontorahmen'
 import { useForm, useFieldArray, Controller } from 'react-hook-form'
@@ -112,6 +113,9 @@ export function BuchungForm({ onClose, onSuccess, bearbeiten, initialDatum, init
   const [eingabeModus, setEingabeModus] = useState<'brutto' | 'netto'>('brutto')
   const [keineGeldbewegung, setKeineGeldbewegung] = useState(false)
   const [kmAnzahl, setKmAnzahl] = useState<string>(bearbeiten?.km_anzahl ? String(bearbeiten.km_anzahl) : '')
+  // Issue #503/#617: Aufteilung - nur beim Anlegen (aufgeteilte Buchungen werden storniert, nicht bearbeitet)
+  const [privatanteil, setPrivatanteil] = useState<string>('')
+  const [aufteilungZiel, setAufteilungZiel] = useState<string>('')
   const [showNeuKategorie, setShowNeuKategorie] = useState(false)
   // Issue #568 Stufe 2: mehrere Belege je Buchung
   const [belegDateien, setBelegDateien] = useState<File[]>([])
@@ -227,6 +231,11 @@ export function BuchungForm({ onClose, onSuccess, bearbeiten, initialDatum, init
   const bruttoStr = watch('brutto_betrag')
   const ustSatzStr = watch('ust_satz')
   const kategorie_id = watch('kategorie_id')
+  // Issue #503/#617: Feld „Aufteilen“ bei §13b oder wenn die Kategorie eine Voreinstellung hat
+  const ist13bBuchung = watch('ust_sonderfall') === '13b_abs1' || watch('ust_sonderfall') === '13b_abs2'
+  const aufteilungVorgabe = !bearbeiten && art === 'Ausgabe' ? kategorieMitVorgabe(kategorien, [kategorie_id]) : undefined
+  useAufteilungVorgabe(aufteilungVorgabe, setPrivatanteil, setAufteilungZiel, true)
+  const zeigeAufteilung = !bearbeiten && art === 'Ausgabe' && (ist13bBuchung || !!aufteilungVorgabe)
   const artSplit = watchS('art')
   const positionenSplit = watchS('positionen')
   // §19 UStG betrifft nur die eigenen Einnahmen (keine USt auf eigene Umsätze) - bei einer
@@ -531,6 +540,9 @@ export function BuchungForm({ onClose, onSuccess, bearbeiten, initialDatum, init
       ust_sonderfall: values.ust_sonderfall || null,
       externe_belegnr: values.externe_belegnr || undefined,
       km_anzahl: istFahrtkostenKat && kmAnzahl ? parseFloat(kmAnzahl) || null : null,
+      // Issue #503/#617: nur wenn das Feld sichtbar ist; Ziel leer = Privatentnahme
+      aufteilung_prozent: zeigeAufteilung ? (parseFloat(privatanteil.replace(',', '.')) || null) : null,
+      aufteilung_kategorie_id: zeigeAufteilung && aufteilungZiel ? Number(aufteilungZiel) : null,
     })
   }
 
@@ -1010,6 +1022,22 @@ export function BuchungForm({ onClose, onSuccess, bearbeiten, initialDatum, init
                   </FieldDescription>
                 )}
               </Field>
+            )}
+
+            {/* Issue #503/#617: Aufteilen - nur beim Anlegen (aufgeteilte Buchungen werden storniert,
+                nicht bearbeitet), bei §13b oder einer Kategorie mit Voreinstellung */}
+            {zeigeAufteilung && (
+              <AufteilungFeld
+                id="buchung-privatanteil"
+                prozent={privatanteil}
+                setProzent={setPrivatanteil}
+                ziel={aufteilungZiel}
+                setZiel={setAufteilungZiel}
+                kategorien={kategorien}
+                quelleId={kategorie_id}
+                ist13b={ist13bBuchung}
+                klein
+              />
             )}
 
             {kassenstandUeberschrittenSingle && (
