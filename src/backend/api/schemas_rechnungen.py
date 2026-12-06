@@ -137,6 +137,13 @@ class RechnungCreate(BaseModel):
     aufteilung_prozent: Optional[Decimal] = None  # Issue #503/#617
     aufteilung_kategorie_id: Optional[int] = None  # leer = Privatentnahme
     eingabemodus: str = "netto"  # netto|brutto - siehe Rechnung.eingabemodus (Issue #332)
+    # Sendungsverfolgung (Migration 226): Nummer und Anbieter am Beleg
+    sendungsnummer: Optional[str] = None
+    versanddienstleister: Optional[str] = None
+    sendungsverfolgung_url: Optional[str] = None
+    sendung_im_pdf: bool = True
+    sendung_in_mail: bool = True
+    sendung_qr_im_pdf: bool = False
     positionen: List[RechnungspositionCreate]
 
     @field_validator("eingabemodus")
@@ -248,6 +255,13 @@ class RechnungUpdate(BaseModel):
     aufteilung_prozent: Optional[Decimal] = None  # Issue #503/#617 (0 = entfernen)
     aufteilung_kategorie_id: Optional[int] = None  # Issue #617: leer = Privatentnahme
     eingabemodus: Optional[str] = None  # netto|brutto - siehe Rechnung.eingabemodus (Issue #332)
+    # Sendungsverfolgung (Migration 226): über model_fields_set, damit sich Nummer und URL leeren lassen
+    sendungsnummer: Optional[str] = None
+    versanddienstleister: Optional[str] = None
+    sendungsverfolgung_url: Optional[str] = None
+    sendung_im_pdf: Optional[bool] = None
+    sendung_in_mail: Optional[bool] = None
+    sendung_qr_im_pdf: Optional[bool] = None
     rabatt_prozent: Optional[Decimal] = None
     rabatt_betrag: Optional[Decimal] = None
     positionen: Optional[List[RechnungspositionCreate]] = None
@@ -369,6 +383,18 @@ class AbschlagKompakt(BaseModel):
     verrechnet_in_rechnung_id: Optional[int] = None
 
 
+class SendungsverfolgungUpdate(BaseModel):
+    """Sendungsdaten am Beleg - auch nach dem Finalisieren setzbar (reine Versand-Metadaten)."""
+    sendungsnummer: Optional[str] = None
+    versanddienstleister: Optional[str] = None
+    sendungsverfolgung_url: Optional[str] = None
+    sendung_im_pdf: Optional[bool] = None
+    sendung_in_mail: Optional[bool] = None
+    sendung_qr_im_pdf: Optional[bool] = None
+    # Migration 227: die drei Schalter zugleich als Voreinstellung für neue Lieferscheine merken
+    als_standard: bool = False
+
+
 class RechnungResponse(BaseModel):
     id: int
     typ: str
@@ -462,6 +488,17 @@ class RechnungResponse(BaseModel):
     lieferadresse_id: Optional[int] = None
     lieferadresse_text: Optional[str] = None  # wird in from_orm_extended befüllt
     empfaenger_adresse_id: Optional[int] = None
+    # Sendungsverfolgung (Migration 226)
+    sendungsnummer: Optional[str] = None
+    versanddienstleister: Optional[str] = None
+    sendungsverfolgung_url: Optional[str] = None
+    sendung_im_pdf: bool = True
+    sendung_in_mail: bool = True
+    sendung_qr_im_pdf: bool = False
+    sendungsverfolgung_link: Optional[str] = None  # wird in from_orm_extended befüllt
+    # Nur lesend aus dem verknüpften Lieferschein (die Nummer gehört dorthin)
+    sendungsnummer_lieferschein: Optional[str] = None
+    sendungsverfolgung_link_lieferschein: Optional[str] = None
     # Angebote
     angebot_status: Optional[str] = None
     gueltig_bis: Optional[date] = None
@@ -637,6 +674,35 @@ class RechnungResponse(BaseModel):
                          " ".join(filter(None, [la.strasse, la.hausnummer])),
                          " ".join(filter(None, [la.plz, la.ort]))]
                 data.lieferadresse_text = "\n".join(t for t in teile if t)
+        # Sendungsverfolgung (Migration 226): Link lokal aus Anbieter und Nummer bauen
+        try:
+            from utils.sendungsverfolgung import link_fuer
+            data.sendungsverfolgung_link = link_fuer(
+                getattr(obj, "versanddienstleister", None),
+                getattr(obj, "sendungsnummer", None),
+                getattr(obj, "sendungsverfolgung_url", None),
+            )
+        except Exception:
+            pass
+        # An der Rechnung die Nummer des verknüpften Lieferscheins nur lesend anzeigen
+        if getattr(obj, "dokument_typ", None) == "Rechnung":
+            try:
+                from sqlalchemy import inspect as _sa_inspect
+                from utils.sendungsverfolgung import link_fuer
+                session = _sa_inspect(obj).session
+                if session:
+                    ls = session.query(obj.__class__).filter(
+                        obj.__class__.lieferschein_zu_rechnung_id == obj.id,
+                        obj.__class__.dokument_typ == "Lieferschein",
+                        obj.__class__.storniert == False,
+                    ).first()
+                    if ls and (ls.sendungsnummer or "").strip():
+                        data.sendungsnummer_lieferschein = ls.sendungsnummer
+                        data.sendungsverfolgung_link_lieferschein = link_fuer(
+                            ls.versanddienstleister, ls.sendungsnummer, ls.sendungsverfolgung_url,
+                        )
+            except Exception:
+                pass
         if obj.lieferschein_zu_rechnung_id:
             try:
                 from sqlalchemy import inspect as _sa_inspect

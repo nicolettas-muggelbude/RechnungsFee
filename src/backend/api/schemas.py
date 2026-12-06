@@ -136,6 +136,10 @@ class UnternehmenBase(BaseModel):
     unterschrift_auf_rechnung: bool = False
     standard_zahlungsziel: int = 14
     qr_zahlung_aktiv: bool = False
+    # Migration 227: Voreinstellung der Versand-Schalter für neue Lieferscheine
+    sendung_im_pdf_standard: bool = True
+    sendung_in_mail_standard: bool = True
+    sendung_qr_im_pdf_standard: bool = False
     standard_skonto_prozent: Optional[Decimal] = None
     standard_skonto_tage: Optional[int] = None
     lieferschein_aktiv: bool = False

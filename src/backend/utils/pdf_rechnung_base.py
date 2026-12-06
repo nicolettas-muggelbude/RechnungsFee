@@ -18,6 +18,7 @@ Klassenattribute für Vorlage-Anpassungen:
 import re
 from datetime import datetime
 from decimal import Decimal
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +27,9 @@ from utils.dokument_adressen import adressfeld_adresse, adresszeilen_weitere_adr
 from utils.logo import logo_datei
 from utils.pdf_shared import build_hr_zeile, embed_unterschrift
 from utils.kontoinhaber import abweichender_kontoinhaber
+from utils.sendungsverfolgung import (
+    ANBIETER_NAMEN, anbieter_normalisieren, link_anzeige_zeilen, link_fuer, qr_png_bytes,
+)
 
 _STANDARDTEXT_TYP_SUFFIX = {
     "Angebot": "_angebot", "Auftrag": "_auftrag",
@@ -708,7 +712,7 @@ class RechnungPDFBase(FPDF):
         meta_val = PAGE_W - R_MARGIN - meta_x - meta_lbl
         meta_y   = ADRESS_Y
 
-        def _meta(lbl: str, val: str, dim: bool = False):
+        def _meta(lbl: str, val: str, dim: bool = False, link: str | None = None):
             nonlocal meta_y
             self.set_xy(meta_x, meta_y)
             self.set_font("DejaVu", "", 8)
@@ -716,7 +720,7 @@ class RechnungPDFBase(FPDF):
             self.cell(meta_lbl, 5.5, lbl)
             self.set_font("DejaVu", "" if dim else "B", 8)
             self.set_text_color(*TEXT_GRAU if dim else TEXT_DUNKEL)
-            self.cell(meta_val, 5.5, val)
+            self.cell(meta_val, 5.5, val, link=link)
             meta_y += 5.5
 
         _dok_meta  = getattr(r, "dokument_typ", "Rechnung") or "Rechnung"
@@ -782,6 +786,41 @@ class RechnungPDFBase(FPDF):
         quell_auftrag_nr = getattr(r, "_quell_auftrag_nr", None)
         if quell_auftrag_nr:
             _meta("Auftrag", quell_auftrag_nr, dim=True)
+        # Sendungsverfolgung (Migration 226): Nummer, Dienstleister und Link, abschaltbar je Beleg.
+        # Der Link steht zusätzlich als Text unter der Zeile - auf Papier ist eine bloße
+        # Verlinkung wertlos, der Kunde muss die Adresse abtippen können.
+        # Am Lieferschein steht die eigene Nummer, an der Rechnung die des verknüpften
+        # Lieferscheins (nur lesend, siehe rechnung_als_pdf).
+        _sendungsnr = (getattr(r, "sendungsnummer", None) or "").strip()
+        _sendung_anbieter = getattr(r, "versanddienstleister", None)
+        _sendung_url = getattr(r, "sendungsverfolgung_url", None)
+        if not _sendungsnr:
+            _sendungsnr = (getattr(r, "_sendung_nr_quelle", None) or "").strip()
+            _sendung_anbieter = getattr(r, "_sendung_anbieter_quelle", None)
+            _sendung_url = getattr(r, "_sendung_url_quelle", None)
+        if _sendungsnr and getattr(r, "sendung_im_pdf", True):
+            _meta("Sendungsnr.", _sendungsnr)
+            _link = link_fuer(_sendung_anbieter, _sendungsnr, _sendung_url)
+            if _link:
+                _anbieter = ANBIETER_NAMEN.get(anbieter_normalisieren(_sendung_anbieter) or "", "")
+                # Anbieter als Wert statt „DHL:" - der Doppelpunkt wirkte wie ein fehlender Text
+                _meta("Sendungsverfolgung", _anbieter or "Link", link=_link)
+                self.set_xy(meta_x, meta_y)
+                self.set_font("DejaVu", "", 6.5)
+                self.set_text_color(*TEXT_GRAU)
+                for _zeile in link_anzeige_zeilen(_link):
+                    self.set_x(meta_x)
+                    self.cell(PAGE_W - R_MARGIN - meta_x, 3.6, _zeile, link=_link)
+                    self.ln(3.6)
+                meta_y = self.get_y()
+                # Optionaler QR-Code: auf Papier der bequemste Weg zum Tracking.
+                if getattr(r, "sendung_qr_im_pdf", False):
+                    _qr = qr_png_bytes(_link)
+                    if _qr:
+                        _qr_size = 18.0
+                        self.image(BytesIO(_qr), x=meta_x, y=meta_y + 1.0,
+                                   w=_qr_size, h=_qr_size, link=_link)
+                        meta_y = meta_y + 1.0 + _qr_size
 
         return emp_bottom, meta_y
 

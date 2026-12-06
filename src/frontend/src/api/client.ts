@@ -422,6 +422,10 @@ export type Unternehmen = {
   unterschrift_auf_rechnung?: boolean
   standard_zahlungsziel?: number
   qr_zahlung_aktiv?: boolean
+  // Migration 227: Voreinstellung der Versand-Schalter für neue Lieferscheine
+  sendung_im_pdf_standard?: boolean
+  sendung_in_mail_standard?: boolean
+  sendung_qr_im_pdf_standard?: boolean
   standard_skonto_prozent?: number | null
   standard_skonto_tage?: number | null
   lieferschein_aktiv?: boolean
@@ -1732,6 +1736,17 @@ export type Rechnung = {
   lieferadresse_id: number | null
   lieferadresse_text: string | null
   empfaenger_adresse_id: number | null  // Issue #495: Standort im Adressfeld
+  // Sendungsverfolgung (Migration 226)
+  sendungsnummer: string | null
+  versanddienstleister: string | null
+  sendungsverfolgung_url: string | null
+  sendung_im_pdf: boolean
+  sendung_in_mail: boolean
+  sendung_qr_im_pdf: boolean
+  sendungsverfolgung_link: string | null
+  // Nur lesend aus dem verknüpften Lieferschein (die Nummer gehört dorthin)
+  sendungsnummer_lieferschein: string | null
+  sendungsverfolgung_link_lieferschein: string | null
   angebot_status: string | null
   gueltig_bis: string | null
   dokumentenpaket_id: number | null
@@ -1816,6 +1831,12 @@ export type RechnungCreate = {
   dokumentenpaket_id?: number | null
   lieferadresse_id?: number | null
   empfaenger_adresse_id?: number | null
+  // Sendungsverfolgung (Migration 226)
+  sendungsnummer?: string | null
+  versanddienstleister?: string | null
+  sendungsverfolgung_url?: string | null
+  sendung_im_pdf?: boolean
+  sendung_in_mail?: boolean
   ist_reverse_charge?: boolean
   ist_eu_lieferung?: boolean
   ist_drittland_leistung?: boolean
@@ -2107,6 +2128,21 @@ export const createRechnung = (data: RechnungCreate) =>
 
 export const updateRechnung = (id: number, data: RechnungUpdate) =>
   request<Rechnung>(`/rechnungen/${id}`, { method: 'PUT', body: JSON.stringify(data) })
+
+// Sendungsverfolgung (Migration 226): eigener Endpunkt, damit die Nummer auch an einem
+// bereits finalisierten Lieferschein gesetzt werden kann (updateRechnung ist dort gesperrt).
+export type SendungsverfolgungUpdate = {
+  sendungsnummer?: string | null
+  versanddienstleister?: string | null
+  sendungsverfolgung_url?: string | null
+  sendung_im_pdf?: boolean
+  sendung_in_mail?: boolean
+  sendung_qr_im_pdf?: boolean
+  als_standard?: boolean
+}
+
+export const setzeSendungsverfolgung = (id: number, data: SendungsverfolgungUpdate) =>
+  request<Rechnung>(`/rechnungen/${id}/sendungsverfolgung`, { method: 'PATCH', body: JSON.stringify(data) })
 
 export const deleteRechnung = (id: number) =>
   request<void>(`/rechnungen/${id}`, { method: 'DELETE' })

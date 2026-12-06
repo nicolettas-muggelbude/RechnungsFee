@@ -8,6 +8,7 @@ import { listen } from '@tauri-apps/api/event'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   getRechnungen, getRechnung, createRechnung, updateRechnung, deleteRechnung, barZahlungErstellen, getZahlungAufteilung,
+  setzeSendungsverfolgung,
   stornoRechnung, finalisiereRechnung, createGutschrift, ersatzrechnungErstellen, rechnungDuplizieren, forderungsausbuchenRechnung,
   getKundenguthaben, getLieferantenguthaben, forderungVerrechnen, gutschriftVerrechnen, type Forderung,
   getLieferscheine, rechnungAusLieferschein, sammelrechnungErstellen, lieferscheinAusRechnung,
@@ -38,6 +39,18 @@ import { ArtikelAutocomplete } from '../../components/ArtikelAutocomplete'
 import { MailDialog } from '../../components/MailDialog'
 import { VersandSymbol, VerlaufListe } from '../../components/DokumentVerlauf'
 import { ThunderbirdInstallHinweis } from '../../components/ThunderbirdInstallHinweis'
+
+// Sendungsverfolgung (Migration 226): Anbieterliste wie in utils/sendungsverfolgung.py.
+// Eingabe nur am Lieferschein, in der Detailansicht.
+const VERSAND_ANBIETER: { code: string; name: string }[] = [
+  { code: 'DHL', name: 'DHL' },
+  { code: 'HERMES', name: 'Hermes' },
+  { code: 'DPD', name: 'DPD' },
+  { code: 'GLS', name: 'GLS' },
+  { code: 'UPS', name: 'UPS' },
+  { code: 'FEDEX', name: 'FedEx' },
+  { code: 'SONSTIGE', name: 'Sonstige' },
+]
 import { sendeUeberThunderbird, ThunderbirdNichtGefundenError, paketAnhaenge } from '../../utils/thunderbirdVersand'
 import { PaketMailtoWarnung } from '../../components/PaketMailtoWarnung'
 import { StammdatenCombobox } from '../../components/StammdatenCombobox'
@@ -1340,6 +1353,43 @@ function RechnungDetail({
   const [korrigiereZahlungsart, setKorrigiereZahlungsart] = useState('')  // Issue #576
   const [aufgeklappteGruppen, setAufgeklappteGruppen] = useState<Set<number>>(new Set())
   const qc = useQueryClient()
+
+  // Sendungsverfolgung (Migration 226): eigener Endpunkt, damit die Nummer auch an einem
+  // finalisierten Lieferschein gesetzt werden kann - updateRechnung ist dort gesperrt.
+  const [sendungOffen, setSendungOffen] = useState(false)
+  const [sendungNr, setSendungNr] = useState(rechnung.sendungsnummer ?? '')
+  const [sendungAnbieter, setSendungAnbieter] = useState(rechnung.versanddienstleister ?? 'DHL')
+  const [sendungUrl, setSendungUrl] = useState(rechnung.sendungsverfolgung_url ?? '')
+  const [sendungPdf, setSendungPdf] = useState(rechnung.sendung_im_pdf ?? true)
+  const [sendungMail, setSendungMail] = useState(rechnung.sendung_in_mail ?? true)
+  const [sendungQr, setSendungQr] = useState(rechnung.sendung_qr_im_pdf ?? false)
+  // Migration 227: nach dem Speichern fragen, ob die Schalter als Standard gelten sollen
+  const [sendungStandardFrage, setSendungStandardFrage] = useState(false)
+  const sendungMutation = useMutation({
+    mutationFn: (alsStandard: boolean) => setzeSendungsverfolgung(rechnung.id, {
+      sendungsnummer: sendungNr.trim() || null,
+      versanddienstleister: sendungAnbieter || null,
+      sendungsverfolgung_url: sendungUrl.trim() || null,
+      sendung_im_pdf: sendungPdf,
+      sendung_in_mail: sendungMail,
+      sendung_qr_im_pdf: sendungQr,
+      als_standard: alsStandard,
+    }),
+    onSuccess: () => {
+      setSendungOffen(false)
+      setSendungStandardFrage(false)
+      qc.invalidateQueries({ queryKey: ['rechnungen'] })
+      qc.invalidateQueries({ queryKey: ['unternehmen'] })
+    },
+    onError: (e: any) => setFehler(e?.message ?? 'Sendungsdaten konnten nicht gespeichert werden'),
+  })
+
+  /** Weichen die Schalter von der Voreinstellung ab? Dann nachfragen. */
+  function sendungWeichtVomStandardAb(): boolean {
+    return sendungPdf !== (unternehmen?.sendung_im_pdf_standard ?? true)
+      || sendungMail !== (unternehmen?.sendung_in_mail_standard ?? true)
+      || sendungQr !== (unternehmen?.sendung_qr_im_pdf_standard ?? false)
+  }
 
   const belegUploadMutation = useMutation({
     mutationFn: (datei: File) => uploadBeleg(rechnung.id, datei),
@@ -2802,6 +2852,157 @@ function RechnungDetail({
           <div>
             <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">Bestellnummer Kunde</p>
             <p className="text-sm text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-900 rounded-lg px-3 py-2">{rechnung.kunden_bestellnummer}</p>
+          </div>
+        )}
+
+        {/* Sendungsverfolgung (Migration 226): Eingabe nur am Lieferschein, sichtbar auch
+            nach dem Finalisieren. Die Rechnung zeigt die Nummer des verknüpften
+            Lieferscheins nur lesend - eine gespeicherte Wahrheit. */}
+        {rechnung.typ === 'ausgang' && rechnung.dokument_typ === 'Lieferschein' && (
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Versand</p>
+              {!sendungOffen && !rechnung.ausgegeben && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSendungNr(rechnung.sendungsnummer ?? '')
+                    setSendungAnbieter(rechnung.versanddienstleister ?? 'DHL')
+                    setSendungUrl(rechnung.sendungsverfolgung_url ?? '')
+                    setSendungPdf(rechnung.sendung_im_pdf ?? true)
+                    setSendungMail(rechnung.sendung_in_mail ?? true)
+                    setSendungQr(rechnung.sendung_qr_im_pdf ?? false)
+                    setSendungOffen(true)
+                  }}
+                  className="text-xs text-blue-600 dark:text-blue-400 hover:underline"
+                >
+                  {rechnung.sendungsnummer ? 'Bearbeiten' : 'Sendungsnummer eintragen'}
+                </button>
+              )}
+            </div>
+
+            {sendungOffen ? (
+              <div className="space-y-2 bg-slate-50 dark:bg-slate-900 rounded-lg p-3">
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    value={sendungAnbieter}
+                    onChange={(e) => setSendungAnbieter(e.target.value)}
+                    className="border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 text-sm dark:bg-slate-700 dark:text-slate-100"
+                  >
+                    {VERSAND_ANBIETER.map(a => <option key={a.code} value={a.code}>{a.name}</option>)}
+                  </select>
+                  <input
+                    type="text"
+                    value={sendungNr}
+                    onChange={(e) => setSendungNr(e.target.value)}
+                    placeholder="Sendungsnummer"
+                    className="border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 text-sm dark:bg-slate-700 dark:text-slate-100"
+                  />
+                </div>
+                {sendungAnbieter === 'SONSTIGE' && (
+                  <input
+                    type="url"
+                    value={sendungUrl}
+                    onChange={(e) => setSendungUrl(e.target.value)}
+                    placeholder="https://… Link zur Sendungsverfolgung"
+                    className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 text-sm dark:bg-slate-700 dark:text-slate-100"
+                  />
+                )}
+                <div className="flex flex-wrap gap-3 text-xs text-slate-600 dark:text-slate-300">
+                  <label className="flex items-center gap-1.5">
+                    <input type="checkbox" checked={sendungPdf} onChange={(e) => setSendungPdf(e.target.checked)} />
+                    Im PDF
+                  </label>
+                  <label className="flex items-center gap-1.5">
+                    <input type="checkbox" checked={sendungMail} onChange={(e) => setSendungMail(e.target.checked)} />
+                    In der Mail
+                  </label>
+                  <label className="flex items-center gap-1.5">
+                    <input type="checkbox" checked={sendungQr} onChange={(e) => setSendungQr(e.target.checked)} />
+                    QR-Code im PDF
+                  </label>
+                </div>
+                <div className="flex gap-2 justify-end">
+                  <button type="button" onClick={() => { setSendungOffen(false); setSendungStandardFrage(false) }}
+                    className="px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-600 rounded-lg text-slate-600 dark:text-slate-300">
+                    Abbrechen
+                  </button>
+                  <button type="button"
+                    onClick={() => {
+                      if (sendungWeichtVomStandardAb()) setSendungStandardFrage(true)
+                      else sendungMutation.mutate(false)
+                    }}
+                    disabled={sendungMutation.isPending}
+                    className="px-3 py-1.5 text-xs bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50">
+                    {sendungMutation.isPending ? 'Speichert…' : 'Speichern'}
+                  </button>
+                </div>
+                {sendungStandardFrage && (
+                  <div className="rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50/60 dark:bg-blue-950/20 p-2 space-y-2">
+                    <p className="text-xs text-slate-700 dark:text-slate-200">
+                      Diese Schalter weichen von der Voreinstellung ab. Sollen sie als neuer
+                      Standard für neue Lieferscheine gelten?
+                    </p>
+                    <div className="flex gap-2 justify-end">
+                      <button type="button" onClick={() => sendungMutation.mutate(false)}
+                        disabled={sendungMutation.isPending}
+                        className="px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-600 rounded-lg text-slate-600 dark:text-slate-300">
+                        Nur dieses Dokument
+                      </button>
+                      <button type="button" onClick={() => sendungMutation.mutate(true)}
+                        disabled={sendungMutation.isPending}
+                        className="px-3 py-1.5 text-xs bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50">
+                        Ja, als Standard
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : rechnung.sendungsnummer ? (
+              <div className="text-sm text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-900 rounded-lg px-3 py-2 space-y-0.5">
+                <p>
+                  <span className="text-slate-500 dark:text-slate-400">
+                    {VERSAND_ANBIETER.find(a => a.code === rechnung.versanddienstleister)?.name ?? 'Versand'}:
+                  </span>{' '}
+                  <span className="font-mono">{rechnung.sendungsnummer}</span>
+                </p>
+                {rechnung.sendungsverfolgung_link && (
+                  <a href={rechnung.sendungsverfolgung_link} target="_blank" rel="noreferrer"
+                    className="text-xs text-blue-600 dark:text-blue-400 hover:underline break-all">
+                    Sendung verfolgen
+                  </a>
+                )}
+              </div>
+            ) : (
+              <p className="text-xs text-slate-400 dark:text-slate-500">Noch keine Sendungsnummer hinterlegt.</p>
+            )}
+            {rechnung.ausgegeben && !sendungOffen && (
+              <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
+                Lieferschein bereits ausgegeben – die Sendungsnummer ist festgeschrieben.
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* Rechnung: Sendungsnummer des verknüpften Lieferscheins nur lesend */}
+        {rechnung.typ === 'ausgang' && rechnung.dokument_typ === 'Rechnung' && rechnung.sendungsnummer_lieferschein && (
+          <div>
+            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">Versand</p>
+            <div className="text-sm text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-900 rounded-lg px-3 py-2 space-y-0.5">
+              <p>
+                <span className="text-slate-500 dark:text-slate-400">Sendungsnummer:</span>{' '}
+                <span className="font-mono">{rechnung.sendungsnummer_lieferschein}</span>
+              </p>
+              {rechnung.sendungsverfolgung_link_lieferschein && (
+                <a href={rechnung.sendungsverfolgung_link_lieferschein} target="_blank" rel="noreferrer"
+                  className="text-xs text-blue-600 dark:text-blue-400 hover:underline break-all">
+                  Sendung verfolgen
+                </a>
+              )}
+              <p className="text-xs text-slate-400 dark:text-slate-500">
+                Aus dem verknüpften Lieferschein – dort bearbeitbar.
+              </p>
+            </div>
           </div>
         )}
 
@@ -5719,7 +5920,7 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
   const istAbschlagSeite = modus === 'abschlag'
   const [zahlungsstatus, setZahlungsstatus] = useState<string[]>([])
   const [ketteFilterId, setKetteFilterId] = useState<number | null>(null)
-  const [lsAbrechnungFilter, setLsAbrechnungFilter] = useState<'' | 'offen' | 'entwurf' | 'abgerechnet'>('')
+  const [lsAbrechnungFilter, setLsAbrechnungFilter] = useState<'' | 'offen' | 'entwurf' | 'abgerechnet' | 'sendung' | 'ohne_sendung'>('')
   const [suche, setSuche] = useState('')
   const store = istLieferscheinSeite ? lieferscheinFilter : istAbschlagSeite ? abschlagFilter : rechnungenFilter
   const [filterModus, _setFilterModus] = useState<FilterModus>(() => store.modus as FilterModus)
@@ -6033,7 +6234,10 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
           (r.kunde_name ?? '').toLowerCase().includes(q) ||
           (r.lieferant_name ?? '').toLowerCase().includes(q) ||
           (r.externe_belegnr ?? '').toLowerCase().includes(q) ||
-          (r.lieferschein_zu_rechnung_nr ?? '').toLowerCase().includes(q)
+          (r.lieferschein_zu_rechnung_nr ?? '').toLowerCase().includes(q) ||
+          // Migration 226: Sendungsnummer am Lieferschein bzw. lesend an der Rechnung
+          (r.sendungsnummer ?? '').toLowerCase().includes(q) ||
+          (r.sendungsnummer_lieferschein ?? '').toLowerCase().includes(q)
         )
       })
     : alleRechnungen
@@ -6050,6 +6254,9 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
         if (lsAbrechnungFilter === 'offen') return !r.lieferschein_zu_rechnung_id
         if (lsAbrechnungFilter === 'entwurf') return r.lieferschein_zu_rechnung_id != null && !!r.lieferschein_rechnung_ist_entwurf
         if (lsAbrechnungFilter === 'abgerechnet') return r.lieferschein_zu_rechnung_id != null && !r.lieferschein_rechnung_ist_entwurf
+        // Migration 226: Lieferscheine mit bzw. ohne hinterlegte Sendungsnummer
+        if (lsAbrechnungFilter === 'sendung') return !!(r.sendungsnummer ?? '').trim()
+        if (lsAbrechnungFilter === 'ohne_sendung') return !(r.sendungsnummer ?? '').trim()
         return true
       })
     }
@@ -6270,7 +6477,7 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
             <input
               type="search"
               data-search-input
-              placeholder={lieferscheinModus ? 'Nummer, Partner oder Rechnung suchen…' : 'Nummer oder Partner suchen…'}
+              placeholder={lieferscheinModus ? 'Nummer, Partner, Rechnung oder Sendung suchen…' : 'Nummer, Partner oder Sendung suchen…'}
               value={suche}
               onChange={(e) => setSuche(e.target.value)}
               className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 w-56"
@@ -6287,6 +6494,8 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
                 <option value="offen">Nicht abgerechnet</option>
                 <option value="entwurf">Rechnungsentwurf</option>
                 <option value="abgerechnet">Abgerechnet</option>
+                <option value="sendung">Hat Sendungsnummer</option>
+                <option value="ohne_sendung">Ohne Sendungsnummer</option>
               </select>
             ) : (
               <StatusMultiSelect value={zahlungsstatus} onChange={setZahlungsstatus} />

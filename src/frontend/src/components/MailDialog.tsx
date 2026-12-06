@@ -26,6 +26,9 @@ function platzhalterErsetzen(vorlage: string, dok: Rechnung, unternehmen: Untern
     .replace(/\{gueltig_bis\}/g, gueltig)
     .replace(/\{kunde\}/g, kunde)
     .replace(/\{firmenname\}/g, firma)
+    // Sendungsverfolgung (Migration 226)
+    .replace(/\{sendungsnummer\}/g, dok.sendungsnummer ?? '')
+    .replace(/\{sendungsverfolgung\}/g, dok.sendungsverfolgung_link ?? '')
 }
 
 const DEFAULT_BETREFF: Record<DokumentTyp, string> = {
@@ -69,10 +72,30 @@ export function MailDialog({ dokument, dokumentTyp, unternehmen, onClose }: Prop
   const [an, setAn] = useState(dokument.kunde_email ?? '')
   const [cc, setCc] = useState('')
   const [betreff, setBetreff] = useState(platzhalterErsetzen(vorlage.betreff, dokument, unternehmen))
-  const [text, setText] = useState(platzhalterErsetzen(vorlage.text, dokument, unternehmen))
+  // Sendungsverfolgung (Migration 226): Zeile im Text ein-/ausblenden
+  const sendungsBlock = dokument.sendungsnummer
+    ? `Sendungsnummer: ${dokument.sendungsnummer}` +
+      (dokument.sendungsverfolgung_link ? `\nVerfolgen: ${dokument.sendungsverfolgung_link}` : '')
+    : ''
+  const [text, setText] = useState(() => {
+    const basis = platzhalterErsetzen(vorlage.text, dokument, unternehmen)
+    return sendungsBlock && dokument.sendung_in_mail ? `${basis}\n\n${sendungsBlock}` : basis
+  })
   const [sendet, setSendet] = useState(false)
   const [fehler, setFehler] = useState<string | null>(null)
   const [gesendet, setGesendet] = useState(false)
+  const [sendungEinfuegen, setSendungEinfuegen] = useState(
+    !!sendungsBlock && dokument.sendung_in_mail,
+  )
+
+  function sendungUmschalten(aktiv: boolean) {
+    setSendungEinfuegen(aktiv)
+    if (!sendungsBlock) return
+    setText(prev => {
+      if (aktiv) return prev.includes(sendungsBlock) ? prev : `${prev}\n\n${sendungsBlock}`
+      return prev.replace(`\n\n${sendungsBlock}`, '').replace(sendungsBlock, '').trimEnd()
+    })
+  }
   const [hinweis, setHinweis] = useState<string | null>(null)  // Issue #596: Ordner „Gesendet“
 
   async function senden() {
@@ -138,6 +161,17 @@ export function MailDialog({ dokument, dokumentTyp, unternehmen, onClose }: Prop
               <label className="text-xs font-medium text-slate-500 dark:text-slate-400">Text</label>
               <textarea value={text} onChange={e => setText(e.target.value)} rows={8} className={inputCls + ' resize-y'} />
             </div>
+
+            {sendungsBlock && (
+              <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={sendungEinfuegen}
+                  onChange={e => sendungUmschalten(e.target.checked)}
+                />
+                Sendungsverfolgung einfügen
+              </label>
+            )}
 
             <div className="text-xs text-slate-400 dark:text-slate-500">
               Anhänge:{' '}
