@@ -210,6 +210,10 @@ NUTZ_W      = PAGE_W - L_MARGIN - R_MARGIN   # 175 mm
 
 ADRESS_Y      = 45.0
 HEADER_LINE_Y = 43.0
+# Issue #667: DIN 5008 Form B – das Anschriftfeld reicht von 45 bis 90 mm, der Text beginnt
+# frühestens auf Höhe der Betreffzeile (98,46 mm). Vorher begann er 10 mm unter der letzten
+# Adresszeile (bei drei Zeilen ≈ 78 mm) und war im Fenster des Umschlags zu sehen.
+TEXT_START_Y  = 98.5
 
 BLOCK_X = L_MARGIN + 95
 BLOCK_W = PAGE_W - R_MARGIN - BLOCK_X
@@ -1151,7 +1155,7 @@ class RechnungPDFBase(FPDF):
     def render(self) -> bytes:
         self.add_page()
         emp_bottom, meta_y = self._render_kopf()
-        body_y = max(emp_bottom, meta_y) + 10
+        body_y = max(max(emp_bottom, meta_y) + 10, TEXT_START_Y)
         self.set_xy(L_MARGIN, body_y)
         self._render_titel()
         self._render_nach_titel()

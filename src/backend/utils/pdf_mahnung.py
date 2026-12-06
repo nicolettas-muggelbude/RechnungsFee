@@ -17,7 +17,7 @@ from pathlib import Path
 from fpdf import FPDF
 
 from utils.pdf_rechnung_base import (
-    L_MARGIN, R_MARGIN, PAGE_W, ADRESS_Y, HEADER_LINE_Y, BLOCK_X, BLOCK_W, FOOTER_H,
+    L_MARGIN, R_MARGIN, PAGE_W, ADRESS_Y, HEADER_LINE_Y, TEXT_START_Y, BLOCK_X, BLOCK_W, FOOTER_H,
     GRAU_RAND, TEXT_GRAU, TEXT_DUNKEL, kopf_zeilenabstand,
     _find_dejavu_dir, _adresszeilen, _logo_abmessungen, _person_bezeichnung,
 )
@@ -273,7 +273,7 @@ def erstelle_mahnung_pdf(
     pdf = MahnungPDF(unternehmen)
     pdf.add_page()
     kopf_bottom = pdf.render_adressfenster(empfaenger_zeilen, mahnnummer, datum, rechnungsnummern)
-    pdf.set_y(max(kopf_bottom, ADRESS_Y + 6.5 + 5 * 5.5) + 8)
+    pdf.set_y(max(max(kopf_bottom, ADRESS_Y + 6.5 + 5 * 5.5) + 8, TEXT_START_Y))  # Issue #667
 
     ist_konsolidiert = len(positionen) > 1
     if ist_konsolidiert:
