@@ -391,6 +391,8 @@ class SendungsverfolgungUpdate(BaseModel):
     sendung_im_pdf: Optional[bool] = None
     sendung_in_mail: Optional[bool] = None
     sendung_qr_im_pdf: Optional[bool] = None
+    # Migration 227: die drei Schalter zugleich als Voreinstellung für neue Lieferscheine merken
+    als_standard: bool = False
 
 
 class RechnungResponse(BaseModel):

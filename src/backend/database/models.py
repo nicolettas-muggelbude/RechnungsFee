@@ -199,6 +199,11 @@ class Unternehmen(Base):
     unterschrift_auf_rechnung: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     standard_zahlungsziel: Mapped[int] = mapped_column(Integer, default=14, server_default="14")
     qr_zahlung_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    # Migration 227: Voreinstellung für die Versand-Schalter neuer Lieferscheine.
+    # Wird gesetzt, wenn beim Speichern der Sendungsdaten "als Standard" gewählt wird.
+    sendung_im_pdf_standard: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1", nullable=False)
+    sendung_in_mail_standard: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1", nullable=False)
+    sendung_qr_im_pdf_standard: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     standard_skonto_prozent: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     standard_skonto_tage: Mapped[int | None] = mapped_column(Integer)
     backup_extern_pfad_1:  Mapped[str | None] = mapped_column(Text)

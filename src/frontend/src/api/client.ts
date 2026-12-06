@@ -422,6 +422,10 @@ export type Unternehmen = {
   unterschrift_auf_rechnung?: boolean
   standard_zahlungsziel?: number
   qr_zahlung_aktiv?: boolean
+  // Migration 227: Voreinstellung der Versand-Schalter für neue Lieferscheine
+  sendung_im_pdf_standard?: boolean
+  sendung_in_mail_standard?: boolean
+  sendung_qr_im_pdf_standard?: boolean
   standard_skonto_prozent?: number | null
   standard_skonto_tage?: number | null
   lieferschein_aktiv?: boolean
@@ -2134,6 +2138,7 @@ export type SendungsverfolgungUpdate = {
   sendung_im_pdf?: boolean
   sendung_in_mail?: boolean
   sendung_qr_im_pdf?: boolean
+  als_standard?: boolean
 }
 
 export const setzeSendungsverfolgung = (id: number, data: SendungsverfolgungUpdate) =>

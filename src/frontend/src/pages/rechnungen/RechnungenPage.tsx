@@ -1363,21 +1363,33 @@ function RechnungDetail({
   const [sendungPdf, setSendungPdf] = useState(rechnung.sendung_im_pdf ?? true)
   const [sendungMail, setSendungMail] = useState(rechnung.sendung_in_mail ?? true)
   const [sendungQr, setSendungQr] = useState(rechnung.sendung_qr_im_pdf ?? false)
+  // Migration 227: nach dem Speichern fragen, ob die Schalter als Standard gelten sollen
+  const [sendungStandardFrage, setSendungStandardFrage] = useState(false)
   const sendungMutation = useMutation({
-    mutationFn: () => setzeSendungsverfolgung(rechnung.id, {
+    mutationFn: (alsStandard: boolean) => setzeSendungsverfolgung(rechnung.id, {
       sendungsnummer: sendungNr.trim() || null,
       versanddienstleister: sendungAnbieter || null,
       sendungsverfolgung_url: sendungUrl.trim() || null,
       sendung_im_pdf: sendungPdf,
       sendung_in_mail: sendungMail,
       sendung_qr_im_pdf: sendungQr,
+      als_standard: alsStandard,
     }),
     onSuccess: () => {
       setSendungOffen(false)
+      setSendungStandardFrage(false)
       qc.invalidateQueries({ queryKey: ['rechnungen'] })
+      qc.invalidateQueries({ queryKey: ['unternehmen'] })
     },
     onError: (e: any) => setFehler(e?.message ?? 'Sendungsdaten konnten nicht gespeichert werden'),
   })
+
+  /** Weichen die Schalter von der Voreinstellung ab? Dann nachfragen. */
+  function sendungWeichtVomStandardAb(): boolean {
+    return sendungPdf !== (unternehmen?.sendung_im_pdf_standard ?? true)
+      || sendungMail !== (unternehmen?.sendung_in_mail_standard ?? true)
+      || sendungQr !== (unternehmen?.sendung_qr_im_pdf_standard ?? false)
+  }
 
   const belegUploadMutation = useMutation({
     mutationFn: (datei: File) => uploadBeleg(rechnung.id, datei),
@@ -2911,15 +2923,40 @@ function RechnungDetail({
                   </label>
                 </div>
                 <div className="flex gap-2 justify-end">
-                  <button type="button" onClick={() => setSendungOffen(false)}
+                  <button type="button" onClick={() => { setSendungOffen(false); setSendungStandardFrage(false) }}
                     className="px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-600 rounded-lg text-slate-600 dark:text-slate-300">
                     Abbrechen
                   </button>
-                  <button type="button" onClick={() => sendungMutation.mutate()} disabled={sendungMutation.isPending}
+                  <button type="button"
+                    onClick={() => {
+                      if (sendungWeichtVomStandardAb()) setSendungStandardFrage(true)
+                      else sendungMutation.mutate(false)
+                    }}
+                    disabled={sendungMutation.isPending}
                     className="px-3 py-1.5 text-xs bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50">
                     {sendungMutation.isPending ? 'Speichert…' : 'Speichern'}
                   </button>
                 </div>
+                {sendungStandardFrage && (
+                  <div className="rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50/60 dark:bg-blue-950/20 p-2 space-y-2">
+                    <p className="text-xs text-slate-700 dark:text-slate-200">
+                      Diese Schalter weichen von der Voreinstellung ab. Sollen sie als neuer
+                      Standard für neue Lieferscheine gelten?
+                    </p>
+                    <div className="flex gap-2 justify-end">
+                      <button type="button" onClick={() => sendungMutation.mutate(false)}
+                        disabled={sendungMutation.isPending}
+                        className="px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-600 rounded-lg text-slate-600 dark:text-slate-300">
+                        Nur dieses Dokument
+                      </button>
+                      <button type="button" onClick={() => sendungMutation.mutate(true)}
+                        disabled={sendungMutation.isPending}
+                        className="px-3 py-1.5 text-xs bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50">
+                        Ja, als Standard
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             ) : rechnung.sendungsnummer ? (
               <div className="text-sm text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-900 rounded-lg px-3 py-2 space-y-0.5">

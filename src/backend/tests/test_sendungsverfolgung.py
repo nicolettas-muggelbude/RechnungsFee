@@ -101,6 +101,24 @@ def test_migration_226_idempotent(tmp_path):
                 "sendung_im_pdf", "sendung_in_mail"} <= spalten
 
 
+def test_migration_227_idempotent(tmp_path):
+    eng = _engine(tmp_path)
+    with eng.connect() as con:
+        for spalte in ("sendung_im_pdf_standard", "sendung_in_mail_standard",
+                       "sendung_qr_im_pdf_standard"):
+            con.execute(text(f"ALTER TABLE unternehmen DROP COLUMN {spalte}"))
+        con.commit()
+
+        assert main._migration_227_sendung_standards(con) is True
+        con.commit()
+        assert main._migration_227_sendung_standards(con) is False
+        con.commit()
+
+        spalten = {r[1] for r in con.execute(text("PRAGMA table_info(unternehmen)")).fetchall()}
+        assert {"sendung_im_pdf_standard", "sendung_in_mail_standard",
+                "sendung_qr_im_pdf_standard"} <= spalten
+
+
 def test_migration_226_senkt_user_version_nicht(tmp_path):
     eng = _engine(tmp_path)
     with eng.connect() as con:
@@ -252,6 +270,60 @@ def test_endpunkt_erlaubt_finalisierten_aber_nicht_ausgegebenen(db):
 
     out = setze_sendungsverfolgung(r.id, SendungsverfolgungUpdate(sendungsnummer="789"), db)
     assert out.sendungsnummer == "789"
+
+
+def test_als_standard_schreibt_unternehmen(db):
+    """Migration 227: Häkchen „als Standard" merkt die Schalter am Unternehmen."""
+    from api.rechnungen import setze_sendungsverfolgung
+    from api.schemas_rechnungen import SendungsverfolgungUpdate
+
+    r = _anlegen(db)
+    setze_sendungsverfolgung(r.id, SendungsverfolgungUpdate(
+        sendungsnummer="123", versanddienstleister="DHL",
+        sendung_im_pdf=False, sendung_in_mail=False, sendung_qr_im_pdf=True,
+        als_standard=True,
+    ), db)
+    u = db.query(Unternehmen).one()
+    db.refresh(u)
+    assert u.sendung_im_pdf_standard is False
+    assert u.sendung_in_mail_standard is False
+    assert u.sendung_qr_im_pdf_standard is True
+
+
+def test_ohne_als_standard_bleibt_unternehmen_unveraendert(db):
+    from api.rechnungen import setze_sendungsverfolgung
+    from api.schemas_rechnungen import SendungsverfolgungUpdate
+
+    r = _anlegen(db)
+    setze_sendungsverfolgung(r.id, SendungsverfolgungUpdate(
+        sendungsnummer="123", sendung_im_pdf=False, als_standard=False,
+    ), db)
+    u = db.query(Unternehmen).one()
+    db.refresh(u)
+    assert u.sendung_im_pdf_standard is True
+
+
+def test_neuer_lieferschein_nimmt_standard(db):
+    """Ohne ausdrückliche Angabe gelten die Unternehmens-Standards."""
+    u = db.query(Unternehmen).one()
+    u.sendung_im_pdf_standard = False
+    u.sendung_in_mail_standard = False
+    u.sendung_qr_im_pdf_standard = True
+    db.commit()
+
+    r = _anlegen(db)
+    assert r.sendung_im_pdf is False
+    assert r.sendung_in_mail is False
+    assert r.sendung_qr_im_pdf is True
+
+
+def test_neuer_lieferschein_achtet_ausdrueckliche_angabe(db):
+    u = db.query(Unternehmen).one()
+    u.sendung_im_pdf_standard = False
+    db.commit()
+
+    r = _anlegen(db, sendung_im_pdf=True)
+    assert r.sendung_im_pdf is True
 
 
 def test_endpunkt_lehnt_auftrag_ab(db):

@@ -301,6 +301,8 @@ Eigenes Feld am Lieferschein und an der Rechnung, unabhängig vom Versandlabel-P
 - [x] Nach dem ersten PDF-Abruf (`ausgegeben`) ist die Nummer festgeschrieben – Endpunkt antwortet 409,
   die Detailansicht zeigt statt „Bearbeiten" einen Hinweis
 - [ ] Ersatzlieferung als eigenes Dokument (bisher nur Ersatzrechnung für stornierte Rechnungen)
+- [x] Migration 227: Voreinstellung der Versand-Schalter am Unternehmen; beim Speichern wird gefragt,
+  ob abweichende Häkchen als neuer Standard für neue Lieferscheine gelten
 - [x] Mail: Platzhalter `{sendungsnummer}` / `{sendungsverfolgung}` und Häkchen je Mail
 - [x] Frontend: Abschnitt „Versand" im Beleg-Formular mit Linkvorschau
 - [x] Detailansicht: Block „Versand" mit Eintragen/Bearbeiten und Link, auch am finalisierten

@@ -1122,6 +1122,13 @@ def setze_sendungsverfolgung(rechnung_id: int, data: SendungsverfolgungUpdate,
         rechnung.sendung_in_mail = bool(data.sendung_in_mail)
     if data.sendung_qr_im_pdf is not None:
         rechnung.sendung_qr_im_pdf = bool(data.sendung_qr_im_pdf)
+    # Migration 227: auf Wunsch zugleich als Voreinstellung für neue Lieferscheine merken
+    if data.als_standard:
+        unternehmen = db.query(Unternehmen).first()
+        if unternehmen is not None:
+            unternehmen.sendung_im_pdf_standard = rechnung.sendung_im_pdf
+            unternehmen.sendung_in_mail_standard = rechnung.sendung_in_mail
+            unternehmen.sendung_qr_im_pdf_standard = rechnung.sendung_qr_im_pdf
     db.commit()
     db.refresh(rechnung)
     return RechnungResponse.from_orm_extended(rechnung)
@@ -1771,9 +1778,19 @@ def _create_rechnung(data: RechnungCreate, db: Session, import_quelle: str | Non
             (data.sendungsverfolgung_url or "").strip() or None
             if data.typ == "ausgang" and data.dokument_typ == "Lieferschein" else None
         ),
-        sendung_im_pdf=bool(data.sendung_im_pdf),
-        sendung_in_mail=bool(data.sendung_in_mail),
-        sendung_qr_im_pdf=bool(data.sendung_qr_im_pdf),
+        # Migration 227: ohne ausdrückliche Angabe gilt die Voreinstellung des Unternehmens
+        sendung_im_pdf=(
+            bool(data.sendung_im_pdf) if "sendung_im_pdf" in data.model_fields_set
+            else bool(getattr(unternehmen, "sendung_im_pdf_standard", True))
+        ),
+        sendung_in_mail=(
+            bool(data.sendung_in_mail) if "sendung_in_mail" in data.model_fields_set
+            else bool(getattr(unternehmen, "sendung_in_mail_standard", True))
+        ),
+        sendung_qr_im_pdf=(
+            bool(data.sendung_qr_im_pdf) if "sendung_qr_im_pdf" in data.model_fields_set
+            else bool(getattr(unternehmen, "sendung_qr_im_pdf_standard", False))
+        ),
         bezahlt=False,
         bezahlt_betrag=Decimal("0.00"),
         zahlungsstatus="offen",
