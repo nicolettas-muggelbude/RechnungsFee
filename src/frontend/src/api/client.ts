@@ -1087,12 +1087,17 @@ export async function dsgvoExportKundePdf(id: number, name?: string) {
 
 export type KontokorrentBewegung = {
   datum: string
-  typ: 'rechnung' | 'zahlung' | 'gutschrift' | 'storno'
-  belegnr: string
+  typ: 'rechnung' | 'abschlag' | 'zahlung' | 'skonto' | 'gutschrift' | 'storno' | 'verrechnung' | 'mahngebuehr' | 'verzugszinsen'
+  belegnr: string            // bei Zahlung/Skonto: Nummer der bezahlten Rechnung
   beschreibung: string
   betrag: number
   saldo: number
+  journal_nr?: string | null // Issue #666: Journalnummer einer Zahlung
 }
+
+/** Tooltip der Beleg-Nr.: Beschreibung, bei Zahlungen zusätzlich die Journalnummer */
+export const kontokorrentTooltip = (b: KontokorrentBewegung) =>
+  b.journal_nr ? `${b.beschreibung} · Journal-Nr. ${b.journal_nr}` : b.beschreibung
 export const getKontokorrentKunde = (id: number) =>
   request<KontokorrentBewegung[]>(`/kunden/${id}/kontokorrent`)
 export const getKontokorrentLieferant = (id: number) =>

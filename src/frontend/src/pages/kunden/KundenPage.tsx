@@ -33,6 +33,7 @@ import {
   getMahnwesenEinstellungen, getKundeMahnungen, getMahnungPdfUrl, openUrl, getMahnwesenKundenUebersicht,
   kundensperrungAufheben, getKundenguthaben, forderungVerrechnen,
   type Kunde, type AnonymisierungResult, type Rechnung, type KundeLieferadresse, type KundeBeleg, type KontokorrentBewegung,
+  kontokorrentTooltip,
 } from '../../api/client'
 
 function formatEuro(val: string | number): string {
@@ -497,7 +498,7 @@ function KundeKontokorrent({ kunde, debitorNr, setDebitorNr, debitorEdit, setDeb
                         {typLabel[b.typ] ?? b.typ}
                       </span>
                     </td>
-                    <td className="px-2 py-1.5 text-slate-400 dark:text-slate-500 font-mono hidden sm:table-cell">{b.belegnr}</td>
+                    <td className="px-2 py-1.5 text-slate-400 dark:text-slate-500 font-mono hidden sm:table-cell" title={kontokorrentTooltip(b)}>{b.belegnr}</td>
                     <td className={`px-2 py-1.5 text-right font-mono whitespace-nowrap ${b.betrag < 0 ? 'text-green-600 dark:text-green-400' : 'text-slate-700 dark:text-slate-200'}`}>
                       {b.betrag < 0 ? '-' : '+'}{formatEuro(Math.abs(b.betrag))}
                     </td>

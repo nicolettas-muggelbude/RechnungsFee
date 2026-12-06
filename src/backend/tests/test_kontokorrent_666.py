@@ -142,3 +142,19 @@ def test_uebertragung_in_entwurf_zaehlt_alte_voll(db):
     alt.uebertragen_in_mahnung_id = entwurf.id
     s.commit()
     assert kontokorrent_kunde(k, s)[-1].saldo == 40.0
+
+
+def test_zahlung_zeigt_rechnungsnummer(db):
+    s, k, l = db
+    r = _rechnung(s, "ausgang", k, "100")
+    _zahlen(s, r, "115.43", skonto="3.57")
+    zahlung, skonto = [b for b in kontokorrent_kunde(k, s) if b.typ in ("zahlung", "skonto")]
+    assert zahlung.belegnr == skonto.belegnr == r.rechnungsnummer
+    assert zahlung.journal_nr and zahlung.journal_nr != skonto.journal_nr
+
+    e = _rechnung(s, "eingang", l, "50")
+    e.externe_belegnr = "LIEF-77"
+    s.commit()
+    _zahlen(s, e, "59.50")
+    (zl,) = [b for b in kontokorrent_lieferant(l, s) if b.typ == "zahlung"]
+    assert zl.belegnr == "LIEF-77" and zl.journal_nr

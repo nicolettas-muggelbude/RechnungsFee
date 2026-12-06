@@ -278,6 +278,7 @@ class KontokorrentBewegung(BaseModel):
     beschreibung: str
     betrag: float     # positiv = Verbindlichkeit, negativ = Ausgleich
     saldo: float
+    journal_nr: str | None = None  # Issue #666: Journalnummer einer Zahlung (Beleg-Nr. = Rechnung)
 
 
 def _storno_bewegung(r: Rechnung) -> dict | None:
@@ -317,6 +318,7 @@ def kontokorrent_lieferant(lieferant_id: int, db: Session = Depends(get_db)):
         .all()
     )
     rechnung_ids = {r.id for r in rechnungen}
+    nummern = {r.id: r.externe_belegnr or r.rechnungsnummer for r in rechnungen}
 
     for r in rechnungen:
         bewegungen.append({
@@ -344,7 +346,7 @@ def kontokorrent_lieferant(lieferant_id: int, db: Session = Depends(get_db)):
         bewegungen.append({
             "datum": str(j.datum),
             "typ": "skonto" if j.zahlungsart == "Skonto" else "zahlung",
-            "belegnr": j.belegnr,
+            "belegnr": nummern.get(j.rechnung_id) or j.belegnr, "journal_nr": j.belegnr,
             "beschreibung": j.beschreibung,
             "betrag": -float(j.brutto_betrag),
         })
@@ -382,6 +384,7 @@ def _kontokorrent_bewegungen_lieferant(
         .all()
     )
     rechnung_ids = {r.id for r in rechnungen}
+    nummern = {r.id: r.externe_belegnr or r.rechnungsnummer for r in rechnungen}
 
     raw: list[dict] = []
     for r in rechnungen:
@@ -412,8 +415,8 @@ def _kontokorrent_bewegungen_lieferant(
     for j in zahlungen:
         raw.append({
             "datum": str(j.datum), "typ": "skonto" if j.zahlungsart == "Skonto" else "zahlung",
-            "belegnr": j.belegnr, "beschreibung": j.beschreibung,
-            "betrag": -float(j.brutto_betrag),
+            "belegnr": nummern.get(j.rechnung_id) or j.belegnr, "journal_nr": j.belegnr,
+            "beschreibung": j.beschreibung, "betrag": -float(j.brutto_betrag),
         })
 
     raw.sort(key=lambda b: b["datum"])

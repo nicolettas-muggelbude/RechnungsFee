@@ -695,15 +695,19 @@ def _zahlungen_kunde(rechnung_ids: set[int], db: Session):
     )
 
 
-def _zahlung_bewegung(j: Journaleintrag, guthaben_je_journal: dict[int, Decimal]) -> dict:
+def _zahlung_bewegung(j: Journaleintrag, guthaben_je_journal: dict[int, Decimal],
+                      nummern: dict[int, str]) -> dict:
+    # Issue #666: Beleg-Nr. = Nummer der bezahlten Rechnung (welche Rechnung wurde bezahlt?),
+    # die Journalnummer steht in journal_nr (Tooltip in der Ansicht)
+    belegnr = nummern.get(j.rechnung_id) or j.belegnr
     if j.zahlungsart == "Skonto":
-        return {"datum": str(j.datum), "typ": "skonto", "belegnr": j.belegnr,
+        return {"datum": str(j.datum), "typ": "skonto", "belegnr": belegnr, "journal_nr": j.belegnr,
                 "beschreibung": j.beschreibung, "betrag": -float(j.brutto_betrag)}
     # Issue #419 Phase 2b: Zahlung zeigt immer den tatsächlich gezahlten Betrag, nicht nur
     # den auf die Rechnung gekappten Journal-Betrag - ein eventuelles Guthaben ergibt sich
     # dadurch automatisch aus der Saldo-Summe, braucht keine eigene Zeile.
     tatsaechlich_gezahlt = float(j.brutto_betrag) + float(guthaben_je_journal.get(j.id, 0))
-    return {"datum": str(j.datum), "typ": "zahlung", "belegnr": j.belegnr,
+    return {"datum": str(j.datum), "typ": "zahlung", "belegnr": belegnr, "journal_nr": j.belegnr,
             "beschreibung": j.beschreibung, "betrag": -tatsaechlich_gezahlt}
 
 
@@ -714,6 +718,7 @@ class KontokorrentBewegung(BaseModel):
     beschreibung: str
     betrag: float     # positiv = Forderung, negativ = Ausgleich
     saldo: float
+    journal_nr: str | None = None  # Issue #666: Journalnummer einer Zahlung (Beleg-Nr. = Rechnung)
 
 
 def _offene_kundenguthaben_je_journal(kunde_id: int, db: Session) -> dict[int, Decimal]:
@@ -825,7 +830,7 @@ def _mahngebuehr_bewegungen(kunde_id: int, db: Session) -> list[dict]:
     )
     for j in zahlungen:
         raw.append({
-            "datum": str(j.datum), "typ": "zahlung",
+            "datum": str(j.datum), "typ": "zahlung", "journal_nr": j.belegnr,
             "belegnr": j.belegnr, "beschreibung": j.beschreibung,
             "betrag": -float(j.brutto_betrag),
         })
@@ -852,6 +857,7 @@ def kontokorrent_kunde(kunde_id: int, db: Session = Depends(get_db)):
         .all()
     )
     rechnung_ids = {r.id for r in rechnungen}
+    nummern = {r.id: r.rechnungsnummer for r in rechnungen if r.rechnungsnummer}
 
     for r in rechnungen:
         bewegungen.extend(_rechnung_bewegungen(r))
@@ -862,7 +868,7 @@ def kontokorrent_kunde(kunde_id: int, db: Session = Depends(get_db)):
     # Zahlungseingänge und Skonto aus dem Journal
     guthaben_je_journal = _offene_kundenguthaben_je_journal(kunde_id, db)
     for j in _zahlungen_kunde(rechnung_ids, db).all():
-        bewegungen.append(_zahlung_bewegung(j, guthaben_je_journal))
+        bewegungen.append(_zahlung_bewegung(j, guthaben_je_journal, nummern))
 
     bewegungen.extend(_mahngebuehr_bewegungen(kunde_id, db))
     bewegungen.sort(key=lambda b: (b["datum"], _TYP_SORT_PRIO.get(b["typ"], 0)))
@@ -899,6 +905,7 @@ def _kontokorrent_bewegungen(
         .all()
     )
     rechnung_ids = {r.id for r in rechnungen}
+    nummern = {r.id: r.rechnungsnummer for r in rechnungen if r.rechnungsnummer}
 
     raw: list[dict] = []
     for r in rechnungen:
@@ -915,7 +922,7 @@ def _kontokorrent_bewegungen(
     ).all()
     guthaben_je_journal = _offene_kundenguthaben_je_journal(kunde_id, db)
     for j in zahlungen:
-        raw.append(_zahlung_bewegung(j, guthaben_je_journal))
+        raw.append(_zahlung_bewegung(j, guthaben_je_journal, nummern))
 
     for mb in _mahngebuehr_bewegungen(kunde_id, db):
         if von <= _date.fromisoformat(mb["datum"]) <= bis:
