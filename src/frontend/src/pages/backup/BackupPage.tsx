@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { downloadBackup, getUnternehmen, updateUnternehmen, getBackupListe, wiederherstellenLokal, isTauri, getProfile } from '../../api/client'
 import type { BackupEintrag, UnternehmenEingabe } from '../../api/client'
 import { useMxAuto } from '../../hooks/useAnsicht'
+import { backupTypLabel } from '../../utils/backupLabels'
 import { BackupZipWiederherstellen } from '../../components/BackupZipWiederherstellen'
 import { GespeichertesPasswort } from '../../components/GespeichertesPasswort'
 import { passwortPlatzhalter } from '../../utils/passwortPlatzhalter'
@@ -470,6 +471,12 @@ function LokaleBackupListe({ onErfolg }: { onErfolg: () => void }) {
                 {formatTimestamp(eintrag.timestamp)}
               </p>
               <p className="text-xs text-slate-400 font-mono">{eintrag.dateiname} · {formatBytes(eintrag.groesse)}</p>
+              {(eintrag.backup_type || eintrag.app_version) && (
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {[backupTypLabel(eintrag.backup_type), eintrag.app_version && `Version ${eintrag.app_version}`]
+                    .filter(Boolean).join(' · ')}
+                </p>
+              )}
             </div>
             <button
               type="button"
