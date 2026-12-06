@@ -1160,6 +1160,7 @@ def _rechnungen_gefiltert(
     kunde_id: Optional[int] = None,
     lieferant_id: Optional[int] = None,
     dokument_typ: Optional[str] = None,
+    suche: Optional[str] = None,
 ) -> list[Rechnung]:
     q = db.query(Rechnung)
     if dokument_typ:
@@ -1210,6 +1211,15 @@ def _rechnungen_gefiltert(
         q = q.filter(Rechnung.kunde_id == kunde_id)
     if lieferant_id is not None:
         q = q.filter(Rechnung.lieferant_id == lieferant_id)
+    if suche and suche.strip():
+        # Migration 226: Sendungsnummer mit durchsuchen, damit sich ein Lieferschein
+        # direkt über die Paketnummer finden lässt.
+        muster = f"%{suche.strip()}%"
+        q = q.filter(or_(
+            Rechnung.rechnungsnummer.ilike(muster),
+            Rechnung.externe_belegnr.ilike(muster),
+            Rechnung.sendungsnummer.ilike(muster),
+        ))
     return q.order_by(Rechnung.datum.desc(), Rechnung.id.desc()).all()
 
 
@@ -1253,6 +1263,7 @@ def list_rechnungen(
     lieferant_id: Optional[int] = Query(None),
     dokument_typ: Optional[str] = Query(None, description="Rechnung|Gutschrift|Lieferschein"),
     kette_von_id: Optional[int] = Query(None, description="Zeigt nur die Ersatzrechnungs-Kette dieser Rechnung, ignoriert alle anderen Filter"),
+    suche: Optional[str] = Query(None, description="Freitext über Rechnungsnummer, externe Belegnr. und Sendungsnummer"),
     db: Session = Depends(get_db),
 ):
     if kette_von_id is not None:
@@ -1264,6 +1275,7 @@ def list_rechnungen(
     else:
         rechnungen = _rechnungen_gefiltert(
             db, typ, zahlungsstatus, monat, datum_von, datum_bis, kunde_id, lieferant_id, dokument_typ,
+            suche,
         )
     return [RechnungResponse.from_orm_extended(r) for r in rechnungen]
 

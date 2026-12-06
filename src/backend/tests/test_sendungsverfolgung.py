@@ -326,6 +326,30 @@ def test_neuer_lieferschein_achtet_ausdrueckliche_angabe(db):
     assert r.sendung_im_pdf is True
 
 
+def test_suche_findet_sendungsnummer(db):
+    """Die Listen-Suche findet einen Lieferschein über die Paketnummer."""
+    from api.rechnungen import _rechnungen_gefiltert
+
+    ls = _anlegen(db, sendungsnummer="00340434161094000000", versanddienstleister="DHL")
+    _anlegen(db, sendungsnummer="99999999999999999999", versanddienstleister="DPD")
+
+    treffer = _rechnungen_gefiltert(db, dokument_typ="Lieferschein", suche="00340434161094000000")
+    assert [r.id for r in treffer] == [ls.id]
+
+    teil = _rechnungen_gefiltert(db, dokument_typ="Lieferschein", suche="4043416")
+    assert [r.id for r in teil] == [ls.id]
+
+    assert _rechnungen_gefiltert(db, dokument_typ="Lieferschein", suche="gibtsnicht") == []
+
+
+def test_suche_ohne_begriff_filtert_nicht(db):
+    from api.rechnungen import _rechnungen_gefiltert
+
+    _anlegen(db, sendungsnummer="123")
+    _anlegen(db, sendungsnummer="456")
+    assert len(_rechnungen_gefiltert(db, dokument_typ="Lieferschein", suche="   ")) == 2
+
+
 def test_endpunkt_lehnt_auftrag_ab(db):
     from fastapi import HTTPException
     from api.rechnungen import setze_sendungsverfolgung

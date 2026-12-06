@@ -6234,7 +6234,10 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
           (r.kunde_name ?? '').toLowerCase().includes(q) ||
           (r.lieferant_name ?? '').toLowerCase().includes(q) ||
           (r.externe_belegnr ?? '').toLowerCase().includes(q) ||
-          (r.lieferschein_zu_rechnung_nr ?? '').toLowerCase().includes(q)
+          (r.lieferschein_zu_rechnung_nr ?? '').toLowerCase().includes(q) ||
+          // Migration 226: Sendungsnummer am Lieferschein bzw. lesend an der Rechnung
+          (r.sendungsnummer ?? '').toLowerCase().includes(q) ||
+          (r.sendungsnummer_lieferschein ?? '').toLowerCase().includes(q)
         )
       })
     : alleRechnungen
@@ -6471,7 +6474,7 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
             <input
               type="search"
               data-search-input
-              placeholder={lieferscheinModus ? 'Nummer, Partner oder Rechnung suchen…' : 'Nummer oder Partner suchen…'}
+              placeholder={lieferscheinModus ? 'Nummer, Partner, Rechnung oder Sendung suchen…' : 'Nummer, Partner oder Sendung suchen…'}
               value={suche}
               onChange={(e) => setSuche(e.target.value)}
               className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 w-56"

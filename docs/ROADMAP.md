@@ -303,6 +303,8 @@ Eigenes Feld am Lieferschein und an der Rechnung, unabhängig vom Versandlabel-P
 - [ ] Ersatzlieferung als eigenes Dokument (bisher nur Ersatzrechnung für stornierte Rechnungen)
 - [x] Migration 227: Voreinstellung der Versand-Schalter am Unternehmen; beim Speichern wird gefragt,
   ob abweichende Häkchen als neuer Standard für neue Lieferscheine gelten
+- [x] Suche: Rechnungsliste und `GET /api/rechnungen?suche=` finden Lieferscheine über die
+  Sendungsnummer (Teiltreffer), auch an der Rechnung über den verknüpften Lieferschein
 - [x] Mail: Platzhalter `{sendungsnummer}` / `{sendungsverfolgung}` und Häkchen je Mail
 - [x] Frontend: Abschnitt „Versand" im Beleg-Formular mit Linkvorschau
 - [x] Detailansicht: Block „Versand" mit Eintragen/Bearbeiten und Link, auch am finalisierten
