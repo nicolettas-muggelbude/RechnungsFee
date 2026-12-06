@@ -286,6 +286,28 @@ Verallgemeinerung des privaten Anteils aus #503 (noch vor dessen Release).
 - [ ] Buchungsvorlagen, Schnellbuchungen und Skonto-Eintrag kennen die Aufteilung noch nicht
 - [ ] Cockpit/GuV zeigen nicht abziehbare Bewirtung weiter als Aufwand
 
+## ✅ v0.7.17 – Sendungsnummer und Sendungsverfolgung am Beleg (Migration 226)
+
+Eigenes Feld am Lieferschein und an der Rechnung, unabhängig vom Versandlabel-Paket (#648).
+
+- [x] `rechnungen.sendungsnummer`, `versanddienstleister`, `sendungsverfolgung_url`,
+  `sendung_im_pdf`, `sendung_in_mail` (Migration 226, zustandsbasiert vor dem Fast-Path)
+- [x] Tracking-Link lokal aus Anbieter und Nummer (`utils/sendungsverfolgung.py`), ohne API
+- [x] PDF: Zeile „Sendungsnr." und klickbarer Link im gemeinsamen Kopf, je Beleg abschaltbar;
+  Dienstleister im Klartext (ohne Doppelpunkt) und die URL ohne `https://www.` als gedruckter
+  Text, an `?` umbrochen statt mitten im Wort (auf Papier nutzbar)
+- [x] PDF: optionaler QR-Code zum Tracking-Link (`sendung_qr_im_pdf`, segno ist bereits Abhängigkeit)
+- [x] Feld nur am Lieferschein; die Rechnung zeigt die Nummer des verknüpften Lieferscheins nur lesend
+- [x] Nach dem ersten PDF-Abruf (`ausgegeben`) ist die Nummer festgeschrieben – Endpunkt antwortet 409,
+  die Detailansicht zeigt statt „Bearbeiten" einen Hinweis
+- [ ] Ersatzlieferung als eigenes Dokument (bisher nur Ersatzrechnung für stornierte Rechnungen)
+- [x] Mail: Platzhalter `{sendungsnummer}` / `{sendungsverfolgung}` und Häkchen je Mail
+- [x] Frontend: Abschnitt „Versand" im Beleg-Formular mit Linkvorschau
+- [x] Detailansicht: Block „Versand" mit Eintragen/Bearbeiten und Link, auch am finalisierten
+  Beleg über `PATCH /api/rechnungen/{id}/sendungsverfolgung` (update_rechnung bleibt gesperrt)
+- [ ] Mehrere Pakete je Lieferschein als eigene Liste
+- [ ] Automatische Statusabfrage („unterwegs", „zugestellt") – braucht Anbieter-API
+
 ## 📋 v0.7.8 – vorgemerkt
 
 - [x] **Steuerfreie Umsätze nach § 4 UStG in den Unternehmensdaten** (Issue #492, Folge aus #480,

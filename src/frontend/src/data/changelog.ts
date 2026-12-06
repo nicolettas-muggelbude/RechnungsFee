@@ -23,6 +23,13 @@ export type ChangelogVersion = {
 
 export const CHANGELOG: ChangelogVersion[] = [
   {
+    version: 'v0.7.17',
+    datum: 'Dezember 2026',
+    eintraege: [
+      { typ: 'neu', text: 'Sendungsverfolgung: Lieferschein und Rechnung haben jetzt ein eigenes Feld „Sendungsnummer" mit Versanddienstleister (DHL, Hermes, DPD, GLS, UPS, FedEx oder Sonstige). Du trägst sie direkt in der Detailansicht unter „Versand" ein – auch nach dem Finalisieren, denn die Nummer entsteht erst beim Versand. Die Nummer erscheint auf Wunsch im PDF und in der Mail, der Link zur Sendungsverfolgung wird automatisch aus Anbieter und Nummer gebaut – ohne Anbieter-API und ohne Internetzugang. Im PDF steht der Dienstleister dabei und die Adresse wird zusätzlich als Text gedruckt, damit sie auch auf Papier nutzbar ist; auf Wunsch kommt ein QR-Code zum Tracking-Link dazu. Nach dem ersten PDF-Abruf ist der Lieferschein ausgegeben – die Sendungsnummer ist dann festgeschrieben und nicht mehr änderbar. Bei „Sonstige" trägst du die URL selbst ein. Zwei Häkchen am Beleg steuern PDF und Mail; im Mail-Dialog lässt sich die Zeile zusätzlich je Mail ein- und ausblenden.' },
+    ],
+  },
+  {
     version: 'v0.7.16',
     datum: 'Dezember 2026',
     eintraege: [

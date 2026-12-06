@@ -42,7 +42,7 @@ from database.seed import (
 )
 from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf
 
-SCHEMA_VERSION = 218
+SCHEMA_VERSION = 226
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -691,10 +691,42 @@ def _prüfe_wiederherstellung() -> None:
         marker_db.unlink(missing_ok=True)
 
 
+def _migration_226_sendungsverfolgung(conn) -> bool:
+    """Migration 226: Sendungsnummer und Sendungsverfolgung am Beleg.
+
+    Zustandsbasiert und idempotent, weil sie VOR dem Fast-Path läuft: eine DB aus einem
+    neueren Release kann bereits eine höhere user_version tragen, ohne diese Spalten zu
+    haben (siehe Memory db-schema-version-vorsprung). Gibt True zurück, wenn etwas
+    ergänzt wurde."""
+    spalten = {r[1] for r in conn.execute(text("PRAGMA table_info(rechnungen)")).fetchall()}
+    if not spalten:
+        return False
+    geaendert = False
+    for name, ddl in [
+        ("sendungsnummer", "VARCHAR(60)"),
+        ("versanddienstleister", "VARCHAR(20)"),
+        ("sendungsverfolgung_url", "VARCHAR(500)"),
+        ("sendung_im_pdf", "BOOLEAN NOT NULL DEFAULT 1"),
+        ("sendung_in_mail", "BOOLEAN NOT NULL DEFAULT 1"),
+        ("sendung_qr_im_pdf", "BOOLEAN NOT NULL DEFAULT 0"),
+    ]:
+        if name not in spalten:
+            conn.execute(text(f"ALTER TABLE rechnungen ADD COLUMN {name} {ddl}"))
+            geaendert = True
+    return geaendert
+
+
 def _run_migrations() -> None:
     """Versionierte DB-Migrationen für SQLite (ohne Alembic)."""
     with engine.connect() as conn:
         version = conn.execute(text("PRAGMA user_version")).scalar()
+
+    # Migration 226 zustandsbasiert VOR dem Fast-Path: die produktive DB kann eine höhere
+    # user_version tragen als dieser Branch und würde die Spalten sonst überspringen.
+    with engine.connect() as conn:
+        if _migration_226_sendungsverfolgung(conn):
+            conn.commit()
+            print("[Migration] rechnungen: Sendungsnummer und Sendungsverfolgung ergänzt")
 
     if version >= SCHEMA_VERSION:
         return  # Fast-Path: DB ist aktuell
@@ -4854,6 +4886,15 @@ def _run_migrations() -> None:
             conn.execute(text("PRAGMA user_version = 218"))
             conn.commit()
             print("[Migration] Schema auf Version 218 (PR #638: Notiz an Bank-Transaktionen)")
+
+    if version < 226:
+        with engine.connect() as conn:
+            # Sendungsverfolgung: Nummer und Anbieter am Beleg, Anzeige-Schalter für PDF und Mail.
+            # Die Spalten selbst legt _migration_226_sendungsverfolgung() zustandsbasiert an.
+            _migration_226_sendungsverfolgung(conn)
+            conn.execute(text("PRAGMA user_version = 226"))
+            conn.commit()
+            print("[Migration] Schema auf Version 226 (Sendungsnummer und Sendungsverfolgung)")
 
 
 def _repariere_vorlagen_positionen_634(conn) -> int:

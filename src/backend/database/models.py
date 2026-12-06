@@ -961,6 +961,17 @@ class Rechnung(Base):
     # ggf. keine). False bei Altdokumenten – deren Abgang wird nach der alten Regel angenommen.
     lager_erfasst: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     absender_snapshot: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Sendungsverfolgung (Migration 226): die Nummer gehört zum Beleg, nicht zum Versandlabel.
+    # Sie erscheint auf Wunsch im PDF und in der Mail; der Link wird lokal aus Anbieter und
+    # Nummer gebaut (utils/sendungsverfolgung.py), ohne Anbieter-API.
+    sendungsnummer: Mapped[str | None] = mapped_column(String(60))
+    versanddienstleister: Mapped[str | None] = mapped_column(String(20))
+    # Freies URL-Feld nur für SONSTIGE bzw. wenn das Automatik-Muster nicht passt
+    sendungsverfolgung_url: Mapped[str | None] = mapped_column(String(500))
+    sendung_im_pdf: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1", nullable=False)
+    sendung_in_mail: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1", nullable=False)
+    # QR-Code zum Tracking-Link im PDF - auf Papier der bequemste Weg (segno ist bereits Abhängigkeit)
+    sendung_qr_im_pdf: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     # Gutschrift / Lieferschein
     dokument_typ: Mapped[str] = mapped_column(String(20), default="Rechnung", nullable=False, server_default="Rechnung")
     gutschrift_zu_rechnung_id: Mapped[int | None] = mapped_column(ForeignKey("rechnungen.id"), nullable=True)

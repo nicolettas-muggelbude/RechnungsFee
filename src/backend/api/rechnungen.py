@@ -39,6 +39,7 @@ from utils.aufteilung import (
     vorsteuer_nach_aufteilung,
 )
 from utils.dokument_adressen import EMPFAENGER_DOKUMENTE, LIEFERADRESSE_DOKUMENTE
+from utils.sendungsverfolgung import anbieter_normalisieren, link_fuer
 from utils.pdf_rechnung import generate_rechnung_pdf
 from utils.pdf_rechnung_vorlage1 import generate_rechnung_pdf_vorlage1
 from utils.zugferd import generate_zugferd_pdf, ist_oeffentlicher_auftraggeber
@@ -47,6 +48,7 @@ from utils import sitzungstoken
 from utils.pdf_kopie import speichere_original_pdf, lade_original_mit_kopie_stempel
 from .schemas_rechnungen import (
     BelegResponse, LieferantVorschlag, RechnungCreate, RechnungUpdate, RechnungResponse,
+    SendungsverfolgungUpdate,
     BarZahlungCreate, BarZahlungResult, ZahlungKompakt, AnalyseResponse, ZahlungSplitPosition,
     RechnungVorschauRequest, RechnungVorschauResponse, RechnungVorschauPosition, RechnungspositionCreate,
     ZahlungsGruppe,
@@ -1087,6 +1089,44 @@ def ueberzahlung_anerkennen(rechnung_id: int, db: Session = Depends(get_db)):
     return RechnungResponse.from_orm_extended(rechnung)
 
 
+@router.patch("/{rechnung_id}/sendungsverfolgung", response_model=RechnungResponse)
+def setze_sendungsverfolgung(rechnung_id: int, data: SendungsverfolgungUpdate,
+                             db: Session = Depends(get_db)):
+    """Sendungsnummer und Anbieter am Beleg setzen - auch nach dem Finalisieren.
+
+    Bewusst getrennt von update_rechnung(): ein Lieferschein wird vor dem Versand
+    finalisiert, die Sendungsnummer entsteht aber erst danach. Sie ist reine
+    Versand-Metadaten und ändert keine Beträge, Positionen oder Nummern, deshalb bleibt
+    der GoBD-Schutz der Rechnungsinhalte unberührt."""
+    rechnung = db.query(Rechnung).filter(Rechnung.id == rechnung_id).first()
+    if not rechnung:
+        raise HTTPException(status_code=404, detail="Rechnung nicht gefunden.")
+    if rechnung.typ != "ausgang" or rechnung.dokument_typ != "Lieferschein":
+        raise HTTPException(status_code=409, detail=(
+            "Sendungsverfolgung gibt es nur am Lieferschein. Die Rechnung zeigt die Nummer "
+            "des verknüpften Lieferscheins nur lesend."
+        ))
+    # Nach dem ersten PDF-Abruf ist das Dokument archiviert (original_pdf_pfad) und
+    # ausgegeben - eine Änderung würde Papier und Datenbank auseinanderlaufen lassen.
+    if rechnung.ausgegeben:
+        raise HTTPException(status_code=409, detail=(
+            "Der Lieferschein wurde bereits ausgegeben. Die Sendungsnummer lässt sich nicht "
+            "mehr ändern - dafür eine Ersatzlieferung anlegen."
+        ))
+    rechnung.sendungsnummer = (data.sendungsnummer or "").strip() or None
+    rechnung.versanddienstleister = anbieter_normalisieren(data.versanddienstleister)
+    rechnung.sendungsverfolgung_url = (data.sendungsverfolgung_url or "").strip() or None
+    if data.sendung_im_pdf is not None:
+        rechnung.sendung_im_pdf = bool(data.sendung_im_pdf)
+    if data.sendung_in_mail is not None:
+        rechnung.sendung_in_mail = bool(data.sendung_in_mail)
+    if data.sendung_qr_im_pdf is not None:
+        rechnung.sendung_qr_im_pdf = bool(data.sendung_qr_im_pdf)
+    db.commit()
+    db.refresh(rechnung)
+    return RechnungResponse.from_orm_extended(rechnung)
+
+
 @router.get("/offene", response_model=list[RechnungResponse])
 def get_offene_rechnungen(db: Session = Depends(get_db)):
     """Offene und teilweise bezahlte Rechnungen (für Zahlungs-Vorschläge)."""
@@ -1717,6 +1757,23 @@ def _create_rechnung(data: RechnungCreate, db: Session, import_quelle: str | Non
         ist_drittland_leistung=data.ist_drittland_leistung,
         ist_ausfuhrlieferung=data.ist_ausfuhrlieferung,
         steuerfrei_4=bool(data.steuerfrei_4) and data.typ == "ausgang",
+        # Sendungsverfolgung (Migration 226): nur am Lieferschein - die Nummer entsteht beim
+        # Versand, nicht beim Rechnen. Die Rechnung zeigt sie nur lesend aus dem Lieferschein.
+        sendungsnummer=(
+            (data.sendungsnummer or "").strip() or None
+            if data.typ == "ausgang" and data.dokument_typ == "Lieferschein" else None
+        ),
+        versanddienstleister=(
+            anbieter_normalisieren(data.versanddienstleister)
+            if data.typ == "ausgang" and data.dokument_typ == "Lieferschein" else None
+        ),
+        sendungsverfolgung_url=(
+            (data.sendungsverfolgung_url or "").strip() or None
+            if data.typ == "ausgang" and data.dokument_typ == "Lieferschein" else None
+        ),
+        sendung_im_pdf=bool(data.sendung_im_pdf),
+        sendung_in_mail=bool(data.sendung_in_mail),
+        sendung_qr_im_pdf=bool(data.sendung_qr_im_pdf),
         bezahlt=False,
         bezahlt_betrag=Decimal("0.00"),
         zahlungsstatus="offen",
@@ -1906,6 +1963,21 @@ def update_rechnung(rechnung_id: int, data: RechnungUpdate, db: Session = Depend
         rechnung.einleitungstext = data.einleitungstext
     if "schlusstext" in data.model_fields_set:
         rechnung.schlusstext = data.schlusstext
+    # Sendungsverfolgung (Migration 226): über model_fields_set, damit sich Nummer und URL
+    # auch wieder leeren lassen. Nur am Lieferschein - die Rechnung zeigt sie nur lesend.
+    if rechnung.typ == "ausgang" and rechnung.dokument_typ == "Lieferschein":
+        if "sendungsnummer" in data.model_fields_set:
+            rechnung.sendungsnummer = (data.sendungsnummer or "").strip() or None
+        if "versanddienstleister" in data.model_fields_set:
+            rechnung.versanddienstleister = anbieter_normalisieren(data.versanddienstleister)
+        if "sendungsverfolgung_url" in data.model_fields_set:
+            rechnung.sendungsverfolgung_url = (data.sendungsverfolgung_url or "").strip() or None
+        if "sendung_im_pdf" in data.model_fields_set and data.sendung_im_pdf is not None:
+            rechnung.sendung_im_pdf = bool(data.sendung_im_pdf)
+        if "sendung_in_mail" in data.model_fields_set and data.sendung_in_mail is not None:
+            rechnung.sendung_in_mail = bool(data.sendung_in_mail)
+        if "sendung_qr_im_pdf" in data.model_fields_set and data.sendung_qr_im_pdf is not None:
+            rechnung.sendung_qr_im_pdf = bool(data.sendung_qr_im_pdf)
     # Issue #522: Notiz muss sich wieder entfernen lassen (Frontend schickt dann null) -
     # im "val is not None"-Muster blieb die alte Notiz stehen
     if "notizen" in data.model_fields_set:
@@ -2472,6 +2544,21 @@ def rechnung_als_pdf(rechnung_id: int, vorlage: int = -1, download: bool = False
                 "einleitungstext_lieferschein": unternehmen.einleitungstext_lieferschein or "",
                 "schlusstext_lieferschein":     unternehmen.schlusstext_lieferschein or "",
             }
+
+    # Sendungsverfolgung (Migration 226): die Nummer gehört zum Lieferschein. Die Rechnung
+    # zeigt sie nur lesend aus dem verknüpften Lieferschein - eine gespeicherte Wahrheit.
+    if (getattr(rechnung, "dokument_typ", "Rechnung") or "Rechnung") == "Rechnung":
+        _ls = (
+            db.query(Rechnung)
+            .filter(Rechnung.lieferschein_zu_rechnung_id == rechnung.id,
+                    Rechnung.dokument_typ == "Lieferschein",
+                    Rechnung.storniert == False)
+            .first()
+        )
+        if _ls and (_ls.sendungsnummer or "").strip():
+            rechnung._sendung_nr_quelle = _ls.sendungsnummer
+            rechnung._sendung_anbieter_quelle = _ls.versanddienstleister
+            rechnung._sendung_url_quelle = _ls.sendungsverfolgung_url
 
     # Gutschrift: Originalrechnungsnummer am Objekt hinterlegen (für PDF-Titel)
     if rechnung.gutschrift_zu_rechnung_id:
