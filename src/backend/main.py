@@ -5753,7 +5753,8 @@ def startup():
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "version": "0.1.0"}
+    from utils.app_version import app_version
+    return {"status": "ok", "version": app_version()}
 
 
 if __name__ == "__main__":

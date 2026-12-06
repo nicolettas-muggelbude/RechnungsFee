@@ -16,6 +16,7 @@ CSV-Format: UTF-8 mit BOM, Semikolon-getrennt, Dezimalkomma, Datum DD.MM.YYYY
 """
 
 import io
+import re
 import zipfile
 from datetime import date, datetime
 from decimal import Decimal
@@ -35,6 +36,7 @@ from database.models import (
     Tagesabschluss,
     Unternehmen,
 )
+from utils.app_version import app_version
 from utils.signatur import signatur_journaleintrag, signatur_tagesabschluss
 
 
@@ -565,33 +567,85 @@ def export_belege_csv(db: Session, jahr: int) -> tuple[bytes, list[dict]]:
             continue
 
         # Weg 3: Ausgangsrechnung – eigenes archiviertes Original-PDF, kein Beleg-Datensatz
-        # Issue #530: bei öffentlichen Auftraggebern zusätzlich die archivierte XRechnung-XML (Original)
-        if rechnung_obj and rechnung_obj.id not in seen_rechnungen:
-            originale = [(p, endung, mime) for p, endung, mime in (
-                (rechnung_obj.original_pdf_pfad, "pdf", "application/pdf"),
-                (getattr(rechnung_obj, "original_xml_pfad", None), "xml", "application/xml"),
-            ) if p]
-            if originale:
-                seen_rechnungen.add(rechnung_obj.id)
-            for pfad, endung, mime in originale:
-                rows.append([
-                    "",
-                    f"{rechnung_obj.id}.{endung}",
-                    mime,
-                    "",
-                    "",
-                    e.belegnr,
-                    str(rechnung_obj.id),
-                    "",
-                    _fmt_bool(False),
-                ])
-                beleg_infos.append({
-                    "art": "ausgang",
-                    "pfad": APP_DATA_DIR / pfad,
-                    "zip_name": f"ausgangsrechnung_{rechnung_obj.id}.{endung}",
-                })
+        if rechnung_obj:
+            _originale_aufnehmen(rechnung_obj, e.belegnr, rows, beleg_infos, seen_rechnungen)
+
+    # Weg 4 (Issue #662): finalisierte Rechnungen des Jahres ohne (versiegelte) Zahlung – ein
+    # gedrucktes oder versandtes Original ist ein Beleg, auch solange die Rechnung offen ist.
+    # Bisher fehlten unbezahlte Ausgangsrechnungen und Eingangsrechnungen ganz im Export.
+    rechnungen = (
+        db.query(Rechnung)
+        .filter(
+            Rechnung.ist_entwurf == False,
+            Rechnung.dokument_typ.in_(BELEG_DOKUMENTTYPEN),
+            Rechnung.datum >= date(jahr, 1, 1),
+            Rechnung.datum <= date(jahr, 12, 31),
+        )
+        .order_by(Rechnung.datum, Rechnung.id)
+        .all()
+    )
+    for r in rechnungen:
+        if r.beleg_id:
+            if r.beleg_id in seen:
+                continue
+            seen.add(r.beleg_id)
+            beleg = db.query(Beleg).filter(Beleg.id == r.beleg_id).first()
+            if not beleg:
+                continue
+            rows.append([
+                str(beleg.id),
+                beleg.original_name,
+                beleg.mime_type or "",
+                str(beleg.dateigroesse or ""),
+                beleg.sha256 or "",
+                "",
+                str(r.id),
+                _fmt_datetime(beleg.hochgeladen_am),
+                _fmt_bool(bool(beleg.beleg_pdfa_pfad)),
+            ])
+            beleg_infos.append({"art": "beleg", "beleg": beleg, "journal_belegnr": ""})
+        else:
+            _originale_aufnehmen(r, "", rows, beleg_infos, seen_rechnungen)
 
     return _make_csv(header, rows), beleg_infos
+
+
+# Dokumente, die Buchungsbelege sind (nicht Angebot, Auftrag, Proforma, Lieferschein)
+BELEG_DOKUMENTTYPEN = ("Rechnung", "Gutschrift", "Abschlagsrechnung")
+
+
+def _originale_aufnehmen(rechnung_obj: Rechnung, journal_belegnr: str, rows: list,
+                         beleg_infos: list, seen_rechnungen: set) -> None:
+    """Archiviertes Original-PDF (Issue #306) und ggf. XRechnung-XML (Issue #530) einer
+    Ausgangsrechnung aufnehmen, je Rechnung höchstens einmal."""
+    if rechnung_obj.id in seen_rechnungen:
+        return
+    originale = [(p, endung, mime) for p, endung, mime in (
+        (rechnung_obj.original_pdf_pfad, "pdf", "application/pdf"),
+        (getattr(rechnung_obj, "original_xml_pfad", None), "xml", "application/xml"),
+    ) if p]
+    if originale:
+        seen_rechnungen.add(rechnung_obj.id)
+    nummer = re.sub(r"[^\w.-]", "_", rechnung_obj.rechnungsnummer or "")
+    for pfad, endung, mime in originale:
+        # Name im Belegverzeichnis = Dateiname im ZIP (belege/…), damit die Zuordnung eindeutig ist
+        zip_name = f"ausgangsrechnung_{rechnung_obj.id}{'_' + nummer if nummer else ''}.{endung}"
+        rows.append([
+            "",
+            zip_name,
+            mime,
+            "",
+            "",
+            journal_belegnr,
+            str(rechnung_obj.id),
+            "",
+            _fmt_bool(False),
+        ])
+        beleg_infos.append({
+            "art": "ausgang",
+            "pfad": APP_DATA_DIR / pfad,
+            "zip_name": zip_name,
+        })
 
 
 # ---------------------------------------------------------------------------
@@ -729,7 +783,7 @@ def _generate_index_xml(unternehmen: dict, jahr: int, stats: dict, datei_infos: 
   </Unternehmen>
   <Software>
     <Name>RechnungsFee</Name>
-    <Version>0.1</Version>
+    <Version>{app_version()}</Version>
   </Software>
   <Dateien>{datei_elemente}
   </Dateien>
