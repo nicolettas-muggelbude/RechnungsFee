@@ -305,6 +305,7 @@ Eigenes Feld am Lieferschein und an der Rechnung, unabhängig vom Versandlabel-P
   ob abweichende Häkchen als neuer Standard für neue Lieferscheine gelten
 - [x] Suche: Rechnungsliste und `GET /api/rechnungen?suche=` finden Lieferscheine über die
   Sendungsnummer (Teiltreffer), auch an der Rechnung über den verknüpften Lieferschein
+- [x] Lieferschein-Filter: „Hat Sendungsnummer" und „Ohne Sendungsnummer"
 - [x] Mail: Platzhalter `{sendungsnummer}` / `{sendungsverfolgung}` und Häkchen je Mail
 - [x] Frontend: Abschnitt „Versand" im Beleg-Formular mit Linkvorschau
 - [x] Detailansicht: Block „Versand" mit Eintragen/Bearbeiten und Link, auch am finalisierten

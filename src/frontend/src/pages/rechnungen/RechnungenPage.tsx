@@ -5920,7 +5920,7 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
   const istAbschlagSeite = modus === 'abschlag'
   const [zahlungsstatus, setZahlungsstatus] = useState<string[]>([])
   const [ketteFilterId, setKetteFilterId] = useState<number | null>(null)
-  const [lsAbrechnungFilter, setLsAbrechnungFilter] = useState<'' | 'offen' | 'entwurf' | 'abgerechnet'>('')
+  const [lsAbrechnungFilter, setLsAbrechnungFilter] = useState<'' | 'offen' | 'entwurf' | 'abgerechnet' | 'sendung' | 'ohne_sendung'>('')
   const [suche, setSuche] = useState('')
   const store = istLieferscheinSeite ? lieferscheinFilter : istAbschlagSeite ? abschlagFilter : rechnungenFilter
   const [filterModus, _setFilterModus] = useState<FilterModus>(() => store.modus as FilterModus)
@@ -6254,6 +6254,9 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
         if (lsAbrechnungFilter === 'offen') return !r.lieferschein_zu_rechnung_id
         if (lsAbrechnungFilter === 'entwurf') return r.lieferschein_zu_rechnung_id != null && !!r.lieferschein_rechnung_ist_entwurf
         if (lsAbrechnungFilter === 'abgerechnet') return r.lieferschein_zu_rechnung_id != null && !r.lieferschein_rechnung_ist_entwurf
+        // Migration 226: Lieferscheine mit bzw. ohne hinterlegte Sendungsnummer
+        if (lsAbrechnungFilter === 'sendung') return !!(r.sendungsnummer ?? '').trim()
+        if (lsAbrechnungFilter === 'ohne_sendung') return !(r.sendungsnummer ?? '').trim()
         return true
       })
     }
@@ -6491,6 +6494,8 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
                 <option value="offen">Nicht abgerechnet</option>
                 <option value="entwurf">Rechnungsentwurf</option>
                 <option value="abgerechnet">Abgerechnet</option>
+                <option value="sendung">Hat Sendungsnummer</option>
+                <option value="ohne_sendung">Ohne Sendungsnummer</option>
               </select>
             ) : (
               <StatusMultiSelect value={zahlungsstatus} onChange={setZahlungsstatus} />
