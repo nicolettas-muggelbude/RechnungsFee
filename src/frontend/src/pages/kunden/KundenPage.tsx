@@ -308,7 +308,7 @@ function KundeKontokorrent({ kunde, debitorNr, setDebitorNr, debitorEdit, setDeb
   const gefilterteBewebungen = (bewegungen ?? []).filter(b => b.datum >= von && b.datum <= bis)
 
   const typLabel: Record<string, string> = {
-    rechnung: 'Rechnung', abschlag: 'Abschlag', zahlung: 'Zahlung', gutschrift: 'Gutschrift', storno: 'Storno',
+    rechnung: 'Rechnung', abschlag: 'Abschlag', zahlung: 'Zahlung', skonto: 'Skonto', gutschrift: 'Gutschrift', storno: 'Storno',
     mahngebuehr: 'Mahngebühr', verzugszinsen: 'Verzugszinsen', verrechnung: 'Verrechnung',
   }
   const typFarbe: Record<string, string> = {
@@ -316,6 +316,7 @@ function KundeKontokorrent({ kunde, debitorNr, setDebitorNr, debitorEdit, setDeb
     abschlag: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950 dark:text-indigo-300 dark:border-indigo-800',
     verrechnung: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950 dark:text-indigo-300 dark:border-indigo-800',
     zahlung: 'bg-green-50 text-green-700 border-green-200 dark:bg-green-950 dark:text-green-300 dark:border-green-800',
+    skonto: 'bg-green-50 text-green-700 border-green-200 dark:bg-green-950 dark:text-green-300 dark:border-green-800',
     gutschrift: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800',
     storno: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950 dark:text-red-300 dark:border-red-800',
     mahngebuehr: 'bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950 dark:text-orange-300 dark:border-orange-800',

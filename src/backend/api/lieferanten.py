@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response as _Response, StreamingResponse
 from io import BytesIO
 from pydantic import BaseModel
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from database.connection import get_db
@@ -334,14 +335,15 @@ def kontokorrent_lieferant(lieferant_id: int, db: Session = Depends(get_db)):
         db.query(Journaleintrag)
         .filter(
             Journaleintrag.rechnung_id.in_(rechnung_ids),
-            Journaleintrag.art == "Ausgabe",
+            # Issue #666: erhaltener Skonto ist im Journal eine Einnahme
+            or_(Journaleintrag.art == "Ausgabe", Journaleintrag.zahlungsart == "Skonto"),
         )
         .all()
     )
     for j in zahlungen:
         bewegungen.append({
             "datum": str(j.datum),
-            "typ": "zahlung",
+            "typ": "skonto" if j.zahlungsart == "Skonto" else "zahlung",
             "belegnr": j.belegnr,
             "beschreibung": j.beschreibung,
             "betrag": -float(j.brutto_betrag),
@@ -400,7 +402,8 @@ def _kontokorrent_bewegungen_lieferant(
         db.query(Journaleintrag)
         .filter(
             Journaleintrag.rechnung_id.in_(rechnung_ids),
-            Journaleintrag.art == "Ausgabe",
+            # Issue #666: erhaltener Skonto ist im Journal eine Einnahme
+            or_(Journaleintrag.art == "Ausgabe", Journaleintrag.zahlungsart == "Skonto"),
             Journaleintrag.datum >= von,
             Journaleintrag.datum <= bis,
         )
@@ -408,7 +411,7 @@ def _kontokorrent_bewegungen_lieferant(
     )
     for j in zahlungen:
         raw.append({
-            "datum": str(j.datum), "typ": "zahlung",
+            "datum": str(j.datum), "typ": "skonto" if j.zahlungsart == "Skonto" else "zahlung",
             "belegnr": j.belegnr, "beschreibung": j.beschreibung,
             "betrag": -float(j.brutto_betrag),
         })
