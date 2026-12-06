@@ -65,7 +65,7 @@ def test_restore_schreibt_nichts_ausserhalb_und_ersetzt_nichts(tmp_path, monkeyp
     monkeypatch.setattr(main, "APP_DATA_DIR", daten)
     monkeypatch.setattr(main, "RESTORE_MARKER_ZIP", marker_zip)
     monkeypatch.setattr(main, "RESTORE_MARKER_DB", daten / "restore_pending.db")
-    monkeypatch.setattr(main, "_backup_datenbank", lambda: None)
+    monkeypatch.setattr(main, "_backup_datenbank", lambda *a: None)
 
     main._prüfe_wiederherstellung()
 
@@ -88,7 +88,7 @@ def test_restore_mit_unterordnern_und_backslash_funktioniert(tmp_path, monkeypat
     monkeypatch.setattr(main, "APP_DATA_DIR", daten)
     monkeypatch.setattr(main, "RESTORE_MARKER_ZIP", marker_zip)
     monkeypatch.setattr(main, "RESTORE_MARKER_DB", daten / "restore_pending.db")
-    monkeypatch.setattr(main, "_backup_datenbank", lambda: None)
+    monkeypatch.setattr(main, "_backup_datenbank", lambda *a: None)
 
     main._prüfe_wiederherstellung()
 
