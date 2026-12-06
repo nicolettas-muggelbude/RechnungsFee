@@ -983,6 +983,13 @@ async def analysiere_rechnung(datei: UploadFile = File(...), db: Session = Depen
             for score, lief in scored[:3]
         ]
 
+    # Issue #663: Empfänger der E-Rechnung gegen die eigenen Stammdaten
+    from utils.erechnung_pflichtangaben import empfaenger_passt
+    if ergebnis.empfaenger_name and not empfaenger_passt(ergebnis.empfaenger_name, db.query(Unternehmen).first()):
+        ergebnis.warnungen.append(
+            f"Die E-Rechnung ist an „{ergebnis.empfaenger_name}“ adressiert, nicht an dich. "
+            "Für den Vorsteuerabzug muss die Rechnung auf dein Unternehmen ausgestellt sein.")
+
     from .schemas_rechnungen import AnalyseFelder, AnalysePositionResponse
     return AnalyseResponse(
         format=ergebnis.format,

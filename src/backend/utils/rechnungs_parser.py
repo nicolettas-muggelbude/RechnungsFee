@@ -38,6 +38,7 @@ class AnalyseErgebnis:
     konfidenz: dict = field(default_factory=dict)  # Feld → "ok"|"warnung"|"fehlt"
     positionen_modus: str = "netto"      # "netto" | "brutto" – Eingabemodus für Positionen
     ist_gutschrift: bool = False         # E-Rechnung ist eine Gutschrift (Art 381 / UBL CreditNote)
+    empfaenger_name: Optional[str] = None  # Käufer laut E-Rechnung (Issue #663, Abgleich mit Stammdaten)
 
 
 # UNTDID 1001: Gutschrift-Arten. Eine Gutschrift trägt positive Beträge, die Art kehrt die
@@ -2276,13 +2277,37 @@ def _analysiere_xml(xml_bytes: bytes) -> AnalyseErgebnis:
         root = etree.fromstring(xml_bytes, parser=_xml_parser())
         tag = root.tag or ""
         if "CrossIndustryInvoice" in tag:
-            return _parse_cii_xml(xml_bytes)
+            ergebnis = _parse_cii_xml(xml_bytes)
         elif "CrossIndustryDocument" in tag:
             # Issue #479: ZUGFeRD 1.0 (2014) - auf CII-Struktur (ZUGFeRD 2.x) umschreiben
-            return _parse_cii_xml(_zugferd1_zu_cii(root))
+            xml_bytes = _zugferd1_zu_cii(root)
+            ergebnis = _parse_cii_xml(xml_bytes)
         elif "Invoice" in tag or "CreditNote" in tag:
-            return _parse_ubl_xml(xml_bytes)
+            ergebnis = _parse_ubl_xml(xml_bytes)
         else:
             return AnalyseErgebnis(format="xml", warnungen=[f"Unbekanntes XML-Root-Element: {tag}"])
     except Exception as e:
         return AnalyseErgebnis(format="xml", warnungen=[f"XML-Parsing fehlgeschlagen: {e}"])
+    _pflichtangaben_pruefen(ergebnis, xml_bytes)
+    return ergebnis
+
+
+def _pflichtangaben_pruefen(ergebnis: AnalyseErgebnis, xml_bytes: bytes) -> None:
+    """Issue #663: Pflichtangaben für den Vorsteuerabzug prüfen (nicht bei Gutschriften, die
+    werden ohnehin nicht als Rechnung übernommen). Fehler der Prüfung brechen den Import nie ab."""
+    if ergebnis.ist_gutschrift:
+        return
+    try:
+        from lxml import etree
+        from utils.erechnung_pflichtangaben import daten_aus_xml, pruefe_pflichtangaben
+        daten = daten_aus_xml(etree.fromstring(xml_bytes, parser=_xml_parser()))
+        if not daten:
+            return
+        ergebnis.empfaenger_name = daten.get("empfaenger_name")
+        hinweise = pruefe_pflichtangaben(daten)
+        if hinweise:
+            # Die Einzelmeldungen zu Rechnungsnummer/Lieferantenname stecken dann im Sammelhinweis
+            ergebnis.warnungen = [w for w in ergebnis.warnungen
+                                  if not w.startswith(("BT-1:", "BT-27:"))] + hinweise
+    except Exception:
+        pass
