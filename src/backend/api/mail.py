@@ -54,6 +54,9 @@ class MailSendenRequest(BaseModel):
     # Datenauskunft nach Art. 15 DSGVO als Anhang (Issue #526)
     dsgvo_kunde_id: Optional[int] = None
     dsgvo_lieferant_id: Optional[int] = None
+    # Bereits ausgegebenes Dokument: False = archiviertes Original unverändert erneut senden
+    # statt mit KOPIE-Stempel (z. B. Kunde bittet nach dem Postversand um die Rechnung per Mail)
+    als_kopie: bool = True
 
 
 class TestMailRequest(BaseModel):
@@ -73,7 +76,7 @@ def _smtp_einstellungen(db: Session) -> Unternehmen:
     return u
 
 
-def _pdf_bytes_fuer(rechnung_id: int, db: Session) -> tuple[bytes, str, Optional[tuple[int, str]]]:
+def _pdf_bytes_fuer(rechnung_id: int, db: Session, als_kopie: bool = True) -> tuple[bytes, str, Optional[tuple[int, str]]]:
     """Gibt (pdf_bytes, dateiname, frisches_original) zurück. frisches_original ist
     (rechnung_id, rel_pfad) wenn hier ein neues Original-PDF erzeugt wurde, das noch NICHT
     als versendet markiert ist - der Aufrufer committed das erst nach erfolgreichem Versand
@@ -122,6 +125,13 @@ def _pdf_bytes_fuer(rechnung_id: int, db: Session) -> tuple[bytes, str, Optional
         and not _kein_archiv
         and (not ist_gutschrift or gutschrift_erstattet)
     )
+
+    # Erneuter Versand ohne Kennzeichnung: archiviertes Original Byte für Byte (inkl. E-Rechnung)
+    if darf_archiviert and r.original_pdf_pfad and not als_kopie:
+        orig_pfad = APP_DATA_DIR / r.original_pdf_pfad
+        if orig_pfad.exists():
+            nr = (r.rechnungsnummer or str(r.id)).replace("/", "-").replace(" ", "_")
+            return orig_pfad.read_bytes(), f"{_dok}_{nr}.pdf", None
 
     # Kopie: gespeichertes Original laden + Wasserzeichen
     if darf_archiviert and r.original_pdf_pfad:
@@ -410,7 +420,10 @@ def mail_senden(req: MailSendenRequest, db: Session = Depends(get_db)):
     if req.rechnung_id:
         _vorher = db.query(Rechnung).filter(Rechnung.id == req.rechnung_id).first()
         war_ausgegeben = bool(_vorher and (_vorher.ausgegeben or _vorher.original_pdf_pfad))
-        pdf_bytes, dateiname, frisches_original = _pdf_bytes_fuer(req.rechnung_id, db)
+        pdf_bytes, dateiname, frisches_original = _pdf_bytes_fuer(req.rechnung_id, db, als_kopie=req.als_kopie)
+        # Verlauf hält fest, was tatsächlich rausging: ohne Kopie-Kennzeichnung kein „Kopie“-Vermerk
+        if not req.als_kopie and not dateiname.endswith("_Kopie.pdf"):
+            war_ausgegeben = False
         # Issue #530: an öffentliche Auftraggeber geht die XRechnung-XML (das Original) zuerst mit
         r = db.query(Rechnung).filter(Rechnung.id == req.rechnung_id).first()
         if (r and ist_oeffentlicher_auftraggeber(r) and not r.ist_entwurf and r.typ == "ausgang"

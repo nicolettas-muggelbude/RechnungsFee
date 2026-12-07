@@ -2925,6 +2925,7 @@ export type MailSendenRequest = {
   mahnung_id?: number
   dsgvo_kunde_id?: number
   dsgvo_lieferant_id?: number
+  als_kopie?: boolean  // false = bereits ausgegebenes Original unverändert erneut senden
 }
 
 // hinweis: Mail gesendet, aber Kopie im Ordner „Gesendet“ (IMAP) fehlgeschlagen (Issue #596)
