@@ -215,6 +215,24 @@ HEADER_LINE_Y = 43.0
 # Adresszeile (bei drei Zeilen ≈ 78 mm) und war im Fenster des Umschlags zu sehen.
 TEXT_START_Y  = 98.5
 
+# Issue #667 (Markus3089): Falzmarken für DIN-lang-Umschläge (Form B: 105 und 210 mm) und
+# Lochmarke (Blattmitte 148,5 mm), kurze Striche am linken Rand, nur auf der ersten Seite
+FALZMARKEN_Y = (105.0, 210.0)
+LOCHMARKE_Y  = 148.5
+
+
+def zeichne_falzmarken(pdf, unt: dict) -> None:
+    """Falz- und Lochmarken, wenn pdf_falzmarken gesetzt ist (Snapshots ohne Schlüssel: aus)."""
+    if not unt.get("pdf_falzmarken") or pdf.page_no() != 1:
+        return
+    breite_alt = pdf.line_width
+    pdf.set_draw_color(*TEXT_GRAU)
+    pdf.set_line_width(0.2)
+    for y in FALZMARKEN_Y:
+        pdf.line(4, y, 9, y)
+    pdf.line(4, LOCHMARKE_Y, 11, LOCHMARKE_Y)
+    pdf.set_line_width(breite_alt)
+
 BLOCK_X = L_MARGIN + 95
 BLOCK_W = PAGE_W - R_MARGIN - BLOCK_X
 
@@ -543,6 +561,7 @@ class RechnungPDFBase(FPDF):
     def header(self):
         unt = self._unt
         top = 10.0
+        zeichne_falzmarken(self, unt)
 
         # Issue #454: gespeicherter (ggf. absoluter, systemfremder) Pfad → tatsächliche Datei
         logo = logo_datei(unt.get("logo_pfad"))

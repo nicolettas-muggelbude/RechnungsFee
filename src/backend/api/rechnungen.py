@@ -590,6 +590,7 @@ def _absender_snapshot(db: Session) -> str:
         "pdf_positionsnummern":            bool(unt.pdf_positionsnummern),
         "pdf_artikelnummer":            bool(unt.pdf_artikelnummer),
         "pdf_positionsdatum":           bool(unt.pdf_positionsdatum),
+        "pdf_falzmarken":       bool(unt.pdf_falzmarken),  # Issue #667
         "unterschrift_bild":       unt.unterschrift_bild or "",
         "unterschrift_auf_rechnung": bool(unt.unterschrift_auf_rechnung),
         "qr_zahlung_aktiv":        bool(unt.qr_zahlung_aktiv),
@@ -2476,6 +2477,7 @@ def rechnung_als_pdf(rechnung_id: int, vorlage: int = -1, download: bool = False
                 "pdf_positionsnummern":               bool(unternehmen.pdf_positionsnummern),
                 "pdf_artikelnummer":               bool(unternehmen.pdf_artikelnummer),
                 "pdf_positionsdatum":              bool(unternehmen.pdf_positionsdatum),
+                "pdf_falzmarken":          bool(unternehmen.pdf_falzmarken),  # Issue #667
                 "unterschrift_bild":          unternehmen.unterschrift_bild or "",
                 "unterschrift_auf_rechnung":  unternehmen.unterschrift_auf_rechnung or False,
                 "qr_zahlung_aktiv":           unternehmen.qr_zahlung_aktiv or False,
@@ -2966,6 +2968,7 @@ def rechnung_als_zugferd(rechnung_id: int, db: Session = Depends(get_db)):
         "pdf_positionsnummern":            bool(unternehmen.pdf_positionsnummern),
         "pdf_artikelnummer":            bool(unternehmen.pdf_artikelnummer),
         "pdf_positionsdatum":           bool(unternehmen.pdf_positionsdatum),
+        "pdf_falzmarken":       bool(unternehmen.pdf_falzmarken),  # Issue #667
         "unterschrift_bild":       unternehmen.unterschrift_bild or "",
         "unterschrift_auf_rechnung": unternehmen.unterschrift_auf_rechnung or False,
         "qr_zahlung_aktiv":        unternehmen.qr_zahlung_aktiv or False,

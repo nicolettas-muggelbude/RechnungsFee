@@ -17,7 +17,7 @@ from pathlib import Path
 from fpdf import FPDF
 
 from utils.pdf_rechnung_base import (
-    L_MARGIN, R_MARGIN, PAGE_W, ADRESS_Y, HEADER_LINE_Y, TEXT_START_Y, BLOCK_X, BLOCK_W, FOOTER_H,
+    L_MARGIN, R_MARGIN, PAGE_W, ADRESS_Y, HEADER_LINE_Y, TEXT_START_Y, zeichne_falzmarken, BLOCK_X, BLOCK_W, FOOTER_H,
     GRAU_RAND, TEXT_GRAU, TEXT_DUNKEL, kopf_zeilenabstand,
     _find_dejavu_dir, _adresszeilen, _logo_abmessungen, _person_bezeichnung,
 )
@@ -72,6 +72,7 @@ class MahnungPDF(FPDF):
     def header(self):
         unt = self.unt
         top = 10.0
+        zeichne_falzmarken(self, unt)
 
         # Issue #454: gespeicherter (ggf. absoluter, systemfremder) Pfad → tatsächliche Datei
         logo = logo_datei(unt.get("logo_pfad"))

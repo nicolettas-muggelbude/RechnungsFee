@@ -31,6 +31,12 @@ export function VorlagenPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['unternehmen'] }),
   })
 
+  // Issue #667: Falz- und Lochmarken nach DIN 5008
+  const falzMutation = useMutation({
+    mutationFn: (an: boolean) => updateUnternehmen({ pdf_falzmarken: an }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['unternehmen'] }),
+  })
+
   const aktuelleVorlage = unt?.pdf_vorlage ?? 0
 
   return (
@@ -116,6 +122,22 @@ export function VorlagenPage() {
             Zusätzliche Spalte „Art.-Nr.“ bei Positionen mit Artikel. Steht beim Artikel etwas im Feld
             „Artikelcode“, erscheint dieser Eintrag, sonst die automatisch vergebene Nummer (z. B. ART-0005).
             Gilt für neu finalisierte Dokumente, bereits finalisierte bleiben unverändert.
+          </span>
+        </span>
+      </label>
+      <label className="mt-4 flex items-start gap-3 cursor-pointer">
+        <input
+          type="checkbox"
+          checked={!!unt?.pdf_falzmarken}
+          onChange={(e) => falzMutation.mutate(e.target.checked)}
+          className="mt-0.5 accent-blue-600"
+        />
+        <span>
+          <span className="block text-sm font-medium text-slate-800 dark:text-slate-100">Falz- und Lochmarken</span>
+          <span className="block text-sm text-slate-500 dark:text-slate-400">
+            Kurze Striche am linken Rand der ersten Seite nach DIN 5008: Falzmarken für den Umschlag DIN lang
+            (105 und 210 mm) und die Lochmarke in der Blattmitte. Gilt für Rechnungen und andere Dokumente sowie
+            Mahnungen. Gilt für neu finalisierte Dokumente, bereits finalisierte bleiben unverändert.
           </span>
         </span>
       </label>

@@ -378,6 +378,7 @@ export type Unternehmen = {
   pdf_positionsnummern?: boolean
   pdf_artikelnummer?: boolean  // Issue #562: Spalte „Art.-Nr.“ auf Dokumenten
   pdf_positionsdatum?: boolean  // Issue #594: Spalte „Datum“ und Datumsfeld je Position
+  pdf_falzmarken?: boolean  // Issue #667: Falz- und Lochmarken nach DIN 5008
   logo_pfad?: string | null
   mail_betreff_vorlage?: string | null
   mail_text_vorlage?: string | null
