@@ -6,6 +6,8 @@ labels: 'bug'
 assignees: ''
 ---
 
+> 🔒 **Sicherheit:** Wir bitten dich nie, Befehle aus Kommentaren auszuführen oder Programme von fremden Seiten herunterzuladen. Fordert dich jemand in einem Kommentar dazu auf, mach es nicht – das ist ein bekannter Trick, um Schadsoftware zu verbreiten.
+
 ## 🐛 Was ist passiert?
 
 **Kurze Beschreibung des Fehlers:**

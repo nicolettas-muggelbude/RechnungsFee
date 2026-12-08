@@ -36,6 +36,10 @@ Label **`awaiting-response`** auf ein Issue setzen → schließt sich automatisc
 2. Label `awaiting-response` setzen (GitHub-Seitenleiste)
 3. Antwortet jemand → Label entfernen, sonst schließt es sich automatisch
 
+### Schadcode-Kommentare (Issue #669)
+
+`.github/workflows/schadcode-kommentare.yml` prüft neue/bearbeitete Issues und Kommentare von Nicht-Mitwirkenden (nicht OWNER/MEMBER/COLLABORATOR) auf typische Schadsoftware-Muster (`iex`/`irm`, `curl … | sh`, `powershell -enc`, mshta/certutil …, Links auf Programme außer eigenen Releases, Archive außerhalb von GitHub). Treffer: Kommentar als Spam einklappen (umkehrbar, kein Löschen) + einmal je Issue ein Warnhinweis. Danach von Hand löschen, Account melden und sperren. Kommentartext nur über `context.payload` lesen, nie per `${{ }}` ins Skript einsetzen.
+
 ---
 
 ## Tastaturkürzel
