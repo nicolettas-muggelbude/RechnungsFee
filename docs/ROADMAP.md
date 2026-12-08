@@ -575,6 +575,13 @@ macht späteres Einschalten vollständiger).
 
 Stufe 1 – Kontoblatt:
 - [ ] `konten`: Anfangsbestand + Stichtag (Migration; nur mit Schalter sichtbar)
+- [ ] Beim Einschalten Anfangsbestände erfassen: Dialog mit allen aktiven Zahlungskonten (Bank,
+  Zahlungsdienstleister, Kassensystem; Barkasse hat schon ihren Kassenbestand), je Konto Stichtag +
+  Stand laut Kontoauszug. Vorschlag Stichtag: Beginn des Wirtschaftsjahres, alternativ Tag vor der
+  ersten Buchung auf dem Konto. Bewegungen vor dem Stichtag zählen nicht in den Saldo. Später unter
+  Einstellungen → Konten änderbar; neue Konten fragen den Anfangsbestand beim Anlegen ab
+- [ ] Konto ohne Anfangsbestand: im Kontoblatt/Widget Hinweis „Anfangsbestand fehlt“ statt eines
+  falschen Saldos
 - [ ] Konto beim Buchen speichern: bei mehreren Konten derselben Art Auswahl in Journal, Split,
   „Zahlung erfassen“, Schnellbuchungen; bei einem Konto still gesetzt (Bedienung unverändert)
 - [ ] Altbuchungen ohne `konto_id`: dem Standardkonto der Zahlungsart zuordnen (Migration, versiegelte
