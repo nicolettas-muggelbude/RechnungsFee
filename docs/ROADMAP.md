@@ -568,8 +568,13 @@ Zahlungsdienstleister- und Kassensystem-Konten haben keinen Anfangsbestand, und 
 nur Bank-Import und Buchungsvorlagen – normale Buchungen und Rechnungszahlungen speichern nur „Bank“.
 Zieht den ersten Punkt von „Konto je Zahlung“ (#162, unten) vor.
 
+**Optional:** Schalter `unternehmen.kontostaende_aktiv` (Einstellungen → Unternehmen → Funktionen,
+Standard aus, nicht im Setup-Wizard). Aus = alles wie bisher, keine Kontoauswahl, kein Kontoblatt, kein
+Widget. Ein einzelnes Konto je Zahlungsart darf trotzdem immer still in `konto_id` landen (unsichtbar,
+macht späteres Einschalten vollständiger).
+
 Stufe 1 – Kontoblatt:
-- [ ] `konten`: Anfangsbestand + Stichtag (Migration; Setup-Wizard prüfen)
+- [ ] `konten`: Anfangsbestand + Stichtag (Migration; nur mit Schalter sichtbar)
 - [ ] Konto beim Buchen speichern: bei mehreren Konten derselben Art Auswahl in Journal, Split,
   „Zahlung erfassen“, Schnellbuchungen; bei einem Konto still gesetzt (Bedienung unverändert)
 - [ ] Altbuchungen ohne `konto_id`: dem Standardkonto der Zahlungsart zuordnen (Migration, versiegelte
