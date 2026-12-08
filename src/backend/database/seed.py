@@ -49,6 +49,20 @@ VERRECHNUNGSKONTO_BESCHREIBUNG = (
 # Issue #627: hieß „Fahrtkosten Privat-PKW (0,10 €/km)“ - der Betrag galt nur für die EKS
 FAHRTKOSTEN_PKW_NAME = "Fahrtkosten Privat-PKW (km-Pauschale)"
 FAHRTKOSTEN_PKW_ALTNAMEN = ("Fahrtkosten Privat-PKW (0,10 €/km)", "Fahrtkosten (km-Pauschale)")
+
+# Kennzeichen kategorien.pauschale (Migration 225, Grundlage Pauschalen-Übersicht PR #643): Ausgaben
+# ohne Beleg und ohne Zahlungsfluss. Auswertungen finden die Kategorien über das Kennzeichen, nie über
+# den Namen (Namen ändern sich, siehe #627). Die Namen hier dienen nur dem einmaligen Backfill.
+PAUSCHALE_HOMEOFFICE = "homeoffice"
+PAUSCHALE_VERPFLEGUNG = "verpflegung"
+PAUSCHALE_KM = "km"
+PAUSCHALEN = (PAUSCHALE_HOMEOFFICE, PAUSCHALE_VERPFLEGUNG, PAUSCHALE_KM)
+PAUSCHALEN_NAMEN = {
+    "Homeoffice-Tagespauschale": PAUSCHALE_HOMEOFFICE,
+    "Verpflegungsmehraufwand": PAUSCHALE_VERPFLEGUNG,
+    FAHRTKOSTEN_PKW_NAME: PAUSCHALE_KM,
+    **{alt: PAUSCHALE_KM for alt in FAHRTKOSTEN_PKW_ALTNAMEN},
+}
 FAHRTKOSTEN_PKW_ALTBESCHREIBUNG = "z. B. betriebliche Fahrten mit privatem PKW – 0,10 €/km Pauschale (Fahrtenbuch nötig)"
 FAHRTKOSTEN_PKW_BESCHREIBUNG = (
     "Betriebliche Fahrten mit dem privaten PKW. Steuerlich 0,30 €/km (EÜR), für die EKS beim Jobcenter "
@@ -123,7 +137,7 @@ STANDARD_KATEGORIEN = [
     {"name": "Nebenkosten Büro",              "kontenart": "Aufwand", "konto_skr03": "4228", "konto_skr04": "6318", "eks_kategorie": "B3",    "euer_zeile": 41,   "vorsteuer_prozent": 100, "ust_satz_standard": 19},
     {"name": "Arbeitszimmer (anteilig)",      "kontenart": "Aufwand", "konto_skr03": "4288", "konto_skr04": "6348", "eks_kategorie": "B3",    "euer_zeile": 65,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0},
     # Issue #470: eigene EÜR-Zeile 66 (2026: 67), Konten laut DATEV-Kontenrahmen 2026
-    {"name": "Homeoffice-Tagespauschale",         "kontenart": "Aufwand", "konto_skr03": "4287", "konto_skr04": "6347", "eks_kategorie": "B3",    "euer_zeile": 66,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0, "beschreibung": "Tagespauschale für die Tätigkeit in der häuslichen Wohnung: 6 € je Tag, höchstens 1.260 € im Jahr – auch ohne eigenes Arbeitszimmer. Kein Zahlungsfluss, als Buchung ohne Beleg erfassen."},
+    {"name": "Homeoffice-Tagespauschale",         "kontenart": "Aufwand", "konto_skr03": "4287", "konto_skr04": "6347", "eks_kategorie": "B3",    "euer_zeile": 66,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0, "pauschale": PAUSCHALE_HOMEOFFICE, "beschreibung":"Tagespauschale für die Tätigkeit in der häuslichen Wohnung: 6 € je Tag, höchstens 1.260 € im Jahr – auch ohne eigenes Arbeitszimmer. Kein Zahlungsfluss, als Buchung ohne Beleg erfassen."},
     {"name": "Betriebsversicherungen",        "kontenart": "Aufwand", "konto_skr03": "4360", "konto_skr04": "6400", "eks_kategorie": "B4",    "euer_zeile": 49,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0},
     {"name": "Berufsgenossenschaft",          "kontenart": "Aufwand", "konto_skr03": "4138", "konto_skr04": "6120", "eks_kategorie": "B4",    "euer_zeile": 49,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0},
     {"name": "Werbung & Marketing",           "kontenart": "Aufwand", "konto_skr03": "4600", "konto_skr04": "6600", "eks_kategorie": "B5",    "euer_zeile": 54,   "vorsteuer_prozent": 100, "ust_satz_standard": 19},
@@ -173,9 +187,9 @@ STANDARD_KATEGORIEN = [
     {"name": "Abschreibungen (AfA)",             "kontenart": "Aufwand", "konto_skr03": "4830", "konto_skr04": "6220", "eks_kategorie": None,    "euer_zeile": 33,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0},
     # Issue #470: Privat-PKW gehört nicht zum Betriebsvermögen → Zeile 71 (Kz 147 Nutzungseinlage)
     # Issue #627: Name ohne Betrag - EÜR rechnet 0,30 €/km, nur die EKS 0,10 €/km
-    {"name": FAHRTKOSTEN_PKW_NAME, "kontenart": "Aufwand", "konto_skr03": "4590", "konto_skr04": "6590", "eks_kategorie": "B6_5",  "euer_zeile": 71,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0, "beschreibung": FAHRTKOSTEN_PKW_BESCHREIBUNG},
+    {"name": FAHRTKOSTEN_PKW_NAME, "kontenart": "Aufwand", "konto_skr03": "4590", "konto_skr04": "6590", "eks_kategorie": "B6_5",  "euer_zeile": 71,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0, "pauschale": PAUSCHALE_KM, "beschreibung": FAHRTKOSTEN_PKW_BESCHREIBUNG},
     {"name": "Fahrtkosten nicht betriebliche Fahrzeuge (Nutzungseinlage)", "kontenart": "Aufwand", "konto_skr03": "4590", "konto_skr04": "6590", "eks_kategorie": None, "euer_zeile": 71, "vorsteuer_prozent": 0, "ust_satz_standard": 0, "beschreibung": "Betrieblicher Anteil an den tatsächlichen Kosten eines privaten Fahrzeugs, z. B. Reparatur des privaten Fahrrads oder Autos. Für gefahrene Kilometer mit dem privaten PKW gibt es die Kategorie „Fahrtkosten Privat-PKW“."},
-    {"name": "Verpflegungsmehraufwand",          "kontenart": "Aufwand", "konto_skr03": "4674", "konto_skr04": "6674", "eks_kategorie": "B7_2",  "euer_zeile": 64,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0},
+    {"name": "Verpflegungsmehraufwand",          "kontenart": "Aufwand", "konto_skr03": "4674", "konto_skr04": "6674", "eks_kategorie": "B7_2",  "euer_zeile": 64,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0, "pauschale": PAUSCHALE_VERPFLEGUNG},
     {"name": "Mitgliedsbeiträge",               "kontenart": "Aufwand", "konto_skr03": "4380", "konto_skr04": "6420", "eks_kategorie": "B14_5", "euer_zeile": 49,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0},
     {"name": "Spenden (betrieblich)",            "kontenart": "Aufwand", "konto_skr03": "1840", "konto_skr04": "2250", "eks_kategorie": "B14_5", "euer_zeile": None, "vorsteuer_prozent": 0,   "ust_satz_standard": 0},
     # Skonti – Erlösschmälerung (Ausgang) / Aufwandsminderung (Eingang)

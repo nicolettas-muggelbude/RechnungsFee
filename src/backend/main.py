@@ -39,10 +39,11 @@ from database.seed import (
     VERRECHNUNGSKONTO_NAME, VERRECHNUNGSKONTO_BESCHREIBUNG, RC_INLAND_KATEGORIE,
     FAHRTKOSTEN_PKW_NAME, FAHRTKOSTEN_PKW_ALTNAMEN, FAHRTKOSTEN_PKW_ALTBESCHREIBUNG,
     FAHRTKOSTEN_PKW_BESCHREIBUNG,
+    PAUSCHALEN_NAMEN, PAUSCHALE_HOMEOFFICE, PAUSCHALE_VERPFLEGUNG, PAUSCHALE_KM,
 )
 from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf, hellocash, formularfelder
 
-SCHEMA_VERSION = 224
+SCHEMA_VERSION = 225
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -4965,6 +4966,23 @@ def _run_migrations() -> None:
             conn.commit()
             print("[Migration] Schema auf Version 224 (Falz- und Lochmarken auf Dokumenten)")
 
+    if version < 225:
+        with engine.connect() as conn:
+            # Kennzeichen für Pauschalen ohne Beleg (Grundlage der Pauschalen-Übersicht, PR #643):
+            # Auswertungen finden die Kategorien darüber statt über den Namen. Einmaliger Backfill
+            # über die (auch früheren) Standardnamen, nur wo noch nichts gesetzt ist.
+            _k225 = {r[1] for r in conn.execute(text("PRAGMA table_info(kategorien)")).fetchall()}
+            if _k225 and "pauschale" not in _k225:
+                conn.execute(text("ALTER TABLE kategorien ADD COLUMN pauschale VARCHAR(20)"))
+            if _k225:
+                for name, kennzeichen in PAUSCHALEN_NAMEN.items():
+                    conn.execute(text(
+                        "UPDATE kategorien SET pauschale = :p WHERE name = :n AND pauschale IS NULL"
+                    ), {"p": kennzeichen, "n": name})
+            conn.execute(text("PRAGMA user_version = 225"))
+            conn.commit()
+            print("[Migration] Schema auf Version 225 (kategorien.pauschale)")
+
 
 def _repariere_vorlagen_positionen_634(conn) -> int:
     """Issue #634: Der Generator für wiederkehrende Rechnungen speicherte ust_betrag/brutto der
@@ -5366,7 +5384,7 @@ def _migrate_kategorien() -> None:
             {"name": "Rechts- & Beratungskosten",           "kontenart": "Aufwand", "konto_skr03": "4950", "konto_skr04": "6825", "eks_kategorie": "B12",   "euer_zeile": 46,   "vorsteuer_prozent": 100, "ust_satz_standard": 19},
             {"name": "Buchführungskosten",                   "kontenart": "Aufwand", "konto_skr03": "4955", "konto_skr04": "6830", "eks_kategorie": "B12",   "euer_zeile": 46,   "vorsteuer_prozent": 100, "ust_satz_standard": 19},
             # Issue #470: Tagespauschale für die Tätigkeit in der häuslichen Wohnung (EÜR-Zeile 66)
-            {"name": "Homeoffice-Tagespauschale",         "kontenart": "Aufwand", "konto_skr03": "4287", "konto_skr04": "6347", "eks_kategorie": "B3",    "euer_zeile": 66,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0, "beschreibung": "Tagespauschale für die Tätigkeit in der häuslichen Wohnung: 6 € je Tag, höchstens 1.260 € im Jahr – auch ohne eigenes Arbeitszimmer. Kein Zahlungsfluss, als Buchung ohne Beleg erfassen."},
+            {"name": "Homeoffice-Tagespauschale",         "kontenart": "Aufwand", "konto_skr03": "4287", "konto_skr04": "6347", "eks_kategorie": "B3",    "euer_zeile": 66,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0, "pauschale": PAUSCHALE_HOMEOFFICE, "beschreibung":"Tagespauschale für die Tätigkeit in der häuslichen Wohnung: 6 € je Tag, höchstens 1.260 € im Jahr – auch ohne eigenes Arbeitszimmer. Kein Zahlungsfluss, als Buchung ohne Beleg erfassen."},
             {"name": "KFZ-Steuer",                           "kontenart": "Aufwand", "konto_skr03": "4510", "konto_skr04": "7685", "eks_kategorie": "B6_1",  "euer_zeile": 69,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0},
             {"name": "KFZ-Reparatur",                        "kontenart": "Aufwand", "konto_skr03": "4540", "konto_skr04": "6540", "eks_kategorie": "B6_4",  "euer_zeile": 70,   "vorsteuer_prozent": 100, "ust_satz_standard": 19},
             {"name": "Reparatur Anlagevermögen",              "kontenart": "Aufwand", "konto_skr03": "4805", "konto_skr04": "6470", "eks_kategorie": "B14_1", "euer_zeile": 48,   "vorsteuer_prozent": 100, "ust_satz_standard": 19},
@@ -5399,9 +5417,9 @@ def _migrate_kategorien() -> None:
             {"name": "Abschreibungen (AfA)",             "kontenart": "Aufwand", "konto_skr03": "4830", "konto_skr04": "6220", "eks_kategorie": None,    "euer_zeile": 33,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0},
             # Issue #470: Privat-PKW gehört nicht zum Betriebsvermögen → Zeile 71 (Kz 147 Nutzungseinlage),
             # Konten 4590/6590 bzw. 4674/6674 laut DATEV-Kontenrahmen 2026
-            {"name": FAHRTKOSTEN_PKW_NAME, "kontenart": "Aufwand", "konto_skr03": "4590", "konto_skr04": "6590", "eks_kategorie": "B6_5",  "euer_zeile": 71,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0, "beschreibung": FAHRTKOSTEN_PKW_BESCHREIBUNG},
+            {"name": FAHRTKOSTEN_PKW_NAME, "kontenart": "Aufwand", "konto_skr03": "4590", "konto_skr04": "6590", "eks_kategorie": "B6_5",  "euer_zeile": 71,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0, "pauschale": PAUSCHALE_KM, "beschreibung": FAHRTKOSTEN_PKW_BESCHREIBUNG},
             {"name": "Fahrtkosten nicht betriebliche Fahrzeuge (Nutzungseinlage)", "kontenart": "Aufwand", "konto_skr03": "4590", "konto_skr04": "6590", "eks_kategorie": None, "euer_zeile": 71, "vorsteuer_prozent": 0, "ust_satz_standard": 0, "beschreibung": "Betrieblicher Anteil an den tatsächlichen Kosten eines privaten Fahrzeugs, z. B. Reparatur des privaten Fahrrads oder Autos. Für gefahrene Kilometer mit dem privaten PKW gibt es die Kategorie „Fahrtkosten Privat-PKW“."},
-            {"name": "Verpflegungsmehraufwand",          "kontenart": "Aufwand", "konto_skr03": "4674", "konto_skr04": "6674", "eks_kategorie": "B7_2",  "euer_zeile": 64,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0},
+            {"name": "Verpflegungsmehraufwand",          "kontenart": "Aufwand", "konto_skr03": "4674", "konto_skr04": "6674", "eks_kategorie": "B7_2",  "euer_zeile": 64,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0, "pauschale": PAUSCHALE_VERPFLEGUNG},
             {"name": "Mitgliedsbeiträge",               "kontenart": "Aufwand", "konto_skr03": "4380", "konto_skr04": "6420", "eks_kategorie": "B14_5", "euer_zeile": 49,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0},
             {"name": "Spenden (betrieblich)",            "kontenart": "Aufwand", "konto_skr03": "1840", "konto_skr04": "2250", "eks_kategorie": "B14_5", "euer_zeile": None, "vorsteuer_prozent": 0,   "ust_satz_standard": 0},
             # Skonti

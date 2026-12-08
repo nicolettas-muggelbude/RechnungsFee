@@ -324,6 +324,9 @@ class Kategorie(Base):
     # "3_26" Übungsleiter (§ 3 Nr. 26 EStG), "3_26a" Ehrenamtspauschale (§ 3 Nr. 26a EStG), NULL = nein.
     # Wirkt auf EÜR Zeile 78 (Abzug vom Gewinn) und Anlage S Zeile 57.
     steuerfrei_paragraf: Mapped[str | None] = mapped_column(String(10))
+    # Migration 225: Pauschale ohne Beleg/Zahlungsfluss - homeoffice|verpflegung|km|NULL (seed.PAUSCHALEN).
+    # Auswertungen erkennen Pauschalen hierüber, nie über den Kategorienamen.
+    pauschale: Mapped[str | None] = mapped_column(String(20))
     vorsteuer_prozent: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=100, nullable=False)
     # Issue #617: Voreinstellung für die Aufteilung von Ausgaben dieser Kategorie (z. B. Bewirtung:
     # 30 % auf „Bewirtungskosten (nicht abzugsfähig)“) - Eingangsrechnung und Journal füllen sie

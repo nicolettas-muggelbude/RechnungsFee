@@ -428,6 +428,7 @@ class KategorieResponse(BaseModel):
     eks_kategorie: Optional[str]
     euer_zeile: Optional[int]
     steuerfrei_paragraf: Optional[str] = None  # Issue #567: 3_26 | 3_26a | None
+    pauschale: Optional[str] = None  # Migration 225: homeoffice | verpflegung | km | None
     ust_sonderfall: Optional[str] = None  # ig_erwerb | 13b_abs1 | 13b_abs2 | einfuhr_ust (Issue #503: nur lesend)
     vorsteuer_prozent: Decimal
     # Issue #617: Voreinstellung der Aufteilung (Ziel leer = Privatentnahme)
@@ -469,6 +470,9 @@ class KategorieCreate(BaseModel):
     ust_satz_standard: int = 0
     beschreibung: Optional[str] = None
     steuerfrei_paragraf: Optional[str] = None  # Issue #567: 3_26 | 3_26a | None (nur Erlös)
+    # Migration 225: eigene Kategorie als Pauschale kennzeichnen (nur Aufwand); beim Bearbeiten nur
+    # übernommen, wenn es im Request steht - ältere Formulare ohne das Feld löschen es nicht
+    pauschale: Optional[str] = None
 
 KategorieUpdate = KategorieCreate
 

@@ -587,6 +587,7 @@ export type Kategorie = {
   eks_kategorie?: string
   euer_zeile?: number
   steuerfrei_paragraf?: SteuerfreiParagraf | null  // Issue #567
+  pauschale?: 'homeoffice' | 'verpflegung' | 'km' | null  // Migration 225
   ust_sonderfall?: string | null  // ig_erwerb | 13b_abs1 | 13b_abs2 | einfuhr_ust
   vorsteuer_prozent: string
   aufteilung_prozent?: string | null  // Issue #617: Voreinstellung der Aufteilung
