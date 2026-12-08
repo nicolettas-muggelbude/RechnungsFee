@@ -2117,6 +2117,10 @@ export const oeffnePaketVorschau = async (paketId: number): Promise<void> => {
 
 export const getRechnung = (id: number) => request<Rechnung>(`/rechnungen/${id}`)
 
+/** Issue #669: enthält die PDF tatsächlich die E-Rechnung (XML)? Sonst steht in grund, warum nicht. */
+export interface ZugferdStatus { aktiv: boolean; ok: boolean; grund: string | null }
+export const getZugferdStatus = (id: number) => request<ZugferdStatus>(`/rechnungen/${id}/zugferd-status`)
+
 /** Issue #464: Steuerfall der letzten Ausgangsrechnung eines Kunden (wird bei neuen Rechnungen übernommen). */
 export type LetzterSteuerfall = {
   ist_reverse_charge: boolean

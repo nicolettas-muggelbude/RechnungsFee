@@ -183,25 +183,30 @@ def _zugferd_anhang_dateien(rechnung) -> list[tuple]:
     return ergebnis
 
 
+def zugferd_pflicht_fehlend(unternehmen: dict) -> list[str]:
+    """Pflichtangaben des Verkäufers, ohne die keine E-Rechnung entsteht (Issue #669:
+    auch für die Statusanzeige in der Detailansicht)."""
+    fehlend = []
+    seller_name = (unternehmen.get("firmenname") or "").strip() or " ".join(filter(None, [
+        (unternehmen.get("vorname") or "").strip(), (unternehmen.get("nachname") or "").strip()]))
+    if not seller_name:
+        fehlend.append("Firmenname oder Vor-/Nachname")
+    for label, feld in (("Straße", "strasse"), ("PLZ", "plz"), ("Ort", "ort")):
+        if not str(unternehmen.get(feld) or "").strip():
+            fehlend.append(label)
+    if not str(unternehmen.get("steuernummer") or "").strip() and not str(unternehmen.get("ust_idnr") or "").strip():
+        fehlend.append("Steuernummer oder USt-IdNr.")
+    return fehlend
+
+
 def generate_zugferd_xml(rechnung, unternehmen: dict) -> bytes:
     """Erzeugt das ZUGFeRD 2.3 / FacturX EN 16931 (Comfort) XML als UTF-8-bytes."""
     # Pflichtfelder früh prüfen – gibt sprechenden Fehler statt kryptischem drafthorse-Crash
-    _fehlend = []
-    _firmenname = (unternehmen.get("firmenname") or "").strip()
-    _vorname    = (unternehmen.get("vorname") or "").strip()
-    _nachname   = (unternehmen.get("nachname") or "").strip()
-    _seller_name = _firmenname or " ".join(filter(None, [_vorname, _nachname]))
-    if not _seller_name:
-        _fehlend.append("Firmenname oder Vor-/Nachname")
-    for label, wert in [("Straße", unternehmen.get("strasse", "")),
-                        ("PLZ",    unternehmen.get("plz", "")),
-                        ("Ort",    unternehmen.get("ort", ""))]:
-        if not str(wert).strip():
-            _fehlend.append(label)
-    if not unternehmen.get("steuernummer", "").strip() and not unternehmen.get("ust_idnr", "").strip():
-        _fehlend.append("Steuernummer oder USt-IdNr.")
+    _fehlend = zugferd_pflicht_fehlend(unternehmen)
     if _fehlend:
         raise ValueError(f"ZUGFeRD-Pflichtfelder in Unternehmensdaten fehlen: {', '.join(_fehlend)}")
+    _seller_name = (unternehmen.get("firmenname") or "").strip() or " ".join(filter(None, [
+        (unternehmen.get("vorname") or "").strip(), (unternehmen.get("nachname") or "").strip()]))
 
     from drafthorse.models.document import Document
     from drafthorse.models.accounting import ApplicableTradeTax, CategoryTradeTax, TradeAllowanceCharge

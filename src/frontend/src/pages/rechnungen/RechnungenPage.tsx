@@ -19,7 +19,7 @@ import {
   uploadBeleg, setzeRechnungExternErstellt, getLetzterSteuerfall, getBelegUrl, getBelegPdfaUrl, deleteBeleg, analysiereRechnung, leseGedroppteDatei, dateiInSpeicher,
   getBuchungsvorlage, erledigtVorlage,
   getMahnwesenEinstellungen, getRechnungMahnungen, setzeAltsystemMahnstufe,
-  getZugferdAnhaenge, uploadZugferdAnhang, deleteZugferdAnhang,
+  getZugferdAnhaenge, uploadZugferdAnhang, deleteZugferdAnhang, getZugferdStatus,
   STEUERBEFREIUNGEN_4, type Rechnung, type RechnungCreate, type RechnungUpdate, type RechnungspositionCreate, type BarZahlungCreate, type BarZahlungResult,
   getPostfachEingang, postfachAbrufen, postfachVerwerfen, postfachUebernommen, postfachDateiPfad, ladePostfachDatei,
   type PostfachEintrag, type PostfachAbrufErgebnis,
@@ -1401,6 +1401,13 @@ function RechnungDetail({
     await openUrl(await getEInvoiceAnsichtUrl(pfad))
   }
   const { data: unternehmen } = useQuery({ queryKey: ['unternehmen'], queryFn: getUnternehmen, staleTime: 1000 * 60 * 10 })
+  // Issue #669: „ZUGFeRD ✓“ nur, wenn die PDF die XML wirklich enthält (sonst Grund anzeigen)
+  const zugferdErwartet = rechnung.typ === 'ausgang' && !!rechnung.kunde_zugferd_aktiv && !rechnung.ist_entwurf && !rechnung.kunde_oeffentlich
+  const { data: zugferdStatus } = useQuery({
+    queryKey: ['zugferd-status', rechnung.id, rechnung.ausgegeben_am, unternehmen],
+    queryFn: () => getZugferdStatus(rechnung.id),
+    enabled: zugferdErwartet,
+  })
   // Kategorien für den Kategorie-Tooltip an den Positionen - bewusst alle (nicht nur aktive),
   // damit auch deaktivierte Kategorien alter Rechnungen noch ihren Namen zeigen
   const { data: kategorien } = useQuery({ queryKey: ['kategorien'], queryFn: () => getKategorien() })
@@ -2300,7 +2307,7 @@ function RechnungDetail({
               </div>
             </details>
           )}
-          {rechnung.typ === 'ausgang' && rechnung.kunde_zugferd_aktiv && !rechnung.ist_entwurf && !rechnung.kunde_oeffentlich && (
+          {zugferdErwartet && zugferdStatus?.aktiv && zugferdStatus.ok && (
             <div className="flex justify-between">
               <span className="text-slate-500 dark:text-slate-400">E-Rechnung</span>
               <span className="flex items-center gap-2">
@@ -2309,6 +2316,15 @@ function RechnungDetail({
                   className="text-xs text-violet-700 dark:text-violet-300 hover:underline">Daten ansehen</button>
                 <span className="text-xs px-2 py-0.5 rounded border bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950 dark:text-violet-300 dark:border-violet-800">ZUGFeRD ✓</span>
               </span>
+            </div>
+          )}
+          {zugferdErwartet && zugferdStatus?.aktiv && !zugferdStatus.ok && (
+            <div className="flex flex-col gap-0.5">
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-500 dark:text-slate-400">E-Rechnung</span>
+                <span className="text-xs text-amber-700 dark:text-amber-400">ohne XML</span>
+              </div>
+              <p className="text-xs text-amber-700 dark:text-amber-400">{zugferdStatus.grund}</p>
             </div>
           )}
           {/* Issue #530: öffentlicher Auftraggeber – Original ist die XRechnung-XML (Upload ins Portal) */}

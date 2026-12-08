@@ -3127,6 +3127,73 @@ def eigene_einvoice_ansicht(rechnung_id: int, db: Session = Depends(get_db)):
     return einvoice_ansicht_antwort(xml_bytes, nr, quelle)
 
 
+def _pdf_hat_einvoice_xml(pdf_bytes: bytes) -> bool:
+    from io import BytesIO
+    from pypdf import PdfReader
+    from utils.zugferd import _RESERVIERTE_XML_NAMEN
+    try:
+        namen = PdfReader(BytesIO(pdf_bytes)).attachments.keys()
+    except Exception:  # noqa: BLE001 – beschädigte Datei zählt als „ohne XML“
+        return False
+    return any(n.lower() in _RESERVIERTE_XML_NAMEN for n in namen)
+
+
+def zugferd_status(rechnung: Rechnung, db: Session) -> dict:
+    """Issue #669: Enthält die PDF dieser Rechnung tatsächlich die E-Rechnung (XML)?
+
+    Das Häkchen „ZUGFeRD ✓“ hing nur am Schalter beim Kunden, die PDF-Erzeugung fällt aber
+    still auf eine normale PDF zurück, wenn Pflichtangaben fehlen, und ein bereits ohne XML
+    archiviertes Original wird danach immer wieder ausgeliefert. Gleiche Bedingungen wie
+    `rechnung_als_pdf` (kunde_zugferd), ohne etwas zu archivieren."""
+    if (
+        rechnung.typ != "ausgang" or rechnung.ist_entwurf or rechnung.import_quelle
+        or (rechnung.dokument_typ or "Rechnung") not in XRECHNUNG_DOKUMENTTYPEN
+        or rechnung.kunde is None or not rechnung.kunde.zugferd_aktiv
+        or ist_oeffentlicher_auftraggeber(rechnung)
+    ):
+        return {"aktiv": False, "ok": False, "grund": None}
+
+    if rechnung.original_pdf_pfad:
+        pfad = APP_DATA_DIR / rechnung.original_pdf_pfad
+        if pfad.is_file():
+            if _pdf_hat_einvoice_xml(pfad.read_bytes()):
+                return {"aktiv": True, "ok": True, "grund": None}
+            return {"aktiv": True, "ok": False, "grund": (
+                "Das Original dieser Rechnung wurde ohne E-Rechnung (XML) gespeichert. "
+                "Jeder weitere Ausdruck und Download ist eine Kopie davon und enthält ebenfalls keine XML."
+            )}
+
+    from utils.zugferd import generate_zugferd_xml, zugferd_pflicht_fehlend
+    if rechnung.absender_snapshot:
+        try:
+            unt_dict = json.loads(rechnung.absender_snapshot)
+        except (json.JSONDecodeError, ValueError):
+            unt_dict = {}
+    else:
+        u = db.query(Unternehmen).first()
+        unt_dict = {c.name: getattr(u, c.name) for c in u.__table__.columns} if u else {}
+    fehlend = zugferd_pflicht_fehlend(unt_dict)
+    if fehlend:
+        grund = "In den Unternehmensdaten fehlt: " + ", ".join(fehlend) + "."
+        if rechnung.absender_snapshot:
+            grund += (" Die Angaben sind mit dem Finalisieren dieser Rechnung festgeschrieben, "
+                      "Nachtragen wirkt erst bei neuen Rechnungen.")
+        return {"aktiv": True, "ok": False, "grund": grund}
+    try:
+        generate_zugferd_xml(rechnung, unt_dict)
+    except Exception as e:  # noqa: BLE001 – Grund anzeigen statt still weglassen
+        return {"aktiv": True, "ok": False, "grund": f"Die E-Rechnung lässt sich nicht erzeugen: {e}"}
+    return {"aktiv": True, "ok": True, "grund": None}
+
+
+@router.get("/{rechnung_id}/zugferd-status")
+def get_zugferd_status(rechnung_id: int, db: Session = Depends(get_db)):
+    rechnung = db.query(Rechnung).filter(Rechnung.id == rechnung_id).first()
+    if not rechnung:
+        raise HTTPException(status_code=404, detail="Rechnung nicht gefunden.")
+    return zugferd_status(rechnung, db)
+
+
 @router.get("/{rechnung_id}/beleg/ansicht")
 def beleg_einvoice_ansicht(rechnung_id: int, db: Session = Depends(get_db)):
     """Angehängter Beleg (z. B. XRechnung eines Lieferanten) als lesbare Ansicht."""
