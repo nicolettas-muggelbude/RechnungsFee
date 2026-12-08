@@ -561,6 +561,30 @@ auf, statt eigene Zugänge zu bauen.
 
 ---
 
+## 📋 v0.7.18 – Kontostände und Kontoblätter der Zahlungskonten (Issue #670, ma42)
+
+Bisher: Saldo nur für die Barkasse (Kassenbestand), Journalfilter nur bar/unbar. Bank-,
+Zahlungsdienstleister- und Kassensystem-Konten haben keinen Anfangsbestand, und `journal.konto_id` setzen
+nur Bank-Import und Buchungsvorlagen – normale Buchungen und Rechnungszahlungen speichern nur „Bank“.
+Zieht den ersten Punkt von „Konto je Zahlung“ (#162, unten) vor.
+
+Stufe 1 – Kontoblatt:
+- [ ] `konten`: Anfangsbestand + Stichtag (Migration; Setup-Wizard prüfen)
+- [ ] Konto beim Buchen speichern: bei mehreren Konten derselben Art Auswahl in Journal, Split,
+  „Zahlung erfassen“, Schnellbuchungen; bei einem Konto still gesetzt (Bedienung unverändert)
+- [ ] Altbuchungen ohne `konto_id`: dem Standardkonto der Zahlungsart zuordnen (Migration, versiegelte
+  Zeilen nur mit Änderungsprotokoll – oder nur in der Auswertung zuordnen, ohne Zeilen zu ändern)
+- [ ] Kontoblatt je Konto: Bewegungen mit laufendem Saldo ab Stichtag (Einstellungen → Konten oder
+  Kontofilter im Journal), CSV/PDF
+- Nicht: Kontoblätter für Aufwand/Erlös (doppelte Buchführung; dafür Kontenübersicht + DATEV-Export)
+
+Stufe 2 – Dashboard:
+- [ ] Widget „Kontostände“ (standardmäßig ausgeblendet), aktueller Saldo je Zahlungskonto
+- [ ] Abgleich mit dem Kontostand aus dem Bank-CSV (`bank_transaktionen.saldo`, falls geliefert):
+  „laut Bank X, laut RechnungsFee Y“
+
+---
+
 ## 📋 Vor v1.0 – Konto je Zahlung (Issue #162)
 
 Zusammen mit der POS-Anbindung (jede POS-Buchung bucht auf eine bestimmte Kasse), nach v0.8.0.
