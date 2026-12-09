@@ -48,16 +48,34 @@ const EMPTY: FormValues = {
 const inp = 'w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100'
 const inpErr = 'w-full border border-red-400 dark:border-red-500 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100'
 
+export type KundeVorbelegung = Partial<FormValues>
+
+/** Issue #674: Angaben eines Einmalkunden aus dem Dokument – nur solange kein Stammkunde gewählt ist */
+export function einmalkundeVorbelegung(
+  partnerId: string,
+  e: { name: string; strasse: string; hausnummer: string; plz: string; ort: string; land: string },
+): KundeVorbelegung | undefined {
+  if (partnerId || !e.name.trim()) return undefined
+  return {
+    firmenname: e.name.trim(), strasse: e.strasse, hausnummer: e.hausnummer,
+    plz: e.plz, ort: e.ort, land: e.land,
+  }
+}
+
 interface Props {
   onSave: (neuKunde: Kunde) => void
   onClose: () => void
+  initial?: KundeVorbelegung
 }
 
-export function KundeErstellenModal({ onSave, onClose }: Props) {
+export function KundeErstellenModal({ onSave, onClose, initial }: Props) {
   const qc = useQueryClient()
   const { register, handleSubmit, control, setValue, formState: { errors } } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: EMPTY,
+    defaultValues: {
+      ...EMPTY,
+      ...Object.fromEntries(Object.entries(initial ?? {}).filter(([, v]) => v)),
+    },
   })
 
   const watchFirmenname = useWatch({ control, name: 'firmenname' })

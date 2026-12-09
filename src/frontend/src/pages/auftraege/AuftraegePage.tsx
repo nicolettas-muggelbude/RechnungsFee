@@ -19,7 +19,7 @@ import { ArtikelAutocomplete } from '../../components/ArtikelAutocomplete'
 import { MailDialog } from '../../components/MailDialog'
 import { StammdatenCombobox } from '../../components/StammdatenCombobox'
 import { LieferadresseAuswahl, RechnungsadresseAuswahl } from '../../components/EmpfaengerAuswahl'
-import { KundeErstellenModal } from '../../components/KundeErstellenModal'
+import { KundeErstellenModal, einmalkundeVorbelegung } from '../../components/KundeErstellenModal'
 import { useRechnungVorschau } from '../../hooks/useRechnungVorschau'
 import type { RechnungVorschauRequest } from '../../api/client'
 import { sendeUeberThunderbird, ThunderbirdNichtGefundenError, paketAnhaenge } from '../../utils/thunderbirdVersand'
@@ -501,6 +501,10 @@ function AuftragFormular({
         </div>
         {showNeuKunde && (
           <KundeErstellenModal
+            initial={einmalkundeVorbelegung(partnerId, {
+              name: partnerFreitext, strasse: partnerStrasse, hausnummer: partnerHausnummer,
+              plz: partnerPlz, ort: partnerOrt, land: partnerLand,
+            })}
             onClose={() => setShowNeuKunde(false)}
             onSave={(neu) => {
               setShowNeuKunde(false)
