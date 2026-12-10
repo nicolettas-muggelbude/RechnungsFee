@@ -585,8 +585,8 @@ Stufe 1 – Kontoblatt:
   falschen Saldos
 - [ ] Konto beim Buchen speichern: bei mehreren Konten derselben Art Auswahl in Journal, Split,
   „Zahlung erfassen“, Schnellbuchungen; bei einem Konto still gesetzt (Bedienung unverändert)
-- [ ] Altbuchungen ohne `konto_id`: dem Standardkonto der Zahlungsart zuordnen (Migration, versiegelte
-  Zeilen nur mit Änderungsprotokoll – oder nur in der Auswertung zuordnen, ohne Zeilen zu ändern)
+- [ ] Altbuchungen ohne `konto_id`: dem Standardkonto der Zahlungsart zuordnen – **entschieden
+  2026-12-10: nur in der Auswertung**, keine Migration auf versiegelte Zeilen
 - [ ] Kontoblatt je Konto: Bewegungen mit laufendem Saldo ab Stichtag (Einstellungen → Konten oder
   Kontofilter im Journal), CSV/PDF
 - Nicht: Kontoblätter für Aufwand/Erlös (doppelte Buchführung; dafür Kontenübersicht + DATEV-Export)

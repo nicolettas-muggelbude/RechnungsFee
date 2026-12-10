@@ -88,6 +88,8 @@ class Unternehmen(Base):
     adressvorschlaege_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     # Migration 221: Reverse Charge im Inland (§ 13b Abs. 5 UStG) - Opt-in, Default aus
     rc_inland_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    # Migration 226 (Issue #670): Kontostände und Kontoblätter der Zahlungskonten - Opt-in
+    kontostaende_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     # Migration 222: Branche (Schlüssel einer Vorlage in vorlagen/branchen/, NULL = keine)
     branche: Mapped[str | None] = mapped_column(String(40))
     # Buchführung
@@ -289,6 +291,10 @@ class Konto(Base):
     # Issue #604: Name wie bei der Bank hinterlegt (Empfängerüberprüfung) – Empfänger im
     # QR-Code/E-Rechnung, wenn dieses Konto die Rechnungs-IBAN ist; leer = Firmenname bzw. Vor-/Nachname
     kontoinhaber: Mapped[str | None] = mapped_column(String(70))
+    # Migration 226 (Issue #670): Stand zu Beginn des Stichtags (= Endstand des Vortags laut
+    # Kontoauszug); Buchungen vor dem Stichtag zählen nicht in den Kontostand
+    anfangsbestand: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    anfangsbestand_datum: Mapped[date | None] = mapped_column(Date)
     aktiv: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     erstellt_am: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 

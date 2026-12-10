@@ -43,7 +43,7 @@ from database.seed import (
 )
 from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf, hellocash, formularfelder
 
-SCHEMA_VERSION = 225
+SCHEMA_VERSION = 226
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -4982,6 +4982,23 @@ def _run_migrations() -> None:
             conn.execute(text("PRAGMA user_version = 225"))
             conn.commit()
             print("[Migration] Schema auf Version 225 (kategorien.pauschale)")
+
+    if version < 226:
+        with engine.connect() as conn:
+            # Issue #670: Kontostände der Zahlungskonten (Opt-in). Anfangsbestand zu Beginn des
+            # Stichtags je Konto; Buchungen ohne konto_id ordnet erst die Auswertung zu
+            # (utils/kontostaende.py), versiegelte Zeilen bleiben unverändert.
+            _k226 = {r[1] for r in conn.execute(text("PRAGMA table_info(konten)")).fetchall()}
+            for name, typ in [("anfangsbestand", "NUMERIC(12,2)"), ("anfangsbestand_datum", "DATE")]:
+                if _k226 and name not in _k226:
+                    conn.execute(text(f"ALTER TABLE konten ADD COLUMN {name} {typ}"))
+            _u226 = {r[1] for r in conn.execute(text("PRAGMA table_info(unternehmen)")).fetchall()}
+            if _u226 and "kontostaende_aktiv" not in _u226:
+                conn.execute(text(
+                    "ALTER TABLE unternehmen ADD COLUMN kontostaende_aktiv BOOLEAN NOT NULL DEFAULT 0"))
+            conn.execute(text("PRAGMA user_version = 226"))
+            conn.commit()
+            print("[Migration] Schema auf Version 226 (Kontostände, Issue #670)")
 
 
 def _repariere_vorlagen_positionen_634(conn) -> int:

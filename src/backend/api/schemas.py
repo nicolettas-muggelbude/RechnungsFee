@@ -153,6 +153,7 @@ class UnternehmenBase(BaseModel):
     bt22_bemerkung_aktiv: bool = False
     adressvorschlaege_aktiv: bool = False
     rc_inland_aktiv: bool = False  # Migration 221: § 13b im Inland
+    kontostaende_aktiv: bool = False  # Migration 226: Kontostände (Issue #670)
     # Migration 222: Schlüssel der Branchenvorlage (utils/branchen.py), None = keine
     branche: Optional[str] = None
     backup_extern_pfad_1:   Optional[str] = None
@@ -349,6 +350,9 @@ class KontoBase(BaseModel):
     ist_standard: bool = False
     datev_kontonummer: Optional[str] = None  # individuelles DATEV-Gegenkonto (z.B. 1200, 1210)
     kontoinhaber: Optional[str] = Field(None, max_length=70)  # Issue #604, EPC-QR: max. 70 Zeichen
+    # Issue #670: Anfangsbestand zu Beginn des Stichtags (beide oder keins)
+    anfangsbestand: Optional[Decimal] = Field(None, max_digits=12, decimal_places=2)
+    anfangsbestand_datum: Optional[date] = None
 
     @field_validator("kontoinhaber")
     @classmethod
@@ -399,6 +403,9 @@ class KontoUpdate(BaseModel):
     ist_standard: Optional[bool] = None
     datev_kontonummer: Optional[str] = None
     kontoinhaber: Optional[str] = Field(None, max_length=70)  # "" = zurück auf Standard
+    # Issue #670: nur übernommen, wenn im Request (None = Anfangsbestand entfernen)
+    anfangsbestand: Optional[Decimal] = Field(None, max_digits=12, decimal_places=2)
+    anfangsbestand_datum: Optional[date] = None
     aktiv: Optional[bool] = None
 
 
