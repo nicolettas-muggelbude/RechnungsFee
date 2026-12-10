@@ -23,6 +23,13 @@ export type ChangelogVersion = {
 
 export const CHANGELOG: ChangelogVersion[] = [
   {
+    version: 'v0.7.18',
+    datum: 'in Arbeit',
+    eintraege: [
+      { typ: 'neu', text: 'Kontostände: Unter Einstellungen → Unternehmen → Funktionen kannst du Kontostände für Bankkonten, Zahlungsdienstleister und Kassensysteme einschalten. Dabei trägst du je Konto den Anfangsbestand laut Kontoauszug mit Stichtag ein. Unter Einstellungen → Konten steht dann bei jedem Konto der aktuelle Stand, und das Kontoblatt zeigt alle Bewegungen mit laufendem Stand, auch als CSV. Buchungen ohne eigenes Konto zählen zum Standardkonto ihrer Zahlungsart. Danke an ma42 für die Anregung (Issue #670).' },
+    ],
+  },
+  {
     version: 'v0.7.17',
     datum: 'Dezember 2026',
     eintraege: [

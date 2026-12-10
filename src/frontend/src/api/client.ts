@@ -438,6 +438,7 @@ export type Unternehmen = {
   bt22_bemerkung_aktiv?: boolean
   adressvorschlaege_aktiv?: boolean
   rc_inland_aktiv?: boolean  // Migration 221: § 13b im Inland
+  kontostaende_aktiv?: boolean  // Migration 226: Kontostände (Issue #670)
   branche?: string | null  // Migration 222: Schlüssel der Branchenvorlage
   buchungsvorlagen_aktiv?: boolean
   lagerführung_aktiv?: boolean
@@ -556,8 +557,51 @@ export type Konto = {
   ist_standard: boolean
   datev_kontonummer?: string | null
   kontoinhaber?: string | null  // Issue #604: Empfänger im QR-Code, leer = Firmenname
+  anfangsbestand?: string | null        // Issue #670: Stand zu Beginn des Stichtags
+  anfangsbestand_datum?: string | null  // Issue #670: Stichtag (YYYY-MM-DD)
   aktiv?: boolean
   erstellt_am?: string
+}
+/** Issue #670: Stand je Zahlungskonto; saldo null = Anfangsbestand fehlt */
+export interface Kontostand {
+  konto_id: number
+  name: string
+  kontoart: string
+  anfangsbestand: string | null
+  anfangsbestand_datum: string | null
+  saldo: string | null
+}
+export interface KontoblattZeile {
+  journal_id: number
+  datum: string
+  belegnr: string
+  beschreibung: string
+  kategorie: string
+  zahlungsart: string
+  zugeordnet: 'buchung' | 'standard'
+  einnahme: string | null
+  ausgabe: string | null
+  saldo: string | null
+}
+export interface Kontoblatt {
+  konto_id: number
+  name: string
+  kontoart: string
+  anfangsbestand_fehlt: boolean
+  von: string | null
+  bis: string | null
+  anfangsstand: string | null
+  endstand: string | null
+  zeilen: KontoblattZeile[]
+}
+export const getKontostaende = () =>
+  request<{ konten: Kontostand[]; nicht_zugeordnet: number }>('/konten/kontostaende')
+export const getKontoblatt = (id: number, von?: string, bis?: string) => {
+  const p = new URLSearchParams()
+  if (von) p.set('von', von)
+  if (bis) p.set('bis', bis)
+  const q = p.toString()
+  return request<Kontoblatt>(`/konten/${id}/kontoblatt${q ? `?${q}` : ''}`)
 }
 export const getKonten = () => request<Konto[]>('/konten')
 export const getKontenAlle = () => request<Konto[]>('/konten?nur_aktive=false')
@@ -794,6 +838,15 @@ export const getJournalBelegUrl = async (id: number, drucken = false, download =
   if (download) params.set('download', '1')
   const qs = params.toString()
   return `${base}/journal/${id}/beleg${qs ? `?${qs}` : ''}`
+}
+
+/** Issue #670: Kontoblatt eines Zahlungskontos als CSV */
+export const getKontoblattCsvUrl = async (id: number, von?: string, bis?: string): Promise<string> => {
+  const base = await getApiBase()
+  const p = new URLSearchParams({ format: 'csv' })
+  if (von) p.set('von', von)
+  if (bis) p.set('bis', bis)
+  return `${base}/konten/${id}/kontoblatt?${p.toString()}`
 }
 
 export const getKassenbuchExportUrl = async (

@@ -8,6 +8,7 @@ import {
 } from '../../api/client'
 import { InfoTooltip } from '../../components/InfoTooltip'
 import { AdressvorschlaegeDatenschutzDialog } from '../../components/AdressvorschlaegeDatenschutzDialog'
+import { KontostaendeEinrichtenDialog } from '../../components/KontostaendeEinrichtenDialog'
 import { GespeichertesPasswort } from '../../components/GespeichertesPasswort'
 import { passwortPlatzhalter } from '../../utils/passwortPlatzhalter'
 import { DateInput } from '../../components/DateInput'
@@ -208,6 +209,7 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
   const mehrereProfile = (profilListe?.profile.length ?? 0) > 1
   // PR #640: Adressvorschläge erst nach bestätigtem Datenschutzhinweis einschalten
   const [adressDatenschutz, setAdressDatenschutz] = useState(false)
+  const [kontostaendeEinrichten, setKontostaendeEinrichten] = useState(false)
   const [form, setForm] = useState<Partial<Unternehmen>>(() => {
     // logo_pfad gehört nicht ins Formular (eigener Upload-Weg)
     const rest: Partial<Unternehmen> = { ...data }
@@ -1243,6 +1245,31 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
               setAdressDatenschutz(false)
               if (ja) set('adressvorschlaege_aktiv', true)
             }} />
+          )}
+
+          {/* Migration 226 (Issue #670): Kontostände der Zahlungskonten */}
+          <label className="flex items-start gap-3 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={!!form.kontostaende_aktiv}
+              onChange={ev => ev.target.checked ? setKontostaendeEinrichten(true) : set('kontostaende_aktiv', false)}
+              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600"
+            />
+            <div>
+              <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
+                Kontostände der Bank- und Zahlungskonten
+              </span>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Kontoblatt mit laufendem Stand je Konto unter Einstellungen → Konten. Beim Einschalten trägst du die Anfangsbestände laut Kontoauszug ein.
+              </p>
+            </div>
+          </label>
+          {kontostaendeEinrichten && (
+            <KontostaendeEinrichtenDialog
+              wjBeginnMonat={form.wirtschaftsjahr_abweichend_aktiv ? (form.geschaeftsjahr_beginn ?? 1) : 1}
+              onAbbrechen={() => setKontostaendeEinrichten(false)}
+              onFertig={() => { setKontostaendeEinrichten(false); set('kontostaende_aktiv', true) }}
+            />
           )}
 
           <label className="flex items-start gap-3 cursor-pointer">

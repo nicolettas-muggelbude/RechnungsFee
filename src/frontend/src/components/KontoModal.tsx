@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { createKonto, updateKonto, getUnternehmen, getKontoDatevVorschlag, type Konto } from '../api/client'
 import { InfoTooltip } from './InfoTooltip'
+import { DateInput } from './DateInput'
 import { validiereIban, ladeOpenIbanDaten, OPEN_IBAN_BANK_FALLBACK, OPEN_IBAN_BIC_FALLBACK, openIbanBankdatenFehlgeschlagen, OPEN_IBAN_LAND_TOOLTIP } from '../utils/iban'
 
 const schema = z.discriminatedUnion('kontoart', [
@@ -128,6 +129,11 @@ export function KontoModal({ konto, initialIban, initialKennung, initialName, zI
     : (['bank', 'zahlungsdienstleister'] as const)
   const standardInhaber = (unternehmen?.firmenname ?? '').trim()
     || [unternehmen?.vorname, unternehmen?.nachname].filter(Boolean).join(' ')
+  // Issue #670: Anfangsbestand (außerhalb des zod-Schemas, nur mit eingeschalteten Kontoständen)
+  const kontostaendeAktiv = !!unternehmen?.kontostaende_aktiv
+  const [abBetrag, setAbBetrag] = useState(konto?.anfangsbestand != null ? String(konto.anfangsbestand).replace('.', ',') : '')
+  const [abDatum, setAbDatum] = useState(konto?.anfangsbestand_datum ?? '')
+  const [abFehler, setAbFehler] = useState<string | null>(null)
   const [bankFehler, setBankFehler] = useState<string | null>(null)
   const [bicFehler, setBicFehler] = useState<string | null>(null)
 
@@ -152,7 +158,19 @@ export function KontoModal({ konto, initialIban, initialKennung, initialName, zI
 
   function onSubmit(data: FormValues) {
     const kennung = (data.kennung ?? '').trim()
+    // Issue #670: Anfangsbestand nur mit Schalter; beide leer = entfernen, sonst beide Pflicht
+    let anfang: { anfangsbestand?: string | null; anfangsbestand_datum?: string | null } = {}
+    if (kontostaendeAktiv) {
+      const betrag = abBetrag.trim().replace(/\./g, '').replace(',', '.')
+      if (!betrag && !abDatum) anfang = konto ? { anfangsbestand: null, anfangsbestand_datum: null } : {}
+      else if (!betrag || !abDatum || isNaN(Number(betrag))) {
+        setAbFehler('Bitte Stichtag und Betrag gemeinsam angeben.')
+        return
+      } else anfang = { anfangsbestand: Number(betrag).toFixed(2), anfangsbestand_datum: abDatum }
+    }
+    setAbFehler(null)
     const payload = {
+      ...anfang,
       ...data,
       bic:               data.bic               || undefined,
       // Beim Bearbeiten leer mitsenden, damit sich die Kennung auch löschen lässt;
@@ -368,6 +386,36 @@ export function KontoModal({ konto, initialIban, initialKennung, initialName, zI
               Ohne Steuerbüro kannst du sie so lassen.
             </p>
           </div>
+
+          {/* Issue #670: Anfangsbestand, nur mit eingeschalteten Kontoständen */}
+          {kontostaendeAktiv && (
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <span className="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">Stichtag</span>
+                <DateInput value={abDatum} onChange={setAbDatum} className={inp} />
+              </div>
+              <div>
+                <label htmlFor="konto-anfangsbestand" className="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">
+                  Anfangsbestand (€)
+                </label>
+                <input
+                  id="konto-anfangsbestand"
+                  type="text"
+                  inputMode="decimal"
+                  value={abBetrag}
+                  onChange={e => setAbBetrag(e.target.value)}
+                  placeholder="z. B. 1.234,56"
+                  aria-describedby="konto-anfangsbestand-hilfe"
+                  className={`${inp} text-right`}
+                />
+              </div>
+              <p id="konto-anfangsbestand-hilfe" className="col-span-2 text-[10px] text-slate-400 dark:text-slate-500 -mt-2">
+                Stand zu Beginn des Stichtags, also der Endstand des Vortags laut Kontoauszug. Buchungen vor dem
+                Stichtag zählen nicht in den Kontostand. Beide Felder leer = kein Anfangsbestand.
+              </p>
+              {abFehler && <p className="col-span-2 text-xs text-red-600 dark:text-red-400">{abFehler}</p>}
+            </div>
+          )}
 
           <label className="flex items-center gap-2 cursor-pointer text-sm text-slate-700 dark:text-slate-300">
             <input type="checkbox" {...register('ist_standard')} className="h-4 w-4 rounded border-slate-300 dark:border-slate-600 accent-blue-600" />
