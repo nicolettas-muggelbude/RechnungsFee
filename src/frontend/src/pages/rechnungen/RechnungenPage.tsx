@@ -51,6 +51,7 @@ import { getKontorahmenModus, katLabel, KONTORAHMEN_LS_KEY, type KontorahmenModu
 import { istEuLand } from '../../utils/laender'
 import { letzteZahlungsdatumWahl, merkeZahlungsdatumWahl } from '../../utils/zahlungsdatumWahl'
 import { letzteZahlungsart, merkeZahlungsart } from '../../utils/zahlungsartWahl'
+import { ZahlungskontoAuswahl } from '../../components/ZahlungskontoAuswahl'
 import { LandCombobox } from '../../components/LandCombobox'
 import { rechnungenFilter, lieferscheinFilter, abschlagFilter } from '../../store/filterStore'
 import MarkdownTextfeld from '../../components/MarkdownTextfeld'
@@ -576,6 +577,7 @@ function ZahlungsDialog({
     return heuteIso()
   })
   const [zahlungsart, setZahlungsart] = useState<'Bar' | 'Karte' | 'PayPal' | 'Bank' | 'Privat'>(() => letzteZahlungsart())
+  const [zahlungKontoId, setZahlungKontoId] = useState<number | null>(null)  // Issue #670
   const [beschreibung, setBeschreibung] = useState('')
   const [fehler, setFehler] = useState<string | null>(null)
 
@@ -699,6 +701,7 @@ function ZahlungsDialog({
       betrag: betragDecimal.toFixed(2),
       datum,
       zahlungsart,
+      ...(zahlungKontoId ? { konto_id: zahlungKontoId } : {}),
       beschreibung: beschreibung || undefined,
       ...(skontoAktiv && berechneterSkontoBetrag > 0 ? { skonto_betrag: berechneterSkontoBetrag.toFixed(2) } : {}),
     }
@@ -956,7 +959,7 @@ function ZahlungsDialog({
                 <button
                   key={val}
                   type="button"
-                  onClick={() => setZahlungsart(val)}
+                  onClick={() => { setZahlungsart(val); setZahlungKontoId(null) }}
                   className={`flex-1 py-2 transition-colors ${
                     zahlungsart === val
                       ? 'bg-blue-600 text-white'
@@ -968,6 +971,9 @@ function ZahlungsDialog({
               ))}
             </div>
           </div>
+
+          {/* Issue #670: Konto nur bei mehreren Konten derselben Art */}
+          <ZahlungskontoAuswahl zahlungsart={zahlungsart} value={zahlungKontoId} onChange={setZahlungKontoId} id="zahlung-konto" />
 
           {/* Beschreibung (optional) */}
           <div>

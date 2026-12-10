@@ -18,6 +18,7 @@ from typing import Annotated, List, Literal, Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from utils.pdfa_konverter import konvertiere_zu_pdfa
 from utils.kontoinhaber import kontoinhaber_von
+from utils.kontostaende import zahlungskonto_pruefen
 from pydantic import BaseModel
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from sqlalchemy import extract, func, or_
@@ -3921,6 +3922,8 @@ def zahlung_bar_erstellen(rechnung_id: int, data: BarZahlungCreate, db: Session 
         raise HTTPException(status_code=404, detail="Rechnung nicht gefunden.")
     if rechnung.ist_entwurf:
         raise HTTPException(status_code=409, detail="Entwürfe können nicht kassiert werden. Bitte zuerst finalisieren.")
+    # Issue #670: gewähltes Zahlungskonto für alle Buchungen dieser Zahlung (auch Mahngebühr/Guthaben)
+    zahlung_konto_id = zahlungskonto_pruefen(db, data.zahlungsart, data.konto_id)
     if rechnung.verrechnet_in_rechnung_id:
         raise HTTPException(
             status_code=409,
@@ -4149,6 +4152,7 @@ def zahlung_bar_erstellen(rechnung_id: int, data: BarZahlungCreate, db: Session 
             konto_ust_skr03=ust03,
             konto_ust_skr04=ust04,
             zahlungsart=data.zahlungsart,
+            konto_id=zahlung_konto_id,
             art=art,
             netto_betrag=n,
             ust_satz=satz,
@@ -4339,7 +4343,7 @@ def zahlung_bar_erstellen(rechnung_id: int, data: BarZahlungCreate, db: Session 
         if mahngebuehr_ueberschuss > 0:
             verrechne_mahngebuehren(
                 db, rechnung_id, mahngebuehr_ueberschuss, data.datum, data.zahlungsart,
-                _naechste_belegnr_journal,
+                _naechste_belegnr_journal, konto_id=zahlung_konto_id,
             )
         if kundenguthaben_ueberschuss > 0:
             verrechnungskonto.guthaben_anlegen(
@@ -4347,7 +4351,7 @@ def zahlung_bar_erstellen(rechnung_id: int, data: BarZahlungCreate, db: Session 
                 partner_id=rechnung.kunde_id, partner_name=partner, rechnung_id=rechnung.id,
                 journal_id=erster_eintrag.id,
                 notiz=f"Überzahlung: {partner} · {kundenguthaben_ueberschuss:.2f} €",
-                datum=data.datum, zahlungsart=data.zahlungsart,
+                datum=data.datum, zahlungsart=data.zahlungsart, konto_id=zahlung_konto_id,
             )
 
         db.commit()
@@ -4421,7 +4425,7 @@ def zahlung_bar_erstellen(rechnung_id: int, data: BarZahlungCreate, db: Session 
     if mahngebuehr_ueberschuss > 0:
         _, mahngebuehr_journal_ids = verrechne_mahngebuehren(
             db, rechnung_id, mahngebuehr_ueberschuss, data.datum, data.zahlungsart,
-            _naechste_belegnr_journal,
+            _naechste_belegnr_journal, konto_id=zahlung_konto_id,
         )
     if kundenguthaben_ueberschuss > 0:
         verrechnungskonto.guthaben_anlegen(
@@ -4429,7 +4433,7 @@ def zahlung_bar_erstellen(rechnung_id: int, data: BarZahlungCreate, db: Session 
             partner_id=rechnung.kunde_id, partner_name=partner, rechnung_id=rechnung.id,
             journal_id=eintrag.id if eintrag else (mahngebuehr_journal_ids[0] if mahngebuehr_journal_ids else None),
             notiz=f"Überzahlung: {partner} · {kundenguthaben_ueberschuss:.2f} €",
-            datum=data.datum, zahlungsart=data.zahlungsart,
+            datum=data.datum, zahlungsart=data.zahlungsart, konto_id=zahlung_konto_id,
         )
 
     # War der Rechnungsanteil 0 (reine Mahngebühr-Nachzahlung), gibt es keinen "eintrag" -

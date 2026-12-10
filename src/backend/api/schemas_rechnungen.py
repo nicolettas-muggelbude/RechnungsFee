@@ -962,6 +962,7 @@ class BarZahlungCreate(BaseModel):
     betrag: Optional[Decimal] = None  # None = Restbetrag
     datum: date
     zahlungsart: str = "Bar"  # Bar|Karte|PayPal|Bank
+    konto_id: Optional[int] = None  # Issue #670: Zahlungskonto (nur Bank/Karte/PayPal)
     beschreibung: Optional[str] = None
     kategorie_id: Optional[int] = None  # Pflicht für Eingangsrechnungen (ohne Split), wird beim Endpoint geprüft
     split: Optional[List["ZahlungSplitPosition"]] = None  # Split: ersetzt kategorie_id, Summe muss betrag ergeben

@@ -506,6 +506,7 @@ class JournalEintragCreate(BaseModel):
     kunde_id: Optional[int] = None
     lieferant_id: Optional[int] = None  # Issue #566: nur bei Ausgaben
     zahlungsart: str = "Bar"  # Bar|Karte|Bank|PayPal
+    konto_id: Optional[int] = None  # Issue #670: Zahlungskonto (nur Bank/Karte/PayPal), nur wenn mitgeschickt
     art: str  # Einnahme|Ausgabe
     brutto_betrag: Decimal
     ust_satz: Decimal = Decimal("0")
@@ -555,6 +556,7 @@ class JournalEintragResponse(BaseModel):
     privatanteil_zu_id: Optional[int] = None  # Issue #503: privater Teil → betrieblicher Teil
     lieferant_name: Optional[str] = None
     zahlungsart: str
+    konto_id: Optional[int] = None  # Issue #670: Zahlungskonto, falls an der Buchung gesetzt
     art: str
     netto_betrag: Decimal
     ust_satz: Decimal
@@ -659,6 +661,7 @@ class SplitBuchungCreate(BaseModel):
     datum: date
     art: str
     zahlungsart: str = "Bar"
+    konto_id: Optional[int] = None  # Issue #670: Zahlungskonto für alle Positionen
     externe_belegnr: Optional[str] = None
     kunde_id: Optional[int] = None
     lieferant_id: Optional[int] = None  # Issue #566: nur bei Ausgaben

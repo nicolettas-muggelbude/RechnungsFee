@@ -700,6 +700,7 @@ export type JournalEintrag = {
   lieferant_id?: number | null    // Issue #566
   lieferant_name?: string | null
   zahlungsart: 'Bar' | 'Karte' | 'Bank' | 'PayPal' | 'Keine' | 'Privat'  // Privat: Issue #470
+  konto_id?: number | null  // Issue #670
   art: 'Einnahme' | 'Ausgabe'
   netto_betrag: string
   ust_satz: string
@@ -740,6 +741,7 @@ export type JournalEintragCreate = {
   kunde_id?: number
   lieferant_id?: number  // Issue #566: nur bei Ausgaben
   zahlungsart: 'Bar' | 'Karte' | 'Bank' | 'PayPal' | 'Keine' | 'Privat'  // Privat: Issue #470
+  konto_id?: number | null  // Issue #670: Zahlungskonto, nur mitschicken wenn gewählt
   art: 'Einnahme' | 'Ausgabe'
   brutto_betrag: string
   ust_satz: string
@@ -812,6 +814,7 @@ export type SplitBuchungCreate = {
   datum: string
   art: 'Einnahme' | 'Ausgabe'
   zahlungsart: 'Bar' | 'Karte' | 'Bank' | 'PayPal' | 'Keine' | 'Privat'  // Privat: Issue #470
+  konto_id?: number | null  // Issue #670
   externe_belegnr?: string
   kunde_id?: number
   lieferant_id?: number  // Issue #566: nur bei Ausgaben
@@ -1964,6 +1967,7 @@ export type BarZahlungCreate = {
   betrag?: string
   datum: string
   zahlungsart: 'Bar' | 'Karte' | 'PayPal' | 'Bank' | 'Keine' | 'Privat'  // Privat: Issue #470
+  konto_id?: number  // Issue #670: Zahlungskonto, nur wenn gewählt
   beschreibung?: string
   kategorie_id?: number
   split?: ZahlungSplitPosition[]

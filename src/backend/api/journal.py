@@ -28,6 +28,7 @@ from database.models import (
 from utils.signatur import signatur_journaleintrag
 from utils.aufteilung import aufteilung_abspalten, aufteilung_normalisieren, aufteilung_ziel_pruefen, partner_buchung
 from utils.konten import ist_ig_lieferung_konto
+from utils.kontostaende import zahlungskonto_pruefen
 from utils.zm_meldezeitraum import hinweis_freie_ig_buchung
 from utils.pdfa_konverter import konvertiere_zu_pdfa
 from utils.rechnungs_parser import analysiere_datei
@@ -393,7 +394,13 @@ def _felder_aus_data(data: "JournalEintragCreate", db: Session) -> dict:
     else:
         konto_ust_skr03, konto_ust_skr04 = None, None
 
+    # Issue #670: Konto nur, wenn das Formular es mitschickt - sonst bleibt beim Bearbeiten
+    # das bisherige Konto (z. B. aus dem Bank-Import) stehen
+    konto = {"konto_id": zahlungskonto_pruefen(db, data.zahlungsart, data.konto_id)} \
+        if "konto_id" in data.model_fields_set else {}
+
     return dict(
+        **konto,
         datum=data.datum,
         beschreibung=data.beschreibung,
         kategorie_id=data.kategorie_id,
@@ -540,6 +547,9 @@ def update_eintrag(eintrag_id: int, data: JournalEintragCreate, db: Session = De
     db.add(storno)
 
     neu_belegnr = _naechste_belegnr(db, felder["datum"])
+    # Issue #670: ohne Kontoangabe im Request wandert das Konto bei gleicher Zahlungsart mit
+    if "konto_id" not in felder and felder["zahlungsart"] == original.zahlungsart:
+        felder["konto_id"] = original.konto_id
     neu = Journaleintrag(
         belegnr=neu_belegnr, gruppe_id=original.gruppe_id or original.id, immutable=True,
         beleg_id=original.beleg_id,  # ein evtl. angehängter Beleg wandert mit zur Korrektur-Buchung
@@ -816,6 +826,7 @@ def create_split_buchung(data: SplitBuchungCreate, db: Session = Depends(get_db)
             )
 
     unternehmen = db.query(Unternehmen).first()
+    split_konto_id = zahlungskonto_pruefen(db, data.zahlungsart, data.konto_id)  # Issue #670
     ergebnisse = []
     for pos in data.positionen:
         ust_satz = pos.ust_satz
@@ -895,6 +906,7 @@ def create_split_buchung(data: SplitBuchungCreate, db: Session = Depends(get_db)
             kunde_id=data.kunde_id,
             lieferant_id=data.lieferant_id if data.art == "Ausgabe" else None,  # Issue #566
             zahlungsart=data.zahlungsart,
+            konto_id=split_konto_id,
             art=data.art,
             netto_betrag=netto,
             ust_satz=ust_satz,

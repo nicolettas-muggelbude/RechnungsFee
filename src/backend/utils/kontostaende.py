@@ -32,6 +32,21 @@ ZAHLUNGSART_KONTOART = {
 }
 
 
+def zahlungskonto_pruefen(db: Session, zahlungsart: str, konto_id: Optional[int]) -> Optional[int]:
+    """Beim Buchen gewähltes Konto: muss aktiv sein und zur Zahlungsart passen (Bank/Karte → Bankkonto,
+    PayPal → Zahlungsdienstleister, Kasse → Kassensystem). Andere Zahlungsarten (Bar, Privat, Keine)
+    haben kein Konto → None. Falsches Konto → HTTP 422."""
+    from fastapi import HTTPException
+
+    art = ZAHLUNGSART_KONTOART.get(zahlungsart or "")
+    if konto_id is None or art is None:
+        return None
+    konto = db.query(Konto).filter(Konto.id == konto_id).first()
+    if not konto or not konto.aktiv or konto.kontoart != art:
+        raise HTTPException(status_code=422, detail="Das gewählte Konto passt nicht zur Zahlungsart.")
+    return konto.id
+
+
 def standardkonten(db: Session) -> dict[str, Optional[int]]:
     """Konto je Zahlungsart für Buchungen ohne konto_id (None = mehrdeutig oder keins)."""
     konten = db.query(Konto).filter(Konto.aktiv == True).all()  # noqa: E712

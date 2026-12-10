@@ -115,3 +115,70 @@ def test_migration_226(tmp_path, monkeypatch):
         assert {"anfangsbestand", "anfangsbestand_datum"} <= spalten
         assert conn.execute(text("SELECT kontostaende_aktiv FROM unternehmen")).scalar() == 0
         assert conn.execute(text("PRAGMA user_version")).scalar() == main.SCHEMA_VERSION
+
+
+# ---------------------------------------------------------------------------
+# Konto beim Buchen (Journal, Split, Zahlung erfassen)
+# ---------------------------------------------------------------------------
+
+def _setup_buchen(db):
+    from database.models import Kategorie, Lieferant, Unternehmen
+    from database.seed import STANDARD_KATEGORIEN
+    db.add(Unternehmen(firmenname="Test GmbH", strasse="S", hausnummer="1", plz="12345", ort="O",
+                       kontenrahmen="SKR03", ist_kleinunternehmer=False))
+    for k in STANDARD_KATEGORIEN:
+        db.add(Kategorie(**k))
+    db.add(Lieferant(firmenname="Lieferant GmbH"))
+    db.commit()
+    giro = _bank(db, "Giro", "DE89370400440532013000", standard=True)
+    tages = _bank(db, "Tagesgeld", "DE02120300000000202051")
+    paypal = create_konto(KontoCreate(name="PayPal", anbieter="PayPal", kontoart="zahlungsdienstleister",
+                                      kennung="a@x.de"), db)
+    return giro, tages, paypal
+
+
+def test_journal_und_split_speichern_konto(db):
+    from api.journal import create_eintrag, create_split_buchung, update_eintrag
+    from api.schemas import JournalEintragCreate, SplitBuchungCreate, SplitPosition
+    giro, tages, paypal = _setup_buchen(db)
+    basis = dict(datum=date(2026, 1, 2), beschreibung="X", art="Einnahme", brutto_betrag=Decimal("10"))
+
+    e = create_eintrag(JournalEintragCreate(**basis, zahlungsart="Bank", konto_id=tages.id), db)
+    assert e.konto_id == tages.id
+    # Bearbeiten ohne Kontoangabe lässt das Konto stehen
+    e = update_eintrag(e.id, JournalEintragCreate(**{**basis, "beschreibung": "Y"}, zahlungsart="Bank"), db)
+    assert e.konto_id == tages.id
+    # Konto passt nicht zur Zahlungsart → 422
+    with pytest.raises(HTTPException) as ex:
+        create_eintrag(JournalEintragCreate(**basis, zahlungsart="Bank", konto_id=paypal.id), db)
+    assert ex.value.status_code == 422
+    db.rollback()
+    # Bar hat kein Konto, ein mitgeschicktes wird ignoriert
+    e = create_eintrag(JournalEintragCreate(**basis, zahlungsart="Bar", konto_id=tages.id), db)
+    assert e.konto_id is None
+
+    split = create_split_buchung(SplitBuchungCreate(
+        datum=date(2026, 1, 3), art="Einnahme", zahlungsart="Karte", konto_id=tages.id,
+        positionen=[SplitPosition(beschreibung="a", brutto_betrag=Decimal("1")),
+                    SplitPosition(beschreibung="b", brutto_betrag=Decimal("2"))],
+    ), db)
+    assert {s.konto_id for s in split} == {tages.id}
+
+
+def test_zahlung_erfassen_speichert_konto(db):
+    from api.rechnungen import create_rechnung, zahlung_bar_erstellen
+    from api.schemas_rechnungen import BarZahlungCreate, RechnungCreate, RechnungspositionCreate
+    from database.models import Kategorie, Lieferant
+    giro, tages, paypal = _setup_buchen(db)
+    kat = db.query(Kategorie).filter(Kategorie.name == "Büromaterial").first() \
+        or db.query(Kategorie).filter(Kategorie.kontenart == "Aufwand").first()
+    r = create_rechnung(RechnungCreate(
+        typ="eingang", dokument_typ="Rechnung", datum=date(2026, 1, 5), ist_entwurf=False,
+        lieferant_id=db.query(Lieferant).first().id, kategorie_id=kat.id, externe_belegnr="R-1",
+        positionen=[RechnungspositionCreate(beschreibung="P", menge=Decimal("1"), netto=Decimal("10"),
+                                            ust_satz=Decimal("19"), kategorie_id=kat.id)],
+    ), db)
+    zahlung_bar_erstellen(r.id, BarZahlungCreate(datum=date(2026, 1, 6), zahlungsart="Bank",
+                                                 konto_id=tages.id, kategorie_id=kat.id), db)
+    eintraege = db.query(Journaleintrag).filter(Journaleintrag.rechnung_id == r.id).all()
+    assert eintraege and {e.konto_id for e in eintraege} == {tages.id}
