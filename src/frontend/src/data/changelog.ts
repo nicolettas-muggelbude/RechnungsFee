@@ -24,7 +24,7 @@ export type ChangelogVersion = {
 export const CHANGELOG: ChangelogVersion[] = [
   {
     version: 'v0.7.17',
-    datum: 'in Arbeit',
+    datum: 'Dezember 2026',
     eintraege: [
       { typ: 'fix', text: 'Cockpit: Der gewählte Zeitraum (Monat, Quartal oder Jahr) bleibt jetzt erhalten, wenn du zwischendurch eine andere Seite öffnest. Vorher sprang das Cockpit bei jedem Aufruf auf den aktuellen Monat zurück. Danke an ma42 für die Meldung (Issue #671).' },
       { typ: 'fix', text: 'PDF: Lange Firmennamen überlappen nicht mehr. In der Absenderzeile über der Anschrift, im Absenderblock oben rechts und in der Fußzeile wird die Schrift bei Bedarf etwas kleiner gesetzt und notfalls umgebrochen. Kurze Angaben sehen aus wie bisher. Gilt für Rechnungen, alle anderen Dokumente und Mahnungen. Danke an PatrickWolf für die Meldung (Issue #673).' },
