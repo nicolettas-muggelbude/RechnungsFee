@@ -575,20 +575,20 @@ Widget. Ein einzelnes Konto je Zahlungsart darf trotzdem immer still in `konto_i
 macht späteres Einschalten vollständiger).
 
 Stufe 1 – Kontoblatt:
-- [ ] `konten`: Anfangsbestand + Stichtag (Migration; nur mit Schalter sichtbar)
-- [ ] Beim Einschalten Anfangsbestände erfassen: Dialog mit allen aktiven Zahlungskonten (Bank,
+- [x] `konten`: Anfangsbestand + Stichtag (Migration 226; nur mit Schalter sichtbar)
+- [x] Beim Einschalten Anfangsbestände erfassen: Dialog mit allen aktiven Zahlungskonten (Bank,
   Zahlungsdienstleister, Kassensystem; Barkasse hat schon ihren Kassenbestand), je Konto Stichtag +
-  Stand laut Kontoauszug. Vorschlag Stichtag: Beginn des Wirtschaftsjahres, alternativ Tag vor der
-  ersten Buchung auf dem Konto. Bewegungen vor dem Stichtag zählen nicht in den Saldo. Später unter
-  Einstellungen → Konten änderbar; neue Konten fragen den Anfangsbestand beim Anlegen ab
-- [ ] Konto ohne Anfangsbestand: im Kontoblatt/Widget Hinweis „Anfangsbestand fehlt“ statt eines
-  falschen Saldos
-- [ ] Konto beim Buchen speichern: bei mehreren Konten derselben Art Auswahl in Journal, Split,
-  „Zahlung erfassen“, Schnellbuchungen; bei einem Konto still gesetzt (Bedienung unverändert)
-- [ ] Altbuchungen ohne `konto_id`: dem Standardkonto der Zahlungsart zuordnen – **entschieden
+  Stand laut Kontoauszug. Vorschlag Stichtag: Beginn des Wirtschaftsjahres. Bewegungen vor dem
+  Stichtag zählen nicht in den Saldo. Später im Kontoformular änderbar (auch beim Anlegen)
+- [x] Konto ohne Anfangsbestand: Hinweis „Anfangsbestand fehlt“ statt eines falschen Saldos
+- [x] Konto beim Buchen speichern: bei mehreren Konten derselben Art Auswahl in Journal, Split,
+  „Zahlung erfassen“ (Schnellbuchungen laufen übers Journalformular). **Bei einem Konto bewusst kein
+  stilles `konto_id`**: die Auswertung ordnet ohnehin dem einzigen Konto zu, und ein gesetztes Konto
+  mit eigener DATEV-Nummer hätte Vorrang vor der globalen DATEV-Einstellung (Export-Änderung)
+- [x] Altbuchungen ohne `konto_id`: dem Standardkonto der Zahlungsart zuordnen – **entschieden
   2026-12-10: nur in der Auswertung**, keine Migration auf versiegelte Zeilen
-- [ ] Kontoblatt je Konto: Bewegungen mit laufendem Saldo ab Stichtag (Einstellungen → Konten oder
-  Kontofilter im Journal), CSV/PDF
+- [x] Kontoblatt je Konto: Bewegungen mit laufendem Saldo ab Stichtag (Einstellungen → Konten), CSV
+- [ ] Kontoblatt als PDF
 - Nicht: Kontoblätter für Aufwand/Erlös (doppelte Buchführung; dafür Kontenübersicht + DATEV-Export)
 
 Stufe 2 – Dashboard:
