@@ -210,6 +210,28 @@ NUTZ_W      = PAGE_W - L_MARGIN - R_MARGIN   # 175 mm
 
 ADRESS_Y      = 45.0
 HEADER_LINE_Y = 43.0
+# Issue #667: DIN 5008 Form B – das Anschriftfeld reicht von 45 bis 90 mm, der Text beginnt
+# frühestens auf Höhe der Betreffzeile (98,46 mm). Vorher begann er 10 mm unter der letzten
+# Adresszeile (bei drei Zeilen ≈ 78 mm) und war im Fenster des Umschlags zu sehen.
+TEXT_START_Y  = 98.5
+
+# Issue #667 (Markus3089): Falzmarken für DIN-lang-Umschläge (Form B: 105 und 210 mm) und
+# Lochmarke (Blattmitte 148,5 mm), kurze Striche am linken Rand, nur auf der ersten Seite
+FALZMARKEN_Y = (105.0, 210.0)
+LOCHMARKE_Y  = 148.5
+
+
+def zeichne_falzmarken(pdf, unt: dict) -> None:
+    """Falz- und Lochmarken, wenn pdf_falzmarken gesetzt ist (Snapshots ohne Schlüssel: aus)."""
+    if not unt.get("pdf_falzmarken") or pdf.page_no() != 1:
+        return
+    breite_alt = pdf.line_width
+    pdf.set_draw_color(*TEXT_GRAU)
+    pdf.set_line_width(0.2)
+    for y in FALZMARKEN_Y:
+        pdf.line(4, y, 9, y)
+    pdf.line(4, LOCHMARKE_Y, 11, LOCHMARKE_Y)
+    pdf.set_line_width(breite_alt)
 
 BLOCK_X = L_MARGIN + 95
 BLOCK_W = PAGE_W - R_MARGIN - BLOCK_X
@@ -232,6 +254,122 @@ def kopf_zeilenabstand(top: float, namens_hoehe: float, anzahl_kleine_zeilen: in
     return max(KOPF_ZEILE_MIN_H, min(KOPF_ZEILE_H, platz / anzahl_kleine_zeilen))
 
 FOOTER_H = 28.0
+
+
+# ---------------------------------------------------------------------------
+# Issue #673: lange Angaben (z. B. 41-stelliger Firmenname) in Kopf, Absenderzeile und
+# Fußzeile einpassen statt über die Nachbarspalte zu schreiben. Erst die Schrift bis zu einer
+# Untergrenze verkleinern, danach umbrechen bzw. (einzeilige Absenderzeile) kürzen. Was passt,
+# bleibt exakt wie bisher.
+# ---------------------------------------------------------------------------
+
+def schrift_einpassen(pdf, text: str, breite: float, stil: str, groesse: float,
+                      minimum: float) -> tuple[float, list[str]]:
+    """Schriftgröße (≤ groesse, ≥ minimum), mit der text in breite passt, und die Zeilen dazu.
+    Passt er auch mit minimum nicht, wird an Leerzeichen umgebrochen. Setzt die Schrift.
+    breite ist die Zellenbreite; der Innenabstand der Zelle (c_margin) wird abgezogen."""
+    breite -= 2 * pdf.c_margin
+    pdf.set_font("DejaVu", stil, groesse)
+    w = pdf.get_string_width(text)
+    if w <= breite:
+        return groesse, [text]
+    g = max(minimum, groesse * breite / w * 0.995)
+    pdf.set_font("DejaVu", stil, g)
+    if pdf.get_string_width(text) <= breite:
+        return g, [text]
+    zeilen, akt = [], ""
+    for wort in text.split():
+        probe = f"{akt} {wort}".strip()
+        if akt and pdf.get_string_width(probe) > breite:
+            zeilen.append(akt)
+            akt = wort
+        else:
+            akt = probe
+    if akt:
+        zeilen.append(akt)
+    return g, zeilen
+
+
+def einzeilig_einpassen(pdf, text: str, breite: float, stil: str, groesse: float, minimum: float) -> str:
+    """Wie schrift_einpassen, aber immer eine Zeile: reicht minimum nicht, wird mit „…“ gekürzt."""
+    _, zeilen = schrift_einpassen(pdf, text, breite, stil, groesse, minimum)
+    breite -= 2 * pdf.c_margin
+    if len(zeilen) == 1 and pdf.get_string_width(text) <= breite:
+        return text
+    while text and pdf.get_string_width(text + "…") > breite:
+        text = text[:-1]
+    return text.rstrip() + "…"
+
+
+def absenderzeile(pdf, unt: dict) -> None:
+    """Kleine Absenderzeile über dem Anschriftfeld (90 mm breit, DIN 5008)."""
+    teile = list(filter(None, [
+        absender_name(unt),  # Issue #558
+        f"{unt.get('strasse', '')} {unt.get('hausnummer', '')}".strip(),
+        f"{unt.get('plz', '')} {unt.get('ort', '')}".strip(),
+    ]))
+    pdf.set_text_color(*TEXT_GRAU)
+    text = "  ·  ".join(teile)
+    _, zeilen = schrift_einpassen(pdf, text, 90, "", 6.5, 5.0)
+    if len(zeilen) > 1:  # vor dem Kürzen erst engere Trenner
+        text = " · ".join(teile)
+        _, zeilen = schrift_einpassen(pdf, text, 90, "", 6.5, 5.0)
+        if len(zeilen) > 1 and len(teile) > 1:
+            # Reicht auch das nicht, wird der Name gekürzt – Straße und Ort bleiben vollständig
+            rest = " · " + " · ".join(teile[1:])
+            frei = 90 - 2 * pdf.c_margin - pdf.get_string_width(rest)
+            name = teile[0]
+            while name and pdf.get_string_width(name + "…") > frei:
+                name = name[:-1]
+            text = (name.rstrip() + "…" if name else "") + rest
+    text = einzeilig_einpassen(pdf, text, 90, "", 6.5, 5.0)
+    pdf.set_xy(L_MARGIN, ADRESS_Y)
+    pdf.cell(90, 4.5, text)
+    pdf.set_font("DejaVu", "", 6.5)
+    pdf.set_draw_color(*GRAU_RAND)
+    pdf.line(L_MARGIN, ADRESS_Y + 5, L_MARGIN + 90, ADRESS_Y + 5)
+
+
+def kopf_namenszeilen(pdf, unt: dict, top: float) -> float:
+    """Firmen- und Inhabername oben rechts im Absenderblock. Gibt das y danach zurück."""
+    firmenname = unt.get("firmenname") or ""
+    inhaber = " ".join(filter(None, [unt.get("vorname") or "", unt.get("nachname") or ""]))
+    y = top
+    pdf.set_text_color(*TEXT_DUNKEL)
+    _, zeilen = schrift_einpassen(pdf, firmenname or inhaber or "RechnungsFee", BLOCK_W, "B", 10, 8)
+    zeile_h = 5.5 if len(zeilen) == 1 else 4.3
+    for z in zeilen:
+        pdf.set_xy(BLOCK_X, y)
+        pdf.cell(BLOCK_W, zeile_h, z, align="L")
+        y += zeile_h
+    if firmenname and inhaber:
+        pdf.set_xy(BLOCK_X, y)
+        pdf.cell(BLOCK_W, 4.5, einzeilig_einpassen(pdf, inhaber, BLOCK_W, "", 9, 7), align="L")
+        y += 4.5
+    return y
+
+
+def kopf_kleine_zeile(pdf, y: float, zeile_h: float, text: str) -> None:
+    """Anschrift/Kontakt im Absenderblock (8 pt, notfalls kleiner bzw. gekürzt)."""
+    pdf.set_xy(BLOCK_X, y)
+    pdf.cell(BLOCK_W, zeile_h, einzeilig_einpassen(pdf, text, BLOCK_W, "", 8, 6.5), align="L")
+    pdf.set_font("DejaVu", "", 8)
+
+
+def fusszeilen_spalte(pdf, x: float, start_y: float, breite: float, zeilen: list[str],
+                      erste_fett: bool = False, lh: float = 3.8) -> None:
+    """Eine Spalte der Fußzeile; zu lange Zeilen werden kleiner gesetzt und notfalls umgebrochen."""
+    y = start_y
+    for i, z in enumerate(zeilen):
+        if not z:
+            continue
+        fett = erste_fett and i == 0
+        _, teile = schrift_einpassen(pdf, z, breite, "B" if fett else "", 7.5 if fett else 7, 6 if fett else 5.5)
+        for teil in teile:
+            pdf.set_xy(x, y)
+            pdf.cell(breite, lh, teil)
+            y += lh
+    pdf.set_font("DejaVu", "", 7)
 
 
 # ---------------------------------------------------------------------------
@@ -279,6 +417,16 @@ def _fmt_euro(val: Any) -> str:
     sign = "-" if n < 0 else ""
     formatted = f"{abs(n):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
     return f"{sign}{formatted} €"
+
+
+def _fmt_abzug(val: Any, strich: str = "-") -> str:
+    """Rabattzeile: „- 9,99 €“. In einer Gutschrift (negative Beträge) ist der Rabatt negativ und
+    erhöht den Betrag Richtung null – dann „+ 9,99 €“ statt „- -9,99 €“."""
+    try:
+        n = Decimal(str(val))
+    except Exception:
+        n = Decimal("0")
+    return f"+ {_fmt_euro(-n)}" if n < 0 else f"{strich} {_fmt_euro(n)}"
 
 
 def _fmt_zahl(val: Any) -> str:
@@ -529,6 +677,7 @@ class RechnungPDFBase(FPDF):
     def header(self):
         unt = self._unt
         top = 10.0
+        zeichne_falzmarken(self, unt)
 
         # Issue #454: gespeicherter (ggf. absoluter, systemfremder) Pfad → tatsächliche Datei
         logo = logo_datei(unt.get("logo_pfad"))
@@ -540,10 +689,6 @@ class RechnungPDFBase(FPDF):
             except Exception:
                 pass
 
-        firmenname_k = unt.get("firmenname") or ""
-        vorname_k    = unt.get("vorname") or ""
-        nachname_k   = unt.get("nachname") or ""
-        inhaber_k    = " ".join(filter(None, [vorname_k, nachname_k]))
         strasse  = f"{unt.get('strasse', '')} {unt.get('hausnummer', '')}".strip()
         plz_ort  = f"{unt.get('plz', '')} {unt.get('ort', '')}".strip()
         telefon  = unt.get("telefon") or ""
@@ -551,18 +696,7 @@ class RechnungPDFBase(FPDF):
         webseite = unt.get("webseite") or ""
         berufsbezeichnung = unt.get("berufsbezeichnung") or ""
 
-        y = top
-        self.set_xy(BLOCK_X, y)
-        self.set_font("DejaVu", "B", 10)
-        self.set_text_color(*TEXT_DUNKEL)
-        self.cell(BLOCK_W, 5.5, firmenname_k or inhaber_k or "RechnungsFee", align="L")
-        y += 5.5
-        if firmenname_k and inhaber_k:
-            self.set_xy(BLOCK_X, y)
-            self.set_font("DejaVu", "", 9)
-            self.cell(BLOCK_W, 4.5, inhaber_k, align="L")
-            y += 4.5
-            self.set_font("DejaVu", "B", 10)
+        y = kopf_namenszeilen(self, unt, top)  # Issue #673
 
         self.set_font("DejaVu", "", 8)
         self.set_text_color(*TEXT_GRAU)
@@ -574,8 +708,7 @@ class RechnungPDFBase(FPDF):
         ]))
         zeile_h = kopf_zeilenabstand(top, y - top, len(kleine_zeilen))  # Issue #623
         for zeile in kleine_zeilen:
-            self.set_xy(BLOCK_X, y)
-            self.cell(BLOCK_W, zeile_h, zeile, align="L")
+            kopf_kleine_zeile(self, y, zeile_h, zeile)
             y += zeile_h
 
         self.set_draw_color(*GRAU_RAND)
@@ -614,16 +747,7 @@ class RechnungPDFBase(FPDF):
         inhaber_f = " ".join(filter(None, [vorname, nachname])) if firmenname else ""
 
         def _col(x: float, zeilen: list[str], erste_fett: bool = False):
-            y = start_y
-            for i, z in enumerate(zeilen):
-                if z:
-                    self.set_xy(x, y)
-                    if erste_fett and i == 0:
-                        self.set_font("DejaVu", "B", 7.5)
-                    self.cell(col_w, lh, z)
-                    if erste_fett and i == 0:
-                        self.set_font("DejaVu", "", 7)
-                    y += lh
+            fusszeilen_spalte(self, x, start_y, col_w, zeilen, erste_fett, lh)  # Issue #673
 
         name_zeilen = [firmenname, inhaber_f] if (firmenname and inhaber_f) else [firmenname or inhaber_f]
         _col(L_MARGIN, list(filter(None, name_zeilen + [
@@ -662,17 +786,7 @@ class RechnungPDFBase(FPDF):
         r   = self._r
         unt = self._unt
 
-        absender_kurz = "  ·  ".join(filter(None, [
-            absender_name(unt),  # Issue #558
-            f"{unt.get('strasse', '')} {unt.get('hausnummer', '')}".strip(),
-            f"{unt.get('plz', '')} {unt.get('ort', '')}".strip(),
-        ]))
-        self.set_xy(L_MARGIN, ADRESS_Y)
-        self.set_font("DejaVu", "", 6.5)
-        self.set_text_color(*TEXT_GRAU)
-        self.cell(90, 4.5, absender_kurz)
-        self.set_draw_color(*GRAU_RAND)
-        self.line(L_MARGIN, ADRESS_Y + 5, L_MARGIN + 90, ADRESS_Y + 5)
+        absenderzeile(self, unt)  # Issue #558/#673
 
         partner_obj = r.kunde if r.typ == "ausgang" else r.lieferant
         freitext    = r.partner_freitext
@@ -943,7 +1057,8 @@ class RechnungPDFBase(FPDF):
             ).quantize(_Q4)
             pos_brutto_sum = (pos_netto_sum + pos_ust_sum).quantize(_Q4)
             if re_rabatt_betrag:
-                rabatt_brutto = Decimal(str(re_rabatt_betrag)).quantize(_Q2)
+                # gespeichert immer positiv; in einer Gutschrift mindert er den negativen Betrag
+                rabatt_brutto = abs(Decimal(str(re_rabatt_betrag))).quantize(_Q2).copy_sign(pos_brutto_sum or Decimal("1"))
                 rabatt_netto  = (pos_netto_sum - r.netto_gesamt).quantize(_Q2)
                 rabatt_lbl = "Abzug"
             else:
@@ -954,7 +1069,7 @@ class RechnungPDFBase(FPDF):
         if self._ist_netto:
             if hat_rabatt:
                 _sum_row("Zwischensumme", _fmt_euro(pos_netto_sum * _s))
-                _sum_row(rabatt_lbl, f"- {_fmt_euro(rabatt_netto)}", grau=True)
+                _sum_row(rabatt_lbl, _fmt_abzug(rabatt_netto * _s), grau=True)
             _sum_row("Nettobetrag", _fmt_euro(r.netto_gesamt * _s))
             if len(aufschluesselung) > 1:
                 ust_lbl = "  |  ".join(
@@ -967,7 +1082,7 @@ class RechnungPDFBase(FPDF):
         else:
             if hat_rabatt:
                 _sum_row("Zwischensumme", _fmt_euro(pos_brutto_sum * _s))
-                _sum_row(rabatt_lbl, f"- {_fmt_euro(rabatt_brutto)}", grau=True)
+                _sum_row(rabatt_lbl, _fmt_abzug(rabatt_brutto * _s), grau=True)
             if not unt.get("ist_kleinunternehmer"):
                 # Netto nach Steuersatz + Nettobetrag + USt - auch auf einer Bruttorechnung
                 # Pflichtangabe (§14 Abs. 4 Nr. 7/8 UStG: Entgelt je Steuersatz, Steuersatz,
@@ -1057,10 +1172,14 @@ class RechnungPDFBase(FPDF):
         # Issue #492: Pflichthinweis auf die Steuerbefreiung (§ 14 Abs. 4 Nr. 8 UStG) - ersetzt bei
         # Kleinunternehmern den § 19-Hinweis, die Befreiung nach § 4 geht vor
         steuerfrei_4 = bool(getattr(r, "steuerfrei_4", False))
+        # Folge Issue #464: Dienstleistung eines Kleinunternehmers an einen Unternehmer im Ausland
+        # (§ 3a Abs. 2 UStG) ist in Deutschland nicht steuerbar - § 19 betrifft den Umsatz nicht,
+        # es gilt nur der Hinweis des Sonderfalls unten (Reverse Charge bzw. Drittland)
+        leistungsort_ausland = bool(getattr(r, "ist_reverse_charge", False) or getattr(r, "ist_drittland_leistung", False))
         if steuerfrei_4:
             self.cell(0, 5, steuerfrei_4_hinweis(unt.get("steuerbefreiung_4")),
                       new_x="LMARGIN", new_y="NEXT")
-        elif unt.get("ist_kleinunternehmer"):
+        elif unt.get("ist_kleinunternehmer") and not leistungsort_ausland:
             self.cell(0, 5, "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.",
                       new_x="LMARGIN", new_y="NEXT")
         # §13b Reverse Charge: innergemeinschaftliche Dienstleistung an Unternehmer im EU-Ausland
@@ -1068,6 +1187,14 @@ class RechnungPDFBase(FPDF):
         if ist_reverse_charge:
             self.multi_cell(0, 4.5,
                             "Steuerschuldnerschaft des Leistungsempfängers (§13b UStG). "
+                            "Diese Rechnung enthält keine Umsatzsteuer.",
+                            new_x="LMARGIN", new_y="NEXT", align="L")
+        # Migration 221: § 13b im Inland (Bauleistungen, Gebäudereinigung u. a.) - Pflichthinweis
+        # nach § 14a Abs. 5 UStG, die USt-IdNr. des Kunden ist hier keine Pflichtangabe
+        ist_rc_inland = bool(getattr(r, "ist_rc_inland", False))
+        if ist_rc_inland:
+            self.multi_cell(0, 4.5,
+                            "Steuerschuldnerschaft des Leistungsempfängers (§13b Abs. 2 und 5 UStG). "
                             "Diese Rechnung enthält keine Umsatzsteuer.",
                             new_x="LMARGIN", new_y="NEXT", align="L")
         # §4 Nr. 1b UStG: innergemeinschaftliche Lieferung (Ware) an Unternehmer im EU-Ausland
@@ -1108,7 +1235,7 @@ class RechnungPDFBase(FPDF):
                             "Differenzbesteuerung (Gebrauchtgegenstände). "
                             "Der Umsatzsteuerbetrag wird nicht gesondert ausgewiesen.",
                             new_x="LMARGIN", new_y="NEXT", align="L")
-        if unt.get("ist_kleinunternehmer") or steuerfrei_4 or ist_reverse_charge or ist_eu_lieferung or ist_drittland_leistung or ist_ausfuhrlieferung or hat_diff:
+        if unt.get("ist_kleinunternehmer") or steuerfrei_4 or ist_reverse_charge or ist_rc_inland or ist_eu_lieferung or ist_drittland_leistung or ist_ausfuhrlieferung or hat_diff:
             self.ln(self._ln_nach_19)
 
     def _render_zahlungsblock(self):
@@ -1128,7 +1255,7 @@ class RechnungPDFBase(FPDF):
     def render(self) -> bytes:
         self.add_page()
         emp_bottom, meta_y = self._render_kopf()
-        body_y = max(emp_bottom, meta_y) + 10
+        body_y = max(max(emp_bottom, meta_y) + 10, TEXT_START_Y)
         self.set_xy(L_MARGIN, body_y)
         self._render_titel()
         self._render_nach_titel()

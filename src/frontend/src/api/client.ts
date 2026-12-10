@@ -378,6 +378,7 @@ export type Unternehmen = {
   pdf_positionsnummern?: boolean
   pdf_artikelnummer?: boolean  // Issue #562: Spalte „Art.-Nr.“ auf Dokumenten
   pdf_positionsdatum?: boolean  // Issue #594: Spalte „Datum“ und Datumsfeld je Position
+  pdf_falzmarken?: boolean  // Issue #667: Falz- und Lochmarken nach DIN 5008
   logo_pfad?: string | null
   mail_betreff_vorlage?: string | null
   mail_text_vorlage?: string | null
@@ -404,6 +405,10 @@ export type Unternehmen = {
   gesendet_imap_host?: string | null
   gesendet_imap_port?: number
   thunderbird_aktiv?: boolean
+  // Issue #647: helloCash-Kasse anbinden
+  hellocash_aktiv?: boolean
+  hellocash_token_gesetzt?: boolean
+  hellocash_zuordnung?: string | null  // JSON {helloCash-Zahlungsart: konto_id}
   // Issue #451: Rechnungspostfach per IMAP
   postfach_aktiv?: boolean
   imap_host?: string | null
@@ -431,6 +436,9 @@ export type Unternehmen = {
   wiederkehrend_aktiv?: boolean
   abschlagsrechnungen_aktiv?: boolean
   bt22_bemerkung_aktiv?: boolean
+  adressvorschlaege_aktiv?: boolean
+  rc_inland_aktiv?: boolean  // Migration 221: § 13b im Inland
+  branche?: string | null  // Migration 222: Schlüssel der Branchenvorlage
   buchungsvorlagen_aktiv?: boolean
   lagerführung_aktiv?: boolean
   profilmanager_aktiv?: boolean
@@ -475,10 +483,12 @@ export interface UnternehmenGeheimnisEingabe {
   imap_passwort?: string | null
   backup_extern_passwort?: string | null
   backup_smb_passwort?: string | null
+  hellocash_token?: string | null
   smtp_passwort_entfernen?: boolean
   imap_passwort_entfernen?: boolean
   backup_extern_passwort_entfernen?: boolean
   backup_smb_passwort_entfernen?: boolean
+  hellocash_token_entfernen?: boolean
 }
 export type UnternehmenEingabe = Partial<Unternehmen> & UnternehmenGeheimnisEingabe
 
@@ -506,6 +516,28 @@ export async function deleteLogo(): Promise<void> {
   }
 }
 
+/** Issue #653: Bild für die Mail-Signatur hochladen – liefert den Markdown-Verweis zum Einfügen */
+export async function uploadSignaturBild(file: File): Promise<{ name: string; markdown: string }> {
+  const base = await getBaseUrl()
+  const form = new FormData()
+  form.append('file', file)
+  const res = await apiFetch(`${base}/mail/signatur-bild`, { method: 'POST', body: form })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }))
+    throw new Error(err.detail ?? 'Bild-Upload fehlgeschlagen')
+  }
+  return res.json()
+}
+
+export async function getSignaturBildUrl(name: string): Promise<string> {
+  return signiereUrl(`${await getBaseUrl()}/mail/signatur-bild/${encodeURIComponent(name)}`)
+}
+
+/** Signatur für reine Textmails (Mailprogramm/Thunderbird): eingebettete Bilder gibt es dort nicht */
+export function signaturAlsText(signatur: string | null | undefined): string {
+  return (signatur ?? '').replace(/!\[[^\]]*\]\((logo|bild:[A-Za-z0-9_.-]+)\)/g, '').replace(/\n{3,}/g, '\n\n').trim()
+}
+
 export async function getLogoUrl(version?: number): Promise<string> {
   const base = await getBaseUrl()
   return signiereUrl(`${base}/unternehmen/logo${version ? `?v=${version}` : ''}`)
@@ -516,7 +548,7 @@ export type Konto = {
   id?: number
   name: string
   anbieter: string
-  kontoart: 'bank' | 'zahlungsdienstleister'
+  kontoart: 'bank' | 'zahlungsdienstleister' | 'kasse'  // kasse: Kassensystem, Issue #647
   iban?: string
   bic?: string
   kennung?: string
@@ -555,6 +587,7 @@ export type Kategorie = {
   eks_kategorie?: string
   euer_zeile?: number
   steuerfrei_paragraf?: SteuerfreiParagraf | null  // Issue #567
+  pauschale?: 'homeoffice' | 'verpflegung' | 'km' | null  // Migration 225
   ust_sonderfall?: string | null  // ig_erwerb | 13b_abs1 | 13b_abs2 | einfuhr_ust
   vorsteuer_prozent: string
   aufteilung_prozent?: string | null  // Issue #617: Voreinstellung der Aufteilung
@@ -922,6 +955,10 @@ export type Kunde = {
   skonto_tage?: number | null
   /** Issue #633: eigenes Zahlungsziel in Tagen, leer = Unternehmens-Standard */
   zahlungsziel_tage?: number | null
+  rc_inland?: boolean  // Migration 221: schuldet die Steuer nach § 13b (USt 1 TG)
+  rc_inland_gueltig_bis?: string | null
+  /** Migration 222: Werte der Formularfelder {schluessel: wert} */
+  zusatzfelder?: Zusatzfelder | null
   ust_idnr_validiert?: boolean
   ust_idnr_validierung_datum?: string | null
   aktiv?: boolean
@@ -1052,12 +1089,17 @@ export async function dsgvoExportKundePdf(id: number, name?: string) {
 
 export type KontokorrentBewegung = {
   datum: string
-  typ: 'rechnung' | 'zahlung' | 'gutschrift' | 'storno'
-  belegnr: string
+  typ: 'rechnung' | 'abschlag' | 'zahlung' | 'skonto' | 'gutschrift' | 'storno' | 'verrechnung' | 'mahngebuehr' | 'verzugszinsen'
+  belegnr: string            // bei Zahlung/Skonto: Nummer der bezahlten Rechnung
   beschreibung: string
   betrag: number
   saldo: number
+  journal_nr?: string | null // Issue #666: Journalnummer einer Zahlung
 }
+
+/** Tooltip der Beleg-Nr.: Beschreibung, bei Zahlungen zusätzlich die Journalnummer */
+export const kontokorrentTooltip = (b: KontokorrentBewegung) =>
+  b.journal_nr ? `${b.beschreibung} · Journal-Nr. ${b.journal_nr}` : b.beschreibung
 export const getKontokorrentKunde = (id: number) =>
   request<KontokorrentBewegung[]>(`/kunden/${id}/kontokorrent`)
 export const getKontokorrentLieferant = (id: number) =>
@@ -1067,12 +1109,22 @@ export const getNaechsteDebitorNr = () =>
 export const getNaechsteKreditorNr = () =>
   request<{ naechste_nr: string | null }>('/lieferanten/naechste-kreditor-nr')
 
+/** Offener Rechnungsbetrag nach Tagen seit Fälligkeit (Forderungsspiegel) */
+export type Altersgliederung = {
+  nicht_faellig: number
+  tage_1_30: number
+  tage_31_60: number
+  tage_61_90: number
+  ueber_90: number
+}
 export type PartnerSaldo = {
   partner_typ: 'kunde' | 'lieferant'
   partner_id: number
   name: string
+  nummer: string | null  // Debitor- bzw. Kreditornummer
   saldo: number
   status: 'offen' | 'guthaben'
+  alter: Altersgliederung
 }
 export const getKontokorrentUebersicht = () =>
   request<PartnerSaldo[]>('/kontokorrent/uebersicht')
@@ -1551,6 +1603,8 @@ export type AnalyseErgebnis = {
   positionen_modus?: 'netto' | 'brutto'
   temp_url?: string
   lieferant_vorschlaege?: LieferantVorschlag[]
+  /** E-Rechnung ist eine Gutschrift (Art 381 / UBL CreditNote) – nicht als Rechnung übernehmen */
+  ist_gutschrift?: boolean
 }
 
 /** Liest eine ausgewählte Datei vollständig in den Speicher. Chromium/WebView2 liest eine
@@ -1722,6 +1776,7 @@ export type Rechnung = {
   gutschrift_zu_rechnung_nr: string | null
   verrechnet_in_rechnung_id?: number | null
   verrechnet_in_rechnung_nr?: string | null
+  verrechnet_abgeschlossen?: boolean  // Issue #657: Schlussrechnung finalisiert
   lieferschein_zu_rechnung_id: number | null
   lieferschein_rechnung_ist_entwurf: boolean | null
   lieferschein_zu_rechnung_nr: string | null
@@ -1780,6 +1835,7 @@ export type Rechnung = {
   ist_drittland_leistung: boolean
   ist_ausfuhrlieferung: boolean
   steuerfrei_4?: boolean  // Issue #492
+  ist_rc_inland?: boolean  // Migration 221
   aufteilung_prozent?: string | null  // Issue #503/#617
   aufteilung_kategorie_id?: number | null
 }
@@ -1821,6 +1877,7 @@ export type RechnungCreate = {
   ist_drittland_leistung?: boolean
   ist_ausfuhrlieferung?: boolean
   steuerfrei_4?: boolean  // Issue #492
+  ist_rc_inland?: boolean  // Migration 221
   aufteilung_prozent?: number  // Issue #503/#617: nur Eingang, 0 = keine
   aufteilung_kategorie_id?: number | null  // leer = Privatentnahme
   positionen: RechnungspositionCreate[]
@@ -2061,6 +2118,10 @@ export const oeffnePaketVorschau = async (paketId: number): Promise<void> => {
 
 export const getRechnung = (id: number) => request<Rechnung>(`/rechnungen/${id}`)
 
+/** Issue #669: enthält die PDF tatsächlich die E-Rechnung (XML)? Sonst steht in grund, warum nicht. */
+export interface ZugferdStatus { aktiv: boolean; ok: boolean; grund: string | null }
+export const getZugferdStatus = (id: number) => request<ZugferdStatus>(`/rechnungen/${id}/zugferd-status`)
+
 /** Issue #464: Steuerfall der letzten Ausgangsrechnung eines Kunden (wird bei neuen Rechnungen übernommen). */
 export type LetzterSteuerfall = {
   ist_reverse_charge: boolean
@@ -2086,6 +2147,7 @@ export type RechnungVorschauRequest = {
   ist_drittland_leistung?: boolean
   ist_ausfuhrlieferung?: boolean
   steuerfrei_4?: boolean  // Issue #492
+  ist_rc_inland?: boolean  // Migration 221
 }
 export type RechnungVorschauPosition = {
   ust_satz: string
@@ -2238,6 +2300,7 @@ export type Artikel = {
   bestand_aktuell: string
   mindestbestand: string
   minusbestand_erlaubt: boolean
+  zusatzfelder?: Zusatzfelder | null  // Migration 222
   aktiv: boolean
   erstellt_am: string
   aktualisiert_am: string
@@ -2294,9 +2357,65 @@ export type ArtikelCreate = {
   bestand_aktuell?: string
   mindestbestand?: string
   minusbestand_erlaubt?: boolean
+  zusatzfelder?: Zusatzfelder | null  // Migration 222
 }
 
-export type ArtikelUpdate = Partial<ArtikelCreate> & { aktiv?: boolean }
+export type ArtikelUpdate = Partial<ArtikelCreate> & {
+  aktiv?: boolean
+  /** Grund der Bestandskorrektur – landet als Kommentar an der Lagerbewegung. */
+  bestand_kommentar?: string
+}
+
+// --- Branchenvorlagen und Formularfelder (Migration 222) ---
+export type Zusatzfelder = Record<string, string>
+export type FormularBereich = 'kunde' | 'artikel' | 'dienstleistung'
+export type FeldTyp = 'text' | 'zahl' | 'datum' | 'auswahl'
+export type Formularfeld = {
+  id: number
+  bereich: FormularBereich
+  schluessel: string
+  bezeichnung: string
+  typ: FeldTyp
+  optionen: string[] | null
+  pflicht: boolean
+  auf_rechnung: boolean
+  ausgeblendet: boolean
+  sortierung: number
+  herkunft: string  // Schlüssel der Branche oder "eigen"
+  genutzt: boolean
+}
+export type Branche = {
+  schluessel: string
+  name: string
+  symbol: string
+  berufsbezeichnung: string
+  kammer: string | null
+  gewerbe: boolean
+  bezeichnung_des_gewerbes: string
+  steuerbefreiung_4: string | null
+  felder: Record<FormularBereich, { schluessel: string; bezeichnung: string; typ: FeldTyp }[]>
+}
+export type BrancheUebernehmenErgebnis = {
+  branche: string
+  neue_felder: { bereich: FormularBereich; bezeichnung: string }[]
+}
+/** Waren haben eigene Felder, eigene und Fremdleistungen gemeinsame (wie utils/zusatzfelder.py) */
+export const bereichFuerArtikel = (typ: string): FormularBereich => (typ === 'artikel' ? 'artikel' : 'dienstleistung')
+export const getBranchen = () => request<Branche[]>('/branchen')
+export const brancheUebernehmen = (schluessel: string, vorschau = false) =>
+  request<BrancheUebernehmenErgebnis>(
+    `/branchen/${encodeURIComponent(schluessel)}/uebernehmen${vorschau ? '?vorschau=true' : ''}`, { method: 'POST' })
+export const getFormularfelder = (bereich?: FormularBereich) =>
+  request<Formularfeld[]>(`/formularfelder${toQuery({ bereich })}`)
+export const createFormularfeld = (data: {
+  bereich: FormularBereich; bezeichnung: string; typ: FeldTyp; optionen?: string[] | null
+  pflicht?: boolean; auf_rechnung?: boolean
+}) => request<Formularfeld>('/formularfelder', { method: 'POST', body: JSON.stringify(data) })
+export const updateFormularfeld = (id: number, data: Partial<Pick<Formularfeld,
+  'bezeichnung' | 'typ' | 'optionen' | 'pflicht' | 'auf_rechnung' | 'ausgeblendet' | 'sortierung'>>) =>
+  request<Formularfeld>(`/formularfelder/${id}`, { method: 'PUT', body: JSON.stringify(data) })
+export const deleteFormularfeld = (id: number) =>
+  request<void>(`/formularfelder/${id}`, { method: 'DELETE' })
 
 export const getLagerwarnungListe = () =>
   request<Artikel[]>('/artikel/lagerwarnung/liste')
@@ -2315,6 +2434,46 @@ export const updateArtikel = (id: number, data: ArtikelUpdate) =>
   request<Artikel>(`/artikel/${id}`, { method: 'PUT', body: JSON.stringify(data) })
 export const getArtikelRechnungen = (id: number) =>
   request<ArtikelRechnungKurz[]>(`/artikel/${id}/rechnungen`)
+
+// --- Artikel-Verlauf (Bestandsbewegungen mit laufendem Bestand) ---
+export type ArtikelVerlaufEintrag = {
+  id: number
+  datum: string
+  art: string
+  art_label: string
+  menge: string
+  bestand_danach: string
+  herkunft?: string | null
+  herkunft_id?: number | null
+  kommentar?: string | null
+  storniert: boolean
+}
+
+export type ArtikelVerlauf = {
+  artikel_id: number
+  einheit: string
+  von?: string | null
+  bis?: string | null
+  anfangsbestand: string
+  abgang: string
+  storno_abgang: string
+  korrektur: string
+  endbestand: string
+  bestand_aktuell: string
+  eintraege: ArtikelVerlaufEintrag[]
+}
+
+export const getArtikelVerlauf = (
+  id: number,
+  filter?: { von?: string; bis?: string; art?: string },
+) => {
+  const p = new URLSearchParams()
+  if (filter?.von) p.set('von', filter.von)
+  if (filter?.bis) p.set('bis', filter.bis)
+  if (filter?.art) p.set('art', filter.art)
+  const qs = p.toString()
+  return request<ArtikelVerlauf>(`/artikel/${id}/verlauf${qs ? `?${qs}` : ''}`)
+}
 export const deleteArtikel = (id: number) =>
   request<void>(`/artikel/${id}`, { method: 'DELETE' })
 export const archiviereArtikel = (id: number) =>
@@ -2448,6 +2607,7 @@ export type UStVAErgebnis = {
   kz_48?: string  // Issue #492: steuerfreie Umsätze ohne Vorsteuerabzug
   // Nicht im Inland steuerbare Umsätze
   kz_21: string; kz_45: string
+  kz_60?: string  // Migration 221: § 13b im Inland, Kunde schuldet die Steuer
   // C – ig. Erwerb
   kz_89: string; kz_93: string
   kz_90: string; kz_95: string; kz_98: string
@@ -2522,6 +2682,7 @@ export type JahresUStVAErgebnis = {
   ist_kleinunternehmer: boolean
   kz_81: string; kz_83: string; kz_86: string; kz_88: string
   kz_41: string; kz_43: string; kz_87: string; kz_21: string; kz_45: string
+  kz_60?: string  // Migration 221
   kz_89: string; kz_93: string
   kz_90: string; kz_95: string; kz_98: string
   kz_46: string; kz_47: string; kz_84: string; kz_85: string
@@ -2770,6 +2931,7 @@ export type MailSendenRequest = {
   mahnung_id?: number
   dsgvo_kunde_id?: number
   dsgvo_lieferant_id?: number
+  als_kopie?: boolean  // false = bereits ausgegebenes Original unverändert erneut senden
 }
 
 // hinweis: Mail gesendet, aber Kopie im Ordner „Gesendet“ (IMAP) fehlgeschlagen (Issue #596)
@@ -2806,6 +2968,11 @@ export type PostfachAbrufErgebnis = {
   uebersprungen: string[]
   weitere_mails: boolean
 }
+
+// Issue #647: helloCash-Kasse
+export type HelloCashTestErgebnis = { zahlungsarten: { id: string; name: string }[]; kassensaldo: string | null }
+export const helloCashTesten = () =>
+  request<HelloCashTestErgebnis>('/hellocash/test', { method: 'POST' })
 
 export const postfachTesten = () =>
   request<{ ok: boolean; ordner: string; anzahl_mails: number }>('/postfach/test', { method: 'POST' })
@@ -3528,12 +3695,6 @@ export const createForderung = (data: {
   journal_id?: number
   notiz?: string
 }) => request<Forderung>('/forderungen', { method: 'POST', body: JSON.stringify(data) })
-
-export const forderungAusgleichen = (forderungId: number, journalId: number) =>
-  request<Forderung>(`/forderungen/${forderungId}/ausgleichen`, {
-    method: 'PATCH',
-    body: JSON.stringify({ journal_id: journalId }),
-  })
 
 export const forderungAusbuchen = (forderungId: number, kategorieId: number, notiz?: string) =>
   request<Forderung>(`/forderungen/${forderungId}/ausbuchen`, {

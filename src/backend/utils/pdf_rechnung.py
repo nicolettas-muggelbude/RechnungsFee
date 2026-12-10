@@ -11,7 +11,7 @@ from io import BytesIO
 
 from utils.pdf_rechnung_base import (
     RechnungPDFBase,
-    _fmt_euro, _fmt_ust_satz, _fmt_zahl, _iso_zu_de, _ust_aufschluesselung,
+    _fmt_abzug, _fmt_euro, _fmt_ust_satz, _fmt_zahl, _iso_zu_de, _ust_aufschluesselung,
     GRAU_HELL, GRAU_RAND, TEXT_GRAU, TEXT_DUNKEL,
     L_MARGIN, R_MARGIN, PAGE_W, NUTZ_W,
     ADRESS_Y, HEADER_LINE_Y, BLOCK_X, BLOCK_W, FOOTER_H,
@@ -21,6 +21,7 @@ from utils.pdf_rechnung_base import (
 )
 from utils.pdf_shared import epc_qr_bytes
 from utils.kontoinhaber import zahlungsempfaenger
+from utils.zusatzfelder import positionstext
 
 
 def _kunden_name(r) -> str:
@@ -136,7 +137,7 @@ class RechnungPDF(RechnungPDFBase):
             if ist_abschlag_abzug(pos):
                 continue  # Issue #600: Abzug steht im Summenblock
             # Issue #462: Position vollständig auf die nächste Seite, wenn sie nicht mehr passt
-            _beschr = [(col_w[desc_idx], pos.beschreibung)]
+            _beschr = [(col_w[desc_idx], positionstext(pos, r))]
             _art_nr = None
             if hat_artikelcode and getattr(pos, "artikel", None):
                 _art_nr = (col_w[code_idx], art_nr_anzeige(pos, self._unt))
@@ -161,7 +162,7 @@ class RechnungPDF(RechnungPDFBase):
                 self.cell(col_w[desc_idx + 3], ROW_H, "", new_x="LMARGIN", new_y="NEXT")
                 self.set_xy(L_MARGIN, row_y + DESC_OFFSET)
                 _pos_und_code(pos)
-                self.multi_cell(col_w[desc_idx], DESC_H, pos.beschreibung or "",
+                self.multi_cell(col_w[desc_idx], DESC_H, positionstext(pos, r),
                                 new_x="LMARGIN", new_y="NEXT", align="L")
                 self.ln(1.5)
                 continue
@@ -190,7 +191,7 @@ class RechnungPDF(RechnungPDFBase):
                 self.cell(col_w[-1], ROW_H, _fmt_euro(brutto_ges_vor), align="R")
             self.set_xy(L_MARGIN, row_y + DESC_OFFSET)
             _pos_und_code(pos)
-            self.multi_cell(col_w[desc_idx], DESC_H, pos.beschreibung or "",
+            self.multi_cell(col_w[desc_idx], DESC_H, positionstext(pos, r),
                             new_x="LMARGIN", new_y="NEXT", align="L")
             # Rabatt-Unterzeile
             if pos_rabatt > 0:
@@ -203,7 +204,7 @@ class RechnungPDF(RechnungPDFBase):
                     rabatt_abs = brutto_ges_vor - brutto_ges_eff
                 self.set_x(L_MARGIN)
                 self.cell(pre_total_w, 5, f"  {_fmt_zahl(pos_rabatt)} % Rabatt", align="L")
-                self.cell(col_w[-1], 5, f"− {_fmt_euro(rabatt_abs)}", align="R",
+                self.cell(col_w[-1], 5, _fmt_abzug(rabatt_abs, "−"), align="R",
                           new_x="LMARGIN", new_y="NEXT")
                 self.set_font("DejaVu", "", 8.5)
                 self.set_text_color(*TEXT_DUNKEL)

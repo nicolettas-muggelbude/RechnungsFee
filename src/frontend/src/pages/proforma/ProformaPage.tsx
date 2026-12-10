@@ -16,6 +16,7 @@ import {
   getDokumentenPakete, oeffnePaketVorschau,
   type Rechnung, type ArtikelSuche,
   dokumentPdfUrl,
+  signaturAlsText,
 } from '../../api/client'
 import { ArtikelAutocomplete } from '../../components/ArtikelAutocomplete'
 import { MailDialog } from '../../components/MailDialog'
@@ -25,6 +26,7 @@ import { PaketMailtoWarnung } from '../../components/PaketMailtoWarnung'
 import { StammdatenCombobox } from '../../components/StammdatenCombobox'
 import { LieferadresseAuswahl, RechnungsadresseAuswahl } from '../../components/EmpfaengerAuswahl'
 import { KundeErstellenModal } from '../../components/KundeErstellenModal'
+import { einmalkundeVorbelegung } from '../../utils/einmalkunde'
 import { useRechnungVorschau } from '../../hooks/useRechnungVorschau'
 import type { RechnungVorschauRequest } from '../../api/client'
 import MarkdownTextfeld from '../../components/MarkdownTextfeld'
@@ -493,6 +495,10 @@ function ProformaFormular({
         </div>
         {showNeuKunde && (
           <KundeErstellenModal
+            initial={einmalkundeVorbelegung(partnerId, {
+              name: partnerFreitext, strasse: partnerStrasse, hausnummer: partnerHausnummer,
+              plz: partnerPlz, ort: partnerOrt, land: partnerLand,
+            })}
             onClose={() => setShowNeuKunde(false)}
             onSave={(neu) => {
               setShowNeuKunde(false)
@@ -756,7 +762,7 @@ function ProformaDetail({
     const brutto = (parseFloat(proforma.brutto_gesamt as any) || 0).toFixed(2).replace('.', ',')
     return {
       betreff: `Proforma-Rechnung ${proforma.rechnungsnummer ?? ''} – ${firmenname}`,
-      text: `Guten Tag ${kundeName},\n\nanbei findest du unsere Proforma-Rechnung ${proforma.rechnungsnummer ?? ''} vom ${datumDe}.\n\nBetrag: ${brutto} €\n\n${mitAnhangHinweis ? 'Bitte füge die heruntergeladene PDF-Datei als Anhang hinzu.\n\n' : ''}Mit freundlichen Grüßen\n${firmenname}${unternehmen?.mail_signatur ? '\n\n' + unternehmen.mail_signatur : ''}`,
+      text: `Guten Tag ${kundeName},\n\nanbei findest du unsere Proforma-Rechnung ${proforma.rechnungsnummer ?? ''} vom ${datumDe}.\n\nBetrag: ${brutto} €\n\n${mitAnhangHinweis ? 'Bitte füge die heruntergeladene PDF-Datei als Anhang hinzu.\n\n' : ''}Mit freundlichen Grüßen\n${firmenname}${unternehmen?.mail_signatur ? '\n\n' + signaturAlsText(unternehmen.mail_signatur) : ''}`,
     }
   }
 

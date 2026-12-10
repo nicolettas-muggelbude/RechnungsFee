@@ -8,7 +8,9 @@ import { useDetailBreite } from '../../hooks/useDetailBreite'
 import { DetailTrennlinie } from '../../components/DetailTrennlinie'
 import { WebseiteLink } from '../../components/WebseiteLink'
 import { UstIdnrPruefung } from '../../components/UstIdnrPruefung'
+import { TelefonQrCode } from '../../components/TelefonQrCode'
 import { LandCombobox } from '../../components/LandCombobox'
+import { PlzOrtAutocomplete } from '../../components/PlzOrtAutocomplete'
 import { DsgvoMailButton } from '../../components/DsgvoMailButton'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { kontokorrentMailOhneSmtp } from '../../utils/mailOhneSmtp'
@@ -21,6 +23,7 @@ import {
   getKontokorrentLieferant, downloadKontokorrentPdfLieferant, sendeKontokorrentMailLieferant,
   getNaechsteKreditorNr, getLieferantenguthaben, forderungVerrechnen, getRechnungen, getJournal, getUnternehmen,
   type Lieferant, type AnonymisierungResult, type KontokorrentBewegung,
+  kontokorrentTooltip,
 } from '../../api/client'
 
 const schema = z.object({
@@ -159,11 +162,12 @@ function LieferantDetail({ lieferant, initialTab }: { lieferant: Lieferant; init
   const gefilterteBewegungen = (bewegungen ?? []).filter(b => b.datum >= von && b.datum <= bis)
 
   const typLabel: Record<string, string> = {
-    rechnung: 'Rechnung', zahlung: 'Zahlung', gutschrift: 'Gutschrift', storno: 'Storno',
+    rechnung: 'Rechnung', zahlung: 'Zahlung', skonto: 'Skonto', gutschrift: 'Gutschrift', storno: 'Storno',
   }
   const typFarbe: Record<string, string> = {
     rechnung: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950 dark:text-blue-300 dark:border-blue-800',
     zahlung: 'bg-green-50 text-green-700 border-green-200 dark:bg-green-950 dark:text-green-300 dark:border-green-800',
+    skonto: 'bg-green-50 text-green-700 border-green-200 dark:bg-green-950 dark:text-green-300 dark:border-green-800',
     gutschrift: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800',
     storno: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950 dark:text-red-300 dark:border-red-800',
   }
@@ -422,7 +426,7 @@ function LieferantDetail({ lieferant, initialTab }: { lieferant: Lieferant; init
                               {typLabel[b.typ] ?? b.typ}
                             </span>
                           </td>
-                          <td className="px-2 py-1.5 text-slate-400 dark:text-slate-500 font-mono hidden sm:table-cell">{b.belegnr}</td>
+                          <td className="px-2 py-1.5 text-slate-400 dark:text-slate-500 font-mono hidden sm:table-cell" title={kontokorrentTooltip(b)}>{b.belegnr}</td>
                           <td className={`px-2 py-1.5 text-right font-mono whitespace-nowrap ${b.betrag < 0 ? 'text-green-600 dark:text-green-400' : 'text-slate-700 dark:text-slate-200'}`}>
                             {b.betrag < 0 ? '-' : '+'}{formatEuro(Math.abs(b.betrag))}
                           </td>
@@ -479,13 +483,19 @@ function LieferantDetail({ lieferant, initialTab }: { lieferant: Lieferant; init
                   {lieferant.telefon && (
                     <div>
                       <p className="text-xs text-slate-400 dark:text-slate-500">Telefon</p>
-                      <p className="text-sm text-slate-700 dark:text-slate-200">{lieferant.telefon}</p>
+                      <div className="flex items-center gap-2">
+                        <a href={`tel:${lieferant.telefon}`} className="text-sm text-blue-600 dark:text-blue-400 hover:underline">{lieferant.telefon}</a>
+                        <TelefonQrCode telefon={lieferant.telefon} />
+                      </div>
                     </div>
                   )}
                   {lieferant.mobil && (
                     <div>
                       <p className="text-xs text-slate-400 dark:text-slate-500">Mobil</p>
-                      <p className="text-sm text-slate-700 dark:text-slate-200">{lieferant.mobil}</p>
+                      <div className="flex items-center gap-2">
+                        <a href={`tel:${lieferant.mobil}`} className="text-sm text-blue-600 dark:text-blue-400 hover:underline">{lieferant.mobil}</a>
+                        <TelefonQrCode telefon={lieferant.mobil} />
+                      </div>
                     </div>
                   )}
                   {lieferant.webseite && (
@@ -592,9 +602,16 @@ export function LieferantenPage() {
     defaultValues: EMPTY,
   })
   const watchLand = useWatch({ control, name: 'land' })
+  const watchStrasse = useWatch({ control, name: 'strasse' })
+  const watchHausnummer = useWatch({ control, name: 'hausnummer' })
+  const watchPlz = useWatch({ control, name: 'plz' })
+  const watchOrt = useWatch({ control, name: 'ort' })
   const watchUstIdnr = useWatch({ control, name: 'ust_idnr' })
   const watchUstIdnrValidiert = useWatch({ control, name: 'ust_idnr_validiert' })
   const watchUstIdnrValidierungDatum = useWatch({ control, name: 'ust_idnr_validierung_datum' })
+  const { data: unternehmenStamm } = useQuery({ queryKey: ['unternehmen'], queryFn: getUnternehmen, staleTime: 1000 * 60 * 5 })
+  // Adressvorschläge: Schalter unter Einstellungen → Unternehmen → Funktionen
+  const adressvorschlaege = !!unternehmenStamm?.adressvorschlaege_aktiv
 
   function openCreate() {
     setEditLieferant(null)
@@ -749,7 +766,22 @@ export function LieferantenPage() {
             </div>
             <div className="grid grid-cols-4 gap-2 text-xs">
               {selected.telefon && (
-                <div><span className="text-slate-400 dark:text-slate-500 block">Telefon</span><span className="text-slate-700 dark:text-slate-200">{selected.telefon}</span></div>
+                <div>
+                  <span className="text-slate-400 dark:text-slate-500 block">Telefon</span>
+                  <div className="flex items-center gap-1.5">
+                    <a href={`tel:${selected.telefon}`} className="text-blue-600 dark:text-blue-400 hover:underline">{selected.telefon}</a>
+                    <TelefonQrCode telefon={selected.telefon} />
+                  </div>
+                </div>
+              )}
+              {selected.mobil && (
+                <div>
+                  <span className="text-slate-400 dark:text-slate-500 block">Mobil</span>
+                  <div className="flex items-center gap-1.5">
+                    <a href={`tel:${selected.mobil}`} className="text-blue-600 dark:text-blue-400 hover:underline">{selected.mobil}</a>
+                    <TelefonQrCode telefon={selected.mobil} />
+                  </div>
+                </div>
               )}
               {selected.ust_idnr && (
                 <div><span className="text-slate-400 dark:text-slate-500 block">USt-IdNr.</span><span className="text-slate-700 dark:text-slate-200 font-mono">{selected.ust_idnr}</span></div>
@@ -824,10 +856,26 @@ export function LieferantenPage() {
                 <div className="col-span-2">
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Adresse</label>
                   <div className="grid grid-cols-3 gap-2">
-                    <input type="text" {...register('strasse')} placeholder="Straße" className="col-span-2 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
-                    <input type="text" {...register('hausnummer')} placeholder="Nr." className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
-                    <input type="text" {...register('plz')} placeholder="PLZ" className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
-                    <input type="text" {...register('ort')} placeholder="Ort" className="col-span-2 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                    <PlzOrtAutocomplete
+                      strasse={watchStrasse ?? ''}
+                      hausnummer={watchHausnummer ?? ''}
+                      plz={watchPlz ?? ''}
+                      ort={watchOrt ?? ''}
+                      onStrasseChange={(v) => setValue('strasse', v)}
+                      onHausnummerChange={(v) => setValue('hausnummer', v)}
+                      onPlzChange={(v) => setValue('plz', v)}
+                      onOrtChange={(v) => setValue('ort', v)}
+                      onUebernehmen={(plz, ort) => {
+                        setValue('plz', plz, { shouldValidate: true })
+                        setValue('ort', ort, { shouldValidate: true })
+                      }}
+                      strasseClassName="col-span-2 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
+                      hausnummerClassName="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
+                      plzClassName="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
+                      ortClassName="col-span-2 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
+                      land={watchLand ?? 'DE'}
+                      vorschlaegeAktiv={adressvorschlaege}
+                    />
                     <div className="col-span-3">
                       <LandCombobox value={watchLand ?? ''} onChange={(code) => setValue('land', code)} />
                     </div>

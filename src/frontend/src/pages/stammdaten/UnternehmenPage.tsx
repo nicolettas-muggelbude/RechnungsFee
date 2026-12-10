@@ -1,11 +1,13 @@
 import { useState, useRef, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router-dom'
+import { useSearchParams, Link } from 'react-router-dom'
 import {
   getUnternehmen, updateUnternehmen, uploadLogo, deleteLogo, getLogoUrl, sendeTestMail, postfachTesten, getProfile, isTauri,
-  STEUERBEFREIUNGEN_4, type Unternehmen,
+  getKontenAlle, helloCashTesten, STEUERBEFREIUNGEN_4, type Unternehmen, type HelloCashTestErgebnis,
+  uploadSignaturBild, getSignaturBildUrl,
 } from '../../api/client'
 import { InfoTooltip } from '../../components/InfoTooltip'
+import { AdressvorschlaegeDatenschutzDialog } from '../../components/AdressvorschlaegeDatenschutzDialog'
 import { GespeichertesPasswort } from '../../components/GespeichertesPasswort'
 import { passwortPlatzhalter } from '../../utils/passwortPlatzhalter'
 import { DateInput } from '../../components/DateInput'
@@ -14,6 +16,7 @@ import { LandCombobox } from '../../components/LandCombobox'
 import { useMxAuto } from '../../hooks/useAnsicht'
 import { validiereIban, ladeOpenIbanDaten, OPEN_IBAN_BANK_FALLBACK, OPEN_IBAN_BIC_FALLBACK, openIbanBankdatenFehlgeschlagen, OPEN_IBAN_LAND_TOOLTIP } from '../../utils/iban'
 import MarkdownTextfeld from '../../components/MarkdownTextfeld'
+import { BrancheFelderSektion } from './BrancheFelderSektion'
 
 // ---------------------------------------------------------------------------
 // Hilfskomponenten
@@ -41,13 +44,14 @@ const ZAHLUNGSHINWEIS_STANDARD ="Bitte überweisen Sie {betrag} bis {faellig_am}
 // Tab-Navigation
 // ---------------------------------------------------------------------------
 
-type TabId = 'firma' | 'steuer' | 'rechnungen' | 'artikel' | 'email' | 'unterschrift'
+type TabId = 'firma' | 'steuer' | 'rechnungen' | 'artikel' | 'felder' | 'email' | 'unterschrift'
 
 const TABS: { id: TabId; label: string }[] = [
   { id: 'firma',        label: 'Firma' },
   { id: 'steuer',       label: 'Steuer & Recht' },
   { id: 'rechnungen',   label: 'Funktionen' },
   { id: 'artikel',      label: 'Artikel' },
+  { id: 'felder',       label: 'Branche & Felder' },  // Migration 222
   { id: 'email',        label: 'E-Mail' },
   { id: 'unterschrift', label: 'Unterschrift' },
 ]
@@ -202,6 +206,8 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
     staleTime: 1000 * 60 * 5,
   })
   const mehrereProfile = (profilListe?.profile.length ?? 0) > 1
+  // PR #640: Adressvorschläge erst nach bestätigtem Datenschutzhinweis einschalten
+  const [adressDatenschutz, setAdressDatenschutz] = useState(false)
   const [form, setForm] = useState<Partial<Unternehmen>>(() => {
     // logo_pfad gehört nicht ins Formular (eigener Upload-Weg)
     const rest: Partial<Unternehmen> = { ...data }
@@ -1179,6 +1185,26 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
             </div>
           </label>
 
+          {/* Migration 221: § 13b im Inland - gilt nie für Kleinunternehmer (§ 13b Abs. 5 UStG) */}
+          {(!form.ist_kleinunternehmer || form.rc_inland_aktiv) && (
+            <label className="flex items-start gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={!!form.rc_inland_aktiv}
+                onChange={ev => set('rc_inland_aktiv', ev.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600"
+              />
+              <div>
+                <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
+                  Reverse Charge im Inland (Bauleistungen, Gebäudereinigung)
+                </span>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Für Rechnungen ohne Umsatzsteuer an Kunden, die die Steuer nach § 13b UStG selbst schulden. Am Kunden markierst du, ob er dir die Bescheinigung USt 1 TG vorgelegt hat.
+                </p>
+              </div>
+            </label>
+          )}
+
           <label className="flex items-start gap-3 cursor-pointer">
             <input
               type="checkbox"
@@ -1195,6 +1221,29 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
               </p>
             </div>
           </label>
+
+          <label className="flex items-start gap-3 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={!!form.adressvorschlaege_aktiv}
+              onChange={ev => ev.target.checked ? setAdressDatenschutz(true) : set('adressvorschlaege_aktiv', false)}
+              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600"
+            />
+            <div>
+              <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
+                Adressvorschläge beim Tippen (OpenPLZ)
+              </span>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Straße, PLZ und Ort werden im Kunden- und Lieferantenformular beim Tippen vorgeschlagen. Dafür gehen PLZ, Ort und Straße (keine Namen) an openplzapi.org (Fremdanbieter). Passt der Ort nicht zur PLZ, erscheint ein Hinweis – speichern kannst du trotzdem. Adressdaten: OpenPLZ API, Lizenz ODbL.
+              </p>
+            </div>
+          </label>
+          {adressDatenschutz && (
+            <AdressvorschlaegeDatenschutzDialog onAntwort={(ja) => {
+              setAdressDatenschutz(false)
+              if (ja) set('adressvorschlaege_aktiv', true)
+            }} />
+          )}
 
           <label className="flex items-start gap-3 cursor-pointer">
             <input
@@ -1953,18 +2002,175 @@ function PostfachSektion({ data }: { data: Unternehmen }) {
 }
 
 // ---------------------------------------------------------------------------
+// helloCash-Kasse (Issue #647)
+// ---------------------------------------------------------------------------
+
+function zuordnungLesen(json: string | null | undefined): Record<string, number> {
+  try {
+    const d = JSON.parse(json || '{}')
+    return d && typeof d === 'object' ? d : {}
+  } catch {
+    return {}
+  }
+}
+
+function HelloCashSektion({ data }: { data: Unternehmen }) {
+  const qc = useQueryClient()
+  const [aktiv, setAktiv] = useState(data.hellocash_aktiv ?? false)
+  const [token, setToken] = useState('')   // wie Passwörter: nie vorbefüllt
+  const [tokenEntfernen, setTokenEntfernen] = useState(false)
+  const [zuordnung, setZuordnung] = useState<Record<string, number>>(() => zuordnungLesen(data.hellocash_zuordnung))
+  const [test, setTest] = useState<HelloCashTestErgebnis | null>(null)
+  const [testLaeuft, setTestLaeuft] = useState(false)
+  const [testFehler, setTestFehler] = useState<string | null>(null)
+  const [gespeichert, setGespeichert] = useState(false)
+  const [fehler, setFehler] = useState<string | null>(null)
+
+  const { data: konten = [] } = useQuery({ queryKey: ['konten-alle'], queryFn: getKontenAlle, enabled: aktiv })
+  const zielkonten = konten.filter(k => k.aktiv !== false && k.kontotyp !== 'privat')
+  const hatKasse = zielkonten.some(k => k.kontoart === 'kasse')
+  // Zahlungsarten aus dem letzten Test, dazu bereits zugeordnete (falls helloCash sie nicht mehr liefert)
+  const zahlungsarten = Array.from(new Set([...(test?.zahlungsarten.map(z => z.name) ?? []), ...Object.keys(zuordnung)]))
+
+  const mut = useMutation({
+    mutationFn: () => updateUnternehmen({
+      hellocash_aktiv: aktiv,
+      hellocash_token: token.trim() || null,
+      hellocash_token_entfernen: tokenEntfernen && !token.trim(),
+      hellocash_zuordnung: Object.keys(zuordnung).length ? JSON.stringify(zuordnung) : null,
+    }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['unternehmen'] })
+      setToken('')
+      setTokenEntfernen(false)
+      setGespeichert(true)
+      setFehler(null)
+      setTimeout(() => setGespeichert(false), 2500)
+    },
+    onError: (e: Error) => setFehler(e.message),
+  })
+
+  async function handleTest() {
+    setTestLaeuft(true)
+    setTestFehler(null)
+    try {
+      setTest(await helloCashTesten())
+    } catch (e) {
+      setTest(null)
+      setTestFehler(e instanceof Error ? e.message : 'Unbekannter Fehler')
+    } finally {
+      setTestLaeuft(false)
+    }
+  }
+
+  function zuordnen(name: string, kontoId: string) {
+    setZuordnung(z => {
+      const neu = { ...z }
+      if (kontoId) neu[name] = parseInt(kontoId)
+      else delete neu[name]
+      return neu
+    })
+  }
+
+  return (
+    <div className="space-y-5">
+      <h3 className="text-sm font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wide">Kassensystem</h3>
+      <label className="flex items-start gap-3 cursor-pointer">
+        <input type="checkbox" checked={aktiv} onChange={e => setAktiv(e.target.checked)}
+          className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600" />
+        <div>
+          <span className="text-sm font-medium text-slate-700 dark:text-slate-200">helloCash-Kasse anbinden</span>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Bons, Tagesabschlüsse und das Kassenbuch der Ladenkasse bleiben in helloCash. RechnungsFee übernimmt
+            daraus die Tagesumsätze und die Transfers in deine Handkasse.
+          </p>
+        </div>
+      </label>
+
+      {aktiv && (
+        <div className="space-y-4">
+          <Field label={<>Token <span className="text-xs text-slate-400 font-normal">(helloCash: Kasse → Einstellungen → Allgemein → helloCash API)</span></>}>
+            <input type="password" autoComplete="new-password" value={token}
+              onChange={e => { setToken(e.target.value); setTokenEntfernen(false) }}
+              placeholder={passwortPlatzhalter(data.hellocash_token_gesetzt, tokenEntfernen, '••••••••')} className={inputCls} />
+            <GespeichertesPasswort gesetzt={data.hellocash_token_gesetzt} neuEingegeben={!!token}
+              entfernen={tokenEntfernen} onEntfernenChange={setTokenEntfernen} />
+          </Field>
+
+          {!hatKasse && (
+            <p className="text-xs text-amber-700 dark:text-amber-300">
+              Lege die Ladenkasse unter <Link to="/konten" className="underline">Konten</Link> mit der Kontoart „Kasse“ an.
+              Sie bekommt eine eigene DATEV-Nummer und bleibt getrennt vom Kassenbuch deiner Handkasse.
+            </p>
+          )}
+
+          {zahlungsarten.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-sm font-medium text-slate-700 dark:text-slate-200">Zahlungsarten zuordnen</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Bar gehört auf die Ladenkasse, Kartenzahlungen auf das Konto des Zahlungsdienstleisters (z. B. SumUp).
+              </p>
+              {zahlungsarten.map(name => (
+                <div key={name} className="grid grid-cols-2 gap-3 items-center">
+                  <span className="text-sm text-slate-700 dark:text-slate-200">{name}</span>
+                  <select value={zuordnung[name] ?? ''} onChange={e => zuordnen(name, e.target.value)}
+                    aria-label={`Konto für ${name}`} className={inputCls}>
+                    <option value="">– nicht zugeordnet –</option>
+                    {zielkonten.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}
+                  </select>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {fehler && <p className="text-sm text-red-600 dark:text-red-400">{fehler}</p>}
+
+      <div className="flex items-center gap-3 flex-wrap">
+        <button type="button" onClick={() => mut.mutate()} disabled={mut.isPending}
+          className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg disabled:opacity-50 transition-colors">
+          {mut.isPending ? 'Speichern…' : 'Kasse speichern'}
+        </button>
+        {aktiv && data.hellocash_aktiv && data.hellocash_token_gesetzt && (
+          <button type="button" onClick={handleTest} disabled={testLaeuft}
+            className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 disabled:opacity-50">
+            {testLaeuft ? 'Prüfe…' : 'Verbindung testen'}
+          </button>
+        )}
+        {gespeichert && <span className="text-sm text-green-600 dark:text-green-400">✓ Gespeichert</span>}
+      </div>
+      {aktiv && !data.hellocash_token_gesetzt && (
+        <p className="text-xs text-slate-500 dark:text-slate-400">Nach dem Speichern des Tokens kannst du die Verbindung testen.</p>
+      )}
+      {test && (
+        <p className="text-sm text-green-600 dark:text-green-400">
+          ✓ Verbindung OK – {test.zahlungsarten.length} Zahlungsart{test.zahlungsarten.length === 1 ? '' : 'en'} gefunden
+          {test.kassensaldo != null && <>, Kassenstand in helloCash {parseFloat(test.kassensaldo).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' })}</>}.
+        </p>
+      )}
+      {testFehler && <p className="text-sm text-red-600 dark:text-red-400">{testFehler}</p>}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
 // Mail-Signatur-Sektion
 // ---------------------------------------------------------------------------
 
 const DEFAULT_SIGNATUR = (firmenname: string) =>
   `--\n${firmenname}`
 
-function mdToHtml(text: string): string {
+function mdToHtml(text: string, bildUrls: Record<string, string> = {}): string {
   return text
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/\*(.+?)\*/g, '<em>$1</em>')
     .replace(/`(.+?)`/g, '<code style="background:#f1f5f9;padding:1px 4px;border-radius:3px;font-size:0.9em">$1</code>')
+    // Issue #653: Firmenlogo und hochgeladene Bilder – in der Mail eingebettet, hier über die Backend-Adresse
+    .replace(/!\[([^\]]*)\]\((logo|bild:[A-Za-z0-9_.-]+)\)/g, (_m, alt: string, ref: string) => bildUrls[ref]
+      ? `<img src="${bildUrls[ref]}" alt="${alt}" style="${ref === 'logo' ? 'height:60px;width:auto' : 'max-width:200px'};vertical-align:middle">`
+      : '')
     .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<img src="$2" alt="$1" style="max-width:200px;vertical-align:middle">')
     .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" style="color:#2563eb">$1</a>')
     .replace(/\n/g, '<br>')
@@ -1975,7 +2181,9 @@ const MD_CHEATSHEET = [
   { syntax: '*kursiv*',         ergebnis: 'kursiv' },
   { syntax: '`code`',           ergebnis: 'code' },
   { syntax: '[Text](URL)',       ergebnis: 'Link' },
-  { syntax: '![alt](bild-url)', ergebnis: 'Bild' },
+  { syntax: '![alt](bild-url)', ergebnis: 'Bild aus dem Netz' },
+  { syntax: '![Firmenlogo](logo)', ergebnis: 'Firmenlogo, eingebettet (Gebäude-Symbol)' },
+  { syntax: '![name](bild:datei.png)', ergebnis: 'eigenes Bild, eingebettet (Bild-Symbol)' },
 ]
 
 function SignaturSektion({ data }: { data: Unternehmen }) {
@@ -1986,6 +2194,18 @@ function SignaturSektion({ data }: { data: Unternehmen }) {
   const [gespeichert, setGespeichert] = useState(false)
   const [fehler, setFehler] = useState<string | null>(null)
   const [zeigHilfe, setZeigHilfe] = useState(false)
+  // Issue #653: Adressen für Logo und Signaturbilder in der Vorschau (signiert, wie beim Logo)
+  const [bildUrls, setBildUrls] = useState<Record<string, string>>({})
+  useEffect(() => {
+    const refs = [...new Set([...signatur.matchAll(/!\[[^\]]*\]\((logo|bild:[A-Za-z0-9_.-]+)\)/g)].map(m => m[1]))]
+      .filter(r => !(r in bildUrls) && (r !== 'logo' || data.logo_pfad))
+    if (!refs.length) return
+    let aktiv = true
+    Promise.all(refs.map(async r => [r, r === 'logo' ? await getLogoUrl(Date.now()) : await getSignaturBildUrl(r.slice(5))] as const))
+      .then(paare => { if (aktiv) setBildUrls(alt => ({ ...alt, ...Object.fromEntries(paare) })) })
+      .catch(() => { /* Vorschau ohne Bild */ })
+    return () => { aktiv = false }
+  }, [signatur, data.logo_pfad, bildUrls])
 
   const mut = useMutation({
     mutationFn: () => updateUnternehmen({ mail_signatur: signatur }),
@@ -2032,6 +2252,8 @@ function SignaturSektion({ data }: { data: Unternehmen }) {
             value={signatur}
             onChange={setSignatur}
             links
+            logo={!!data.logo_pfad}
+            bildHochladen={async datei => (await uploadSignaturBild(datei)).markdown}
             aria-label="Signatur-Text"
             rows={8}
             className={`${inputCls} resize-y font-mono text-xs`}
@@ -2043,7 +2265,7 @@ function SignaturSektion({ data }: { data: Unternehmen }) {
           <p className="text-sm font-medium text-slate-700 dark:text-slate-200">Vorschau (HTML-Mail)</p>
           <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-4 min-h-32 text-xs text-slate-700 dark:text-slate-300">
             {signatur
-              ? <div dangerouslySetInnerHTML={{ __html: mdToHtml(signatur) }} />
+              ? <div dangerouslySetInnerHTML={{ __html: mdToHtml(signatur, bildUrls) }} />
               : <span className="text-slate-300 dark:text-slate-600 italic">Noch kein Text eingegeben</span>
             }
           </div>
@@ -2507,6 +2729,13 @@ export function UnternehmenPage() {
             <FirmendatenSektion data={data} activeTab={activeTab} />
           </div>
 
+          {activeTab === 'rechnungen' && (
+            <div className="mt-8 pt-6 border-t border-slate-200 dark:border-slate-700">
+              <HelloCashSektion data={data} />
+            </div>
+          )}
+
+          {activeTab === 'felder' && <BrancheFelderSektion data={data} />}
           {activeTab === 'email' && <EmailSektion data={data} />}
           {activeTab === 'unterschrift' && <UnterschriftSektion data={data} />}
         </div>

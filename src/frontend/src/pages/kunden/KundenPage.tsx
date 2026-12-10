@@ -5,13 +5,19 @@ import { useSplitterBreite } from '../../hooks/useSplitterBreite'
 import { useDetailBreite } from '../../hooks/useDetailBreite'
 import { DetailTrennlinie } from '../../components/DetailTrennlinie'
 import { WebseiteLink } from '../../components/WebseiteLink'
+import {
+  ZusatzfelderAnzeige, ZusatzfelderEingabe, fehlendePflichtfelder, useFormularfelder, zusatzfelderFuerSpeichern,
+} from '../../components/Zusatzfelder'
+import type { Zusatzfelder } from '../../api/client'
 import { DsgvoMailButton } from '../../components/DsgvoMailButton'
 import { PartnerVerlauf } from '../../components/DokumentVerlauf'
 import { leitwegIdFehler } from '../../utils/leitwegId'
 import { DateInput } from '../../components/DateInput'
 import { UstIdnrPruefung } from '../../components/UstIdnrPruefung'
+import { TelefonQrCode } from '../../components/TelefonQrCode'
 import { istEuLand } from '../../utils/laender'
 import { LandCombobox } from '../../components/LandCombobox'
+import { PlzOrtAutocomplete } from '../../components/PlzOrtAutocomplete'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { kontokorrentMailOhneSmtp } from '../../utils/mailOhneSmtp'
 import { useForm, useWatch } from 'react-hook-form'
@@ -27,6 +33,7 @@ import {
   getMahnwesenEinstellungen, getKundeMahnungen, getMahnungPdfUrl, openUrl, getMahnwesenKundenUebersicht,
   kundensperrungAufheben, getKundenguthaben, forderungVerrechnen,
   type Kunde, type AnonymisierungResult, type Rechnung, type KundeLieferadresse, type KundeBeleg, type KontokorrentBewegung,
+  kontokorrentTooltip,
 } from '../../api/client'
 
 function formatEuro(val: string | number): string {
@@ -302,13 +309,15 @@ function KundeKontokorrent({ kunde, debitorNr, setDebitorNr, debitorEdit, setDeb
   const gefilterteBewebungen = (bewegungen ?? []).filter(b => b.datum >= von && b.datum <= bis)
 
   const typLabel: Record<string, string> = {
-    rechnung: 'Rechnung', abschlag: 'Abschlag', zahlung: 'Zahlung', gutschrift: 'Gutschrift', storno: 'Storno',
-    mahngebuehr: 'Mahngebühr', verzugszinsen: 'Verzugszinsen',
+    rechnung: 'Rechnung', abschlag: 'Abschlag', zahlung: 'Zahlung', skonto: 'Skonto', gutschrift: 'Gutschrift', storno: 'Storno',
+    mahngebuehr: 'Mahngebühr', verzugszinsen: 'Verzugszinsen', verrechnung: 'Verrechnung',
   }
   const typFarbe: Record<string, string> = {
     rechnung: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950 dark:text-blue-300 dark:border-blue-800',
     abschlag: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950 dark:text-indigo-300 dark:border-indigo-800',
+    verrechnung: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950 dark:text-indigo-300 dark:border-indigo-800',
     zahlung: 'bg-green-50 text-green-700 border-green-200 dark:bg-green-950 dark:text-green-300 dark:border-green-800',
+    skonto: 'bg-green-50 text-green-700 border-green-200 dark:bg-green-950 dark:text-green-300 dark:border-green-800',
     gutschrift: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800',
     storno: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950 dark:text-red-300 dark:border-red-800',
     mahngebuehr: 'bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950 dark:text-orange-300 dark:border-orange-800',
@@ -489,7 +498,7 @@ function KundeKontokorrent({ kunde, debitorNr, setDebitorNr, debitorEdit, setDeb
                         {typLabel[b.typ] ?? b.typ}
                       </span>
                     </td>
-                    <td className="px-2 py-1.5 text-slate-400 dark:text-slate-500 font-mono hidden sm:table-cell">{b.belegnr}</td>
+                    <td className="px-2 py-1.5 text-slate-400 dark:text-slate-500 font-mono hidden sm:table-cell" title={kontokorrentTooltip(b)}>{b.belegnr}</td>
                     <td className={`px-2 py-1.5 text-right font-mono whitespace-nowrap ${b.betrag < 0 ? 'text-green-600 dark:text-green-400' : 'text-slate-700 dark:text-slate-200'}`}>
                       {b.betrag < 0 ? '-' : '+'}{formatEuro(Math.abs(b.betrag))}
                     </td>
@@ -884,6 +893,8 @@ const schema = z.object({
   skonto_prozent: z.number().min(0).max(100).nullable().optional(),
   skonto_tage: z.number().int().min(1).max(365).nullable().optional(),
   zahlungsziel_tage: z.number().int().min(0).max(365).nullable().optional(),  // Issue #633
+  rc_inland: z.boolean().optional(),  // Migration 221
+  rc_inland_gueltig_bis: z.string().nullable().optional(),
 }).superRefine((data, ctx) => {
   // Issue #530: Pflichtangaben für die XRechnung an öffentliche Auftraggeber
   if (data.oeffentlicher_auftraggeber) {
@@ -912,6 +923,7 @@ const EMPTY: FormValues = {
   kundennummer: '', z_hd: '', notizen: '', ist_verein: false, ist_gemeinnuetzig: false, zugferd_aktiv: false,
   oeffentlicher_auftraggeber: false, leitweg_id: '',
   skonto_prozent: null, skonto_tage: null, zahlungsziel_tage: null,
+  rc_inland: false, rc_inland_gueltig_bis: null,
 }
 
 // ---------------------------------------------------------------------------
@@ -1002,12 +1014,25 @@ export function KundenPage() {
   const watchFirmenname = useWatch({ control, name: 'firmenname' })
   const watchUstIdnr = useWatch({ control, name: 'ust_idnr' })
   const watchLand = useWatch({ control, name: 'land' })
+  const watchPlz = useWatch({ control, name: 'plz' })
+  const watchOrt = useWatch({ control, name: 'ort' })
+  const watchStrasse = useWatch({ control, name: 'strasse' })
+  const watchHausnummer = useWatch({ control, name: 'hausnummer' })
   const watchUstIdnrValidiert = useWatch({ control, name: 'ust_idnr_validiert' })
   const watchUstIdnrValidierungDatum = useWatch({ control, name: 'ust_idnr_validierung_datum' })
   const watchOeffentlich = useWatch({ control, name: 'oeffentlicher_auftraggeber' })
   const { data: unternehmenStamm } = useQuery({ queryKey: ['unternehmen'], queryFn: getUnternehmen, staleTime: 1000 * 60 * 5 })
+  // Adressvorschläge: Schalter unter Einstellungen → Unternehmen → Funktionen
+  const adressvorschlaege = !!unternehmenStamm?.adressvorschlaege_aktiv
   // Issue #530: Schalter nur sichtbar, wenn die Funktion an ist – oder der Kunde schon so markiert ist
   const zeigOeffentlich = !!unternehmenStamm?.oeffentliche_auftraggeber_aktiv || !!editKunde?.oeffentlicher_auftraggeber
+  // Migration 221: § 13b im Inland - nur mit Schalter unter Funktionen (oder schon markiertem Kunden)
+  const zeigRcInland = !!unternehmenStamm?.rc_inland_aktiv || !!editKunde?.rc_inland
+  const watchRcInland = useWatch({ control, name: 'rc_inland' })
+  // Migration 222: Formularfelder der Branche bzw. eigene Felder
+  const { data: zusatzDefinitionen } = useFormularfelder('kunde')
+  const [zusatz, setZusatz] = useState<Zusatzfelder>({})
+  const [zusatzFehler, setZusatzFehler] = useState<string | null>(null)
   const zugferdAutoAktiv = !!(watchFirmenname?.trim() && watchUstIdnr?.trim()) || !!watchOeffentlich
   // Drittland: weder Deutschland noch EU-Mitglied (Issue #315) - dort gilt keine USt-IdNr.,
   // sondern je nach Land eine andere Steuer-/Unternehmens-ID
@@ -1027,10 +1052,12 @@ export function KundenPage() {
     if (zugferdAutoAktiv) setValue('zugferd_aktiv', true)
   }, [zugferdAutoAktiv, setValue])
 
-  function openCreate() { setEditKunde(null); reset(EMPTY); setShowForm(true) }
+  function openCreate() { setEditKunde(null); reset(EMPTY); setZusatz({}); setZusatzFehler(null); setShowForm(true) }
 
   function openEdit(k: Kunde) {
     setEditKunde(k)
+    setZusatz(k.zusatzfelder ?? {})
+    setZusatzFehler(null)
     reset({
       firmenname: k.firmenname ?? '', anrede: k.anrede ?? '', anrede_individuell: k.anrede_individuell ?? '',
       vorname: k.vorname ?? '', nachname: k.nachname ?? '',
@@ -1045,6 +1072,7 @@ export function KundenPage() {
       skonto_prozent: (k as any).skonto_prozent ?? null,
       skonto_tage: (k as any).skonto_tage ?? null,
       zahlungsziel_tage: k.zahlungsziel_tage ?? null,
+      rc_inland: k.rc_inland ?? false, rc_inland_gueltig_bis: k.rc_inland_gueltig_bis ?? null,
     })
     setShowForm(true)
   }
@@ -1060,6 +1088,13 @@ export function KundenPage() {
     const clean = Object.fromEntries(
       Object.entries(values).map(([k, v]) => [k, v === '' && k !== 'anrede' && k !== 'anrede_individuell' && k !== 'webseite' && k !== 'mobil' && k !== 'telefon' ? undefined : v])
     ) as Partial<Kunde>
+    // Migration 221: leeres Datum als null schicken, damit es sich wieder entfernen lässt
+    clean.rc_inland_gueltig_bis = values.rc_inland ? (values.rc_inland_gueltig_bis || null) : null
+    // Migration 222: Formularfelder (Pflichtfelder nur hier geprüft, das Backend prüft Typ und Werte)
+    const fehlend = fehlendePflichtfelder(zusatzDefinitionen, zusatz)
+    setZusatzFehler(fehlend.length ? `Bitte ausfüllen: ${fehlend.join(', ')}` : null)
+    if (fehlend.length) return
+    clean.zusatzfelder = zusatzfelderFuerSpeichern(zusatzDefinitionen, zusatz)
     if (editKunde?.id) {
       updateMutation.mutate({ id: editKunde.id, data: clean })
     } else {
@@ -1261,13 +1296,19 @@ export function KundenPage() {
                               {k.telefon && (
                                 <div>
                                   <span className="font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wide block mb-1">Telefon</span>
-                                  <a href={`tel:${k.telefon}`} className="text-blue-600 dark:text-blue-400 hover:underline">{k.telefon}</a>
+                                  <div className="flex items-center gap-2">
+                                    <a href={`tel:${k.telefon}`} className="text-blue-600 dark:text-blue-400 hover:underline">{k.telefon}</a>
+                                    <TelefonQrCode telefon={k.telefon} />
+                                  </div>
                                 </div>
                               )}
                               {k.mobil && (
                                 <div>
                                   <span className="font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wide block mb-1">Mobil</span>
-                                  <a href={`tel:${k.mobil}`} className="text-blue-600 dark:text-blue-400 hover:underline">{k.mobil}</a>
+                                  <div className="flex items-center gap-2">
+                                    <a href={`tel:${k.mobil}`} className="text-blue-600 dark:text-blue-400 hover:underline">{k.mobil}</a>
+                                    <TelefonQrCode telefon={k.mobil} />
+                                  </div>
                                 </div>
                               )}
                               {k.webseite && (
@@ -1312,6 +1353,11 @@ export function KundenPage() {
                                   </div>
                                 </div>
                               )}
+                              <ZusatzfelderAnzeige
+                                bereich="kunde" werte={k.zusatzfelder}
+                                labelKlasse="font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wide mb-1"
+                                wertKlasse="text-slate-700 dark:text-slate-200"
+                              />
                               {k.notizen && (
                                 <div className="col-span-2">
                                   <span className="font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wide block mb-1">Notizen</span>
@@ -1434,10 +1480,26 @@ export function KundenPage() {
                 <div className="col-span-2">
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Adresse</label>
                   <div className="grid grid-cols-3 gap-2">
-                    <input type="text" {...register('strasse')} placeholder="Straße" className={`col-span-2 border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 ${errors.strasse ? 'border-red-400 dark:border-red-500' : 'border-slate-300 dark:border-slate-600'}`} />
-                    <input type="text" {...register('hausnummer')} placeholder="Nr." className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
-                    <input type="text" {...register('plz')} placeholder="PLZ" className={`border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 ${errors.plz ? 'border-red-400 dark:border-red-500' : 'border-slate-300 dark:border-slate-600'}`} />
-                    <input type="text" {...register('ort')} placeholder="Ort" className={`col-span-2 border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 ${errors.ort ? 'border-red-400 dark:border-red-500' : 'border-slate-300 dark:border-slate-600'}`} />
+                    <PlzOrtAutocomplete
+                      strasse={watchStrasse ?? ''}
+                      hausnummer={watchHausnummer ?? ''}
+                      plz={watchPlz ?? ''}
+                      ort={watchOrt ?? ''}
+                      onStrasseChange={(v) => setValue('strasse', v)}
+                      onHausnummerChange={(v) => setValue('hausnummer', v)}
+                      onPlzChange={(v) => setValue('plz', v)}
+                      onOrtChange={(v) => setValue('ort', v)}
+                      onUebernehmen={(plz, ort) => {
+                        setValue('plz', plz, { shouldValidate: true })
+                        setValue('ort', ort, { shouldValidate: true })
+                      }}
+                      strasseClassName={`col-span-2 border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 ${errors.strasse ? 'border-red-400 dark:border-red-500' : 'border-slate-300 dark:border-slate-600'}`}
+                      hausnummerClassName="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
+                      plzClassName={`border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 ${errors.plz ? 'border-red-400 dark:border-red-500' : 'border-slate-300 dark:border-slate-600'}`}
+                      ortClassName={`col-span-2 border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 ${errors.ort ? 'border-red-400 dark:border-red-500' : 'border-slate-300 dark:border-slate-600'}`}
+                      land={watchLand ?? 'DE'}
+                      vorschlaegeAktiv={adressvorschlaege}
+                    />
                     <div className="col-span-3">
                       <LandCombobox value={watchLand ?? ''} onChange={(code) => setValue('land', code)} />
                     </div>
@@ -1494,6 +1556,10 @@ export function KundenPage() {
                 <div className="col-span-2">
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">z.Hd. von</label>
                   <input type="text" {...register('z_hd')} placeholder="z.B. Max Mustermann oder Buchhaltung" className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                </div>
+                {/* Migration 222: Felder aus der Branchenvorlage / eigene Felder */}
+                <div className="col-span-2">
+                  <ZusatzfelderEingabe bereich="kunde" werte={zusatz} onChange={setZusatz} />
                 </div>
                 <div className="col-span-2">
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Notizen</label>
@@ -1565,9 +1631,29 @@ export function KundenPage() {
                     )}
                   </div>
                 )}
+                {zeigRcInland && (
+                  <div className="col-span-2 space-y-2">
+                    <label className="flex items-start gap-2 text-sm text-slate-600 dark:text-slate-300 cursor-pointer">
+                      <input type="checkbox" {...register('rc_inland')} className="rounded mt-0.5" />
+                      <span>
+                        Schuldet die Steuer nach § 13b UStG
+                        <span className="ml-1 text-xs text-slate-400 dark:text-slate-500">Bauleistungen, Gebäudereinigung u. a. – Kunde hat dir die Bescheinigung USt 1 TG vorgelegt</span>
+                      </span>
+                    </label>
+                    {watchRcInland && (
+                      <div className="ml-6">
+                        <label htmlFor="kunde-rc-inland-bis" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Bescheinigung gültig bis</label>
+                        <input id="kunde-rc-inland-bis" type="date" {...register('rc_inland_gueltig_bis', { setValueAs: v => v || null })}
+                          className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                        <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Steht auf der Bescheinigung (höchstens drei Jahre). Für die E-Rechnung bitte die USt-IdNr. des Kunden eintragen.</p>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               {mutationError && <p className="text-red-600 text-sm">{(mutationError as Error).message}</p>}
+              {zusatzFehler && <p className="text-red-600 text-sm">{zusatzFehler}</p>}
 
               {/* Lieferadressen – nur bei bestehendem Kunden */}
               {editKunde?.id && (

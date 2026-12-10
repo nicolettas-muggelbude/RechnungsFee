@@ -65,6 +65,11 @@ def create_unternehmen(data: UnternehmenCreate, db: Session = Depends(get_db)):
     unternehmen = Unternehmen(**data.model_dump(exclude=GEHEIMNIS_EINGABE_FELDER))
     _geheimnisse_uebernehmen(unternehmen, data)
     db.add(unternehmen)
+    if unternehmen.branche:
+        # Migration 222: im Wizard gewählte Branche → Formularfelder der Vorlage anlegen
+        from .formularfelder import branche_uebernehmen
+        db.flush()
+        branche_uebernehmen(db, unternehmen.branche)
     db.commit()
     db.refresh(unternehmen)
     return unternehmen
@@ -86,6 +91,10 @@ def update_unternehmen(data: UnternehmenUpdate, db: Session = Depends(get_db)):
     # DATEV-Nummern der Konten (automatisch aus dem Bankbereich vergeben) mitziehen
     finanzkonten_umstellen(db, alter_kontenrahmen, unternehmen.kontenrahmen)
     db.commit()
+    if "mail_signatur" in data.model_fields_set:
+        # Issue #653: hochgeladene Signaturbilder, auf die nichts mehr verweist, entfernen
+        from utils.signatur_bilder import aufraeumen
+        aufraeumen(unternehmen.mail_signatur)
     db.refresh(unternehmen)
     return unternehmen
 

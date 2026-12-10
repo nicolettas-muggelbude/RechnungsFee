@@ -124,7 +124,7 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
   const [fehler, setFehler] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
-  const geschaeftskonten = useMemo(() => konten.filter(k => k.kontotyp !== 'privat'), [konten])
+  const geschaeftskonten = useMemo(() => konten.filter(k => k.kontotyp !== 'privat' && k.kontoart !== 'kasse'), [konten])
 
   // Welches kontoId wird letztendlich für den Import verwendet.
   // Bei mehreren E-Mail-Treffern zählt nur die bewusste Auswahl, nicht das erste Konto der Liste.
@@ -1990,7 +1990,7 @@ export function BankImportPage() {
   const { data: konten = [] } = useQuery({ queryKey: ['konten'], queryFn: getKonten })
   const { data: templates = [] } = useQuery({ queryKey: ['bank-templates'], queryFn: getBankTemplates })
 
-  const geschaeftskonten = konten.filter(k => k.kontotyp !== 'privat' && k.aktiv !== false)
+  const geschaeftskonten = konten.filter(k => k.kontotyp !== 'privat' && k.kontoart !== 'kasse' && k.aktiv !== false)
   const aktivesKonto = geschaeftskonten.find(k => k.id === aktivesKontoId) ?? geschaeftskonten[0]
 
   const handleErfolg = useCallback((kontoId: number) => {

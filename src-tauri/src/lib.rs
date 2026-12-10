@@ -605,7 +605,10 @@ async fn oeffne_pdf_fenster(app: tauri::AppHandle, url: String, titel: String, v
         .title(titel)
         .inner_size(960.0, 800.0)
         .center()
-        .resizable(true);
+        .resizable(true)
+        // Issue #650: Windows (WebView2) hat den Tastatur-Zoom sonst aus - Strg+Plus landete beim
+        // Edge-PDF-Betrachter, der auf deutscher Tastatur damit die Seite dreht (Strg+] = gleiche Taste)
+        .zoom_hotkeys_enabled(true);
     let fenster = match (vorne.unwrap_or(false), app.get_webview_window("main")) {
         (true, Some(haupt)) => fenster.parent(&haupt).map_err(|e| e.to_string())?,
         _ => fenster,

@@ -16,9 +16,11 @@ function symbol(e: VerlaufEintrag): string {
   return '✔️'
 }
 
-export function verlaufText(e: VerlaufEintrag): string {
+/** erneut: Mail ohne Kopie-Kennzeichnung, obwohl das Dokument vorher schon ausgegeben war
+ *  (archiviertes Original unverändert erneut gesendet). */
+export function verlaufText(e: VerlaufEintrag, erneut = false): string {
   const an = e.empfaenger ? ` an ${e.empfaenger}` : ''
-  const kopie = e.kopie ? ' (Kopie)' : ''
+  const kopie = e.kopie ? ' (Kopie)' : erneut ? ' (Original erneut)' : ''
   const mahnung = e.mahnnummer ? `Mahnung ${e.mahnnummer}` : 'Mahnung'
   switch (e.art) {
     case 'ausgegeben': return 'Ausgegeben (Weg nicht erfasst)'
@@ -75,6 +77,14 @@ export function VerlaufListe({ eintraege, mitDokument = false, leerText }: {
   if (!eintraege.length) {
     return <p className="text-xs text-slate-400 dark:text-slate-500">{leerText ?? 'Noch nicht gedruckt oder versendet.'}</p>
   }
+  // Mail ohne „Kopie“, obwohl dasselbe Dokument vorher schon ausgegeben war = Original erneut
+  const erneut = new Set<number>()
+  const bekannt = new Set<number>()
+  for (const e of [...eintraege].sort((a, b) => a.zeitpunkt.localeCompare(b.zeitpunkt) || a.id - b.id)) {
+    if (e.rechnung_id == null || e.art.startsWith('mahnung')) continue
+    if (bekannt.has(e.rechnung_id) && !e.kopie && e.art.startsWith('mail')) erneut.add(e.id)
+    bekannt.add(e.rechnung_id)
+  }
   return (
     <ol className="space-y-1.5">
       {eintraege.map((e) => (
@@ -85,7 +95,7 @@ export function VerlaufListe({ eintraege, mitDokument = false, leerText }: {
               {mitDokument && e.rechnungsnummer && (
                 <span className="font-medium">{DOKUMENT_KURZ[e.dokument_typ ?? ''] ?? 'Dokument'} {e.rechnungsnummer}: </span>
               )}
-              {verlaufText(e)}
+              {verlaufText(e, erneut.has(e.id))}
             </p>
             <p className="text-slate-400 dark:text-slate-500">
               {zeit(e.zeitpunkt)}

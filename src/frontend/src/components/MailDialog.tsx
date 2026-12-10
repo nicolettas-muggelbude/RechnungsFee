@@ -75,6 +75,10 @@ export function MailDialog({ dokument, dokumentTyp, unternehmen, onClose }: Prop
   const [fehler, setFehler] = useState<string | null>(null)
   const [gesendet, setGesendet] = useState(false)
   const [hinweis, setHinweis] = useState<string | null>(null)  // Issue #596: Ordner „Gesendet“
+  // Bereits ausgegebenes, archiviertes Dokument: Standard Kopie, wahlweise das Original erneut
+  const hatOriginal = dokument.ausgegeben && !dokument.ist_entwurf && !dokument.storniert
+    && !['Angebot', 'Auftrag', 'Proforma'].includes(dokument.dokument_typ ?? '')
+  const [alsKopie, setAlsKopie] = useState(true)
 
   async function senden() {
     if (!an.trim()) return
@@ -88,6 +92,7 @@ export function MailDialog({ dokument, dokumentTyp, unternehmen, onClose }: Prop
         text,
         rechnung_id: dokument.id,
         dokumentenpaket_id: dokument.dokumentenpaket_id ?? undefined,
+        ...(hatOriginal ? { als_kopie: alsKopie } : {}),
       }
       const r = await sendeMailMitAnhang(req)
       setHinweis(r?.hinweis ?? null)
@@ -147,10 +152,20 @@ export function MailDialog({ dokument, dokumentTyp, unternehmen, onClose }: Prop
             {dokument.kunde_oeffentlich && !dokument.ist_entwurf && !dokument.storniert && (
               <span className="font-medium text-slate-600 dark:text-slate-300">XRechnung_{dokument.rechnungsnummer ?? dokument.id}.xml + </span>
             )}
-            <span className="font-medium text-slate-600 dark:text-slate-300">{dokumentTyp}_{dokument.rechnungsnummer ?? dokument.id}.pdf</span>
+            <span className="font-medium text-slate-600 dark:text-slate-300">{dokumentTyp}_{dokument.rechnungsnummer ?? dokument.id}{hatOriginal && alsKopie ? '_Kopie' : ''}.pdf</span>
             {dokument.kunde_oeffentlich && !dokument.ist_entwurf && <span className="ml-1">(Sichtkopie)</span>}
             {dokument.dokumentenpaket_id && <span className="ml-2">+ Dokumentenpaket</span>}
           </div>
+
+          {hatOriginal && (
+            <label htmlFor="mail-als-kopie" className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+              <input id="mail-als-kopie" type="checkbox" checked={alsKopie} onChange={e => setAlsKopie(e.target.checked)} />
+              Als Kopie kennzeichnen
+              <span className="text-xs text-slate-400 dark:text-slate-500">
+                {alsKopie ? '(mit KOPIE-Wasserzeichen)' : '(das gespeicherte Original geht unverändert erneut raus)'}
+              </span>
+            </label>
+          )}
 
           {fehler && (
             <div className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 px-3 py-2 rounded-lg">{fehler}</div>

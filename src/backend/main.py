@@ -36,13 +36,14 @@ logging.root.addHandler(_log_handler)
 # ─────────────────────────────────────────────────────────────────────────────
 from database.seed import (
     run_all_seeds, DURCHLAUFENDE_POSTEN_BESCHREIBUNG, GELDTRANSIT_NAME, GELDTRANSIT_BESCHREIBUNG,
-    VERRECHNUNGSKONTO_NAME, VERRECHNUNGSKONTO_BESCHREIBUNG,
+    VERRECHNUNGSKONTO_NAME, VERRECHNUNGSKONTO_BESCHREIBUNG, RC_INLAND_KATEGORIE,
     FAHRTKOSTEN_PKW_NAME, FAHRTKOSTEN_PKW_ALTNAMEN, FAHRTKOSTEN_PKW_ALTBESCHREIBUNG,
     FAHRTKOSTEN_PKW_BESCHREIBUNG,
+    PAUSCHALEN_NAMEN, PAUSCHALE_HOMEOFFICE, PAUSCHALE_VERPFLEGUNG, PAUSCHALE_KM,
 )
-from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf
+from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf, hellocash, formularfelder
 
-SCHEMA_VERSION = 218
+SCHEMA_VERSION = 225
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -144,6 +145,8 @@ app.include_router(datenmigration.router)
 app.include_router(mahnwesen.router)
 app.include_router(rechnungen_import.router)
 app.include_router(verlauf.router)
+app.include_router(hellocash.router)
+app.include_router(formularfelder.router)
 
 
 @app.post("/api/shutdown")
@@ -689,6 +692,40 @@ def _prüfe_wiederherstellung() -> None:
         print(f"[Wiederherstellung] Fehler: {e}")
         marker_zip.unlink(missing_ok=True)
         marker_db.unlink(missing_ok=True)
+
+
+def _migration_223(conn) -> None:
+    """Lagerbewegungen für den Artikel-Verlauf: Kommentar und rechnung_id nullable
+    (ein manueller Abzug hat keine Rechnung).
+
+    SQLite kann NOT NULL nicht per ALTER ändern, also Rebuild.
+    """
+    _l223 = {r[1] for r in conn.execute(text("PRAGMA table_info(lagerbewegungen)")).fetchall()}
+    if not _l223:
+        return  # Tabelle fehlt (Minimal-DB im Test) – create_all legt sie passend an.
+    if "kommentar" in _l223:
+        return
+
+    conn.execute(text("""
+        CREATE TABLE lagerbewegungen_neu (
+            id INTEGER NOT NULL PRIMARY KEY,
+            artikel_id INTEGER NOT NULL REFERENCES artikel(id) ON DELETE CASCADE,
+            rechnung_id INTEGER REFERENCES rechnungen(id) ON DELETE CASCADE,
+            menge NUMERIC(10, 3) NOT NULL,
+            art VARCHAR(20) NOT NULL,
+            kommentar TEXT,
+            erstellt_am DATETIME DEFAULT CURRENT_TIMESTAMP
+        )
+    """))
+    conn.execute(text("""
+        INSERT INTO lagerbewegungen_neu
+            (id, artikel_id, rechnung_id, menge, art, erstellt_am)
+        SELECT id, artikel_id, rechnung_id, menge, art, erstellt_am FROM lagerbewegungen
+    """))
+    conn.execute(text("DROP TABLE lagerbewegungen"))
+    conn.execute(text("ALTER TABLE lagerbewegungen_neu RENAME TO lagerbewegungen"))
+    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_lagerbewegungen_artikel ON lagerbewegungen (artikel_id, erstellt_am)"))
+    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_lagerbewegungen_rechnung ON lagerbewegungen (rechnung_id)"))
 
 
 def _run_migrations() -> None:
@@ -4855,6 +4892,97 @@ def _run_migrations() -> None:
             conn.commit()
             print("[Migration] Schema auf Version 218 (PR #638: Notiz an Bank-Transaktionen)")
 
+    if version < 219:
+        with engine.connect() as conn:
+            # Issue #647: helloCash-Kasse anbinden (Opt-in, Token im Schlüsselbund, Zuordnung
+            # helloCash-Zahlungsart → Konto). Kontoart „kasse“ braucht keine Schemaänderung.
+            _u219 = {r[1] for r in conn.execute(text("PRAGMA table_info(unternehmen)")).fetchall()}
+            for name, typ in [("hellocash_aktiv", "BOOLEAN NOT NULL DEFAULT 0"),
+                              ("hellocash_token", "TEXT"), ("hellocash_zuordnung", "TEXT")]:
+                if _u219 and name not in _u219:
+                    conn.execute(text(f"ALTER TABLE unternehmen ADD COLUMN {name} {typ}"))
+            conn.execute(text("PRAGMA user_version = 219"))
+            conn.commit()
+            print("[Migration] Schema auf Version 219 (Issue #647: helloCash-Anbindung)")
+
+    if version < 220:
+        with engine.connect() as conn:
+            # PR #640 (macer-projects, im PR als 219, beim Merge auf 220 verschoben): Adressvorschläge (OpenPLZ) als Einstellung statt Häkchen je Kundenformular
+            _u220 = {r[1] for r in conn.execute(text("PRAGMA table_info(unternehmen)")).fetchall()}
+            if _u220 and "adressvorschlaege_aktiv" not in _u220:
+                conn.execute(text("ALTER TABLE unternehmen ADD COLUMN adressvorschlaege_aktiv BOOLEAN NOT NULL DEFAULT 0"))
+            conn.execute(text("PRAGMA user_version = 220"))
+            conn.commit()
+            print("[Migration] Schema auf Version 220 (PR #640: Adressvorschläge als Einstellung)")
+
+    if version < 221:
+        with engine.connect() as conn:
+            # Reverse Charge im Inland (§ 13b Abs. 2 Nr. 4/8 u. a., Abs. 5 UStG): Opt-in am Unternehmen,
+            # Kennzeichen + Gültigkeit der Bescheinigung USt 1 TG am Kunden, Kennzeichen an der Rechnung
+            for tabelle, spalten in [
+                ("unternehmen", [("rc_inland_aktiv", "BOOLEAN NOT NULL DEFAULT 0")]),
+                ("kunden", [("rc_inland", "BOOLEAN NOT NULL DEFAULT 0"), ("rc_inland_gueltig_bis", "DATE")]),
+                ("rechnungen", [("ist_rc_inland", "BOOLEAN NOT NULL DEFAULT 0")]),
+            ]:
+                vorhanden = {r[1] for r in conn.execute(text(f"PRAGMA table_info({tabelle})")).fetchall()}
+                for name, typ in spalten:
+                    if vorhanden and name not in vorhanden:
+                        conn.execute(text(f"ALTER TABLE {tabelle} ADD COLUMN {name} {typ}"))
+            conn.execute(text("PRAGMA user_version = 221"))
+            conn.commit()
+            print("[Migration] Schema auf Version 221 (Reverse Charge im Inland, § 13b UStG)")
+
+    if version < 222:
+        with engine.connect() as conn:
+            # Branchenvorlagen Stufe 1: Branche am Unternehmen, Formularfelder (Tabelle formularfelder
+            # per create_all) mit Werten je Kunde/Artikel, eingefrorene Werte je Rechnungsposition
+            for tabelle, spalten in [
+                ("unternehmen", [("branche", "VARCHAR(40)")]),
+                ("kunden", [("zusatzfelder", "JSON")]),
+                ("artikel", [("zusatzfelder", "JSON")]),
+                ("rechnungspositionen", [("zusatzfelder", "JSON")]),
+            ]:
+                vorhanden = {r[1] for r in conn.execute(text(f"PRAGMA table_info({tabelle})")).fetchall()}
+                for name, typ in spalten:
+                    if vorhanden and name not in vorhanden:
+                        conn.execute(text(f"ALTER TABLE {tabelle} ADD COLUMN {name} {typ}"))
+            conn.execute(text("PRAGMA user_version = 222"))
+            conn.commit()
+            print("[Migration] Schema auf Version 222 (Branchenvorlagen und Formularfelder)")
+    if version < 223:
+        with engine.connect() as conn:
+            _migration_223(conn)
+            conn.execute(text("PRAGMA user_version = 223"))
+            conn.commit()
+            print("[Migration] Schema auf Version 223 (Artikel-Verlauf: Kommentar und rechnung_id an Lagerbewegungen)")
+
+    if version < 224:
+        with engine.connect() as conn:
+            # Issue #667 (Markus3089): Falz- und Lochmarken nach DIN 5008 am linken Rand, Opt-in
+            _u224 = {r[1] for r in conn.execute(text("PRAGMA table_info(unternehmen)")).fetchall()}
+            if _u224 and "pdf_falzmarken" not in _u224:
+                conn.execute(text("ALTER TABLE unternehmen ADD COLUMN pdf_falzmarken BOOLEAN NOT NULL DEFAULT 0"))
+            conn.execute(text("PRAGMA user_version = 224"))
+            conn.commit()
+            print("[Migration] Schema auf Version 224 (Falz- und Lochmarken auf Dokumenten)")
+
+    if version < 225:
+        with engine.connect() as conn:
+            # Kennzeichen für Pauschalen ohne Beleg (Grundlage der Pauschalen-Übersicht, PR #643):
+            # Auswertungen finden die Kategorien darüber statt über den Namen. Einmaliger Backfill
+            # über die (auch früheren) Standardnamen, nur wo noch nichts gesetzt ist.
+            _k225 = {r[1] for r in conn.execute(text("PRAGMA table_info(kategorien)")).fetchall()}
+            if _k225 and "pauschale" not in _k225:
+                conn.execute(text("ALTER TABLE kategorien ADD COLUMN pauschale VARCHAR(20)"))
+            if _k225:
+                for name, kennzeichen in PAUSCHALEN_NAMEN.items():
+                    conn.execute(text(
+                        "UPDATE kategorien SET pauschale = :p WHERE name = :n AND pauschale IS NULL"
+                    ), {"p": kennzeichen, "n": name})
+            conn.execute(text("PRAGMA user_version = 225"))
+            conn.commit()
+            print("[Migration] Schema auf Version 225 (kategorien.pauschale)")
+
 
 def _repariere_vorlagen_positionen_634(conn) -> int:
     """Issue #634: Der Generator für wiederkehrende Rechnungen speicherte ust_betrag/brutto der
@@ -5256,7 +5384,7 @@ def _migrate_kategorien() -> None:
             {"name": "Rechts- & Beratungskosten",           "kontenart": "Aufwand", "konto_skr03": "4950", "konto_skr04": "6825", "eks_kategorie": "B12",   "euer_zeile": 46,   "vorsteuer_prozent": 100, "ust_satz_standard": 19},
             {"name": "Buchführungskosten",                   "kontenart": "Aufwand", "konto_skr03": "4955", "konto_skr04": "6830", "eks_kategorie": "B12",   "euer_zeile": 46,   "vorsteuer_prozent": 100, "ust_satz_standard": 19},
             # Issue #470: Tagespauschale für die Tätigkeit in der häuslichen Wohnung (EÜR-Zeile 66)
-            {"name": "Homeoffice-Tagespauschale",         "kontenart": "Aufwand", "konto_skr03": "4287", "konto_skr04": "6347", "eks_kategorie": "B3",    "euer_zeile": 66,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0, "beschreibung": "Tagespauschale für die Tätigkeit in der häuslichen Wohnung: 6 € je Tag, höchstens 1.260 € im Jahr – auch ohne eigenes Arbeitszimmer. Kein Zahlungsfluss, als Buchung ohne Beleg erfassen."},
+            {"name": "Homeoffice-Tagespauschale",         "kontenart": "Aufwand", "konto_skr03": "4287", "konto_skr04": "6347", "eks_kategorie": "B3",    "euer_zeile": 66,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0, "pauschale": PAUSCHALE_HOMEOFFICE, "beschreibung":"Tagespauschale für die Tätigkeit in der häuslichen Wohnung: 6 € je Tag, höchstens 1.260 € im Jahr – auch ohne eigenes Arbeitszimmer. Kein Zahlungsfluss, als Buchung ohne Beleg erfassen."},
             {"name": "KFZ-Steuer",                           "kontenart": "Aufwand", "konto_skr03": "4510", "konto_skr04": "7685", "eks_kategorie": "B6_1",  "euer_zeile": 69,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0},
             {"name": "KFZ-Reparatur",                        "kontenart": "Aufwand", "konto_skr03": "4540", "konto_skr04": "6540", "eks_kategorie": "B6_4",  "euer_zeile": 70,   "vorsteuer_prozent": 100, "ust_satz_standard": 19},
             {"name": "Reparatur Anlagevermögen",              "kontenart": "Aufwand", "konto_skr03": "4805", "konto_skr04": "6470", "eks_kategorie": "B14_1", "euer_zeile": 48,   "vorsteuer_prozent": 100, "ust_satz_standard": 19},
@@ -5289,9 +5417,9 @@ def _migrate_kategorien() -> None:
             {"name": "Abschreibungen (AfA)",             "kontenart": "Aufwand", "konto_skr03": "4830", "konto_skr04": "6220", "eks_kategorie": None,    "euer_zeile": 33,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0},
             # Issue #470: Privat-PKW gehört nicht zum Betriebsvermögen → Zeile 71 (Kz 147 Nutzungseinlage),
             # Konten 4590/6590 bzw. 4674/6674 laut DATEV-Kontenrahmen 2026
-            {"name": FAHRTKOSTEN_PKW_NAME, "kontenart": "Aufwand", "konto_skr03": "4590", "konto_skr04": "6590", "eks_kategorie": "B6_5",  "euer_zeile": 71,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0, "beschreibung": FAHRTKOSTEN_PKW_BESCHREIBUNG},
+            {"name": FAHRTKOSTEN_PKW_NAME, "kontenart": "Aufwand", "konto_skr03": "4590", "konto_skr04": "6590", "eks_kategorie": "B6_5",  "euer_zeile": 71,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0, "pauschale": PAUSCHALE_KM, "beschreibung": FAHRTKOSTEN_PKW_BESCHREIBUNG},
             {"name": "Fahrtkosten nicht betriebliche Fahrzeuge (Nutzungseinlage)", "kontenart": "Aufwand", "konto_skr03": "4590", "konto_skr04": "6590", "eks_kategorie": None, "euer_zeile": 71, "vorsteuer_prozent": 0, "ust_satz_standard": 0, "beschreibung": "Betrieblicher Anteil an den tatsächlichen Kosten eines privaten Fahrzeugs, z. B. Reparatur des privaten Fahrrads oder Autos. Für gefahrene Kilometer mit dem privaten PKW gibt es die Kategorie „Fahrtkosten Privat-PKW“."},
-            {"name": "Verpflegungsmehraufwand",          "kontenart": "Aufwand", "konto_skr03": "4674", "konto_skr04": "6674", "eks_kategorie": "B7_2",  "euer_zeile": 64,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0},
+            {"name": "Verpflegungsmehraufwand",          "kontenart": "Aufwand", "konto_skr03": "4674", "konto_skr04": "6674", "eks_kategorie": "B7_2",  "euer_zeile": 64,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0, "pauschale": PAUSCHALE_VERPFLEGUNG},
             {"name": "Mitgliedsbeiträge",               "kontenart": "Aufwand", "konto_skr03": "4380", "konto_skr04": "6420", "eks_kategorie": "B14_5", "euer_zeile": 49,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0},
             {"name": "Spenden (betrieblich)",            "kontenart": "Aufwand", "konto_skr03": "1840", "konto_skr04": "2250", "eks_kategorie": "B14_5", "euer_zeile": None, "vorsteuer_prozent": 0,   "ust_satz_standard": 0},
             # Skonti
@@ -5314,6 +5442,8 @@ def _migrate_kategorien() -> None:
             # DATEV-Automatikkonto "Erloese aus im Drittland steuerbaren Leistungen, im
             # Inland nicht steuerbare Umsaetze", gegengeprueft am DATEV-Kontenrahmen.
             {"name": "Nicht steuerbare Auslandsumsätze (Drittland)", "kontenart": "Erlös", "konto_skr03": "8338", "konto_skr04": "4338", "eks_kategorie": "A1", "euer_zeile": 16, "vorsteuer_prozent": 0, "ust_satz_standard": 0},
+            # Reverse Charge im Inland (§ 13b Abs. 5 UStG, Bauleistungen/Gebäudereinigung u. a.)
+            dict(RC_INLAND_KATEGORIE),
             # Ausfuhrlieferung - Warenlieferung ins Drittland (§4 Nr. 1a i.V.m. §6 UStG, Issue #323)
             # Anders als bei der ig. Lieferung (EU) gilt hier KEINE Unternehmer-Voraussetzung -
             # auch Privatkunden im Drittland koennen steuerfrei beliefert werden, wenn ein
@@ -5651,7 +5781,8 @@ def startup():
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "version": "0.1.0"}
+    from utils.app_version import app_version
+    return {"status": "ok", "version": app_version()}
 
 
 if __name__ == "__main__":
@@ -5679,7 +5810,10 @@ if __name__ == "__main__":
             import certifi
             assert Path(certifi.where()).exists(), "certifi-Bundle fehlt"
             import pypdf, pdfplumber, fpdf, facturx, segno, pytesseract, resvg_py  # noqa: F401
-            print(f"[Selbsttest] ok (PyMuPDF {fitz.VersionBind})")
+            # Migration 222: Branchenvorlagen sind Datendateien (--add-data vorlagen)
+            from utils.branchen import lade_branchen
+            assert lade_branchen(), "Branchenvorlagen fehlen"
+            print(f"[Selbsttest] ok (PyMuPDF {fitz.VersionBind}, {len(lade_branchen())} Branchenvorlagen)")
             sys.exit(0)
         except Exception:
             traceback.print_exc()

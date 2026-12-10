@@ -1,0 +1,15 @@
+{
+  "schluessel": "design",
+  "name": "Design / Grafik",
+  "symbol": "🎨",
+  "reihenfolge": 20,
+  "berufsbezeichnung": "Designer/in",
+  "kammer": null,
+  "gewerbe": false,
+  "steuerbefreiung_4": null,
+  "felder": {
+    "kunde": [],
+    "artikel": [],
+    "dienstleistung": []
+  }
+}

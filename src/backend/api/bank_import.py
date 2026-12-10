@@ -491,13 +491,24 @@ def _offene_rechnungen_fuer_tx(db: Session, tx: BankTransaktion) -> list[Rechnun
     Eingangsrechnung ODER Erstattung einer Kundengutschrift. Vor Issue #364 wurde hier nur
     dokument_typ="Rechnung" nach reinem typ-Vorzeichen gesucht - Gutschrift-Erstattungen fanden
     in beide Richtungen nie einen Kandidaten (auch nicht die schon länger bestehende
-    Ausgangsrechnungs-Gutschrift bei Rückerstattung per Bank)."""
+    Ausgangsrechnungs-Gutschrift bei Rückerstattung per Bank).
+
+    Negative Schlussrechnung (Abschläge übersteigen die Leistung, Issue #419): Rückzahlung an den
+    Kunden, also Kandidat für eine ausgehende Transaktion wie eine Kundengutschrift - nie für eine
+    eingehende."""
+    schluss_negativ = (
+        (Rechnung.typ == "ausgang") & (Rechnung.dokument_typ == "Rechnung") & (Rechnung.brutto_gesamt < 0)
+    )
     if tx.betrag > 0:
-        normal = (Rechnung.typ == "ausgang") & (Rechnung.dokument_typ.in_(["Rechnung", "Abschlagsrechnung"]))
+        normal = (
+            (Rechnung.typ == "ausgang")
+            & (Rechnung.dokument_typ.in_(["Rechnung", "Abschlagsrechnung"]))
+            & (Rechnung.brutto_gesamt >= 0)
+        )
         gutschrift = (Rechnung.typ == "eingang") & (Rechnung.dokument_typ == "Gutschrift")
     else:
         normal = (Rechnung.typ == "eingang") & (Rechnung.dokument_typ == "Rechnung")
-        gutschrift = (Rechnung.typ == "ausgang") & (Rechnung.dokument_typ == "Gutschrift")
+        gutschrift = ((Rechnung.typ == "ausgang") & (Rechnung.dokument_typ == "Gutschrift")) | schluss_negativ
     return (
         db.query(Rechnung)
         .filter(
@@ -655,7 +666,11 @@ def _buche_pfad_a(
     # Gutschrift (Issue #364): bis hier arbeitet die gesamte Verteil-/Rundungslogik bewusst
     # unverändert mit positiven Magnitudenwerten (wie im Normalfall) - erst unmittelbar vor dem
     # Erzeugen des Journaleintrags wird pro Satzgruppe negiert, siehe unten.
-    ist_gutschrift = rechnung.dokument_typ == "Gutschrift"
+    # Negative Schlussrechnung (Issue #419): Rückzahlung an den Kunden, gebucht wie eine
+    # Kundengutschrift (negierte Einnahme = Erlösminderung), wie in zahlung_bar_erstellen()
+    ist_gutschrift = rechnung.dokument_typ == "Gutschrift" or (
+        rechnung.typ == "ausgang" and rechnung.brutto_gesamt < 0
+    )
 
     if betrag_zu_buchen is None:
         # Bei Überzahlung immer nur den Restbetrag buchen – Surplus wird als Guthaben erfasst

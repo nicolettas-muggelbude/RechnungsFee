@@ -133,6 +133,7 @@ class RechnungCreate(BaseModel):
     ist_drittland_leistung: bool = False
     ist_ausfuhrlieferung: bool = False
     steuerfrei_4: bool = False  # Issue #492: steuerfreie Leistung nach § 4 UStG
+    ist_rc_inland: bool = False  # Migration 221: § 13b im Inland, Kunde schuldet die Steuer
     # Issue #503: privater Anteil (%) einer Eingangsrechnung mit §13b-Kategorie (0/None = keiner)
     aufteilung_prozent: Optional[Decimal] = None  # Issue #503/#617
     aufteilung_kategorie_id: Optional[int] = None  # leer = Privatentnahme
@@ -149,11 +150,11 @@ class RechnungCreate(BaseModel):
     @model_validator(mode="after")
     def check_eu_flags(self) -> "RechnungCreate":
         if sum([self.ist_reverse_charge, self.ist_eu_lieferung, self.ist_drittland_leistung,
-                self.ist_ausfuhrlieferung, self.steuerfrei_4]) > 1:
+                self.ist_ausfuhrlieferung, self.steuerfrei_4, self.ist_rc_inland]) > 1:
             raise ValueError(
                 "Reverse Charge (EU-Dienstleistung), innergemeinschaftliche Lieferung (EU-Ware), "
-                "Drittland-Dienstleistung, Ausfuhrlieferung (Drittland-Ware) und steuerfreie "
-                "Leistung nach § 4 UStG schließen sich gegenseitig aus - bei gemischten "
+                "Drittland-Dienstleistung, Ausfuhrlieferung (Drittland-Ware), § 13b im Inland und "
+                "steuerfreie Leistung nach § 4 UStG schließen sich gegenseitig aus - bei gemischten "
                 "Rechnungen bitte zwei Rechnungen erstellen."
             )
         return self
@@ -245,6 +246,7 @@ class RechnungUpdate(BaseModel):
     ist_drittland_leistung: Optional[bool] = None
     ist_ausfuhrlieferung: Optional[bool] = None
     steuerfrei_4: Optional[bool] = None  # Issue #492
+    ist_rc_inland: Optional[bool] = None  # Migration 221
     aufteilung_prozent: Optional[Decimal] = None  # Issue #503/#617 (0 = entfernen)
     aufteilung_kategorie_id: Optional[int] = None  # Issue #617: leer = Privatentnahme
     eingabemodus: Optional[str] = None  # netto|brutto - siehe Rechnung.eingabemodus (Issue #332)
@@ -283,6 +285,7 @@ class RechnungVorschauRequest(BaseModel):
     ist_drittland_leistung: bool = False
     ist_ausfuhrlieferung: bool = False
     steuerfrei_4: bool = False  # Issue #492
+    ist_rc_inland: bool = False  # Migration 221
 
     @field_validator("eingabemodus")
     @classmethod
@@ -420,6 +423,7 @@ class RechnungResponse(BaseModel):
     ist_drittland_leistung: bool = False
     ist_ausfuhrlieferung: bool = False
     steuerfrei_4: bool = False  # Issue #492
+    ist_rc_inland: bool = False  # Migration 221
     aufteilung_prozent: Optional[Decimal] = None  # Issue #503/#617
     aufteilung_kategorie_id: Optional[int] = None
     ausgegeben: bool
@@ -452,6 +456,8 @@ class RechnungResponse(BaseModel):
     # Issue #419 Phase 2: auf der Abschlagsrechnung, in welcher Schlussrechnung sie verrechnet ist
     verrechnet_in_rechnung_id: Optional[int] = None
     verrechnet_in_rechnung_nr: Optional[str] = None  # wird in from_orm_extended befüllt
+    # Issue #657: Schlussrechnung finalisiert → der offene Rest steckt dort, nicht mehr hier
+    verrechnet_abgeschlossen: bool = False  # wird in from_orm_extended befüllt
     lieferschein_zu_rechnung_id: Optional[int] = None
     lieferschein_rechnung_ist_entwurf: Optional[bool] = None  # wird in from_orm_extended befüllt
     lieferschein_zu_rechnung_nr: Optional[str] = None  # wird in from_orm_extended befüllt
@@ -745,6 +751,15 @@ class RechnungResponse(BaseModel):
         _resolve("ersatzrechnung_id",        "ersatzrechnung_nr")
         _resolve("ersatz_fuer_rechnung_id",  "ersatz_fuer_rechnung_nr")
         _resolve("verrechnet_in_rechnung_id", "verrechnet_in_rechnung_nr")
+        if getattr(obj, "verrechnet_in_rechnung_id", None):
+            try:
+                from sqlalchemy import inspect as _sa_inspect
+                from utils.abschlag_verrechnung import verrechnende_schlussrechnung
+                session = _sa_inspect(obj).session
+                if session:
+                    data.verrechnet_abgeschlossen = verrechnende_schlussrechnung(session, obj) is not None
+            except Exception:
+                pass
         # Bei Auftrag: Eltern-Angebot ermitteln
         if getattr(obj, "dokument_typ", None) == "Auftrag":
             try:
@@ -897,6 +912,7 @@ class AnalyseResponse(BaseModel):
     positionen_modus: str = "netto"   # "netto" | "brutto"
     temp_url: Optional[str] = None
     lieferant_vorschlaege: List[LieferantVorschlag] = []
+    ist_gutschrift: bool = False   # E-Rechnung ist eine Gutschrift – nicht als Rechnung übernehmen
 
 
 # ---------------------------------------------------------------------------

@@ -39,6 +39,19 @@ def _steuerfrei_paragraf(data: KategorieCreate) -> str | None:
     return wert
 
 
+def _pauschale(data: KategorieCreate) -> str | None:
+    """Migration 225: Kennzeichen für Pauschalen ohne Beleg - nur bei Aufwand-Kategorien."""
+    from database.seed import PAUSCHALEN
+    wert = data.pauschale or None
+    if wert is None:
+        return None
+    if wert not in PAUSCHALEN:
+        raise HTTPException(status_code=422, detail="Unbekannte Pauschale.")
+    if data.kontenart != "Aufwand":
+        raise HTTPException(status_code=422, detail="Pauschalen gibt es nur bei Aufwand-Kategorien.")
+    return wert
+
+
 @router.get("", response_model=list[KategorieResponse])
 def list_kategorien(
     kontenart: str | None = None,
@@ -80,6 +93,7 @@ def create_kategorie(data: KategorieCreate, db: Session = Depends(get_db)):
         konto_skr04_default=data.konto_skr04,
         euer_zeile=data.euer_zeile,
         steuerfrei_paragraf=_steuerfrei_paragraf(data),
+        pauschale=_pauschale(data),
         eks_kategorie=data.eks_kategorie,
         vorsteuer_prozent=data.vorsteuer_prozent,
         ust_satz_standard=data.ust_satz_standard,
@@ -113,6 +127,10 @@ def update_kategorie(kategorie_id: int, data: KategorieCreate, db: Session = Dep
     kat.konto_skr04_default = data.konto_skr04 or None
     kat.euer_zeile = data.euer_zeile
     kat.steuerfrei_paragraf = _steuerfrei_paragraf(data)
+    if "pauschale" in data.model_fields_set:
+        kat.pauschale = _pauschale(data)
+    elif kat.pauschale and data.kontenart != "Aufwand":
+        kat.pauschale = None  # Kennzeichen passt nach Wechsel der Kontenart nicht mehr
     kat.eks_kategorie = data.eks_kategorie or None
     kat.vorsteuer_prozent = data.vorsteuer_prozent
     kat.ust_satz_standard = data.ust_satz_standard

@@ -11,11 +11,12 @@ from datetime import datetime
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.mime.application import MIMEApplication
+from email.mime.image import MIMEImage
 from email.utils import formataddr, formatdate, make_msgid
 from typing import Optional
 
 import markdown as md
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -27,6 +28,7 @@ from utils.zugferd import generate_zugferd_pdf, ist_oeffentlicher_auftraggeber
 from utils import geheimnisse
 from utils.mailfelder import ascii_rechnername, bereinige_mailfeld, ist_ascii
 from utils.pdf_kopie import speichere_original_pdf, lade_original_mit_kopie_stempel
+from utils.signatur_bilder import bild_speichern, html_mit_eingebetteten_bildern, text_ohne_bilder
 from utils.mail_tls import (
     MailTLSConfigurationError,
     certificate_verification_detail,
@@ -52,6 +54,9 @@ class MailSendenRequest(BaseModel):
     # Datenauskunft nach Art. 15 DSGVO als Anhang (Issue #526)
     dsgvo_kunde_id: Optional[int] = None
     dsgvo_lieferant_id: Optional[int] = None
+    # Bereits ausgegebenes Dokument: False = archiviertes Original unverändert erneut senden
+    # statt mit KOPIE-Stempel (z. B. Kunde bittet nach dem Postversand um die Rechnung per Mail)
+    als_kopie: bool = True
 
 
 class TestMailRequest(BaseModel):
@@ -71,7 +76,7 @@ def _smtp_einstellungen(db: Session) -> Unternehmen:
     return u
 
 
-def _pdf_bytes_fuer(rechnung_id: int, db: Session) -> tuple[bytes, str, Optional[tuple[int, str]]]:
+def _pdf_bytes_fuer(rechnung_id: int, db: Session, als_kopie: bool = True) -> tuple[bytes, str, Optional[tuple[int, str]]]:
     """Gibt (pdf_bytes, dateiname, frisches_original) zurück. frisches_original ist
     (rechnung_id, rel_pfad) wenn hier ein neues Original-PDF erzeugt wurde, das noch NICHT
     als versendet markiert ist - der Aufrufer committed das erst nach erfolgreichem Versand
@@ -120,6 +125,13 @@ def _pdf_bytes_fuer(rechnung_id: int, db: Session) -> tuple[bytes, str, Optional
         and not _kein_archiv
         and (not ist_gutschrift or gutschrift_erstattet)
     )
+
+    # Erneuter Versand ohne Kennzeichnung: archiviertes Original Byte für Byte (inkl. E-Rechnung)
+    if darf_archiviert and r.original_pdf_pfad and not als_kopie:
+        orig_pfad = APP_DATA_DIR / r.original_pdf_pfad
+        if orig_pfad.exists():
+            nr = (r.rechnungsnummer or str(r.id)).replace("/", "-").replace(" ", "_")
+            return orig_pfad.read_bytes(), f"{_dok}_{nr}.pdf", None
 
     # Kopie: gespeichertes Original laden + Wasserzeichen
     if darf_archiviert and r.original_pdf_pfad:
@@ -187,14 +199,16 @@ def _build_message(
 
     signatur_md = (u.mail_signatur or "").strip()
 
-    # Plain-Text-Teil
+    # Plain-Text-Teil – ohne Verweise auf eingebettete Bilder (Issue #653)
     plain = text
-    if signatur_md:
-        plain += f"\n\n--\n{signatur_md}"
+    signatur_text = text_ohne_bilder(signatur_md) if signatur_md else ""
+    if signatur_text:
+        plain += f"\n\n--\n{signatur_text}"
 
-    # HTML-Teil: Text-Body + Markdown-Signatur
+    # HTML-Teil: Text-Body + Markdown-Signatur; Logo/Signaturbilder eingebettet (Issue #653)
     html_body = "<br>\n".join(text.replace("\r\n", "\n").split("\n"))
     sig_html = md.markdown(signatur_md) if signatur_md else ""
+    sig_html, bilder = html_mit_eingebetteten_bildern(sig_html, u.logo_pfad)
     html = (
         "<!DOCTYPE html><html><body "
         'style="font-family:Arial,sans-serif;font-size:14px;color:#333;max-width:700px">'
@@ -209,7 +223,18 @@ def _build_message(
 
     alt = MIMEMultipart("alternative")
     alt.attach(MIMEText(plain, "plain", "utf-8"))
-    alt.attach(MIMEText(html, "html", "utf-8"))
+    if bilder:
+        # HTML und seine Bilder gehören zusammen (multipart/related), der Textteil bleibt ohne
+        related = MIMEMultipart("related")
+        related.attach(MIMEText(html, "html", "utf-8"))
+        for daten, untertyp, cid in bilder:
+            bild = MIMEImage(daten, _subtype=untertyp)
+            bild["Content-ID"] = f"<{cid}>"
+            bild["Content-Disposition"] = "inline"
+            related.attach(bild)
+        alt.attach(related)
+    else:
+        alt.attach(MIMEText(html, "html", "utf-8"))
     msg.attach(alt)
 
     for content, filename in attachments:
@@ -395,7 +420,10 @@ def mail_senden(req: MailSendenRequest, db: Session = Depends(get_db)):
     if req.rechnung_id:
         _vorher = db.query(Rechnung).filter(Rechnung.id == req.rechnung_id).first()
         war_ausgegeben = bool(_vorher and (_vorher.ausgegeben or _vorher.original_pdf_pfad))
-        pdf_bytes, dateiname, frisches_original = _pdf_bytes_fuer(req.rechnung_id, db)
+        pdf_bytes, dateiname, frisches_original = _pdf_bytes_fuer(req.rechnung_id, db, als_kopie=req.als_kopie)
+        # Verlauf hält fest, was tatsächlich rausging: ohne Kopie-Kennzeichnung kein „Kopie“-Vermerk
+        if not req.als_kopie and not dateiname.endswith("_Kopie.pdf"):
+            war_ausgegeben = False
         # Issue #530: an öffentliche Auftraggeber geht die XRechnung-XML (das Original) zuerst mit
         r = db.query(Rechnung).filter(Rechnung.id == req.rechnung_id).first()
         if (r and ist_oeffentlicher_auftraggeber(r) and not r.ist_entwurf and r.typ == "ausgang"
@@ -472,6 +500,30 @@ def mail_senden(req: MailSendenRequest, db: Session = Depends(get_db)):
     db.commit()
 
     return {"ok": True, "hinweis": hinweis}
+
+
+@router.post("/signatur-bild")
+async def signatur_bild_hochladen(file: UploadFile = File(...)):
+    """Issue #653: Bild für die Mail-Signatur – wird verkleinert unter uploads/signatur/ abgelegt
+    und beim SMTP-Versand eingebettet. Liefert den Markdown-Verweis zum Einfügen. Nicht mehr
+    verwendete Bilder räumt das Speichern der Signatur auf."""
+    try:
+        name = bild_speichern(await file.read(), file.filename or "bild")
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    alt = name.rsplit(".", 1)[0]
+    return {"name": name, "markdown": f"![{alt}](bild:{name})"}
+
+
+@router.get("/signatur-bild/{name}")
+def signatur_bild_anzeigen(name: str):
+    """Issue #653: Signaturbild für die Vorschau in den Einstellungen (nur Dateien aus uploads/signatur/)."""
+    from fastapi.responses import FileResponse
+    from utils.signatur_bilder import bild_datei
+    pfad = bild_datei(name)
+    if pfad is None:
+        raise HTTPException(status_code=404, detail="Bild nicht gefunden.")
+    return FileResponse(str(pfad), media_type="image/jpeg" if pfad.suffix == ".jpg" else "image/png")
 
 
 @router.post("/test")

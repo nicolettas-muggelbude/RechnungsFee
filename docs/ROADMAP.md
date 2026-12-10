@@ -21,6 +21,28 @@ Laufendes Konto pro Geschäftspartner: alle Vorgänge (Rechnungen, Zahlungen, Gu
 
 ---
 
+## 📋 Branchenvorlagen – alles als Vorlage je Branche (Anlass Issue #651)
+
+Grundsatz: Was je Branche verschieden ist, wird als Vorlage gebaut. Die im Setup-Wizard gewählte
+Branche konfiguriert vor, nachträglich änderbar unter Einstellungen → Unternehmen → Branche & Felder.
+Neue Branche = neue Datei in `src/backend/vorlagen/branchen/`, auch Mitwirkende können welche beisteuern.
+
+- [x] **Stufe 1 (v0.7.17, Migration 222):** Branche gespeichert (`unternehmen.branche`), Wizard-Liste aus
+  den Vorlagendateien statt fest im Code; Formularfelder für Kunden, Waren und Dienstleistungen aus der
+  Vorlage plus eigene Felder (Text, Zahl, Datum, Auswahl; umbenennen, ausblenden, Pflicht, Reihenfolge);
+  Angaben von Waren/Leistungen auf Rechnung und E-Rechnung, beim Finalisieren eingefroren; erste
+  Vorlage mit Feldern: Fahrradwerkstatt
+- [ ] **Stufe 2 (nach 0.8.0, neues Design):** Vorlage blendet vorhandene Standardfelder aus, die die
+  Branche nicht braucht; Formulare werden aus der Vorlage aufgebaut; Kundenfelder auf der Rechnung
+- [ ] **Stufe 3:** Objektlisten beim Kunden (z. B. „Fahrräder des Kunden“ mit denselben Feldern),
+  auswählbar an Rechnung und Auftrag, auf dem PDF (Issue #651)
+- [ ] **Stufe 4:** Dokumentvorlagen je Branche, z. B. Werkstattauftrag/Annahmeschein
+- [ ] Offen: Vorlage schaltet passende Funktionen ein (Lager, Angebote, Aufträge, Differenzbesteuerung)?
+  Bisher bewusst nicht – nur Felder
+- [ ] Felder im CSV-Import und in der REST-API (0.9)
+
+---
+
 ## 📋 v0.5.x – Forderungsmanagement
 
 Vollständige Übersicht und Verwaltung offener Forderungen gegenüber Kunden und Verbindlichkeiten gegenüber Lieferanten – über den bereits vorhandenen Guthaben-Mechanismus hinaus.
@@ -35,8 +57,12 @@ Vollständige Übersicht und Verwaltung offener Forderungen gegenüber Kunden un
 - [x] Zahlungsvorschlag: welche Eingangsrechnungen sind diese Woche fällig?
 
 ### Auswertung
-- [ ] Debitorenliste / Kreditorenliste: Summe offener Posten pro Kunde / Lieferant
-- [ ] Forderungsspiegel: Altersgliederung (0–30 / 31–60 / 61–90 / > 90 Tage)
+- [x] Debitorenliste / Kreditorenliste: Summe offener Posten pro Kunde / Lieferant – in der
+  Kontokorrent-Übersicht (Saldo je Partner, seit v0.7.17 mit Debitor-/Kreditornummer), keine eigene Seite
+- [x] Forderungsspiegel: Altersgliederung (nicht fällig / 1–30 / 31–60 / 61–90 / > 90 Tage seit
+  Fälligkeit) als Schalter „Nach Fälligkeit aufteilen“ in der Kontokorrent-Übersicht (v0.7.17)
+- [ ] Offene Posten zum Stichtag (z. B. 31.12.) mit CSV-/PDF-Export – erst bei Bedarf
+  (Bilanzierer/Jahresabschluss); Saldo müsste zu beliebigem Datum zurückgerechnet werden
 
 ---
 
@@ -54,9 +80,11 @@ Schlussrechnung. Nicht vorher geplant, kam während der Entwicklung über Issue 
 - [x] Verrechnete Abschlagsrechnung: eigener Status, keine weitere Zahlung/Storno/Gutschrift,
   fällt aus Mahnwesen/Fälligkeitslisten heraus, Freigabe bei Storno der Schlussrechnung
 - [x] Kontokorrent zeigt bei Überzahlung den tatsächlich gezahlten Betrag statt des gekappten
-- [ ] ZUGFeRD BT-113 (Vorauszahlungsreferenz) für Abzugszeilen – siehe „Ideen" unten
-- [ ] Bank-Import erkennt eine Rückzahlung auf eine negative Schlussrechnung noch nicht
-  automatisch (manuelle Buchung funktioniert)
+- [x] ZUGFeRD BT-113 für Abzugszeilen (Issue #600): Positionen = ganze Leistung, Abschläge als
+  TotalPrepaidAmount, Aufstellung je Steuersatz in BT-22, bei genau einem Abschlag Verweis BG-3;
+  im PDF eigener Abzugsblock unter der Summe
+- [x] Bank-Import erkennt eine Rückzahlung auf eine negative Schlussrechnung (v0.7.17, gebucht wie
+  eine Kundengutschrift)
 
 ---
 
@@ -127,12 +155,15 @@ kommen Rechnungen überwiegend per Mail. Zwei Zugangswege mit gemeinsamem Kern
 - [x] **Lesbare Backend-Fehler statt „Failed to fetch“** (Issue #537, v0.7.11) – Fehler-Middleware
   innerhalb von CORS, Traceback in backend.log
 - [ ] **StrEnums für Dokumenttyp/Rechnungstyp** (Issue #528) – nach 1.0 im Refactoring-Durchgang
-- [ ] **Reverse Charge für Bauleistungen im Inland** (§13b Abs. 2 Nr. 4 / Abs. 5 UStG, Anfrage
-  Handwerksbetriebe) – Ausgangsrechnung eines Handwerkers an einen deutschen Bauunternehmer ohne USt mit
+- [x] **Reverse Charge für Bauleistungen im Inland** (§13b Abs. 2 Nr. 4 / Abs. 5 UStG, Anfrage
+  Handwerksbetriebe; v0.7.17, Migration 221 – Opt-in, Kunde mit Bescheinigung USt 1 TG und Ablaufdatum,
+  auch Gebäudereinigung u. a., Konto 8337/4337, EÜR Zeile 16, UStVA KZ 60) – Ausgangsrechnung eines Handwerkers an einen deutschen Bauunternehmer ohne USt mit
   Hinweis „Steuerschuldnerschaft des Leistungsempfängers“; bisher nur für EU-Kunden möglich
   (`kundeEuFaehig`). Eigener Haken nur sichtbar, wenn sinnvoll (keine Überfrachtung des Formulars),
   passende Steuerkategorie AE in der E-Rechnung (siehe #467), UStVA-Kennzahl für eigene §13b-Umsätze prüfen.
-- [ ] **Kleinunternehmer: Dienstleistungen an EU-Unternehmer** (Folge aus Issue #464) – das
+- [x] **Kleinunternehmer: Dienstleistungen an EU-Unternehmer** (Folge aus Issue #464, v0.7.17 – auch
+  Drittland; Reverse-Charge-/Drittland-Hinweis statt § 19-Satz, EÜR Zeile 12 + 13, ZM bleibt gesperrt
+  nach § 18a Abs. 4, ig. Lieferung/Ausfuhr bleiben für § 19 ausgeblendet) – das
   Rechnungsformular blendet Reverse Charge/ig. Lieferung/Drittland/Ausfuhr bei §19 komplett aus
   (`kundeEuFaehig` u. a. verlangen `!istKleinunternehmer`). Auch ein Kleinunternehmer erbringt eine
   B2B-Dienstleistung an EU-Unternehmer aber im Empfängerland (§3a Abs. 2 UStG): Hinweis
@@ -249,8 +280,9 @@ offener Posten in `forderungen`, nicht im Journal. Folgen im DATEV-Export:
 - [x] Übergang: Guthaben ohne Entstehungsbuchung laufen auf dem alten Weg
 - [x] Nebenfund: Überzahlung einer Abschlagsrechnung wird beim Finalisieren der Schlussrechnung
   Einnahme (fehlte vorher in der EÜR), Storno bucht zurück
-- [ ] `PATCH /forderungen/{id}/ausgleichen` (manuelles Verknüpfen mit einer Journalbuchung, ohne
-  Oberfläche) kennt das Verrechnungskonto noch nicht
+- [x] `PATCH /forderungen/{id}/ausgleichen` (manuelles Verknüpfen mit einer Journalbuchung, ohne
+  Oberfläche) kannte das Verrechnungskonto nicht – in v0.7.17 entfernt; Ausgleich nur über
+  Verrechnen, Ausbuchen und Rückzahlung im Bank-Import
 - Eigenes Release, da Geldflüsse an vielen Stellen betroffen; Backend-lastig, daher nicht von der
   Oberflächen-Zurückstellung bis v0.8.0 erfasst
 
@@ -283,7 +315,9 @@ Verallgemeinerung des privaten Anteils aus #503 (noch vor dessen Release).
   Journal, gilt für alle Positionen und Steuersätze (Migration 215)
 - [x] Voreinstellung je Kategorie, ab Werk Bewirtungskosten 30 % auf „nicht abzugsfähig“ (Migration 216)
 - [x] Nebenfund EÜR Zeile 63: nicht abziehbare Bewirtung (Kz 165) nur nachrichtlich, nicht in der Summe
-- [ ] Buchungsvorlagen, Schnellbuchungen und Skonto-Eintrag kennen die Aufteilung noch nicht
+- [x] Buchungsvorlagen (direkt) übernehmen die Voreinstellung der Kategorie (v0.7.17); Schnellbuchungen
+  und Beleg-Vorlagen öffnen das normale Formular und hatten sie schon. Skonto-Eintrag bleibt bewusst
+  beim Hauptteil (Betrag klein, kein Mehrwert für Nutzende)
 - [ ] Cockpit/GuV zeigen nicht abziehbare Bewirtung weiter als Aufwand
 
 ## 📋 v0.7.8 – vorgemerkt
@@ -391,6 +425,20 @@ Paketformate geprüft – beide haben grundlegend unterschiedliche Hürden.
   selbst gebaut und im Snap Store veröffentlicht (eigenes CI-Target, kein externer Maintainer).
 
 ---
+
+## 🧾 0.7.x – helloCash-Kasse anbinden (Issue #647), Ziel Jahreswechsel 2026/27
+
+helloCash bleibt führend für Bons, Z-Bon, TSE und das Kassenbuch der POS-Kasse; RechnungsFee
+übernimmt Tagesumsätze, Kassenbuch-Transfers und führt das Lager. Opt-in. Details im Issue.
+
+- [ ] Stufe 1 (bis 01.01.): Token im Schlüsselbund, POS-Kasse als eigenes Konto/Zahlungsart
+  (getrennt von der Handkasse), Zuordnung Zahlungsarten → Konten (Bar, SumUp, Mollie),
+  Übernahme Artikel/Dienstleistungen/Kunden/Anfangsbestände – Grundlage in v0.7.17 (Migration 219):
+  Opt-in, Token im Schlüsselbund, Kontoart Kasse, Verbindungstest
+- [ ] Stufe 2 (Januar, rückwirkend): Tagessummen je Steuersatz und Zahlungsart, Lagerabgang aus
+  Bon-Positionen, Kassenbuch-Transfers POS ↔ Handkasse als Umbuchung, Saldo-Kontrolle,
+  Gebührenrechnung über das Konto des Zahlungsdienstleisters bezahlen
+- [ ] Später: laufender Abgleich, Bons im Kundenverlauf, SumUp/Mollie-Abrechnungen per API
 
 ## ♿ v0.8.0 – Barrierefreiheit & Tastatur (Pflicht vor 1.0)
 
@@ -563,6 +611,42 @@ auf, statt eigene Zugänge zu bauen.
 
 ---
 
+## 📋 v0.7.18 – Kontostände und Kontoblätter der Zahlungskonten (Issue #670, ma42)
+
+Bisher: Saldo nur für die Barkasse (Kassenbestand), Journalfilter nur bar/unbar. Bank-,
+Zahlungsdienstleister- und Kassensystem-Konten haben keinen Anfangsbestand, und `journal.konto_id` setzen
+nur Bank-Import und Buchungsvorlagen – normale Buchungen und Rechnungszahlungen speichern nur „Bank“.
+Zieht den ersten Punkt von „Konto je Zahlung“ (#162, unten) vor.
+
+**Optional:** Schalter `unternehmen.kontostaende_aktiv` (Einstellungen → Unternehmen → Funktionen,
+Standard aus, nicht im Setup-Wizard). Aus = alles wie bisher, keine Kontoauswahl, kein Kontoblatt, kein
+Widget. Ein einzelnes Konto je Zahlungsart darf trotzdem immer still in `konto_id` landen (unsichtbar,
+macht späteres Einschalten vollständiger).
+
+Stufe 1 – Kontoblatt:
+- [ ] `konten`: Anfangsbestand + Stichtag (Migration; nur mit Schalter sichtbar)
+- [ ] Beim Einschalten Anfangsbestände erfassen: Dialog mit allen aktiven Zahlungskonten (Bank,
+  Zahlungsdienstleister, Kassensystem; Barkasse hat schon ihren Kassenbestand), je Konto Stichtag +
+  Stand laut Kontoauszug. Vorschlag Stichtag: Beginn des Wirtschaftsjahres, alternativ Tag vor der
+  ersten Buchung auf dem Konto. Bewegungen vor dem Stichtag zählen nicht in den Saldo. Später unter
+  Einstellungen → Konten änderbar; neue Konten fragen den Anfangsbestand beim Anlegen ab
+- [ ] Konto ohne Anfangsbestand: im Kontoblatt/Widget Hinweis „Anfangsbestand fehlt“ statt eines
+  falschen Saldos
+- [ ] Konto beim Buchen speichern: bei mehreren Konten derselben Art Auswahl in Journal, Split,
+  „Zahlung erfassen“, Schnellbuchungen; bei einem Konto still gesetzt (Bedienung unverändert)
+- [ ] Altbuchungen ohne `konto_id`: dem Standardkonto der Zahlungsart zuordnen (Migration, versiegelte
+  Zeilen nur mit Änderungsprotokoll – oder nur in der Auswertung zuordnen, ohne Zeilen zu ändern)
+- [ ] Kontoblatt je Konto: Bewegungen mit laufendem Saldo ab Stichtag (Einstellungen → Konten oder
+  Kontofilter im Journal), CSV/PDF
+- Nicht: Kontoblätter für Aufwand/Erlös (doppelte Buchführung; dafür Kontenübersicht + DATEV-Export)
+
+Stufe 2 – Dashboard:
+- [ ] Widget „Kontostände“ (standardmäßig ausgeblendet), aktueller Saldo je Zahlungskonto
+- [ ] Abgleich mit dem Kontostand aus dem Bank-CSV (`bank_transaktionen.saldo`, falls geliefert):
+  „laut Bank X, laut RechnungsFee Y“
+
+---
+
 ## 📋 Vor v1.0 – Konto je Zahlung (Issue #162)
 
 Zusammen mit der POS-Anbindung (jede POS-Buchung bucht auf eine bestimmte Kasse), nach v0.8.0.
@@ -578,6 +662,22 @@ das Konto, der DATEV-Export nutzt dann dessen Nummer als Gegenkonto.
 - [ ] weitere Zahlungsdienste (Klarna, Mollie, Stripe) ohne Code-Änderung als Konto anlegbar
 - [ ] DATEV-Gegenkonto immer aus dem Konto; globale `unternehmen.datev_konto_*` danach entfernen
 - [ ] „Privat bezahlt“ (v0.7.12) als Konto-Variante übernehmen
+
+---
+
+## 📦 Nach 1.0 – Wareneingang und Bestellwesen (Issue #646, PR #644 macer-projects)
+
+Großes Opt-in (Einstellungen → Unternehmen → Funktionen), nur zusammen mit der Lagerführung.
+Heute senkt nur das Finalisieren von Ausgangsrechnung/Lieferschein den Bestand (#505), Zugänge
+werden beim Artikel von Hand nachgetragen – zeitaufwendig und fehleranfällig bei vielen Positionen.
+
+- [ ] Aus der Eingangsrechnung einen Eingangslieferschein anlegen; fehlende Artikel vorher anlegen
+- [ ] Lieferscheinnummer des Lieferanten + eigene Nummer (Nummernkreis)
+- [ ] Ankunft ganz oder teilweise erfassen (Datum, Mengen, Zustand/Notiz), Status offen/teilgeliefert/vollständig
+- [ ] Jede Ankunft bucht das Lager hoch, Storno mit Begründung bucht zurück
+- [ ] Anhang je Lieferung (Foto/Datei, z. B. für Reklamationen)
+- [ ] Artikel-Verlauf (laufender Bestand, Filter, CSV) – kann als eigener kleiner PR vorgezogen werden
+- [ ] Darauf aufbauend: Bestellwesen
 
 ---
 
@@ -648,7 +748,11 @@ Wenn eine Beta-Funktion sich bei der Testgruppe bewährt hat, wird **nicht der g
 - **LLM-gestützte Felderkennung** – lokales Modell via ollama als Opt-in für bessere OCR-Zuordnung
 - **Fahrtenbuch-App (Android/iOS)** – GPS-Erfassung, GoBD-konform, Export an RechnungsFee
 - **AQBanking als Option** – Kontoumsätze direkt von der Bank abrufen (FinTS/HBCI über AQBanking) als Alternative zum bestehenden CSV-/CAMT-Import; optional, der Datei-Import bleibt. Kein fester Zeitplan.
-- **Docker-Version** – containerisiertes Deployment für Selbst-Hoster (Backend + Frontend als Docker-Image)
+- **Docker-Version** – containerisiertes Deployment für Selbst-Hoster (Backend + Frontend als Docker-Image), nach 1.0
+  - **Ziel 1.1.0, Datenbank in zwei Schritten (entschieden 2026-12-04):** 1.1.0 mit **SQLite** (ein Container, Datenvolume; für Einzelnutzer und kleine Teams, gleicher Code, Backups austauschbar). Danach **Postgres als Option** für größere Teams: Migrationen ab aktuellem Schema dialektneutral (z. B. Alembic), GoBD-Trigger in PL/pgSQL, Backup per `pg_dump`, Umzugswerkzeug SQLite → Postgres. Desktop bleibt SQLite. Bestandsaufnahme SQLite-Spezifika (12/2026): ~476 `PRAGMA`, ~900 rohe SQL-Befehle, 9 GoBD-Trigger, 17 `INSERT OR IGNORE/REPLACE`, ~20 Datumsfunktionen, 9 Dateien mit `sqlite3`. **MySQL/MariaDB bewusst nicht:** DDL nicht transaktional (abgebrochene Migration hinterlässt halb umgebaute DB), keine Teilindizes (RechnungsFee nutzt 4), Standard-Collation ohne Unterschied Groß/Klein und Akzente (Suche, eindeutige Nummern), `INSERT IGNORE` verschluckt Fehler.
+  - **Vor 1.1.0 nötig:** echte Benutzeranmeldung (heute nur lokales Sitzungstoken), mehrere gleichzeitige Nutzer (Profile, Backup, Tagesabschluss), Ersatz für Tauri-Funktionen im Browser (PDF-Fenster, Dateidialoge, Thunderbird, Updater), Signaturverkettung mit Zeitstempel (s. u.). Tokens und Rechte kommen mit der REST-API (0.9).
+  - **Versionierung (entschieden 2026-12-04):** keine eigene Nummer – Docker-Image und Desktop-App tragen dieselbe Version und dieselbe `SCHEMA_VERSION` (Backups austauschbar). Ein Tag baut Desktop-Pakete und Image; Image-Tags `X.Y.Z`, `X.Y`, `latest` (GitHub Container Registry). Docker-Funktionen (Anmeldung, mehrere Nutzer, Zeitstempel) über den Betriebsmodus, nicht über eigene Versionen; Fehler nur im Image → normale Patch-Version. Folgt der Release-Strategie nach 1.0 (stabil aus `1.x`, Beta aus `main`).
+  - **Signaturverkettung + RFC-3161-Zeitstempel** (Diskussion #32, brtkcs; Entwurf PR #269): gemeinsam bauen, Verkettung mit `chain_version` von Anfang an, je Tagesabschluss ein Zeitstempel auf den Kettenkopf. Allein bringt die Kette wenig (SHA-256 ohne Schlüssel, neu berechenbar), erst der externe Zeitstempel macht sie belastbar – vor allem, wenn Serverbetreiber und Steuerpflichtiger verschieden sind. Offline-Fallback Pflicht, bestehende Signaturen bleiben unverändert (Startpunkt statt Neuberechnung), Umgang mit `_migrate_signaturen()` und Datenfix-Migrationen vorher klären. brtkcs bietet Review an.
 - **Preiskalkulations-Modul** – Kalkulationsblatt pro Artikel/Leistung: Materialkosten, Stundensatz, Gemeinkosten-Aufschlag, Gewinnmarge → kalkulierter Verkaufspreis; Übernahme direkt in Rechnungsposition
 - **Offline-Handbuch** – eingebettetes Handbuch direkt in der App (Tauri-Webview oder lokale HTML-Seiten); kein Internetzugang nötig; synchronisiert mit der installierten Version
 - **Eigene PDF-Rechnungsvorlagen hochladen** (Issue #383) – setzt einen Umbau der PDF-Erzeugung von imperativem fpdf2-Zeichnen auf eine echte Template-Engine (z. B. HTML/CSS + Jinja + WeasyPrint) voraus; erst danach ist ein Upload-Feature mit Variablenliste sinnvoll möglich. Bis dahin: Wunschvorlagen werden auf Zuruf einzeln in der bestehenden fpdf2-Struktur nachgebaut.
@@ -658,13 +762,6 @@ Wenn eine Beta-Funktion sich bei der Testgruppe bewährt hat, wird **nicht der g
 - **Konfigurierbarer Speicherort für archivierte Original-PDFs** (Issue #390) – Dateiname nach Rechnungsnummer statt interner DB-ID (z. B. `RE-260103_42.pdf`) ist seit v0.6.12 erledigt. Offen bleibt: selbst wählbarer Speicherort statt fest `uploads/rechnungen/` im Profil-Datenordner. Setzt eine Lösung für bereits archivierte Bestandsdateien voraus (alte Pfade bleiben in `rechnung.original_pdf_pfad` referenziert).
 
 - **Zeiterfassungssystem** (Issue #395) – optional aktivierbares Zeiterfassungs-Modul mit eigenem Dashboard: Start/Stopp-Zeiterfassung, Zuordnung zu Kunde (idealerweise Projekt), Notizen/Tätigkeitsbeschreibung pro Eintrag; am Periodenende unberechnete Zeiten pro Kunde auswerten und direkt in eine Rechnung mit Stunden-/Projekt-Aufschlüsselung überführen. Größerer Scope (eigenes Datenmodell für Zeiteinträge/Projekte, neue Seite, Rechnungs-Workflow-Integration), kein fester Zeitplan.
-
-- **Abschlagsrechnungen: eigener PDF-Abzugs-Block + ZUGFeRD BT-113** (Folge-Issue nach v0.7.0) –
-  aktuell erscheint der Abzug einer verrechneten Abschlagsrechnung als normale (read-only)
-  Positionszeile. Denkbar: ein eigener Abzugs-Block zwischen Summenblock und 19-Hinweis (Muster:
-  bestehende Rabatt-Zwischensumme). Zusätzlich die Vorauszahlungsreferenz BT-113/
-  `PrecedingInvoiceReference` im ZUGFeRD-Export korrekt befüllen, falls XRechnung-pflichtige
-  Kunden das brauchen – `utils/zugferd.py` hat dafür aktuell keine Unterstützung.
 
 - **Sammelposten / Sammelabschreibung (§6 Abs. 2a EStG)** – Wahlrecht für bewegliche Wirtschaftsgüter zwischen 250 € und 1.000 € netto: Pool pro Wirtschaftsjahr, pauschale Auflösung über 5 Jahre à 20 % (Anlage EÜR Zeile 37, Hilfsblatt Zeilen 63–81). Braucht eigene mehrjährige Pool-Verwaltung (ähnlich Anlagenverzeichnis, aber pro Jahrgang statt pro Einzelgut) – deutlich aufwändiger als die übrige EÜR/AVEÜR-Logik. Zurückgestellt bis explizit nachgefragt (Issue #265, Diskussion 2026-07).
 

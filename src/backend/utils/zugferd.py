@@ -100,6 +100,7 @@ def _kunde_name(kunde) -> str:
 # Rechnung. Vorher bekam jede 0-%-Position "Z" (Nullsatz) - formal gültig, inhaltlich falsch.
 _SONDERFALL_KATEGORIE = {
     "ist_reverse_charge":     ("AE", "VATEX-EU-AE", "Steuerschuldnerschaft des Leistungsempfängers"),
+    "ist_rc_inland":          ("AE", "VATEX-EU-AE", "Steuerschuldnerschaft des Leistungsempfängers"),  # Migration 221
     "ist_eu_lieferung":       ("K",  "VATEX-EU-IC", "Steuerfreie innergemeinschaftliche Lieferung"),
     "ist_ausfuhrlieferung":   ("G",  "VATEX-EU-G",  "Steuerfreie Ausfuhrlieferung"),
     "ist_drittland_leistung": ("O",  "VATEX-EU-O",  "Nicht im Inland steuerbare Leistung"),
@@ -182,25 +183,30 @@ def _zugferd_anhang_dateien(rechnung) -> list[tuple]:
     return ergebnis
 
 
+def zugferd_pflicht_fehlend(unternehmen: dict) -> list[str]:
+    """Pflichtangaben des Verkäufers, ohne die keine E-Rechnung entsteht (Issue #669:
+    auch für die Statusanzeige in der Detailansicht)."""
+    fehlend = []
+    seller_name = (unternehmen.get("firmenname") or "").strip() or " ".join(filter(None, [
+        (unternehmen.get("vorname") or "").strip(), (unternehmen.get("nachname") or "").strip()]))
+    if not seller_name:
+        fehlend.append("Firmenname oder Vor-/Nachname")
+    for label, feld in (("Straße", "strasse"), ("PLZ", "plz"), ("Ort", "ort")):
+        if not str(unternehmen.get(feld) or "").strip():
+            fehlend.append(label)
+    if not str(unternehmen.get("steuernummer") or "").strip() and not str(unternehmen.get("ust_idnr") or "").strip():
+        fehlend.append("Steuernummer oder USt-IdNr.")
+    return fehlend
+
+
 def generate_zugferd_xml(rechnung, unternehmen: dict) -> bytes:
     """Erzeugt das ZUGFeRD 2.3 / FacturX EN 16931 (Comfort) XML als UTF-8-bytes."""
     # Pflichtfelder früh prüfen – gibt sprechenden Fehler statt kryptischem drafthorse-Crash
-    _fehlend = []
-    _firmenname = (unternehmen.get("firmenname") or "").strip()
-    _vorname    = (unternehmen.get("vorname") or "").strip()
-    _nachname   = (unternehmen.get("nachname") or "").strip()
-    _seller_name = _firmenname or " ".join(filter(None, [_vorname, _nachname]))
-    if not _seller_name:
-        _fehlend.append("Firmenname oder Vor-/Nachname")
-    for label, wert in [("Straße", unternehmen.get("strasse", "")),
-                        ("PLZ",    unternehmen.get("plz", "")),
-                        ("Ort",    unternehmen.get("ort", ""))]:
-        if not str(wert).strip():
-            _fehlend.append(label)
-    if not unternehmen.get("steuernummer", "").strip() and not unternehmen.get("ust_idnr", "").strip():
-        _fehlend.append("Steuernummer oder USt-IdNr.")
+    _fehlend = zugferd_pflicht_fehlend(unternehmen)
     if _fehlend:
         raise ValueError(f"ZUGFeRD-Pflichtfelder in Unternehmensdaten fehlen: {', '.join(_fehlend)}")
+    _seller_name = (unternehmen.get("firmenname") or "").strip() or " ".join(filter(None, [
+        (unternehmen.get("vorname") or "").strip(), (unternehmen.get("nachname") or "").strip()]))
 
     from drafthorse.models.document import Document
     from drafthorse.models.accounting import ApplicableTradeTax, CategoryTradeTax, TradeAllowanceCharge
@@ -220,7 +226,21 @@ def generate_zugferd_xml(rechnung, unternehmen: dict) -> bytes:
     doc.context.business_parameter.id = "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0"
     doc.context.guideline_parameter.id = "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0"
     doc.header.id._text = rechnung.rechnungsnummer or str(rechnung.id)
-    doc.header.type_code._text = "380"
+    # UNTDID 1001: Abschlagsrechnung = Teilrechnung (326), Gutschrift = Gutschriftsanzeige (381),
+    # sonst Rechnung (380); alle in XRechnung zugelassen (BR-DE-17).
+    # Gutschriften sind intern negativ gespeichert (negative Mengen). Eine 381 trägt dagegen
+    # positive Beträge - die Art kehrt die Richtung schon um. Deshalb wird beim Schreiben jeder
+    # Betrag und jede Menge mit vz = -1 multipliziert; gerechnet wird intern wie bisher.
+    dokument_typ = getattr(rechnung, "dokument_typ", None)
+    ist_gutschrift = dokument_typ == "Gutschrift"
+    vz = Decimal("-1") if ist_gutschrift else Decimal("1")
+
+    def _vz(wert) -> Decimal:
+        # ohne "-0.00" (scheitert z. B. an BR-CO-11/BR-E-09)
+        v = _d(vz * _d(wert))
+        return v if v != 0 else abs(v)
+
+    doc.header.type_code._text = {"Abschlagsrechnung": "326", "Gutschrift": "381"}.get(dokument_typ, "380")
     doc.header.issue_date_time._value = rechnung.datum
 
     # Issue #474: eigene BT-22-Bemerkung hat Vorrang - dann bleiben die Notizen reiner
@@ -240,7 +260,8 @@ def generate_zugferd_xml(rechnung, unternehmen: dict) -> bytes:
     seller.address.city_name = unternehmen["ort"]
     seller.address.country_id = unternehmen.get("land", "DE")
 
-    if unternehmen.get("ust_idnr") and not ist_nicht_steuerbar:
+    mit_ust_idnr = bool(unternehmen.get("ust_idnr")) and not ist_nicht_steuerbar
+    if mit_ust_idnr:
         reg = TaxRegistration()
         reg.id = ("VA", unternehmen["ust_idnr"])
         seller.tax_registrations.add(reg)
@@ -249,9 +270,10 @@ def generate_zugferd_xml(rechnung, unternehmen: dict) -> bytes:
         reg.id = ("FC", unternehmen["steuernummer"])
         seller.tax_registrations.add(reg)
 
-    # BR-CO-26: ohne USt-IdNr. (bei Kategorie O verboten) braucht es eine Verkäuferkennung -
-    # Handelsregisternummer (BT-30), sonst die Steuernummer als Verkäuferkennung (BT-29) (Issue #467)
-    if ist_nicht_steuerbar:
+    # BR-CO-26: ohne USt-IdNr. (bei Kategorie O verboten, bei Kleinunternehmern oft nicht
+    # vorhanden) braucht es eine Verkäuferkennung - Handelsregisternummer (BT-30), sonst die
+    # Steuernummer als Verkäuferkennung (BT-29) (Issue #467, Kleinunternehmer: Meldung Markus)
+    if not mit_ust_idnr:
         if unternehmen.get("handelsregister_nr"):
             seller.legal_organization.id = unternehmen["handelsregister_nr"]
         elif unternehmen.get("steuernummer"):
@@ -381,7 +403,11 @@ def generate_zugferd_xml(rechnung, unternehmen: dict) -> bytes:
         faellig_str = rechnung.faellig_am.strftime("%d.%m.%Y") if rechnung.faellig_am else "sofort"
         offen = _d(rechnung.brutto_gesamt or 0) - _d(rechnung.bezahlt_betrag or 0)
         betrag_str = f"{offen:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".") + " \u20ac"
-        if iban and rechnung.typ == "ausgang":
+        if ist_gutschrift:
+            # kein Zahlungsaufruf an den Kunden ("Bitte überweisen Sie -50,00 €")
+            betrag_abs = f"{abs(offen):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".") + " €"
+            hinweis = f"Gutschrift über {betrag_abs}."
+        elif iban and rechnung.typ == "ausgang":
             hinweis = (
                 f"Bitte \u00fcberweisen Sie {betrag_str} bis {faellig_str} "
                 f"unter Angabe der Rechnungsnummer {rechnung.rechnungsnummer or ''} "
@@ -440,15 +466,31 @@ def generate_zugferd_xml(rechnung, unternehmen: dict) -> bytes:
             for a in abzuege
         )
         doc.header.notes.add(note)
-        if len(abzuege) == 1 and abzuege[0]["nummer"] and abzuege[0]["datum"]:
+        if len(abzuege) == 1 and abzuege[0]["nummer"] and abzuege[0]["datum"] and not ist_gutschrift:
             ref = doc.trade.settlement.invoice_referenced_document
             ref.issuer_assigned_id = abzuege[0]["nummer"]
             ref.issue_date_time = abzuege[0]["datum"]
+
+    # BT-25/BT-26: Gutschrift verweist auf die Rechnung, die sie korrigiert
+    if ist_gutschrift and rechnung.gutschrift_zu_rechnung_id:
+        from sqlalchemy.orm import object_session
+        from database.models import Rechnung as _Rechnung
+        _sess = object_session(rechnung)
+        original = _sess.get(_Rechnung, rechnung.gutschrift_zu_rechnung_id) if _sess else None
+        if original is not None and original.rechnungsnummer:
+            ref = doc.trade.settlement.invoice_referenced_document
+            ref.issuer_assigned_id = original.rechnungsnummer
+            ref.issue_date_time = original.datum
 
     for pos in sorted(leistung_positionen, key=lambda p: p.position_nr):
         li = LineItem()
         li.document.line_id._text = str(pos.position_nr)
         li.product.name = pos.beschreibung or "-"
+        # Migration 222: Formularfelder des Artikels (wie auf dem PDF) als Artikelbeschreibung BT-154
+        from utils.zusatzfelder import positionszeile
+        _angaben = positionszeile(pos, rechnung)
+        if _angaben:
+            li.product.description = _angaben
 
         netto_gesamt = _d(pos.brutto or 0) - _d(pos.ust_betrag or 0)
 
@@ -459,7 +501,7 @@ def generate_zugferd_xml(rechnung, unternehmen: dict) -> bytes:
         li.agreement.net.basis_quantity = (Decimal("1"), einheit_code)
 
         # Menge
-        li.delivery.billed_quantity = (_d(pos.menge), einheit_code)
+        li.delivery.billed_quantity = (_vz(pos.menge), einheit_code)
 
         # Steuer auf Position – nur Kategorie+Satz, kein Betrag (EN16931-Regel)
         li.settlement.trade_tax.type_code = "VAT"
@@ -474,7 +516,7 @@ def generate_zugferd_xml(rechnung, unternehmen: dict) -> bytes:
             li.settlement.period.end._value = pos.leistungsdatum
 
         # Zeilensumme (BT-131) – Menge x Einzelpreis, nach Rabatt
-        li.settlement.monetary_summation.total_amount = netto_gesamt
+        li.settlement.monetary_summation.total_amount = _vz(netto_gesamt)
 
         doc.trade.items.add(li)
 
@@ -498,7 +540,7 @@ def generate_zugferd_xml(rechnung, unternehmen: dict) -> bytes:
         steuern[key]["betrag"] -= r_ust
         ac = TradeAllowanceCharge()
         ac.indicator = False
-        ac.actual_amount = _d(r_netto)
+        ac.actual_amount = _vz(r_netto)
         ac.reason_code = "95"  # UNTDID 5189: Discount
         ac.reason = _rabatt_text(rechnung)
         kategorie = _steuerkategorie(steuern[key]["satz"], ist_ku, sonderfall)
@@ -518,8 +560,8 @@ def generate_zugferd_xml(rechnung, unternehmen: dict) -> bytes:
         # Kopf-Ebene immer mit Satz (XRechnung BR-DE-14, bei O: 0) - nur die Positionen von
         # Kategorie O tragen keinen Satz (BR-O-05)
         tax.rate_applicable_percent = _ust_satz(eintrag["satz"])
-        tax.basis_amount = _d(eintrag["basis"])
-        tax.calculated_amount = _d(eintrag["betrag"])
+        tax.basis_amount = _vz(eintrag["basis"])
+        tax.calculated_amount = _vz(eintrag["betrag"])
         if sonderfall and kategorie == sonderfall[0]:
             if sonderfall[1]:
                 tax.exemption_reason_code = sonderfall[1]
@@ -539,14 +581,14 @@ def generate_zugferd_xml(rechnung, unternehmen: dict) -> bytes:
     prepaid     = (rechnung.bezahlt_betrag or Decimal("0")) + sum((a["brutto"] for a in abzuege), Decimal("0"))
 
     ms = doc.trade.settlement.monetary_summation
-    ms.line_total      = _d(line_total)
+    ms.line_total      = _vz(line_total)
     ms.charge_total    = Decimal("0.00")
-    ms.allowance_total = _d(allowance_total)
-    ms.tax_basis_total = _d(tax_basis_total)
-    ms.tax_total       = (_d(tax_total), "EUR")
-    ms.grand_total     = _d(grand_total)
-    ms.prepaid_total   = _d(prepaid)
-    ms.due_amount      = _d(grand_total - prepaid)
+    ms.allowance_total = _vz(allowance_total)
+    ms.tax_basis_total = _vz(tax_basis_total)
+    ms.tax_total       = (_vz(tax_total), "EUR")
+    ms.grand_total     = _vz(grand_total)
+    ms.prepaid_total   = _vz(prepaid)
+    ms.due_amount      = _vz((grand_total - prepaid))
 
     # EXTENDED-Schema nötig damit DefinedTradeContact (BR-DE-2) serialisiert wird
     xml = doc.serialize(schema="FACTUR-X_EXTENDED")

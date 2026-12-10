@@ -17,8 +17,9 @@ from pathlib import Path
 from fpdf import FPDF
 
 from utils.pdf_rechnung_base import (
-    L_MARGIN, R_MARGIN, PAGE_W, ADRESS_Y, HEADER_LINE_Y, BLOCK_X, BLOCK_W, FOOTER_H,
+    L_MARGIN, R_MARGIN, PAGE_W, ADRESS_Y, HEADER_LINE_Y, TEXT_START_Y, zeichne_falzmarken, BLOCK_X, BLOCK_W, FOOTER_H,
     GRAU_RAND, TEXT_GRAU, TEXT_DUNKEL, kopf_zeilenabstand,
+    absenderzeile, kopf_namenszeilen, kopf_kleine_zeile, fusszeilen_spalte,
     _find_dejavu_dir, _adresszeilen, _logo_abmessungen, _person_bezeichnung,
 )
 from utils.logo import logo_datei
@@ -72,6 +73,7 @@ class MahnungPDF(FPDF):
     def header(self):
         unt = self.unt
         top = 10.0
+        zeichne_falzmarken(self, unt)
 
         # Issue #454: gespeicherter (ggf. absoluter, systemfremder) Pfad → tatsächliche Datei
         logo = logo_datei(unt.get("logo_pfad"))
@@ -83,10 +85,6 @@ class MahnungPDF(FPDF):
             except Exception:
                 pass
 
-        firmenname_k = unt.get("firmenname") or ""
-        vorname_k    = unt.get("vorname") or ""
-        nachname_k   = unt.get("nachname") or ""
-        inhaber_k    = " ".join(filter(None, [vorname_k, nachname_k]))
         strasse  = f"{unt.get('strasse', '')} {unt.get('hausnummer', '')}".strip()
         plz_ort  = f"{unt.get('plz', '')} {unt.get('ort', '')}".strip()
         telefon  = unt.get("telefon") or ""
@@ -94,17 +92,7 @@ class MahnungPDF(FPDF):
         webseite = unt.get("webseite") or ""
         berufsbezeichnung = unt.get("berufsbezeichnung") or ""
 
-        y = top
-        self.set_xy(BLOCK_X, y)
-        self.set_font("DejaVu", "B", 10)
-        self.set_text_color(*TEXT_DUNKEL)
-        self.cell(BLOCK_W, 5.5, firmenname_k or inhaber_k or "RechnungsFee", align="L")
-        y += 5.5
-        if firmenname_k and inhaber_k:
-            self.set_xy(BLOCK_X, y)
-            self.set_font("DejaVu", "", 9)
-            self.cell(BLOCK_W, 4.5, inhaber_k, align="L")
-            y += 4.5
+        y = kopf_namenszeilen(self, unt, top)  # Issue #673
 
         self.set_font("DejaVu", "", 8)
         self.set_text_color(*TEXT_GRAU)
@@ -116,8 +104,7 @@ class MahnungPDF(FPDF):
         ]))
         zeile_h = kopf_zeilenabstand(top, y - top, len(kleine_zeilen))  # Issue #623
         for zeile in kleine_zeilen:
-            self.set_xy(BLOCK_X, y)
-            self.cell(BLOCK_W, zeile_h, zeile, align="L")
+            kopf_kleine_zeile(self, y, zeile_h, zeile)
             y += zeile_h
 
         self.set_draw_color(*GRAU_RAND)
@@ -157,16 +144,7 @@ class MahnungPDF(FPDF):
         inhaber_f = " ".join(filter(None, [vorname, nachname])) if firmenname else ""
 
         def _col(x: float, zeilen: list[str], erste_fett: bool = False):
-            y = start_y
-            for i, z in enumerate(zeilen):
-                if z:
-                    self.set_xy(x, y)
-                    if erste_fett and i == 0:
-                        self.set_font("DejaVu", "B", 7.5)
-                    self.cell(col_w, lh, z)
-                    if erste_fett and i == 0:
-                        self.set_font("DejaVu", "", 7)
-                    y += lh
+            fusszeilen_spalte(self, x, start_y, col_w, zeilen, erste_fett, lh)  # Issue #673
 
         name_zeilen = [firmenname, inhaber_f] if (firmenname and inhaber_f) else [firmenname or inhaber_f]
         _col(L_MARGIN, list(filter(None, name_zeilen + [
@@ -205,19 +183,7 @@ class MahnungPDF(FPDF):
     def render_adressfenster(
         self, empfaenger_zeilen: list[str], mahnnummer: str, datum_str: str, rechnungsnummern: str,
     ) -> float:
-        unt = self.unt
-        from utils.pdf_rechnung_base import absender_name
-        absender_kurz = "  ·  ".join(filter(None, [
-            absender_name(unt),  # Issue #558
-            f"{unt.get('strasse', '')} {unt.get('hausnummer', '')}".strip(),
-            f"{unt.get('plz', '')} {unt.get('ort', '')}".strip(),
-        ]))
-        self.set_xy(L_MARGIN, ADRESS_Y)
-        self.set_font("DejaVu", "", 6.5)
-        self.set_text_color(*TEXT_GRAU)
-        self.cell(90, 4.5, absender_kurz)
-        self.set_draw_color(*GRAU_RAND)
-        self.line(L_MARGIN, ADRESS_Y + 5, L_MARGIN + 90, ADRESS_Y + 5)
+        absenderzeile(self, self.unt)  # Issue #558/#673
 
         emp_y = ADRESS_Y + 6.5
         for i, zeile in enumerate(empfaenger_zeilen):
@@ -273,7 +239,7 @@ def erstelle_mahnung_pdf(
     pdf = MahnungPDF(unternehmen)
     pdf.add_page()
     kopf_bottom = pdf.render_adressfenster(empfaenger_zeilen, mahnnummer, datum, rechnungsnummern)
-    pdf.set_y(max(kopf_bottom, ADRESS_Y + 6.5 + 5 * 5.5) + 8)
+    pdf.set_y(max(max(kopf_bottom, ADRESS_Y + 6.5 + 5 * 5.5) + 8, TEXT_START_Y))  # Issue #667
 
     ist_konsolidiert = len(positionen) > 1
     if ist_konsolidiert:

@@ -1,0 +1,15 @@
+{
+  "schluessel": "beratung",
+  "name": "Beratung / Coaching",
+  "symbol": "📊",
+  "reihenfolge": 40,
+  "berufsbezeichnung": "Berater/in",
+  "kammer": null,
+  "gewerbe": false,
+  "steuerbefreiung_4": null,
+  "felder": {
+    "kunde": [],
+    "artikel": [],
+    "dienstleistung": []
+  }
+}

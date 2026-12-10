@@ -1,12 +1,13 @@
 import { useEffect } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { createKunde, type Kunde } from '../api/client'
+import { createKunde, getUnternehmen, type Kunde } from '../api/client'
 import { istEuLand } from '../utils/laender'
 import { LandCombobox } from './LandCombobox'
 import { Modal } from './Modal'
+import { PlzOrtAutocomplete } from './PlzOrtAutocomplete'
 
 const schema = z.object({
   firmenname: z.string().optional(),
@@ -48,22 +49,35 @@ const EMPTY: FormValues = {
 const inp = 'w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100'
 const inpErr = 'w-full border border-red-400 dark:border-red-500 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100'
 
+export type KundeVorbelegung = Partial<FormValues>
+
 interface Props {
   onSave: (neuKunde: Kunde) => void
   onClose: () => void
+  initial?: KundeVorbelegung
 }
 
-export function KundeErstellenModal({ onSave, onClose }: Props) {
+export function KundeErstellenModal({ onSave, onClose, initial }: Props) {
   const qc = useQueryClient()
   const { register, handleSubmit, control, setValue, formState: { errors } } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: EMPTY,
+    defaultValues: {
+      ...EMPTY,
+      ...Object.fromEntries(Object.entries(initial ?? {}).filter(([, v]) => v)),
+    },
   })
 
   const watchFirmenname = useWatch({ control, name: 'firmenname' })
   const watchUstIdnr = useWatch({ control, name: 'ust_idnr' })
   const watchZugferd = useWatch({ control, name: 'zugferd_aktiv' })
   const watchLand = useWatch({ control, name: 'land' })
+  const watchPlz = useWatch({ control, name: 'plz' })
+  const watchOrt = useWatch({ control, name: 'ort' })
+  const watchStrasse = useWatch({ control, name: 'strasse' })
+  const watchHausnummer = useWatch({ control, name: 'hausnummer' })
+  const { data: unternehmenStamm } = useQuery({ queryKey: ['unternehmen'], queryFn: getUnternehmen, staleTime: 1000 * 60 * 5 })
+  // Adressvorschläge: Schalter unter Einstellungen → Unternehmen → Funktionen
+  const adressvorschlaege = !!unternehmenStamm?.adressvorschlaege_aktiv
   const zugferdAutoAktiv = !!(watchFirmenname?.trim() && watchUstIdnr?.trim())
   const zugferdOhneUstId = !!(watchZugferd && !watchUstIdnr?.trim())
   // EU-Ausland (nicht DE): ust_idnr fließt unverändert in die Zusammenfassende Meldung (zm.py) -
@@ -130,10 +144,29 @@ export function KundeErstellenModal({ onSave, onClose }: Props) {
           <div className="col-span-2">
             <label htmlFor="kunde-strasse" className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Adresse</label>
             <div className="grid grid-cols-3 gap-2">
-              <input id="kunde-strasse" type="text" {...register('strasse')} placeholder="Straße" aria-required={zugferdPflicht} aria-describedby={errors.strasse ? 'kunde-adresse-error' : undefined} className={`col-span-2 ${errors.strasse ? inpErr : inp}`} />
-              <input id="kunde-hausnummer" type="text" {...register('hausnummer')} placeholder="Nr." className={inp} />
-              <input id="kunde-plz" type="text" {...register('plz')} placeholder="PLZ" aria-required={zugferdPflicht} aria-describedby={errors.plz ? 'kunde-adresse-error' : undefined} className={errors.plz ? inpErr : inp} />
-              <input id="kunde-ort" type="text" {...register('ort')} placeholder="Ort" aria-required={zugferdPflicht} aria-describedby={errors.ort ? 'kunde-adresse-error' : undefined} className={`col-span-2 ${errors.ort ? inpErr : inp}`} />
+              <PlzOrtAutocomplete
+                idPrefix="kunde"
+                ariaRequired={zugferdPflicht}
+                ariaDescribedBy={errors.strasse || errors.plz || errors.ort ? 'kunde-adresse-error' : undefined}
+                strasse={watchStrasse ?? ''}
+                hausnummer={watchHausnummer ?? ''}
+                plz={watchPlz ?? ''}
+                ort={watchOrt ?? ''}
+                onStrasseChange={(v) => setValue('strasse', v)}
+                onHausnummerChange={(v) => setValue('hausnummer', v)}
+                onPlzChange={(v) => setValue('plz', v)}
+                onOrtChange={(v) => setValue('ort', v)}
+                onUebernehmen={(plz, ort) => {
+                  setValue('plz', plz, { shouldValidate: true })
+                  setValue('ort', ort, { shouldValidate: true })
+                }}
+                strasseClassName={`col-span-2 ${errors.strasse ? inpErr : inp}`}
+                hausnummerClassName={inp}
+                plzClassName={errors.plz ? inpErr : inp}
+                ortClassName={`col-span-2 ${errors.ort ? inpErr : inp}`}
+                land={watchLand ?? 'DE'}
+                vorschlaegeAktiv={adressvorschlaege}
+              />
               <div className="col-span-3">
                 <LandCombobox value={watchLand ?? ''} onChange={(code) => setValue('land', code)} />
               </div>
