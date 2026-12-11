@@ -22,6 +22,7 @@ import { LieferadresseAuswahl, RechnungsadresseAuswahl } from '../../components/
 import { KundeErstellenModal } from '../../components/KundeErstellenModal'
 import { einmalkundeVorbelegung } from '../../utils/einmalkunde'
 import { useRechnungVorschau } from '../../hooks/useRechnungVorschau'
+import { useNullbetragWarnung } from '../../hooks/useNullbetragWarnung'
 import type { RechnungVorschauRequest } from '../../api/client'
 import { sendeUeberThunderbird, ThunderbirdNichtGefundenError, paketAnhaenge } from '../../utils/thunderbirdVersand'
 import { ThunderbirdInstallHinweis } from '../../components/ThunderbirdInstallHinweis'
@@ -275,6 +276,7 @@ function AuftragFormular({
   const qc = useQueryClient()
   const [fehler, setFehler] = useState<string | null>(null)
   const [laedt, setLaedt] = useState(false)
+  const [warnungNullbetrag, nullbetragDialog] = useNullbetragWarnung('Auftrag')
 
   const { data: kunden } = useQuery({ queryKey: ['kunden'], queryFn: getKunden })
   const { data: ustSaetze } = useQuery({ queryKey: ['ust-saetze'], queryFn: getUstSaetze })
@@ -405,6 +407,10 @@ function AuftragFormular({
     if (!partnerId && !partnerFreitext.trim()) { setFehler('Bitte einen Kunden wählen oder einen Namen eingeben.'); return }
     if (positionen.some(p => !p.beschreibung.trim())) { setFehler('Alle Positionen benötigen eine Beschreibung.'); return }
 
+    // 0-€-Auftrag: nach dem Finalisieren nicht mehr löschbar. Nur prüfen, wenn die
+    // Backend-Vorschau schon geladen ist – sonst wäre die 0 während des Ladens ein Fehlalarm.
+    if (!istEntwurf && vorschau && !(await warnungNullbetrag(summen.brutto))) return
+
     setLaedt(true)
     setFehler(null)
     try {
@@ -466,6 +472,7 @@ function AuftragFormular({
 
   return (
     <form onSubmit={(e) => e.preventDefault()} className="space-y-5">
+      {nullbetragDialog}
       <div>
         <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Auftragsdatum</label>
         <DateInput value={datum} onChange={setDatum} className={inputCls} />
@@ -720,10 +727,13 @@ function AuftragDetail({
   const [thunderbirdFehlerDetails, setThunderbirdFehlerDetails] = useState<{ programm: string; fehler: string }[]>([])
   const [thunderbirdLaeuft, setThunderbirdLaeuft] = useState(false)
   const [fehler, setFehler] = useState<string | null>(null)
+  const [warnungNullbetrag, nullbetragDialog] = useNullbetragWarnung('Auftrag')
 
   const { data: unternehmen } = useQuery({ queryKey: ['unternehmen'], queryFn: getUnternehmen, staleTime: 1000 * 60 * 5 })
 
   async function handleFinalisieren() {
+    // 0-€-Auftrag: nach dem Finalisieren nicht mehr löschbar
+    if (!(await warnungNullbetrag(auftrag.brutto_gesamt))) return
     setFinLaedt(true)
     try {
       await updateRechnung(auftrag.id, { ist_entwurf: false })
@@ -922,6 +932,8 @@ function AuftragDetail({
             onClose={() => setZeigMailDialog(false)}
           />
         )}
+
+        {nullbetragDialog}
 
         {fehler && (
           <div className="bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-xl px-3 py-2 text-sm text-red-700 dark:text-red-300">
