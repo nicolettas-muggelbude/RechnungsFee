@@ -843,10 +843,10 @@ export const getJournalBelegUrl = async (id: number, drucken = false, download =
   return `${base}/journal/${id}/beleg${qs ? `?${qs}` : ''}`
 }
 
-/** Issue #670: Kontoblatt eines Zahlungskontos als CSV */
-export const getKontoblattCsvUrl = async (id: number, von?: string, bis?: string): Promise<string> => {
+/** Issue #670: Kontoblatt eines Zahlungskontos als CSV oder PDF */
+export const getKontoblattUrl = async (id: number, format: 'csv' | 'pdf', von?: string, bis?: string): Promise<string> => {
   const base = await getApiBase()
-  const p = new URLSearchParams({ format: 'csv' })
+  const p = new URLSearchParams({ format })
   if (von) p.set('von', von)
   if (bis) p.set('bis', bis)
   return `${base}/konten/${id}/kontoblatt?${p.toString()}`

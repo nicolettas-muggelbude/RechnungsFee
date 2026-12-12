@@ -588,7 +588,7 @@ Stufe 1 – Kontoblatt:
 - [x] Altbuchungen ohne `konto_id`: dem Standardkonto der Zahlungsart zuordnen – **entschieden
   2026-12-10: nur in der Auswertung**, keine Migration auf versiegelte Zeilen
 - [x] Kontoblatt je Konto: Bewegungen mit laufendem Saldo ab Stichtag (Einstellungen → Konten), CSV
-- [ ] Kontoblatt als PDF
+- [x] Kontoblatt als PDF (A4 quer wie der Journal-Export)
 - Nicht: Kontoblätter für Aufwand/Erlös (doppelte Buchführung; dafür Kontenübersicht + DATEV-Export)
 
 Stufe 2 – Dashboard:

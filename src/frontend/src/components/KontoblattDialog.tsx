@@ -1,7 +1,7 @@
 // Issue #670: Kontoblatt eines Zahlungskontos – Bewegungen mit laufendem Stand ab dem Stichtag.
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { getKontoblatt, getKontoblattCsvUrl, openUrl, type Konto } from '../api/client'
+import { getKontoblatt, getKontoblattUrl, openUrl, type Konto } from '../api/client'
 import { DateInput } from './DateInput'
 
 const eur = (v: string | null) =>
@@ -40,13 +40,16 @@ export function KontoblattDialog({ konto, onClose }: { konto: Konto; onClose: ()
             <span className="block text-xs text-slate-500 dark:text-slate-400 mb-1">Bis</span>
             <DateInput value={bis} onChange={setBis} className={inp} />
           </div>
-          <button
-            type="button"
-            onClick={async () => openUrl(await getKontoblattCsvUrl(konto.id!, von || undefined, bis || undefined))}
-            className="ml-auto px-3 py-1.5 text-sm border border-slate-300 dark:border-slate-600 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
-          >
-            CSV
-          </button>
+          {(['pdf', 'csv'] as const).map((f, i) => (
+            <button
+              key={f}
+              type="button"
+              onClick={async () => openUrl(await getKontoblattUrl(konto.id!, f, von || undefined, bis || undefined))}
+              className={`${i === 0 ? 'ml-auto ' : ''}px-3 py-1.5 text-sm border border-slate-300 dark:border-slate-600 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700`}
+            >
+              {f.toUpperCase()}
+            </button>
+          ))}
         </div>
 
         {data?.anfangsbestand_fehlt && (

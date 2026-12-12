@@ -206,3 +206,18 @@ def test_storno_bleibt_auf_dem_konto(db):
     staende = {k["name"]: k["saldo"] for k in get_kontostaende(db)["konten"]}
     assert staende == {"Giro": "1000.00", "Tagesgeld": "0.00", "PayPal": None}
     assert len(get_kontoblatt(tages.id, None, None, "json", db)["zeilen"]) == 2
+
+
+def test_pdf(db):
+    from database.models import Unternehmen
+    db.add(Unternehmen(firmenname="Täst GmbH", strasse="S", hausnummer="1", plz="12345", ort="O"))
+    giro = _bank(db, "Giro (Haupt)", "DE89370400440532013000", standard=True,
+                 anfangsbestand=Decimal("10.00"), anfangsbestand_datum=date(2026, 1, 1))
+    for i in range(60):                                    # mehrere Seiten
+        _buchung(db, date(2026, 1, 2), "Ausgabe" if i % 2 else "Einnahme", "2.5", nr=f"J{i}")
+    r = get_kontoblatt(giro.id, None, None, "pdf", db)
+    assert r.body.startswith(b"%PDF") and r.media_type == "application/pdf"
+    assert r.headers["content-disposition"].startswith('inline; filename="Kontoblatt_Giro_Haupt.pdf"')
+    # Konto ohne Anfangsbestand und ohne Bewegungen
+    leer = _bank(db, "Leer", "DE02120300000000202051")
+    assert get_kontoblatt(leer.id, None, None, "pdf", db).body.startswith(b"%PDF")

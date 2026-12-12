@@ -82,7 +82,7 @@ def get_kontoblatt(
     konto_id: int,
     von: Optional[date] = None,
     bis: Optional[date] = None,
-    format: str = Query("json", pattern="^(json|csv)$"),
+    format: str = Query("json", pattern="^(json|csv|pdf)$"),
     db: Session = Depends(get_db),
 ):
     """Issue #670: Bewegungen eines Zahlungskontos mit laufendem Saldo ab dem Stichtag."""
@@ -92,6 +92,17 @@ def get_kontoblatt(
     blatt = kontoblatt(db, konto, von, bis)
     if format == "json":
         return blatt
+    dateiname = re.sub(r"[^A-Za-z0-9_-]+", "_", konto.name).strip("_") or "Konto"
+    if format == "pdf":
+        from database.models import Unternehmen
+        from utils.pdf_kontoblatt import erstelle_kontoblatt_pdf
+        unt = db.query(Unternehmen).first()
+        firmenname = (unt.firmenname or f"{unt.vorname or ''} {unt.nachname or ''}".strip()) if unt else ""
+        return Response(
+            content=erstelle_kontoblatt_pdf(firmenname, blatt, konto.iban),
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'inline; filename="Kontoblatt_{dateiname}.pdf"'},
+        )
 
     def geld(v: Optional[str]) -> str:
         return f"{Decimal(v):.2f}".replace(".", ",") if v is not None else ""
@@ -107,7 +118,6 @@ def get_kontoblatt(
                     geld(z["einnahme"]), geld(z["ausgabe"]), geld(z["saldo"])])
     if blatt["endstand"] is not None:
         w.writerow(["", "", "Endbestand", "", "", "", "", geld(blatt["endstand"])])
-    dateiname = re.sub(r"[^A-Za-z0-9_-]+", "_", konto.name).strip("_") or "Konto"
     return Response(
         content=("﻿" + out.getvalue()).encode("utf-8"),
         media_type="text/csv; charset=utf-8",
