@@ -221,3 +221,51 @@ def test_pdf(db):
     # Konto ohne Anfangsbestand und ohne Bewegungen
     leer = _bank(db, "Leer", "DE02120300000000202051")
     assert get_kontoblatt(leer.id, None, None, "pdf", db).body.startswith(b"%PDF")
+
+
+# ---------------------------------------------------------------------------
+# Stufe 2: Abgleich mit dem Kontostand aus dem Bank-Import
+# ---------------------------------------------------------------------------
+
+def _bank_tx(db, konto, datum, betrag, saldo):
+    from database.models import BankImport, BankTemplate
+    tpl = db.query(BankTemplate).first()
+    if tpl is None:
+        tpl = BankTemplate(id="T", name="T", bank="T", format="Standard", column_mapping="{}")
+        db.add(tpl)
+        db.flush()
+    imp = db.query(BankImport).first()
+    if imp is None:
+        imp = BankImport(konto_id=konto.id, template_id=tpl.id, dateiname="x.csv")
+        db.add(imp)
+        db.flush()
+    from database.models import BankTransaktion
+    db.add(BankTransaktion(konto_id=konto.id, import_id=imp.id, datum=datum, betrag=Decimal(betrag),
+                           saldo=Decimal(saldo) if saldo is not None else None))
+    db.commit()
+
+
+def test_bank_abgleich(db):
+    giro = _bank(db, "Giro", "DE89370400440532013000", standard=True,
+                 anfangsbestand=Decimal("1000.00"), anfangsbestand_datum=date(2026, 1, 1))
+    _buchung(db, date(2026, 3, 1), "Einnahme", "200", nr="a")
+    _buchung(db, date(2026, 3, 5), "Ausgabe", "50", nr="b")       # nach dem letzten Bank-Tag
+    # zwei Zeilen am selben Tag, in der Datei absteigend sortiert: der Endstand ist 1.200
+    _bank_tx(db, giro, date(2026, 3, 1), "-30", "1200.00")
+    _bank_tx(db, giro, date(2026, 3, 1), "230", "1230.00")
+    k = get_kontostaende(db)["konten"][0]
+    assert k["bank_saldo"] == "1200.00" and k["bank_saldo_datum"] == "2026-03-01"
+    assert k["saldo_am_bank_datum"] == "1200.00"        # stimmt überein, b zählt erst später
+    assert k["saldo"] == "1150.00"
+
+
+def test_bank_abgleich_ohne_saldo_oder_mehrdeutig(db):
+    from utils.kontostaende import bank_saldo
+    giro = _bank(db, "Giro", "DE89370400440532013000", standard=True)
+    _bank_tx(db, giro, date(2026, 3, 1), "10", None)
+    assert bank_saldo(db, giro.id) is None
+    _bank_tx(db, giro, date(2026, 3, 2), "10", "100.00")
+    _bank_tx(db, giro, date(2026, 3, 2), "10", "200.00")    # keine Kette → nicht eindeutig
+    assert bank_saldo(db, giro.id) is None
+    k = get_kontostaende(db)["konten"][0]
+    assert k["bank_saldo"] is None and k["saldo_am_bank_datum"] is None

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
-import { getJournal, getUnternehmen, updateUnternehmen, getKleinunternehmerUmsatz, getFaelligeRechnungen, pruefZM, getLagerwarnungListe, getFristen, getGUVSchwellenwert, getUeberzahlungen, ueberzahlungAnerkennen, getOffeneForderungen, forderungAusbuchen, getKategorien, getCockpit, getMahnwesenEinstellungen, getMahnungenFaellig, getPostfachEingang, type Rechnung, type Forderung, type CockpitDaten } from '../../api/client'
+import { getJournal, getUnternehmen, updateUnternehmen, getKleinunternehmerUmsatz, getFaelligeRechnungen, pruefZM, getLagerwarnungListe, getFristen, getGUVSchwellenwert, getUeberzahlungen, ueberzahlungAnerkennen, getOffeneForderungen, forderungAusbuchen, getKategorien, getCockpit, getMahnwesenEinstellungen, getMahnungenFaellig, getPostfachEingang, getKontostaende, type Rechnung, type Forderung, type CockpitDaten } from '../../api/client'
 import { DateInput } from '../../components/DateInput'
 import { InfoTooltip } from '../../components/InfoTooltip'
 import { UeberleitungDialog } from '../../components/UeberleitungDialog'
@@ -344,6 +344,60 @@ function MahnungenFaelligWidget() {
           </button>
         )}
       </div>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Kontostände-Widget (Issue #670 Stufe 2) – Stand je Zahlungskonto, Abgleich mit dem Bank-Import
+// ---------------------------------------------------------------------------
+
+const eurKonto = (v: string) =>
+  Number(v).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' })
+const datumKurz = (iso: string) => iso.split('-').reverse().join('.')
+
+function KontostaendeWidget() {
+  const navigate = useNavigate()
+  const { data } = useQuery({ queryKey: ['kontostaende', 'dashboard'], queryFn: getKontostaende })
+  if (!data || data.konten.length === 0) return null
+
+  return (
+    <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4 mb-4">
+      <div className="flex items-center justify-between mb-3">
+        <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">Kontostände</p>
+        <button onClick={() => navigate('/konten')} className="text-xs text-blue-600 dark:text-blue-400 hover:underline">
+          Zu den Konten →
+        </button>
+      </div>
+      <div className="divide-y divide-slate-100 dark:divide-slate-700">
+        {data.konten.map(k => {
+          const diff = k.bank_saldo != null && k.saldo_am_bank_datum != null
+            ? Number(k.bank_saldo) - Number(k.saldo_am_bank_datum) : null
+          return (
+            <div key={k.konto_id} className="py-1.5">
+              <div className="flex items-center justify-between gap-2 text-sm">
+                <span className="min-w-0 truncate text-slate-700 dark:text-slate-200">{k.name}</span>
+                {k.saldo != null
+                  ? <span className={`shrink-0 font-medium tabular-nums ${Number(k.saldo) < 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-800 dark:text-slate-100'}`}>{eurKonto(k.saldo)}</span>
+                  : <span className="shrink-0 text-xs text-amber-600 dark:text-amber-400">Anfangsbestand fehlt</span>}
+              </div>
+              {k.bank_saldo != null && k.bank_saldo_datum != null && (
+                <p className={`text-xs mt-0.5 ${diff != null && Math.abs(diff) >= 0.005 ? 'text-amber-700 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'}`}>
+                  Laut Bank am {datumKurz(k.bank_saldo_datum)}: {eurKonto(k.bank_saldo)}
+                  {diff != null && (Math.abs(diff) < 0.005
+                    ? ' · stimmt überein'
+                    : ` · laut RechnungsFee ${eurKonto(k.saldo_am_bank_datum!)}, Differenz ${eurKonto(String(diff))}`)}
+                </p>
+              )}
+            </div>
+          )
+        })}
+      </div>
+      {data.nicht_zugeordnet > 0 && (
+        <p className="text-xs text-amber-700 dark:text-amber-400 mt-2">
+          {data.nicht_zugeordnet === 1 ? '1 Buchung' : `${data.nicht_zugeordnet} Buchungen`} ohne eindeutiges Konto
+        </p>
+      )}
     </div>
   )
 }
@@ -845,7 +899,7 @@ interface DashboardConfig {
   quicklinks: DashboardQuicklink[]
 }
 
-const WIDGET_DEFS: Array<{ id: string; label: string; warnung: boolean; nurTransferleistungen?: boolean; nurMahnwesen?: boolean }> = [
+const WIDGET_DEFS: Array<{ id: string; label: string; warnung: boolean; nurTransferleistungen?: boolean; nurMahnwesen?: boolean; nurKontostaende?: boolean }> = [
   { id: 'buchfuehrung',        label: 'Buchführungspflicht-Warnung',        warnung: true },
   { id: 'ueberzahlung',        label: 'Überzahlung',                        warnung: false },
   { id: 'lieferantenguthaben', label: 'Lieferantenguthaben',                warnung: false },
@@ -856,6 +910,8 @@ const WIDGET_DEFS: Array<{ id: string; label: string; warnung: boolean; nurTrans
   { id: 'zufluss_monitor',     label: 'Zufluss-Monitor (Transferleistungen)', warnung: false, nurTransferleistungen: true },
   { id: 'mahnwesen_faellig',   label: 'Mahnungen fällig',                   warnung: false, nurMahnwesen: true },
   { id: 'postfach',            label: 'Rechnungspostfach',                  warnung: false },
+  // Issue #670: standardmäßig ausgeblendet (nicht in DEFAULT_CONFIG.widget_visibility)
+  { id: 'kontostaende',        label: 'Kontostände',                        warnung: false, nurKontostaende: true },
   { id: 'cockpit_widget',      label: 'Cockpit (Monatsvergleich)',          warnung: false },
   { id: 'kacheln',             label: 'Zahlungen (brutto) / Saldo',     warnung: false },
   { id: 'faellige',            label: 'Fällige Rechnungen',                 warnung: false },
@@ -945,6 +1001,7 @@ function DashboardKonfigModal({
   saving,
   hatTransferleistungen,
   hatMahnwesen,
+  hatKontostaende,
 }: {
   config: DashboardConfig
   onSave: (c: DashboardConfig) => void
@@ -952,6 +1009,7 @@ function DashboardKonfigModal({
   saving: boolean
   hatTransferleistungen: boolean
   hatMahnwesen: boolean
+  hatKontostaende: boolean
 }) {
   const [order, setOrder] = useState(config.widget_order)
   const [visibility, setVisibility] = useState(config.widget_visibility)
@@ -1133,8 +1191,9 @@ function DashboardKonfigModal({
                 if (!def) return null
                 if (def.nurTransferleistungen && !hatTransferleistungen) return null
                 if (def.nurMahnwesen && !hatMahnwesen) return null
+                if (def.nurKontostaende && !hatKontostaende) return null
                 const canHide = !NON_HIDEABLE.has(id)
-                const isVisible = canHide ? (visibility[id] ?? true) : true
+                const isVisible = canHide ? (visibility[id] ?? id !== 'kontostaende') : true
                 return (
                   <div key={id} className={`flex items-center gap-2 px-3 py-2 rounded-lg border ${isVisible ? 'bg-white dark:bg-slate-800/60 border-slate-200 dark:border-slate-700' : 'bg-slate-50 dark:bg-slate-900/40 border-slate-200/60 dark:border-slate-700/50 opacity-55'}`}>
                     <div className="flex flex-col">
@@ -1473,6 +1532,8 @@ export function Dashboard() {
     staleTime: 1000 * 60 * 5,
   })
   const zeigeMahnwesen = mahnwesenEinst?.aktiv === true
+  const { data: untKonten } = useQuery({ queryKey: ['unternehmen'], queryFn: getUnternehmen, staleTime: 1000 * 60 * 5 })
+  const zeigeKontostaende = untKonten?.kontostaende_aktiv === true
 
   function renderWidget(id: string) {
     const vis = konfig.widget_visibility
@@ -1492,6 +1553,8 @@ export function Dashboard() {
         if (!zeigeMahnwesen) return null
         return (vis.mahnwesen_faellig ?? true) ? <MahnungenFaelligWidget key="mahnwesen_faellig" /> : null
       case 'postfach': return (vis.postfach ?? true) ? <PostfachWidget key="postfach" /> : null
+      case 'kontostaende':
+        return zeigeKontostaende && (vis.kontostaende ?? false) ? <KontostaendeWidget key="kontostaende" /> : null
       case 'zufluss_monitor':
         if (!zeigeZuflussMonitor) return null
         if (!(vis.zufluss_monitor ?? true)) return null
@@ -1670,6 +1733,7 @@ export function Dashboard() {
           saving={konfSaving}
           hatTransferleistungen={zeigeZuflussMonitor}
           hatMahnwesen={zeigeMahnwesen}
+          hatKontostaende={zeigeKontostaende}
         />
       )}
     </div>

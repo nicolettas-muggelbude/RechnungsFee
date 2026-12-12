@@ -113,6 +113,28 @@ def nicht_zugeordnet(db: Session) -> int:
     return sum(1 for e in buchungen if konto_der_buchung(e, standard, arten, originale) is None)
 
 
+def bank_saldo(db: Session, konto_id: int) -> Optional[tuple[date, Decimal]]:
+    """Letzter Kontostand laut Bank-Import (Spalte „Kontostand“/„Saldo“, nur wenn die CSV ihn liefert):
+    Saldo nach der letzten Transaktion des jüngsten Tages. Liegen an dem Tag mehrere Zeilen vor, ist die
+    letzte die, auf die keine andere aufbaut (Saldo − Betrag einer anderen Zeile = ihr Saldo) – die
+    Reihenfolge in der Datei ist je Bank verschieden. Nicht eindeutig → None."""
+    from database.models import BankTransaktion
+    letzte = (db.query(BankTransaktion.datum)
+              .filter(BankTransaktion.konto_id == konto_id, BankTransaktion.saldo.isnot(None))
+              .order_by(BankTransaktion.datum.desc()).first())
+    if not letzte:
+        return None
+    tag = letzte[0]
+    zeilen = (db.query(BankTransaktion)
+              .filter(BankTransaktion.konto_id == konto_id, BankTransaktion.saldo.isnot(None),
+                      BankTransaktion.datum == tag).all())
+    vorher = {Decimal(str(t.saldo)) - Decimal(str(t.betrag)) for t in zeilen}
+    ende = {Decimal(str(t.saldo)) for t in zeilen if Decimal(str(t.saldo)) not in vorher or len(zeilen) == 1}
+    if len(ende) != 1:
+        return None
+    return tag, ende.pop()
+
+
 def kontostaende(db: Session, stichtag: Optional[date] = None) -> list[dict]:
     """Stand je aktivem Zahlungskonto am Ende von `stichtag` (Standard: heute).
     Ohne Anfangsbestand: saldo None (Hinweis „Anfangsbestand fehlt“ statt falschem Wert)."""
@@ -121,26 +143,37 @@ def kontostaende(db: Session, stichtag: Optional[date] = None) -> list[dict]:
               .order_by(Konto.ist_standard.desc(), Konto.name).all())
     standard = standardkonten(db)
     arten = _kontoarten(db)
-    summen: dict[int, Decimal] = {}
+    # Bewegungen je Konto ab Stichtag (Datum, Betrag)
+    bewegungen: dict[int, list[tuple[date, Decimal]]] = {}
     buchungen = _buchungen(db)
     originale = _originale(buchungen)
     for e in buchungen:
         kid = konto_der_buchung(e, standard, arten, originale)
         k = next((x for x in konten if x.id == kid), None)
-        if k is None or k.anfangsbestand_datum is None:
+        if k is None or k.anfangsbestand_datum is None or e.datum < k.anfangsbestand_datum:
             continue
-        if k.anfangsbestand_datum <= e.datum <= bis:
-            summen[kid] = summen.get(kid, Decimal("0")) + _betrag(e)
+        bewegungen.setdefault(kid, []).append((e.datum, _betrag(e)))
+
+    def stand(k: Konto, am: date) -> str:
+        return str(Decimal(str(k.anfangsbestand))
+                   + sum((b for d, b in bewegungen.get(k.id, []) if d <= am), Decimal("0")))
+
     ergebnis = []
     for k in konten:
         hat_ab = k.anfangsbestand is not None and k.anfangsbestand_datum is not None
+        # Abgleich mit dem Kontostand aus dem Bank-Import (Stufe 2): beide am Tag der letzten Bankzeile
+        bank = bank_saldo(db, k.id) if k.kontoart != "kasse" else None
+        vergleichbar = bank is not None and hat_ab and bank[0] >= k.anfangsbestand_datum
         ergebnis.append({
             "konto_id": k.id,
             "name": k.name,
             "kontoart": k.kontoart,
             "anfangsbestand": str(k.anfangsbestand) if hat_ab else None,
             "anfangsbestand_datum": k.anfangsbestand_datum.isoformat() if hat_ab else None,
-            "saldo": str(Decimal(str(k.anfangsbestand)) + summen.get(k.id, Decimal("0"))) if hat_ab else None,
+            "saldo": stand(k, bis) if hat_ab else None,
+            "bank_saldo": str(bank[1]) if bank else None,
+            "bank_saldo_datum": bank[0].isoformat() if bank else None,
+            "saldo_am_bank_datum": stand(k, bank[0]) if vergleichbar else None,
         })
     return ergebnis
 

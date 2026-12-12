@@ -570,6 +570,11 @@ export interface Kontostand {
   anfangsbestand: string | null
   anfangsbestand_datum: string | null
   saldo: string | null
+  /** Abgleich: letzter Kontostand aus dem Bank-Import (nur wenn die CSV ihn liefert) */
+  bank_saldo: string | null
+  bank_saldo_datum: string | null
+  /** Stand laut RechnungsFee am Tag der letzten Bankzeile */
+  saldo_am_bank_datum: string | null
 }
 export interface KontoblattZeile {
   journal_id: number

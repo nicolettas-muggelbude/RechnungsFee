@@ -592,9 +592,11 @@ Stufe 1 – Kontoblatt:
 - Nicht: Kontoblätter für Aufwand/Erlös (doppelte Buchführung; dafür Kontenübersicht + DATEV-Export)
 
 Stufe 2 – Dashboard:
-- [ ] Widget „Kontostände“ (standardmäßig ausgeblendet), aktueller Saldo je Zahlungskonto
-- [ ] Abgleich mit dem Kontostand aus dem Bank-CSV (`bank_transaktionen.saldo`, falls geliefert):
-  „laut Bank X, laut RechnungsFee Y“
+- [x] Widget „Kontostände“ (standardmäßig ausgeblendet, nur mit Schalter), aktueller Saldo je Zahlungskonto
+- [x] Abgleich mit dem Kontostand aus dem Bank-CSV (`bank_transaktionen.saldo`, falls geliefert):
+  „laut Bank X, laut RechnungsFee Y“ – beide am Tag der letzten Bankzeile; mehrere Zeilen am Tag →
+  Endstand über die Saldo-Kette (Dateireihenfolge je Bank verschieden), nicht eindeutig → kein Abgleich
+  (`utils/kontostaende.py::bank_saldo`). Nicht für CAMT (liefert keinen Saldo je Zeile)
 
 ---
 
