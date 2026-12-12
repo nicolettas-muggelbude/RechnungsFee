@@ -145,6 +145,9 @@ class Unternehmen(Base):
     schlusstext_proforma: Mapped[str | None] = mapped_column(Text)
     einleitungstext_lieferschein: Mapped[str | None] = mapped_column(Text)
     schlusstext_lieferschein: Mapped[str | None] = mapped_column(Text)
+    # Issue #609: leer = Text der Rechnung (Rückfall, Bestandsverhalten)
+    einleitungstext_abschlag: Mapped[str | None] = mapped_column(Text)
+    schlusstext_abschlag: Mapped[str | None] = mapped_column(Text)
     # Logo & Mail-Vorlagen
     logo_pfad: Mapped[str | None] = mapped_column(String(500))
     mail_betreff_vorlage: Mapped[str | None] = mapped_column(String(500))
@@ -158,6 +161,9 @@ class Unternehmen(Base):
     # Issue #561: eigene Mailvorlage für Mahnungen (bisher fest eingebauter Text)
     mail_betreff_mahnung: Mapped[str | None] = mapped_column(String(500))
     mail_text_mahnung: Mapped[str | None] = mapped_column(Text)
+    # Issue #609: eigene Mailvorlage für Abschlagsrechnungen, leer = Vorlage der Rechnung
+    mail_betreff_abschlag: Mapped[str | None] = mapped_column(String(500))
+    mail_text_abschlag: Mapped[str | None] = mapped_column(Text)
     mail_signatur: Mapped[str | None] = mapped_column(Text)
     # SMTP
     smtp_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)

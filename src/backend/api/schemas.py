@@ -96,6 +96,8 @@ class UnternehmenBase(BaseModel):
     schlusstext_proforma: Optional[str] = None
     einleitungstext_lieferschein: Optional[str] = None
     schlusstext_lieferschein: Optional[str] = None
+    einleitungstext_abschlag: Optional[str] = None  # Issue #609, leer = Text der Rechnung
+    schlusstext_abschlag: Optional[str] = None
     logo_pfad: Optional[str] = None
     mail_betreff_vorlage: Optional[str] = None
     mail_text_vorlage: Optional[str] = None
@@ -107,6 +109,8 @@ class UnternehmenBase(BaseModel):
     mail_text_auftrag: Optional[str] = None
     mail_betreff_mahnung: Optional[str] = None  # Issue #561
     mail_text_mahnung: Optional[str] = None
+    mail_betreff_abschlag: Optional[str] = None  # Issue #609, leer = Vorlage der Rechnung
+    mail_text_abschlag: Optional[str] = None
     mail_signatur: Optional[str] = None
     smtp_aktiv: bool = False
     smtp_host: Optional[str] = None

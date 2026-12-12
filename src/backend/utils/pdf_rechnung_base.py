@@ -40,6 +40,10 @@ def _standardtext(unt: dict, feld: str, dokument_typ: str) -> str:
     bewusst KEIN Fallback auf den Rechnung-Text wenn das typspezifische Feld leer ist, sonst
     würde ein leer gelassenes Angebots-Feld fälschlich den Rechnungstext übernehmen (genau
     das ursprüngliche Problem aus Issue #368)."""
+    if dokument_typ == "Abschlagsrechnung":
+        # Issue #609: eigener Text, leer (oder Snapshot von vorher ohne Schlüssel) = Text der
+        # Rechnung - so bleiben bestehende Abschlagsrechnungen unverändert
+        return (unt.get(f"{feld}_abschlag") or "").strip() or (unt.get(feld) or "").strip()
     suffix = _STANDARDTEXT_TYP_SUFFIX.get(dokument_typ, "")
     return (unt.get(f"{feld}{suffix}") or "").strip()
 

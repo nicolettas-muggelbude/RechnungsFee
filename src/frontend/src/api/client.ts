@@ -390,6 +390,9 @@ export type Unternehmen = {
   mail_text_auftrag?: string | null
   mail_betreff_mahnung?: string | null  // Issue #561
   mail_text_mahnung?: string | null
+  /** Issue #609: eigene Mailvorlage für Abschlagsrechnungen, leer = Vorlage der Rechnung */
+  mail_betreff_abschlag?: string | null
+  mail_text_abschlag?: string | null
   mail_signatur?: string | null
   smtp_aktiv?: boolean
   smtp_host?: string | null
@@ -467,6 +470,9 @@ export type Unternehmen = {
   schlusstext_proforma?: string | null
   einleitungstext_lieferschein?: string | null
   schlusstext_lieferschein?: string | null
+  /** Issue #609: leer = Text der Rechnung */
+  einleitungstext_abschlag?: string | null
+  schlusstext_abschlag?: string | null
   guv_aktiv?: boolean
   kontenuebersicht_aktiv?: boolean
   bank_import_aktiv?: boolean

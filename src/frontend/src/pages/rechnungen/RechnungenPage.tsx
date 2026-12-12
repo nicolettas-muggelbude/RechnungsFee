@@ -52,6 +52,7 @@ import { istEuLand } from '../../utils/laender'
 import { letzteZahlungsdatumWahl, merkeZahlungsdatumWahl } from '../../utils/zahlungsdatumWahl'
 import { letzteZahlungsart, merkeZahlungsart } from '../../utils/zahlungsartWahl'
 import { ZahlungskontoAuswahl } from '../../components/ZahlungskontoAuswahl'
+import { abschlagMailVorlage } from '../../utils/abschlagMailVorlage'
 import { LandCombobox } from '../../components/LandCombobox'
 import { rechnungenFilter, lieferscheinFilter, abschlagFilter } from '../../store/filterStore'
 import MarkdownTextfeld from '../../components/MarkdownTextfeld'
@@ -1671,15 +1672,20 @@ function RechnungDetail({
     // Issue #570: Lieferschein hat keinen Betrag und keine eigenen Mailvorlagen - nicht die
     // Rechnungsvorlage verwenden
     const istLieferschein = rechnung.dokument_typ === 'Lieferschein'
-    const betreffVorlage = istLieferschein
+    let betreffVorlage = istLieferschein
       ? 'Lieferschein {rechnungsnummer}'
       : unternehmen?.mail_betreff_vorlage ?? 'Rechnung {rechnungsnummer}'
-    const subjectText = ersetze(betreffVorlage)
 
     const standardText = istLieferschein
       ? `Anbei der Lieferschein vom ${datumDe}.\n\nLieferschein-Nr.: ${rechnung.rechnungsnummer ?? '—'}\n\nBitte die beigefügte PDF-Datei als Anhang einfügen.`
       : `Anbei die Rechnung vom ${datumDe}.\n\nRechnungsnr.: ${rechnung.rechnungsnummer ?? '—'}\nBetrag: ${formatEuro(rechnung.brutto_gesamt)}\n\nBitte die beigefügte PDF-Datei als Anhang einfügen.`
-    const textVorlage = istLieferschein ? standardText : unternehmen?.mail_text_vorlage ?? standardText
+    let textVorlage = istLieferschein ? standardText : unternehmen?.mail_text_vorlage ?? standardText
+    if (rechnung.dokument_typ === 'Abschlagsrechnung') {
+      // Issue #609: eigene Vorlage, sonst die der Rechnung
+      ;({ betreff: betreffVorlage, text: textVorlage } =
+        abschlagMailVorlage(unternehmen, { betreff: betreffVorlage, text: textVorlage }))
+    }
+    const subjectText = ersetze(betreffVorlage)
     let bodyText = ersetze(textVorlage)
     if (unternehmen?.mail_signatur) {
       bodyText += `\n\n${signaturAlsText(unternehmen.mail_signatur)}`

@@ -43,7 +43,7 @@ from database.seed import (
 )
 from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf, hellocash, formularfelder
 
-SCHEMA_VERSION = 226
+SCHEMA_VERSION = 227
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -4999,6 +4999,19 @@ def _run_migrations() -> None:
             conn.execute(text("PRAGMA user_version = 226"))
             conn.commit()
             print("[Migration] Schema auf Version 226 (Kontostände, Issue #670)")
+
+    if version < 227:
+        with engine.connect() as conn:
+            # Issue #609: eigene Standardtexte und Mailvorlage für Abschlagsrechnungen. Leer = wie
+            # bisher die der Rechnung (Rückfall, anders als bei Angebot/Auftrag/Proforma in #368)
+            _u227 = {r[1] for r in conn.execute(text("PRAGMA table_info(unternehmen)")).fetchall()}
+            for name, typ in [("einleitungstext_abschlag", "TEXT"), ("schlusstext_abschlag", "TEXT"),
+                              ("mail_betreff_abschlag", "VARCHAR(500)"), ("mail_text_abschlag", "TEXT")]:
+                if _u227 and name not in _u227:
+                    conn.execute(text(f"ALTER TABLE unternehmen ADD COLUMN {name} {typ}"))
+            conn.execute(text("PRAGMA user_version = 227"))
+            conn.commit()
+            print("[Migration] Schema auf Version 227 (Texte Abschlagsrechnung, Issue #609)")
 
 
 def _repariere_vorlagen_positionen_634(conn) -> int:

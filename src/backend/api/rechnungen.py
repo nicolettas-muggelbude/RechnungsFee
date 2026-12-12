@@ -605,6 +605,8 @@ def _absender_snapshot(db: Session) -> str:
         "schlusstext_proforma":         unt.schlusstext_proforma or "",
         "einleitungstext_lieferschein": unt.einleitungstext_lieferschein or "",
         "schlusstext_lieferschein":     unt.schlusstext_lieferschein or "",
+        "einleitungstext_abschlag": unt.einleitungstext_abschlag or "",
+        "schlusstext_abschlag":     unt.schlusstext_abschlag or "",
     }, ensure_ascii=False)
 
 
@@ -2492,6 +2494,8 @@ def rechnung_als_pdf(rechnung_id: int, vorlage: int = -1, download: bool = False
                 "schlusstext_proforma":         unternehmen.schlusstext_proforma or "",
                 "einleitungstext_lieferschein": unternehmen.einleitungstext_lieferschein or "",
                 "schlusstext_lieferschein":     unternehmen.schlusstext_lieferschein or "",
+                "einleitungstext_abschlag": unternehmen.einleitungstext_abschlag or "",
+                "schlusstext_abschlag":     unternehmen.schlusstext_abschlag or "",
             }
 
     # Gutschrift: Originalrechnungsnummer am Objekt hinterlegen (für PDF-Titel)
@@ -2983,6 +2987,8 @@ def rechnung_als_zugferd(rechnung_id: int, db: Session = Depends(get_db)):
         "schlusstext_proforma":         unternehmen.schlusstext_proforma or "",
         "einleitungstext_lieferschein": unternehmen.einleitungstext_lieferschein or "",
         "schlusstext_lieferschein":     unternehmen.schlusstext_lieferschein or "",
+        "einleitungstext_abschlag": unternehmen.einleitungstext_abschlag or "",
+        "schlusstext_abschlag":     unternehmen.schlusstext_abschlag or "",
     }
 
     try:

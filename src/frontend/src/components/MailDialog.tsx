@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { sendeMailMitAnhang, type Rechnung, type Unternehmen, type MailSendenRequest } from '../api/client'
+import { abschlagMailVorlage } from '../utils/abschlagMailVorlage'
 
 type DokumentTyp = 'Rechnung' | 'Angebot' | 'Proforma' | 'Auftrag' | 'Lieferschein'
 
@@ -65,7 +66,10 @@ function getVorlage(typ: DokumentTyp, u: Unternehmen | null | undefined): { betr
 }
 
 export function MailDialog({ dokument, dokumentTyp, unternehmen, onClose }: Props) {
-  const vorlage = getVorlage(dokumentTyp, unternehmen)
+  // Issue #609: Abschlagsrechnung mit eigener Vorlage, sonst die der Rechnung
+  const vorlage = dokument.dokument_typ === 'Abschlagsrechnung'
+    ? abschlagMailVorlage(unternehmen, getVorlage('Rechnung', unternehmen))
+    : getVorlage(dokumentTyp, unternehmen)
   const [an, setAn] = useState(dokument.kunde_email ?? '')
   const [cc, setCc] = useState('')
   const [betreff, setBetreff] = useState(platzhalterErsetzen(vorlage.betreff, dokument, unternehmen))
