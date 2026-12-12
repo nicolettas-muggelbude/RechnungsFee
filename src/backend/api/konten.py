@@ -98,8 +98,12 @@ def get_kontoblatt(
         from utils.pdf_kontoblatt import erstelle_kontoblatt_pdf
         unt = db.query(Unternehmen).first()
         firmenname = (unt.firmenname or f"{unt.vorname or ''} {unt.nachname or ''}".strip()) if unt else ""
+        anschrift = ", ".join(t for t in (
+            f"{unt.strasse or ''} {unt.hausnummer or ''}".strip(),
+            f"{unt.plz or ''} {unt.ort or ''}".strip(),
+        ) if t) if unt else ""
         return Response(
-            content=erstelle_kontoblatt_pdf(firmenname, blatt, konto.iban),
+            content=erstelle_kontoblatt_pdf(firmenname, blatt, konto.iban, anschrift),
             media_type="application/pdf",
             headers={"Content-Disposition": f'inline; filename="Kontoblatt_{dateiname}.pdf"'},
         )

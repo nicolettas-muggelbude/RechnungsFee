@@ -3,6 +3,7 @@ Issue #670: Kontoblatt eines Zahlungskontos als PDF (A4 quer, Aufbau wie der Jou
 Daten kommen unverändert aus utils/kontostaende.py::kontoblatt().
 """
 
+from datetime import date
 from decimal import Decimal
 from typing import Optional
 
@@ -30,12 +31,15 @@ def _geld(v: Optional[str]) -> str:
     return _fmt_euro(d) if d >= 0 else f"−{_fmt_euro(-d)}"
 
 
+KONTOARTEN = {"bank": "Bankkonto", "zahlungsdienstleister": "Zahlungsdienstleister", "kasse": "Kassensystem"}
+
+
 class KontoblattPDF(FPDF):
-    def __init__(self, firmenname: str, titel: str, unterzeile: str):
+    def __init__(self, firmenname: str, anschrift: str, zeilen: list[str]):
         super().__init__(orientation="L", unit="mm", format="A4")
         self.firmenname = firmenname
-        self.titel = titel
-        self.unterzeile = unterzeile
+        self.anschrift = anschrift
+        self.zeilen = zeilen
         font_dir = _find_dejavu_dir()
         self.add_font("DejaVu", "", str(font_dir / "DejaVuSans.ttf"))
         self.add_font("DejaVu", "B", str(font_dir / "DejaVuSans-Bold.ttf"))
@@ -43,15 +47,23 @@ class KontoblattPDF(FPDF):
         self.add_page()
 
     def header(self):
+        # links Unternehmen, rechts der Titel
+        y = self.get_y()
         self.set_font("DejaVu", "B", 11)
         self.cell(0, 7, self.firmenname, new_x="LMARGIN", new_y="NEXT")
-        self.set_font("DejaVu", "", 9)
-        self.cell(0, 5, self.titel, new_x="LMARGIN", new_y="NEXT")
-        if self.unterzeile:
+        if self.anschrift:
             self.set_font("DejaVu", "", 8)
             self.set_text_color(100, 100, 100)
-            self.cell(0, 4, self.unterzeile, new_x="LMARGIN", new_y="NEXT")
+            self.cell(0, 4, self.anschrift, new_x="LMARGIN", new_y="NEXT")
             self.set_text_color(0, 0, 0)
+        unten = self.get_y()
+        self.set_xy(self.l_margin, y)
+        self.set_font("DejaVu", "B", 14)
+        self.cell(0, 7, "Kontoblatt", align="R")
+        self.set_y(max(unten, y + 7) + 2)
+        self.set_font("DejaVu", "", 9)
+        for z in self.zeilen:
+            self.cell(0, 5, z, new_x="LMARGIN", new_y="NEXT")
         self.ln(2)
         self.set_draw_color(180, 180, 180)
         self.line(self.l_margin, self.get_y(), self.w - self.r_margin, self.get_y())
@@ -91,24 +103,22 @@ def _kopf(pdf: FPDF):
 
 
 def _zeitraum(blatt: dict) -> str:
-    von, bis = blatt.get("von"), blatt.get("bis")
-    if von and bis:
-        return f"{_fmt_datum(von)} bis {_fmt_datum(bis)}"
-    if von:
-        return f"ab {_fmt_datum(von)}"
-    if bis:
-        return f"bis {_fmt_datum(bis)}"
-    return "alle Buchungen"
+    """Immer von–bis: ohne Bis-Datum gilt heute (Buchungen in der Zukunft gibt es nicht),
+    ohne Von-Datum (kein Anfangsbestand) die erste Bewegung."""
+    von = blatt.get("von") or (blatt["zeilen"][0]["datum"] if blatt["zeilen"] else None)
+    bis = blatt.get("bis") or date.today().isoformat()
+    return f"{_fmt_datum(von)} bis {_fmt_datum(bis)}" if von else f"bis {_fmt_datum(bis)}"
 
 
-def erstelle_kontoblatt_pdf(firmenname: str, blatt: dict, iban: Optional[str] = None) -> bytes:
-    titel = f"Kontoblatt {blatt['name']} – {_zeitraum(blatt)}"
-    teile = []
+def erstelle_kontoblatt_pdf(firmenname: str, blatt: dict, iban: Optional[str] = None,
+                            anschrift: str = "") -> bytes:
+    konto = f"Konto: {blatt['name']} ({KONTOARTEN.get(blatt.get('kontoart'), blatt.get('kontoart') or '')})"
     if iban:
-        teile.append(f"IBAN {iban}")
+        konto += f" · IBAN {iban}"
+    zeilen = [konto, f"Zeitraum: {_zeitraum(blatt)}"]
     if blatt.get("anfangsbestand_fehlt"):
-        teile.append("Ohne Anfangsbestand – Bewegungen ohne Kontostand")
-    pdf = KontoblattPDF(firmenname, titel, " · ".join(teile))
+        zeilen.append("Ohne Anfangsbestand – Bewegungen ohne Kontostand")
+    pdf = KontoblattPDF(firmenname, anschrift, zeilen)
     _kopf(pdf)
 
     if blatt.get("anfangsstand") is not None:
