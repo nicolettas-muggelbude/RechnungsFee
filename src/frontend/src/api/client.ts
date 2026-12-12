@@ -1473,9 +1473,10 @@ async function _downloadElsterDatei(pfad: string, fallbackName: string): Promise
 
 /** Lädt eine Rechnungs-PDF als Datei herunter (kein Viewer).
  *  Für den Mail-Workflow: User speichert die PDF und hängt sie manuell an. */
-export async function downloadPdfForMail(rechnungId: number): Promise<void> {
+export async function downloadPdfForMail(rechnungId: number, original = false): Promise<void> {
   const base = await getBaseUrl()
-  const res = await apiFetch(`${base}/rechnungen/${rechnungId}/pdf?download=1`)
+  // Issue #682: original = bereits archiviertes Original ohne KOPIE-Wasserzeichen
+  const res = await apiFetch(`${base}/rechnungen/${rechnungId}/pdf?download=1${original ? '&original=1' : ''}`)
   if (!res.ok) throw new Error(`PDF-Download fehlgeschlagen: ${res.status}`)
   const blob = await res.blob()
   const cd = res.headers.get('Content-Disposition') ?? ''

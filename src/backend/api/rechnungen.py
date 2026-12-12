@@ -2404,10 +2404,11 @@ def setze_extern_erstellt(rechnung_id: int, data: ExternErstelltRequest, db: Ses
 
 
 @router.get("/{rechnung_id}/pdf")
-def rechnung_als_pdf(rechnung_id: int, vorlage: int = -1, download: bool = False, kopie: bool = False, nur_ansehen: bool = False, stornorechnung: bool = False, db: Session = Depends(get_db)):
+def rechnung_als_pdf(rechnung_id: int, vorlage: int = -1, download: bool = False, kopie: bool = False, nur_ansehen: bool = False, stornorechnung: bool = False, original: bool = False, db: Session = Depends(get_db)):
     """PDF der Rechnung generieren und zurückgeben.
     Beim ersten Abruf wird die Rechnung automatisch als 'ausgegeben' markiert.
     Folge-Abrufe erhalten ein KOPIE-Banner.
+    original=true: bereits archiviertes Original unverändert (erneuter Mailversand, Issue #682).
     kopie=true: Frontend erzwingt Kopie-Markierung unabhängig vom DB-Zustand.
     nur_ansehen=true: Frisches PDF ohne Archivierung und ohne Status-Änderung."""
     rechnung = db.query(Rechnung).filter(Rechnung.id == rechnung_id).first()
@@ -2658,6 +2659,23 @@ def rechnung_als_pdf(rechnung_id: int, vorlage: int = -1, download: bool = False
                 },
             )
         # Kein archiviertes Original mehr auffindbar (Datei gelöscht o.ä.) → wie bisher frisch generieren.
+
+    # Issue #682: erneuter Versand über Thunderbird/Mailprogramm ohne Kopie-Kennzeichnung -
+    # archiviertes Original Byte für Byte (wie der SMTP-Weg in mail.py::_pdf_bytes_fuer)
+    if original and darf_archiviert and rechnung.original_pdf_pfad:
+        orig_pfad = APP_DATA_DIR / rechnung.original_pdf_pfad
+        if orig_pfad.exists():
+            _prefix = {"Gutschrift": "Gutschrift", "Lieferschein": "Lieferschein",
+                       "Abschlagsrechnung": "Abschlagsrechnung"}.get(_dok_typ, "Rechnung")
+            nr = (rechnung.rechnungsnummer or str(rechnung_id)).replace("/", "-").replace(" ", "_")
+            return Response(
+                content=orig_pfad.read_bytes(),
+                media_type="application/pdf",
+                headers={
+                    "Content-Disposition": f'{"attachment" if download else "inline"}; filename="{_prefix}_{nr}.pdf"',
+                    "Cache-Control": "no-store",
+                },
+            )
 
     # Kopie: Original bereits gespeichert → gespeichertes PDF + Wasserzeichen zurückgeben
     # Ausnahme (Issue #394): liegt das Archivieren nur Sekunden zurück, ist diese Anfrage mit

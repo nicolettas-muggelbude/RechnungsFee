@@ -1345,6 +1345,11 @@ function RechnungDetail({
   const [stornoSonstiges, setStornoSonstiges] = useState('')
   const [zeigForderungsausfall, setZeigForderungsausfall] = useState(false)
   const [zeigMailEingabe, setZeigMailEingabe] = useState(false)
+  // Issue #682: erneuter Versand als Kopie (Standard) oder als unverändertes Original
+  const [zeigVersandWahl, setZeigVersandWahl] = useState(false)
+  const [alsKopie, setAlsKopie] = useState(true)
+  const kopieWaehlbar = !!rechnung.ausgegeben && !rechnung.ist_entwurf && !rechnung.storniert
+    && !['Angebot', 'Auftrag', 'Proforma'].includes(rechnung.dokument_typ ?? '')
   const [mailAdresse, setMailAdresse] = useState('')
   const [zeigMailDialog, setZeigMailDialog] = useState(false)
   const [zeigSmtpHinweis, setZeigSmtpHinweis] = useState(false)
@@ -1693,9 +1698,14 @@ function RechnungDetail({
     return { subjectText, bodyText }
   }
 
-  async function handleMail() {
+  async function handleMail(wahlGetroffen = false) {
     const istXRechnung = rechnung.typ === 'ausgang' && !!rechnung.kunde_oeffentlich && !rechnung.ist_entwurf
       && !rechnung.storniert && (rechnung.dokument_typ === 'Rechnung' || rechnung.dokument_typ === 'Abschlagsrechnung')
+    // Issue #682: Kopie oder Original - beim SMTP-Weg fragt der Mail-Dialog selbst
+    const ohneMailDialog = !!unternehmen?.thunderbird_aktiv || !unternehmen?.smtp_aktiv
+    if (ohneMailDialog && kopieWaehlbar && !wahlGetroffen) { setZeigVersandWahl(true); return }
+    const original = kopieWaehlbar && !alsKopie
+    const versandAlsKopie = kopieWaehlbar ? alsKopie : rechnung.ausgegeben
     if (unternehmen?.thunderbird_aktiv) {
       const email = partnerEmail || mailAdresse.trim()
       if (!email) { setZeigMailEingabe(true); return }
@@ -1714,12 +1724,12 @@ function RechnungDetail({
           betreff: subjectText,
           text: bodyText,
           anhaenge: [...xmlAnhang, {
-            url: `${base}/rechnungen/${rechnung.id}/pdf?download=1`,
+            url: `${base}/rechnungen/${rechnung.id}/pdf?download=1${original ? '&original=1' : ''}`,
             dateiname: `${rechnung.dokument_typ === 'Lieferschein' ? 'Lieferschein' : 'Rechnung'}_${rechnung.rechnungsnummer ?? rechnung.id}.pdf`,
           }, ...(await paketAnhaenge(rechnung.dokumentenpaket_id))],
         })
         await meldeVerlauf(rechnung.id, {
-          art: 'mail_uebergeben', kanal: 'thunderbird', kopie: rechnung.ausgegeben,
+          art: 'mail_uebergeben', kanal: 'thunderbird', kopie: versandAlsKopie,
           empfaenger: email, betreff: subjectText,
         })
         qc.invalidateQueries({ queryKey: ['rechnungen'] })
@@ -1746,7 +1756,7 @@ function RechnungDetail({
     setPdfHinweis(false)
     try {
       if (istXRechnung) await speichereXRechnung(rechnung.id, rechnung.rechnungsnummer)
-      await downloadPdfForMail(rechnung.id)
+      await downloadPdfForMail(rechnung.id, original)
       setPdfHinweis(true)
       qc.invalidateQueries({ queryKey: ['rechnungen'] })
     } catch (e) {
@@ -1766,7 +1776,7 @@ function RechnungDetail({
       window.location.href = mailtoUrl
     }
     await meldeVerlauf(rechnung.id, {
-      art: 'mail_uebergeben', kanal: 'mailprogramm', kopie: rechnung.ausgegeben,
+      art: 'mail_uebergeben', kanal: 'mailprogramm', kopie: versandAlsKopie,
       empfaenger: email, betreff: subjectText,
     })
     qc.invalidateQueries({ queryKey: ['rechnungen'] })
@@ -1876,7 +1886,7 @@ function RechnungDetail({
                 <InfoTooltip text="Das Original wurde gespeichert. Alle weiteren Ausdrucke sind Kopien des Originals – mit gleichem Inhalt und KOPIE-Wasserzeichen." side="bottom" align="right" />
               )}
               <button
-                onClick={handleMail}
+                onClick={() => handleMail()}
                 disabled={pdfLaeuft || thunderbirdLaeuft}
                 className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 disabled:opacity-50"
               >
@@ -2077,6 +2087,29 @@ function RechnungDetail({
           />
         )}
 
+        {/* Issue #682: Kopie oder Original (Thunderbird/Mailprogramm, beim SMTP-Weg im Mail-Dialog) */}
+        {zeigVersandWahl && (
+          <div className="flex flex-wrap gap-2 items-center">
+            <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 cursor-pointer">
+              <input type="checkbox" checked={alsKopie} onChange={e => setAlsKopie(e.target.checked)} className="rounded" />
+              Als Kopie kennzeichnen
+              <InfoTooltip text="Ohne Haken geht das gespeicherte Original unverändert raus, ohne KOPIE-Wasserzeichen – z. B. wenn der Kunde die Rechnung nach dem Postversand noch per Mail haben möchte." side="bottom" />
+            </label>
+            <button
+              onClick={() => { setZeigVersandWahl(false); handleMail(true) }}
+              className="ml-auto px-3 py-1.5 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700"
+            >
+              Weiter
+            </button>
+            <button
+              onClick={() => setZeigVersandWahl(false)}
+              className="px-3 py-1.5 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg text-sm hover:bg-slate-50 dark:hover:bg-slate-700"
+            >
+              Abbrechen
+            </button>
+          </div>
+        )}
+
         {/* Mail-Eingabe */}
         {zeigMailEingabe && (
           <div className="flex gap-2 items-center">
@@ -2087,10 +2120,10 @@ function RechnungDetail({
               placeholder="E-Mail-Adresse eingeben…"
               className="flex-1 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 dark:bg-slate-700 dark:text-slate-100 dark:placeholder-slate-400"
               autoFocus
-              onKeyDown={(e) => e.key === 'Enter' && handleMail()}
+              onKeyDown={(e) => e.key === 'Enter' && handleMail(true)}
             />
             <button
-              onClick={handleMail}
+              onClick={() => handleMail(true)}
               disabled={!mailAdresse.trim()}
               className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 disabled:opacity-50"
             >
