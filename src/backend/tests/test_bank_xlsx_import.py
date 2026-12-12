@@ -398,3 +398,32 @@ def test_import_legt_je_konto_einen_import_an(db_mit_vorlagen):
     assert db.query(BankImport).count() == 2
     for gruppe in ergebnis.konten:
         assert db.query(BankTransaktion).filter(BankTransaktion.konto_id == gruppe.konto_id).count() == 1
+
+
+def test_ein_herkunftskonto_wird_wie_kopf_iban_erkannt(db_mit_vorlagen):
+    """Nur ein Herkunftskonto in der Datei: keine Gruppen, das Konto wird trotzdem über
+    IBAN bzw. E-Mail-Kennung erkannt (vorher: „Kein Konto in der CSV erkannt“)."""
+    db = db_mit_vorlagen
+    giro = Konto(name="Hausbank", anbieter="Sparkasse", iban="DE89500105175592776384")
+    paypal = Konto(name="PayPal", anbieter="PayPal", kontoart="zahlungsdienstleister", kennung="ich@example.com")
+    db.add_all([giro, paypal])
+    db.commit()
+
+    def vorschau(quelle, name="X"):
+        return _vorschau_fuer_bytes(_xlsx_bauen([
+            KOPFZEILE,
+            [46357, quelle, name, -1.5, 10, "EUR", "A", "", "x", "R1"],
+            [46358, quelle, name, 2.5, 12.5, "EUR", "B", "", "y", "R2"],
+        ]), None, None, db)
+
+    v = vorschau("DE89 5001 0517 5592 7763 84")
+    assert v.konten == [] and v.erkanntes_konto_id == giro.id and v.konto_iban
+
+    v = vorschau("ich@example.com")
+    assert v.erkanntes_konto_id == paypal.id and v.erkannte_email == "ich@example.com"
+
+    v = vorschau("DE02120300000000202051")               # IBAN ohne Konto → Hinweis mit Anlegen
+    assert v.erkanntes_konto_id is None and v.konto_iban == "DE02120300000000202051"
+
+    v = vorschau("konto-1", name="Hausbank")             # nur Name: bewusst keine Zuordnung
+    assert v.erkanntes_konto_id is None and v.konto_iban is None

@@ -1202,6 +1202,23 @@ def _vorschau_fuer_bytes(
                 erkannte_email = None
 
     transaktionen, enc = parse_csv_mit_template(raw, template)
+
+    # Datei mit Herkunftsspalte (z. B. Finanzguru), aber nur einem Herkunftskonto: Gruppen gibt es
+    # erst ab zwei Konten (_konten_gruppen), das eine Konto wird wie eine Bank-IBAN im Kopf erkannt.
+    # Nur über IBAN oder E-Mail-Kennung, nicht über den Namen (Teiltreffer wären hier zu unsicher).
+    if konto_id is None and erkanntes_konto_id is None and not konto_iban:
+        quellen = {(tx.get("quell_konto") or "").strip() for tx in transaktionen} - {""}
+        if len(quellen) == 1:
+            quelle = quellen.pop()
+            konto, ueber = _konto_fuer_quelle(db, quelle, None)
+            iban = quelle.replace(" ", "").upper()
+            if konto and konto.kontotyp != "privat" and ueber == "iban":
+                konto_iban, erkanntes_konto_id = iban, konto.id
+            elif konto and konto.kontotyp != "privat" and ueber == "kennung" and "@" in quelle:
+                erkannte_email, erkanntes_konto_id = quelle, konto.id
+            elif not konto and _quell_art(quelle) == "iban":
+                konto_iban = iban            # Hinweis „IBAN nicht gefunden“ mit Anlegen-Angebot
+
     hashes = _vorhandene_hashes(db, erkanntes_konto_id) if erkanntes_konto_id else set()
 
     result = []
