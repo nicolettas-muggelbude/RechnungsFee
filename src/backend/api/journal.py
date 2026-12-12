@@ -541,6 +541,7 @@ def update_eintrag(eintrag_id: int, data: JournalEintragCreate, db: Session = De
         brutto_betrag=s_brutto, vorsteuerabzug=original.vorsteuerabzug,
         ist_ig_erwerb=original.ist_ig_erwerb, ust_sonderfall=original.ust_sonderfall,
         gruppe_id=original.gruppe_id or original.id,
+        konto_id=original.konto_id,  # Issue #670: Storno auf demselben Zahlungskonto
         immutable=True,
     )
     storno.signatur = signatur_journaleintrag(storno)
@@ -1309,6 +1310,7 @@ def storno_eintrag(eintrag_id: int, data: StornoRequest, db: Session = Depends(g
             ist_ig_erwerb=o.ist_ig_erwerb,
             ust_sonderfall=o.ust_sonderfall,
             gruppe_id=o.gruppe_id or o.id,
+            konto_id=o.konto_id,  # Issue #670: Storno auf demselben Zahlungskonto
             immutable=True,
         )
         storno.signatur = signatur_journaleintrag(storno)

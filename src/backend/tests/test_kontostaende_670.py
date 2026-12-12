@@ -182,3 +182,27 @@ def test_zahlung_erfassen_speichert_konto(db):
                                                  konto_id=tages.id, kategorie_id=kat.id), db)
     eintraege = db.query(Journaleintrag).filter(Journaleintrag.rechnung_id == r.id).all()
     assert eintraege and {e.konto_id for e in eintraege} == {tages.id}
+
+
+def test_storno_bleibt_auf_dem_konto(db):
+    """Storno übernimmt das Konto der aufgehobenen Buchung; alte Stornos ohne Konto folgen ihr in
+    der Auswertung (sonst landete die Gegenbuchung auf dem Standardkonto)."""
+    from api.journal import create_eintrag, storno_eintrag
+    from api.schemas import JournalEintragCreate, StornoRequest
+    giro, tages, _ = _setup_buchen(db)
+    for k, ab in ((giro, "1000.00"), (tages, "0.00")):
+        update_konto(k.id, KontoUpdate(anfangsbestand=Decimal(ab), anfangsbestand_datum=date(2026, 1, 1)), db)
+    e = create_eintrag(JournalEintragCreate(datum=date(2026, 3, 12), beschreibung="X", art="Einnahme",
+                                            brutto_betrag=Decimal("300"), zahlungsart="Bank",
+                                            konto_id=tages.id), db)
+    storno_eintrag(e.id, StornoRequest(grund="falsch"), db)
+    storno = db.query(Journaleintrag).filter(Journaleintrag.beschreibung.like("STORNO %")).one()
+    assert storno.konto_id == tages.id
+
+    # Altbestand: Storno ohne Konto (vor dem Fix angelegt)
+    db.execute(text("UPDATE journal SET konto_id = NULL WHERE id = :i"), {"i": storno.id})
+    db.commit()
+    db.expire_all()
+    staende = {k["name"]: k["saldo"] for k in get_kontostaende(db)["konten"]}
+    assert staende == {"Giro": "1000.00", "Tagesgeld": "0.00", "PayPal": None}
+    assert len(get_kontoblatt(tages.id, None, None, "json", db)["zeilen"]) == 2

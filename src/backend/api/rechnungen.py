@@ -4526,6 +4526,7 @@ def _zahlung_korrigieren_paar(
             vorsteuerabzug=teil.vorsteuerabzug,
             ist_ig_erwerb=teil.ist_ig_erwerb, ust_sonderfall=teil.ust_sonderfall,
             rechnung_id=rechnung.id, gruppe_id=teil.gruppe_id or teil.id, immutable=True,
+            konto_id=teil.konto_id,  # Issue #670: Storno auf demselben Zahlungskonto
         )
         st.signatur = signatur_journaleintrag(st)
         db.add(st)
@@ -4740,6 +4741,7 @@ def zahlung_korrigieren(
         vorsteuerabzug=e.vorsteuerabzug,
         ist_ig_erwerb=e.ist_ig_erwerb, ust_sonderfall=e.ust_sonderfall,
         rechnung_id=rechnung_id, gruppe_id=e.gruppe_id or e.id, immutable=True,
+        konto_id=e.konto_id,  # Issue #670: Storno auf demselben Zahlungskonto
     )
     storno.signatur = signatur_journaleintrag(storno)
     db.add(storno)
@@ -4883,6 +4885,7 @@ def storno_rechnung(rechnung_id: int, data: StornoRequest, db: Session = Depends
             # _aktualisiere_zahlungsstatus(), da storno_rechnung() diese Funktion nie selbst
             # aufruft und alle anderen Aufrufer vorher bereits auf rechnung.storniert prüfen.
             rechnung_id=rechnung_id,
+            konto_id=eintrag.konto_id,  # Issue #670: Storno auf demselben Zahlungskonto
             immutable=True,
         )
         gegenbuchung.signatur = signatur_journaleintrag(gegenbuchung)

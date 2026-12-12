@@ -22,6 +22,7 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from database.models import Journaleintrag, Kategorie, Konto
+from utils.storno_kette import ist_storno, storno_bezug
 
 # Zahlungsarten, die über ein Zahlungskonto laufen, und die Kontoart dazu
 ZAHLUNGSART_KONTOART = {
@@ -66,14 +67,25 @@ def standardkonten(db: Session) -> dict[str, Optional[int]]:
 
 
 def konto_der_buchung(e: Journaleintrag, standard: dict[str, Optional[int]],
-                      kontoarten: dict[int, str]) -> Optional[int]:
-    """Zahlungskonto einer Buchung oder None (keine Kontobewegung bzw. nicht zuordenbar)."""
+                      kontoarten: dict[int, str],
+                      originale: Optional[dict[tuple[int, str], Journaleintrag]] = None) -> Optional[int]:
+    """Zahlungskonto einer Buchung oder None (keine Kontobewegung bzw. nicht zuordenbar).
+    Stornos ohne eigenes Konto (vor dem Fix angelegt) folgen der aufgehobenen Buchung."""
     art = ZAHLUNGSART_KONTOART.get(e.zahlungsart or "")
     if art is None:
         return None
     if e.konto_id and kontoarten.get(e.konto_id) == art:
         return e.konto_id
+    if originale is not None and not e.konto_id and ist_storno(e):
+        o = originale.get((e.gruppe_id, storno_bezug(e.beschreibung) or ""))
+        if o is not None and o is not e and o.zahlungsart == e.zahlungsart:
+            return konto_der_buchung(o, standard, kontoarten)
     return standard.get(e.zahlungsart)
+
+
+def _originale(buchungen: list[Journaleintrag]) -> dict[tuple[int, str], Journaleintrag]:
+    """(Wurzel-id, Belegnr.) → Buchung, um ein Storno seiner aufgehobenen Buchung zuzuordnen."""
+    return {(e.gruppe_id or e.id, e.belegnr): e for e in buchungen if e.belegnr and not ist_storno(e)}
 
 
 def _betrag(e: Journaleintrag) -> Decimal:
@@ -96,7 +108,9 @@ def nicht_zugeordnet(db: Session) -> int:
     """Buchungen auf Zahlungsarten mit mehreren Konten ohne Standard (z. B. zwei PayPal-Konten)."""
     standard = standardkonten(db)
     arten = _kontoarten(db)
-    return sum(1 for e in _buchungen(db) if konto_der_buchung(e, standard, arten) is None)
+    buchungen = _buchungen(db)
+    originale = _originale(buchungen)
+    return sum(1 for e in buchungen if konto_der_buchung(e, standard, arten, originale) is None)
 
 
 def kontostaende(db: Session, stichtag: Optional[date] = None) -> list[dict]:
@@ -108,8 +122,10 @@ def kontostaende(db: Session, stichtag: Optional[date] = None) -> list[dict]:
     standard = standardkonten(db)
     arten = _kontoarten(db)
     summen: dict[int, Decimal] = {}
-    for e in _buchungen(db):
-        kid = konto_der_buchung(e, standard, arten)
+    buchungen = _buchungen(db)
+    originale = _originale(buchungen)
+    for e in buchungen:
+        kid = konto_der_buchung(e, standard, arten, originale)
         k = next((x for x in konten if x.id == kid), None)
         if k is None or k.anfangsbestand_datum is None:
             continue
@@ -141,8 +157,10 @@ def kontoblatt(db: Session, konto: Konto, von: Optional[date], bis: Optional[dat
     kat_namen = {k.id: k.name for k in db.query(Kategorie.id, Kategorie.name).all()}
 
     zeilen = []
-    for e in _buchungen(db):
-        if konto_der_buchung(e, standard, arten) != konto.id:
+    buchungen = _buchungen(db)
+    originale = _originale(buchungen)
+    for e in buchungen:
+        if konto_der_buchung(e, standard, arten, originale) != konto.id:
             continue
         if ab_datum and e.datum < ab_datum:
             continue

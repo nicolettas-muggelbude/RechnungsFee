@@ -86,7 +86,9 @@ export function KontenPage() {
   const { data: unternehmen } = useQuery({ queryKey: ['unternehmen'], queryFn: getUnternehmen })
   const kontostaendeAktiv = !!unternehmen?.kontostaende_aktiv
   const { data: staende } = useQuery({
-    queryKey: ['kontostaende', konten.map(k => `${k.id}:${k.anfangsbestand}:${k.anfangsbestand_datum}`).join(',')],
+    // alles, was die Zuordnung ändert (aktiv, Standard, Kontoart), lädt die Stände neu
+    queryKey: ['kontostaende', konten.map(k =>
+      `${k.id}:${k.aktiv}:${k.ist_standard}:${k.kontoart}:${k.anfangsbestand}:${k.anfangsbestand_datum}`).join(',')],
     queryFn: getKontostaende,
     enabled: kontostaendeAktiv,
   })
