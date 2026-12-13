@@ -1013,6 +1013,7 @@ export type Kunde = {
   ist_gemeinnuetzig: boolean
   kundennummer?: string
   debitor_nr?: string | null
+  hellocash_nr?: string | null   // Issue #647: Kundennummer in helloCash (nur lesend, eigentliche Nummer ist kundennummer)
   z_hd?: string
   notizen?: string
   zugferd_aktiv?: boolean

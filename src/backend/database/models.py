@@ -9,9 +9,9 @@ from datetime import date, datetime
 from decimal import Decimal
 from sqlalchemy import (
     JSON, Boolean, Date, DateTime, ForeignKey, Integer, Numeric,
-    String, Text, UniqueConstraint, func,
+    String, Text, UniqueConstraint, func, select,
 )
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 from .connection import Base
 
 
@@ -846,11 +846,24 @@ class HelloCashVerknuepfung(Base):
     bereich: Mapped[str] = mapped_column(String(20), nullable=False)
     hellocash_id: Mapped[str] = mapped_column(String(40), nullable=False)
     ziel_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Sichtbare Nummer in helloCash (Kunde: user_number). Die eigentliche Kundennummer vergibt
+    # RechnungsFee, helloCash kann keine fremden Nummern übernehmen (Vorschlag 2, 2026-12-13).
+    hellocash_nummer: Mapped[str | None] = mapped_column(String(40))
     erstellt_am: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
     __table_args__ = (
         UniqueConstraint("bereich", "hellocash_id", name="uq_hellocash_verknuepfung"),
     )
+
+
+# Issue #647: helloCash-Kundennummer am Kunden lesbar (KundeResponse.hellocash_nr), nur Anzeige/Suche
+Kunde.hellocash_nr = column_property(
+    select(HelloCashVerknuepfung.hellocash_nummer)
+    .where(HelloCashVerknuepfung.bereich == "kunde", HelloCashVerknuepfung.ziel_id == Kunde.id)
+    .limit(1)
+    .correlate_except(HelloCashVerknuepfung)
+    .scalar_subquery()
+)
 
 
 # ---------------------------------------------------------------------------

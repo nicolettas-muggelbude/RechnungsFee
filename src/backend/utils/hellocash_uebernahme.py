@@ -87,6 +87,13 @@ class _Lauf:
         self.db.add(HelloCashVerknuepfung(bereich=bereich, hellocash_id=hc_id, ziel_id=ziel_id))
         self.db.flush()
 
+    def nummer_merken(self, bereich: str, hc_id: str, nummer: str) -> None:
+        """Sichtbare helloCash-Nummer an der Verknüpfung aktuell halten (Anzeige/Suche am Kunden)."""
+        v = self.db.query(HelloCashVerknuepfung).filter_by(bereich=bereich, hellocash_id=hc_id).first()
+        if v and (v.hellocash_nummer or "") != nummer:
+            v.hellocash_nummer = nummer[:40] or None
+            self.db.flush()
+
     def eindeutig(self, bereich: str, kandidaten: list, grund: str):
         """(ziel, grund) bei genau einem freien Treffer, ('mehrdeutig', grund) bei mehreren, sonst None."""
         if not kandidaten:
@@ -282,35 +289,14 @@ def _kunde_treffer(lauf: _Lauf, email: str, firma: str, vorname: str, nachname: 
     return None
 
 
-def nummernkreis_hinweis(db: Session) -> str | None:
-    """helloCash zählt Kundennummern als reine Zahlen (1, 2, 3 …). Vergibt der eigene Nummernkreis
-    ebenfalls reine Zahlen, bekäme ein neuer Kunde früher oder später eine schon übernommene Nummer."""
-    from datetime import date
-
-    from database.models import Nummernkreis
-    from utils.belegnummer import belegnr_aus_format
-
-    nk = db.query(Nummernkreis).filter(Nummernkreis.typ == "kunde").first()
-    if not nk:
-        return None
-    naechste = belegnr_aus_format(nk.format, date.today(), nk.naechste_nr)
-    if not naechste.isdigit():
-        return None
-    return (f"Dein Nummernkreis für Kunden vergibt reine Zahlen (nächste Nummer: {naechste}). "
-            "helloCash-Kundennummern sind ebenfalls Zahlen. Damit neue Kunden keine übernommene Nummer "
-            "bekommen, gib dem Nummernkreis unter Einstellungen → Nummernkreise ein Präfix, z. B. KD-####.")
-
-
 def _kunden_uebernehmen(lauf: _Lauf, liste: list[dict]) -> list[dict]:
     from api.kunden import zugferd_automatisch
     from api.nummernkreise import naechste_nummer
 
     zeilen = []
-    hinweis = nummernkreis_hinweis(lauf.db) if any(_text(hc.get("user_number")) for hc in liste) else None
-    if hinweis:
-        lauf.hinweise.append(hinweis)
     for hc in liste:
         hc_id = _text(hc.get("user_id"))
+        hc_nr = _text(hc.get("user_number"))
         firma, vorname, nachname = (_text(hc.get(k)) for k in ("user_company", "user_firstname", "user_surname"))
         name = firma or " ".join(t for t in (vorname, nachname) if t)
         if not hc_id or not name:
@@ -318,23 +304,18 @@ def _kunden_uebernehmen(lauf: _Lauf, liste: list[dict]) -> list[dict]:
             continue
         ziel_id = lauf.verknuepfung("kunde", hc_id)
         if ziel_id:
+            lauf.nummer_merken("kunde", hc_id, hc_nr)
             zeilen.append(_zeile(hc_id, name, "verknuepft", "", lauf.db.get(Kunde, ziel_id)))
             continue
         email = _text(hc.get("user_email"))
-        hc_nr = _text(hc.get("user_number"))
         z = _treffer_auswerten(lauf, "kunde", hc_id, name, _kunde_treffer(lauf, email, firma, vorname, nachname))
         if z:
-            if z["aktion"] == "verknuepfen" and hc_nr and z["ziel_nummer"] != hc_nr:
-                # Vorhandene Kundennummer bleibt (steht schon auf Rechnungen), nur sichtbar machen
-                z["grund"] += f" · Kundennummer bleibt {z['ziel_nummer'] or '–'} (in helloCash {hc_nr})"
+            if z["aktion"] == "verknuepfen":
+                lauf.nummer_merken("kunde", hc_id, hc_nr)
             zeilen.append(z)
             continue
-        # Kundennummer aus helloCash übernehmen, sonst hätte der Kunde zwei Nummern. Ist sie in
-        # RechnungsFee schon vergeben, lieber überspringen als eine zweite Nummer erfinden.
-        if hc_nr and lauf.db.query(Kunde).filter(Kunde.kundennummer == hc_nr).first():
-            zeilen.append(_zeile(hc_id, name, "uebersprungen",
-                                 f"Kundennummer {hc_nr} ist in RechnungsFee schon an einen anderen Kunden vergeben"))
-            continue
+        # Kundennummer immer aus dem eigenen Nummernkreis: helloCash kann keine fremden Nummern
+        # setzen (Vorschlag 2 vom 2026-12-13), die helloCash-Nummer steht an der Verknüpfung.
         ust_idnr = _text(hc.get("user_uidNumber")) or None
         k = Kunde(
             firmenname=firma[:200] or None, vorname=vorname[:100] or None, nachname=nachname[:100] or None,
@@ -345,7 +326,7 @@ def _kunden_uebernehmen(lauf: _Lauf, liste: list[dict]) -> list[dict]:
             email=email or None, telefon=_text(hc.get("user_phoneNumber")) or None, ust_idnr=ust_idnr,
             notizen=_text(hc.get("user_notes")) or None,
             zugferd_aktiv=bool(zugferd_automatisch(firma or None, ust_idnr)),
-            kundennummer=hc_nr[:50] or naechste_nummer("kunde", lauf.db),
+            kundennummer=naechste_nummer("kunde", lauf.db),
         )
         for _ in range(10):
             kandidat = naechste_nummer("debitor", lauf.db)
@@ -355,6 +336,7 @@ def _kunden_uebernehmen(lauf: _Lauf, liste: list[dict]) -> list[dict]:
         lauf.db.add(k)
         lauf.db.flush()
         lauf.verknuepfen("kunde", hc_id, k.id)
+        lauf.nummer_merken("kunde", hc_id, hc_nr)
         zeilen.append(_zeile(hc_id, name, "neu", "", k))
     return zeilen
 

@@ -163,28 +163,36 @@ def test_kunden_neu_und_ueber_email_verknuepft(db):
     assert k.kundennummer and k.kundennummer != "K-1"   # ohne helloCash-Nummer: eigener Nummernkreis
 
 
-def test_kundennummer_aus_hellocash(db):
-    db.add(Kunde(firmenname="Alt GmbH", email="alt@example.de", kundennummer="KD-0001"))
-    db.add(Kunde(firmenname="Andere AG", kundennummer="17"))
+def test_kundennummer_aus_eigenem_nummernkreis_hellocash_nr_am_kunden(db):
+    db.add(Kunde(firmenname="Alt GmbH", email="alt@example.de", kundennummer="KD-0099"))
     db.flush()
-    erg = uebernehmen(db, artikel=None, dienstleistungen=None, kunden=[
+    liste = [
         {"user_id": 1, "user_number": 12, "user_company": "Neu KG"},
         {"user_id": 2, "user_number": 13, "user_company": "Alt GmbH", "user_email": "alt@example.de"},
-        {"user_id": 3, "user_number": 17, "user_company": "Dritte OHG"},
-    ])
-    neu, alt, kollision = erg["kunden"]
-    assert neu["aktion"] == "neu" and db.get(Kunde, neu["ziel_id"]).kundennummer == "12"
-    assert alt["aktion"] == "verknuepfen" and "bleibt KD-0001 (in helloCash 13)" in alt["grund"]
-    assert kollision["aktion"] == "uebersprungen" and "17" in kollision["grund"]
-    assert erg["hinweise"] == []                      # Standardformat KD-#### überschneidet sich nicht
+    ]
+    erg = uebernehmen(db, artikel=None, dienstleistungen=None, kunden=liste)
+    neu, alt = erg["kunden"]
+    k_neu, k_alt = db.get(Kunde, neu["ziel_id"]), db.get(Kunde, alt["ziel_id"])
+    assert k_neu.kundennummer == "KD-0001"           # Nummernkreis, nicht die helloCash-Nummer
+    assert k_alt.kundennummer == "KD-0099"           # vorhandene Nummer bleibt
+    db.expire_all()
+    assert (k_neu.hellocash_nr, k_alt.hellocash_nr) == ("12", "13")
+
+    # Nummer in helloCash geändert: wird beim nächsten Lauf nachgezogen
+    liste[0]["user_number"] = 120
+    uebernehmen(db, artikel=None, dienstleistungen=None, kunden=liste)
+    db.expire_all()
+    assert db.get(Kunde, neu["ziel_id"]).hellocash_nr == "120"
 
 
-def test_hinweis_bei_nummernkreis_aus_reinen_zahlen(db):
-    from database.models import Nummernkreis
-    db.query(Nummernkreis).filter_by(typ="kunde").one().format = "####"
+def test_kunde_response_liefert_hellocash_nr(db):
+    from api.schemas import KundeResponse
     erg = uebernehmen(db, artikel=None, dienstleistungen=None,
-                      kunden=[{"user_id": 1, "user_number": 5, "user_company": "Neu KG"}])
-    assert "reine Zahlen" in erg["hinweise"][0] and "0001" in erg["hinweise"][0]
+                      kunden=[{"user_id": 1, "user_number": 7, "user_company": "Neu KG"}])
+    db.commit()
+    db.expire_all()
+    k = db.get(Kunde, erg["kunden"][0]["ziel_id"])
+    assert KundeResponse.model_validate(k).hellocash_nr == "7"
 
 
 # --- Endpunkt ---------------------------------------------------------------------------------
@@ -218,7 +226,7 @@ def test_endpunkt_vorschau_speichert_nichts(db, monkeypatch):
 
 # --- Migration --------------------------------------------------------------------------------
 
-def test_migration_228(tmp_path: Path, monkeypatch):
+def test_migration_228_229(tmp_path: Path, monkeypatch):
     db_path = tmp_path / "alt.db"
     eng = create_engine(f"sqlite:///{db_path}")
     monkeypatch.setattr(main, "engine", eng)
@@ -231,5 +239,5 @@ def test_migration_228(tmp_path: Path, monkeypatch):
     main._run_migrations()
     with eng.connect() as con:
         spalten = {r[1] for r in con.execute(text("PRAGMA table_info(hellocash_verknuepfungen)"))}
-        assert {"bereich", "hellocash_id", "ziel_id"} <= spalten
+        assert {"bereich", "hellocash_id", "ziel_id", "hellocash_nummer"} <= spalten
         assert con.execute(text("PRAGMA user_version")).scalar() == main.SCHEMA_VERSION

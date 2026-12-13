@@ -819,6 +819,7 @@ class KundeResponse(KundeBase):
     mahnung_warnung: bool
     mahnsperre_bis: Optional[date] = None
     mahnsperre_grund: Optional[str] = None
+    hellocash_nr: Optional[str] = None  # Issue #647: Nummer in helloCash, nur lesend
     erstellt_am: datetime
     aktualisiert_am: datetime
 

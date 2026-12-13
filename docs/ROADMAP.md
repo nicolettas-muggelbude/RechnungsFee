@@ -440,6 +440,10 @@ helloCash bleibt führend für Bons, Z-Bon, TSE und das Kassenbuch der POS-Kasse
   Bon-Positionen, Kassenbuch-Transfers POS ↔ Handkasse als Umbuchung, Saldo-Kontrolle,
   Gebührenrechnung über das Konto des Zahlungsdienstleisters bezahlen
 - [ ] Später: laufender Abgleich, Bons im Kundenverlauf, SumUp/Mollie-Abrechnungen per API
+- [ ] Kunden und Artikel aus RechnungsFee nach helloCash: Kundennummer führt RechnungsFee (entschieden
+  2026-12-13), helloCash vergibt eigene fortlaufende Nummern – eigene Nummer dort mitschreiben (Notiz oder
+  eigenes Kundenfeld; vorher prüfen: findet die Kassensuche Notizen, lassen sich `user_custom_fields` per API
+  schreiben). Artikel: Artikelcode bzw. Artikelnummer ins helloCash-Feld `article_code`
 
 ## ♿ v0.8.0 – Barrierefreiheit & Tastatur (Pflicht vor 1.0)
 
