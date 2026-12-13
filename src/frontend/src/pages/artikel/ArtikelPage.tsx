@@ -22,6 +22,7 @@ import {
 import { EinheitAuswahl } from '../../components/EinheitAuswahl'
 import { stepFuerEinheit } from '../../utils/einheiten'
 import { ArtikelVerlauf } from './ArtikelVerlauf'
+import { useHintergrundSchliessen } from '../../hooks/useHintergrundSchliessen'
 
 // ---------------------------------------------------------------------------
 // Typen-Config
@@ -109,8 +110,9 @@ function GruppenModal({ onClose }: { onClose: () => void }) {
 
   const TYPEN: ArtikelTyp[] = ['artikel', 'dienstleistung', 'fremdleistung']
 
+  const hintergrund = useHintergrundSchliessen(onClose)  // Issue #688
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50" onClick={onClose}>
+    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50" {...hintergrund}>
       <div
         className="bg-white dark:bg-slate-800 rounded-xl shadow-xl w-full max-w-lg max-h-[85vh] flex flex-col"
         onClick={e => e.stopPropagation()}

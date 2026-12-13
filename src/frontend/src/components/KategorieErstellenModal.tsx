@@ -5,6 +5,7 @@ import {
   createKategorie, getUnternehmen,
   type Kategorie, type KategorieCreate,
 } from '../api/client'
+import { useHintergrundSchliessen } from '../hooks/useHintergrundSchliessen'
 
 const LEER: KategorieCreate = {
   name: '', kontenart: 'Aufwand', konto_skr03: '', konto_skr04: '',
@@ -56,8 +57,9 @@ export function KategorieErstellenModal({ onSave, onClose, kontenPflicht = false
     </label>
   )
 
+  const hintergrund = useHintergrundSchliessen(onClose)  // Issue #688
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" onClick={onClose}>
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" {...hintergrund}>
       <div
         className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-lg p-6 space-y-4"
         onClick={e => e.stopPropagation()}

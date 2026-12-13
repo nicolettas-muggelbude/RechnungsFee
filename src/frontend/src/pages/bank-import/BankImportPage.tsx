@@ -38,6 +38,7 @@ import { BuchungForm } from '../journal/BuchungForm'
 import { betragPasst, jahresAuswahl } from '../../utils/betragssuche'
 import { BuchungsHinweisDialog } from '../../components/BuchungsHinweisDialog'
 import { useMxAuto } from '../../hooks/useAnsicht'
+import { useHintergrundSchliessen } from '../../hooks/useHintergrundSchliessen'
 
 // Bei sehr großen Import-Dateien werden nur die ersten N Zeilen gerendert – ungebremstes
 // Rendern mehrerer Tausend Tabellenzeilen macht die App auf schwacher Hardware unbenutzbar.
@@ -329,8 +330,9 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
 
   const navigate = useNavigate()
 
+  const hintergrund = useHintergrundSchliessen(onClose)  // Issue #688
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40" onClick={e => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40" {...hintergrund}>
       <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col">
 
         {/* Header */}
@@ -963,8 +965,9 @@ function UmbuchungDialog({ tx, onBuchen, onClose, pending }: {
   const option = 'flex items-start gap-2 rounded-lg border px-3 py-2 text-sm cursor-pointer'
   const optionCls = (w: UmbuchungWahl) => `${option} ${ist(w) ? 'border-blue-400 bg-blue-50 dark:bg-blue-950/40' : 'border-slate-200 dark:border-slate-700'}`
 
+  const hintergrund = useHintergrundSchliessen(onClose)  // Issue #688
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/40" onClick={e => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/40" {...hintergrund}>
       <div role="dialog" aria-modal="true" aria-labelledby="umbuchung-titel"
         className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-lg px-6 py-5 space-y-4">
         <div>
@@ -1147,8 +1150,9 @@ function AbgleichDialog({ tx, vorschlaege, onZuordnen, onSammel, onOhneRechnung,
     )
   }
 
+  const hintergrund = useHintergrundSchliessen(onClose)  // Issue #688
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40" onClick={e => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40" {...hintergrund}>
       <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-700">
           <div>
@@ -1230,8 +1234,9 @@ function KategorieWahlDialog({ onBuchen, onClose, pending }: {
   const { data: kategorien } = useQuery({ queryKey: ['kategorien', 'aktiv'], queryFn: () => getKategorien(true) })
   const aufwandKat = (kategorien ?? []).filter(k => k.kontenart === 'Aufwand')
   const anlageKat = (kategorien ?? []).filter(k => k.kontenart === 'Anlage')
+  const hintergrund = useHintergrundSchliessen(onClose)  // Issue #688
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/40" onClick={e => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/40" {...hintergrund}>
       <div role="dialog" aria-modal="true" aria-labelledby="kat-wahl-titel"
         className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-md px-6 py-5 space-y-4">
         <div>

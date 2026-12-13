@@ -7,6 +7,7 @@ import { createKunde, getUnternehmen, type Kunde } from '../api/client'
 import { istEuLand } from '../utils/laender'
 import { LandCombobox } from './LandCombobox'
 import { PlzOrtAutocomplete } from './PlzOrtAutocomplete'
+import { useHintergrundSchliessen } from '../hooks/useHintergrundSchliessen'
 
 const schema = z.object({
   firmenname: z.string().optional(),
@@ -107,8 +108,9 @@ export function KundeErstellenModal({ onSave, onClose, initial }: Props) {
     },
   })
 
+  const hintergrund = useHintergrundSchliessen(onClose)  // Issue #688
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" onClick={onClose}>
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" {...hintergrund}>
       <div
         className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto"
         onClick={e => e.stopPropagation()}
