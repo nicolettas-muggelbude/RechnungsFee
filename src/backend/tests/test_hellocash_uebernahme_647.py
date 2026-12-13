@@ -160,7 +160,31 @@ def test_kunden_neu_und_ueber_email_verknuepft(db):
     assert aktionen == ["verknuepfen", "neu", "uebersprungen"]
     k = db.get(Kunde, erg["kunden"][1]["ziel_id"])
     assert (k.anrede, k.land, k.ort, k.telefon) == ("frau", "DE", "Berlin", "030 1")
-    assert k.kundennummer and k.kundennummer != "K-1"
+    assert k.kundennummer and k.kundennummer != "K-1"   # ohne helloCash-Nummer: eigener Nummernkreis
+
+
+def test_kundennummer_aus_hellocash(db):
+    db.add(Kunde(firmenname="Alt GmbH", email="alt@example.de", kundennummer="KD-0001"))
+    db.add(Kunde(firmenname="Andere AG", kundennummer="17"))
+    db.flush()
+    erg = uebernehmen(db, artikel=None, dienstleistungen=None, kunden=[
+        {"user_id": 1, "user_number": 12, "user_company": "Neu KG"},
+        {"user_id": 2, "user_number": 13, "user_company": "Alt GmbH", "user_email": "alt@example.de"},
+        {"user_id": 3, "user_number": 17, "user_company": "Dritte OHG"},
+    ])
+    neu, alt, kollision = erg["kunden"]
+    assert neu["aktion"] == "neu" and db.get(Kunde, neu["ziel_id"]).kundennummer == "12"
+    assert alt["aktion"] == "verknuepfen" and "bleibt KD-0001 (in helloCash 13)" in alt["grund"]
+    assert kollision["aktion"] == "uebersprungen" and "17" in kollision["grund"]
+    assert erg["hinweise"] == []                      # Standardformat KD-#### überschneidet sich nicht
+
+
+def test_hinweis_bei_nummernkreis_aus_reinen_zahlen(db):
+    from database.models import Nummernkreis
+    db.query(Nummernkreis).filter_by(typ="kunde").one().format = "####"
+    erg = uebernehmen(db, artikel=None, dienstleistungen=None,
+                      kunden=[{"user_id": 1, "user_number": 5, "user_company": "Neu KG"}])
+    assert "reine Zahlen" in erg["hinweise"][0] and "0001" in erg["hinweise"][0]
 
 
 # --- Endpunkt ---------------------------------------------------------------------------------

@@ -133,6 +133,13 @@ export function HelloCashUebernahmeDialog({ lagerfuehrung, onSchliessen }: {
           {checkbox('artikel', 'Artikel')}
           {checkbox('dienstleistungen', 'Dienstleistungen')}
           {checkbox('kunden', 'Kunden')}
+          {auswahl.kunden && (
+            <p className="text-xs text-slate-500 dark:text-slate-400 ml-6">
+              Neue Kunden behalten ihre Kundennummer aus helloCash. Kunden, die du danach in RechnungsFee anlegst,
+              bekommen ihre Nummer aus dem Nummernkreis. Damit sich das nicht überschneidet, braucht der Nummernkreis
+              ein Präfix wie KD-####, weil helloCash nur Zahlen vergibt.
+            </p>
+          )}
           {checkbox('bestaende', 'Lagerbestände als Anfangsbestand übernehmen', !lagerfuehrung || !auswahl.artikel)}
           {!lagerfuehrung && (
             <p className="text-xs text-slate-500 dark:text-slate-400">Für Lagerbestände die Lagerführung unter Funktionen einschalten.</p>
