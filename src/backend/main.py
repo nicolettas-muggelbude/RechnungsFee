@@ -43,7 +43,7 @@ from database.seed import (
 )
 from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf, hellocash, formularfelder
 
-SCHEMA_VERSION = 229
+SCHEMA_VERSION = 230
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -5035,6 +5035,23 @@ def _run_migrations() -> None:
             conn.execute(text("PRAGMA user_version = 229"))
             conn.commit()
             print("[Migration] Schema auf Version 229 (helloCash-Nummer, Issue #647)")
+
+    if version < 230:
+        with engine.connect() as conn:
+            # Issue #686: Sammelzahlung im Bank-Abgleich – eine Transaktion bezahlt mehrere Rechnungen.
+            # Die Tabelle legt create_all() an, hier nur zur Sicherheit.
+            conn.execute(text("""CREATE TABLE IF NOT EXISTS bank_transaktion_rechnungen (
+                id INTEGER PRIMARY KEY,
+                transaktion_id INTEGER NOT NULL REFERENCES bank_transaktionen(id) ON DELETE CASCADE,
+                rechnung_id INTEGER NOT NULL REFERENCES rechnungen(id) ON DELETE CASCADE,
+                journal_id INTEGER REFERENCES journal(id) ON DELETE SET NULL,
+                betrag NUMERIC(12,2) NOT NULL, skonto BOOLEAN NOT NULL DEFAULT 0,
+                erstellt_am DATETIME DEFAULT CURRENT_TIMESTAMP)"""))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_bank_transaktion_rechnungen_transaktion_id "
+                              "ON bank_transaktion_rechnungen (transaktion_id)"))
+            conn.execute(text("PRAGMA user_version = 230"))
+            conn.commit()
+            print("[Migration] Schema auf Version 230 (Sammelzahlung im Bank-Abgleich, Issue #686)")
 
 
 def _repariere_vorlagen_positionen_634(conn) -> int:

@@ -1382,6 +1382,23 @@ class BankTransaktion(Base):
     kategorie: Mapped["Kategorie | None"] = relationship(back_populates="transaktionen")
 
 
+class BankTransaktionRechnung(Base):
+    """Issue #686: Sammelzahlung – eine Bank-Transaktion bezahlt mehrere Rechnungen. Je Rechnung eine
+    Zeile mit der ersten Zahlungsbuchung. BankTransaktion.rechnung_id/journal_id zeigen weiter auf
+    die erste (Anzeige, ältere Leser); die Transaktion gilt erst als offen, wenn alle Zeilen
+    storniert sind (`utils/bank_zuordnung.py`). Einzelabgleich legt keine Zeilen an."""
+    __tablename__ = "bank_transaktion_rechnungen"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    transaktion_id: Mapped[int] = mapped_column(
+        ForeignKey("bank_transaktionen.id", ondelete="CASCADE"), nullable=False, index=True)
+    rechnung_id: Mapped[int] = mapped_column(ForeignKey("rechnungen.id", ondelete="CASCADE"), nullable=False)
+    journal_id: Mapped[int | None] = mapped_column(ForeignKey("journal.id", ondelete="SET NULL"))
+    betrag: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)   # gebuchter Zahlbetrag
+    skonto: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
 class AutoFilterRegel(Base):
     """Automatische Klassifizierungsregeln für Bank-Transaktionen."""
     __tablename__ = "auto_filter_regeln"

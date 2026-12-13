@@ -180,6 +180,7 @@ class BankTransaktionResponse(BaseModel):
     dedupe_hash: Optional[str] = None
     notiz: Optional[str] = None
     rechnung_info: Optional[RechnungKurzinfo] = None
+    weitere_rechnungen: list[str] = []  # Issue #686: weitere Rechnungen einer Sammelzahlung
     hinweis: Optional[str] = None  # nur in der Antwort auf das Buchen (Issue #497)
 
     model_config = {"from_attributes": True}
@@ -216,6 +217,31 @@ class AbgleichVorschlag(BaseModel):
     betrag_match: bool
     nummer_match: bool
     name_match: bool
+    # Issue #686: Betrag mit Skonto, falls am Zahlungstag noch gültig, und ob die Rechnung in eine
+    # Sammelzahlung aufgenommen werden kann (keine Gutschrift, keine negative Schlussrechnung)
+    skonto_betrag: Optional[Decimal] = None
+    skonto_bis: Optional[date] = None
+    sammel_moeglich: bool = True
+
+
+class SammelRequest(BaseModel):
+    rechnung_ids: list[int]
+
+
+class SammelPosition(BaseModel):
+    rechnung_id: int
+    rechnungsnummer: str
+    restbetrag: Decimal
+    betrag: Decimal          # wird gebucht (0 = bleibt offen)
+    skonto: bool = False
+
+
+class SammelVorschau(BaseModel):
+    fall: str                # skonto | voll | teilweise_skonto | verteilt
+    positionen: list[SammelPosition]
+    zahlung: Decimal
+    ueberschuss: Decimal     # Rest nach allen Rechnungen (→ Mahngebühren/Guthaben)
+    text: str
 
 
 class TransaktionKlassifizierung(BaseModel):
@@ -482,6 +508,108 @@ def _abgleich_score(rechnung: Rechnung, tx: BankTransaktion) -> tuple[int, bool,
     return int(bm) + int(nm) + int(nam), bm, nm, nam
 
 
+def _sammel_moeglich(rechnung: Rechnung) -> bool:
+    """Issue #686: nur normale Rechnungen (auch Abschlag) in eine Sammelzahlung – keine Gutschriften
+    und keine negativen Schlussrechnungen, sonst müssten Plus und Minus gegeneinander laufen."""
+    return rechnung.dokument_typ != "Gutschrift" and rechnung.brutto_gesamt >= 0
+
+
+def _sammel_skonto(rechnung: Rechnung, tx_datum: Optional[date], rest: Decimal) -> Optional[Decimal]:
+    """Betrag mit Skonto, wenn am Zahlungstag gültig und kleiner als der offene Rest (nicht bei
+    bereits angezahlten Rechnungen, dort passt der Skontobetrag nicht zum Rest)."""
+    if rechnung.bezahlt_betrag:
+        return None
+    ziel = _skonto_zielbetrag(rechnung, tx_datum)
+    return ziel if ziel is not None and ziel < rest - Decimal("0.02") else None
+
+
+SAMMEL_MAX_SKONTO = 10  # höchstens 2^10 Kombinationen
+
+
+def _eur(betrag: Decimal) -> str:
+    return f"{betrag:,.2f} €".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def _sammel_verteilung(rechnungen: list[Rechnung], zahlung: Decimal, tx_datum: Optional[date]) -> SammelVorschau:
+    """Issue #686: Zahlung auf mehrere Rechnungen verteilen.
+
+    Passt die Zahlung (± 2 Cent) auf genau eine Kombination „mit Skonto“/„ohne Skonto“ der
+    Rechnungen mit gültigem Skonto, wird so gebucht (alle mit Skonto, keine oder einige). Sonst
+    ohne Skonto nach Rechnungsdatum, die älteste zuerst; die jüngste bleibt ggf. teilweise offen,
+    ein Rest über allen Rechnungen läuft wie beim Einzelabgleich (Mahngebühren, Guthaben)."""
+    toleranz = Decimal("0.02")
+    sortiert = sorted(rechnungen, key=lambda r: (r.datum, r.id))
+    reste = [abs(r.brutto_gesamt - r.bezahlt_betrag) for r in sortiert]
+    skonti = [_sammel_skonto(r, tx_datum, rest) for r, rest in zip(sortiert, reste)]
+    mit_skonto = [i for i, sk in enumerate(skonti) if sk is not None]
+
+    treffer: list[frozenset[int]] = []
+    if len(mit_skonto) <= SAMMEL_MAX_SKONTO:
+        for maske in range(1 << len(mit_skonto)):
+            auswahl = frozenset(mit_skonto[b] for b in range(len(mit_skonto)) if maske >> b & 1)
+            summe = sum((skonti[i] if i in auswahl else reste[i]) for i in range(len(sortiert)))
+            if abs(summe - zahlung) <= toleranz:
+                treffer.append(auswahl)
+
+    def _pos(i: int, betrag: Decimal, skonto: bool = False) -> SammelPosition:
+        return SammelPosition(rechnung_id=sortiert[i].id, rechnungsnummer=sortiert[i].rechnungsnummer or "?",
+                              restbetrag=reste[i], betrag=betrag, skonto=skonto)
+
+    if len(treffer) == 1:
+        auswahl = treffer[0]
+        positionen = [_pos(i, skonti[i] if i in auswahl else reste[i], i in auswahl) for i in range(len(sortiert))]
+        # Cent-Differenz der Toleranz an der letzten Rechnung ausgleichen
+        diff = zahlung - sum(p.betrag for p in positionen)
+        positionen[-1].betrag += diff
+        if not auswahl:
+            fall, text = "voll", "Die Zahlung passt auf die offenen Beträge, ohne Skonto."
+        elif len(auswahl) == len(mit_skonto):
+            fall = "skonto"
+            text = "Die Zahlung passt mit Skonto bei " + ", ".join(p.rechnungsnummer for p in positionen if p.skonto) + "."
+        else:
+            fall = "teilweise_skonto"
+            text = ("Die Zahlung passt mit Skonto nur bei "
+                    + ", ".join(p.rechnungsnummer for p in positionen if p.skonto) + ".")
+        return SammelVorschau(fall=fall, positionen=positionen, zahlung=zahlung, ueberschuss=Decimal("0"), text=text)
+
+    verbleibend = zahlung
+    positionen = []
+    for i in range(len(sortiert)):
+        betrag = min(reste[i], verbleibend) if verbleibend > 0 else Decimal("0")
+        positionen.append(_pos(i, betrag))
+        verbleibend -= betrag
+    offen = [p for p in positionen if p.betrag < p.restbetrag - toleranz]
+    if len(treffer) > 1:
+        text = "Mit Skonto passen mehrere Kombinationen, deshalb wird ohne Skonto verteilt."
+    elif mit_skonto:
+        text = "Die Zahlung passt weder mit noch ohne Skonto, deshalb wird ohne Skonto verteilt."
+    else:
+        text = "Die Zahlung passt nicht genau auf die offenen Beträge."
+    if offen:
+        text += " Offen bleibt " + ", ".join(f"{p.rechnungsnummer} ({_eur(p.restbetrag - p.betrag)})" for p in offen) + "."
+    if verbleibend > toleranz:
+        text += f" Der Rest von {_eur(verbleibend)} wird wie bei einer Überzahlung erfasst."
+    return SammelVorschau(fall="verteilt", positionen=positionen, zahlung=zahlung,
+                          ueberschuss=max(verbleibend, Decimal("0")), text=text)
+
+
+def _sammel_rechnungen(db: Session, tx: BankTransaktion, rechnung_ids: list[int]) -> list[Rechnung]:
+    """Ausgewählte Rechnungen prüfen: mindestens zwei, alle offen und passend zur Transaktion."""
+    ids = list(dict.fromkeys(rechnung_ids))
+    if len(ids) < 2:
+        raise HTTPException(status_code=422, detail="Für eine Sammelzahlung mindestens zwei Rechnungen auswählen.")
+    kandidaten = {r.id: r for r in _offene_rechnungen_fuer_tx(db, tx)}
+    rechnungen = []
+    for rid in ids:
+        r = kandidaten.get(rid)
+        if r is None:
+            raise HTTPException(status_code=409, detail="Eine der Rechnungen ist nicht mehr offen oder passt nicht zur Zahlung.")
+        if not _sammel_moeglich(r):
+            raise HTTPException(status_code=422, detail=f"{r.rechnungsnummer} kann nicht Teil einer Sammelzahlung sein.")
+        rechnungen.append(r)
+    return rechnungen
+
+
 def _offene_rechnungen_fuer_tx(db: Session, tx: BankTransaktion) -> list[Rechnung]:
     """Kandidaten für den Rechnungsabgleich einer Banktransaktion (Issue #364).
 
@@ -654,15 +782,19 @@ def _buche_pfad_a(
     unternehmen: Optional[Unternehmen] = None,
     rest_privat: bool = False,
     kategorie_id: Optional[int] = None,
+    verfuegbar: Optional[Decimal] = None,
 ) -> tuple[Journaleintrag, Optional[Forderung]]:
     """Bucht Transaktion gegen Rechnung. Bei Überzahlung: Split + Forderung (Lieferanten-/Kundenguthaben),
-    bei rest_privat (nur Eingangsrechnung) statt des Lieferantenguthabens eine Privatentnahme."""
+    bei rest_privat (nur Eingangsrechnung) statt des Lieferantenguthabens eine Privatentnahme.
+
+    verfuegbar (Issue #686, Sammelzahlung): Anteil der Transaktion für diese Rechnung statt des ganzen
+    Betrags – Überschuss/Guthaben bezieht sich dann nur auf diesen Anteil."""
     if unternehmen is None:
         unternehmen = db.query(Unternehmen).first()
 
     restbetrag = abs(rechnung.brutto_gesamt - rechnung.bezahlt_betrag)
     art = "Einnahme" if rechnung.typ == "ausgang" else "Ausgabe"
-    tx_abs = abs(tx.betrag)
+    tx_abs = verfuegbar if verfuegbar is not None else abs(tx.betrag)
     # Gutschrift (Issue #364): bis hier arbeitet die gesamte Verteil-/Rundungslogik bewusst
     # unverändert mit positiven Magnitudenwerten (wie im Normalfall) - erst unmittelbar vor dem
     # Erzeugen des Journaleintrags wird pro Satzgruppe negiert, siehe unten.
@@ -1509,10 +1641,14 @@ def get_transaktionen(
     rechnungen_map = {r.id: r for r in db.query(Rechnung).filter(Rechnung.id.in_(rechnung_ids)).all()} if rechnung_ids else {}
     journale_map = {j.id: j for j in db.query(Journaleintrag).filter(Journaleintrag.id.in_(journal_ids)).all()} if journal_ids else {}
 
-    return BankTransaktionenListResponse(
-        total=total,
-        transaktionen=[_enriche_tx(tx, rechnungen_map, journale_map) for tx in txs],
-    )
+    weitere = _weitere_rechnungen(db, [tx.id for tx in txs if tx.journal_id])
+    antworten = []
+    for tx in txs:
+        resp = _enriche_tx(tx, rechnungen_map, journale_map)
+        if tx.id in weitere and resp.rechnung_info:
+            resp.weitere_rechnungen = [nr for nr in weitere[tx.id] if nr != resp.rechnung_info.rechnungsnummer]
+        antworten.append(resp)
+    return BankTransaktionenListResponse(total=total, transaktionen=antworten)
 
 
 @router.patch("/transaktion/{tx_id}", response_model=BankTransaktionResponse)
@@ -1568,6 +1704,7 @@ def abgleich_transaktion(tx_id: int, db: Session = Depends(get_db)):
         score, bm, nm, nam = _abgleich_score(rechnung, tx)
         if score >= 1:
             restbetrag = rechnung.brutto_gesamt - rechnung.bezahlt_betrag
+            skonto = _sammel_skonto(rechnung, tx.datum, abs(restbetrag))
             vorschlaege.append(AbgleichVorschlag(
                 rechnung_id=rechnung.id,
                 typ=rechnung.typ,
@@ -1582,10 +1719,112 @@ def abgleich_transaktion(tx_id: int, db: Session = Depends(get_db)):
                 betrag_match=bm,
                 nummer_match=nm,
                 name_match=nam,
+                skonto_betrag=skonto,
+                skonto_bis=rechnung.datum + timedelta(days=rechnung.skonto_tage) if skonto is not None else None,
+                sammel_moeglich=_sammel_moeglich(rechnung),
             ))
 
     vorschlaege.sort(key=lambda v: v.score, reverse=True)
     return vorschlaege
+
+
+def _buchbar(tx: Optional[BankTransaktion]) -> BankTransaktion:
+    if not tx:
+        raise HTTPException(status_code=404, detail="Transaktion nicht gefunden.")
+    if not tx.ist_geschaeftlich:
+        raise HTTPException(status_code=409, detail="nicht_geschaeftlich")
+    if tx.ignoriert:
+        raise HTTPException(status_code=409, detail="ignoriert")
+    if tx.journal_id:
+        raise HTTPException(status_code=409, detail="bereits_gebucht")
+    return tx
+
+
+@router.post("/transaktion/{tx_id}/sammel-vorschau", response_model=SammelVorschau)
+def sammel_vorschau(tx_id: int, data: SammelRequest = Body(...), db: Session = Depends(get_db)):
+    """Issue #686: wie würde die Zahlung auf die ausgewählten Rechnungen verteilt?"""
+    tx = db.query(BankTransaktion).filter(BankTransaktion.id == tx_id).first()
+    if not tx:
+        raise HTTPException(status_code=404, detail="Transaktion nicht gefunden.")
+    return _sammel_verteilung(_sammel_rechnungen(db, tx, data.rechnung_ids), abs(tx.betrag), tx.datum)
+
+
+@router.post("/transaktion/{tx_id}/buchen-sammel", response_model=BankTransaktionResponse, status_code=201)
+def buche_sammel(tx_id: int, data: SammelRequest = Body(...), db: Session = Depends(get_db)):
+    """Issue #686: eine Transaktion auf mehrere Rechnungen buchen (Verteilung wie die Vorschau)."""
+    from database.models import BankTransaktionRechnung
+
+    tx = _buchbar(db.query(BankTransaktion).filter(BankTransaktion.id == tx_id).first())
+    rechnungen = {r.id: r for r in _sammel_rechnungen(db, tx, data.rechnung_ids)}
+    verteilung = _sammel_verteilung(list(rechnungen.values()), abs(tx.betrag), tx.datum)
+    zu_buchen = [p for p in verteilung.positionen if p.betrag > 0]
+    erste: Optional[tuple[int, int]] = None
+    forderung = None
+    for n, pos in enumerate(zu_buchen):
+        rechnung = rechnungen[pos.rechnung_id]
+        letzte = n == len(zu_buchen) - 1
+        try:
+            eintrag, f = _buche_pfad_a(
+                db, tx, rechnung, pos.betrag,
+                verfuegbar=pos.betrag + (verteilung.ueberschuss if letzte else Decimal("0")),
+            )
+        except HTTPException as e:
+            if e.detail == "keine_kategorie":
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"{rechnung.rechnungsnummer} hat keine Kategorie. Gleiche diese Rechnung bitte einzeln ab.",
+                ) from e
+            raise
+        forderung = forderung or f
+        db.add(BankTransaktionRechnung(transaktion_id=tx.id, rechnung_id=rechnung.id, journal_id=eintrag.id,
+                                       betrag=pos.betrag, skonto=pos.skonto))
+        if erste is None:
+            erste = (rechnung.id, eintrag.id)
+    if erste is None:
+        raise HTTPException(status_code=422, detail="Keine Rechnung zu buchen.")
+    tx.rechnung_id, tx.journal_id = erste   # _buche_pfad_a setzt jeweils die letzte
+    db.commit()
+    db.refresh(tx)
+
+    resp = _antwort_mit_rechnung(db, tx)
+    if forderung:
+        resp.forderung_id = forderung.id
+    return resp
+
+
+def _weitere_rechnungen(db: Session, tx_ids: list[int]) -> dict[int, list[str]]:
+    """Issue #686: Nummern der weiteren Rechnungen je Sammelzahlung (ohne die erste in rechnung_id)."""
+    from database.models import BankTransaktionRechnung
+    if not tx_ids:
+        return {}
+    zeilen = (
+        db.query(BankTransaktionRechnung.transaktion_id, BankTransaktionRechnung.rechnung_id, Rechnung.rechnungsnummer)
+        .join(Rechnung, Rechnung.id == BankTransaktionRechnung.rechnung_id)
+        .filter(BankTransaktionRechnung.transaktion_id.in_(tx_ids), BankTransaktionRechnung.journal_id.isnot(None))
+        .order_by(BankTransaktionRechnung.id)
+        .all()
+    )
+    ergebnis: dict[int, list[tuple[int, str]]] = {}
+    for tx_id, rid, nr in zeilen:
+        ergebnis.setdefault(tx_id, []).append((rid, nr or "?"))
+    return {tx_id: [nr for rid, nr in liste] for tx_id, liste in ergebnis.items()}
+
+
+def _antwort_mit_rechnung(db: Session, tx: BankTransaktion) -> BankTransaktionResponse:
+    resp = _enriche_tx(tx, {}, {})
+    if tx.rechnung_id:
+        r = db.query(Rechnung).filter(Rechnung.id == tx.rechnung_id).first()
+        j = db.query(Journaleintrag).filter(Journaleintrag.id == tx.journal_id).first() if tx.journal_id else None
+        if r:
+            resp.rechnung_info = RechnungKurzinfo(
+                rechnungsnummer=r.rechnungsnummer or "?",
+                partner=_partner_name(r),
+                brutto_gesamt=r.brutto_gesamt,
+                gebuchter_betrag=j.brutto_betrag if j else abs(tx.betrag),
+            )
+            resp.weitere_rechnungen = [nr for nr in _weitere_rechnungen(db, [tx.id]).get(tx.id, [])
+                                       if nr != (r.rechnungsnummer or "?")]
+    return resp
 
 
 @router.post("/transaktion/{tx_id}/buchen", response_model=BankTransaktionResponse, status_code=201)

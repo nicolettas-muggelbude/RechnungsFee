@@ -3597,6 +3597,7 @@ export type BankTransaktion = {
   dedupe_hash?: string | null
   notiz?: string | null
   rechnung_info?: RechnungKurzinfo | null
+  weitere_rechnungen?: string[]  // Issue #686: weitere Rechnungen einer Sammelzahlung
   hinweis?: string | null  // Issue #497, nur in der Antwort aufs Buchen
 }
 
@@ -3614,6 +3615,18 @@ export type BankAbgleichVorschlag = {
   betrag_match: boolean
   nummer_match: boolean
   name_match: boolean
+  skonto_betrag?: string | null   // Issue #686: Betrag mit Skonto, wenn am Zahlungstag gültig
+  skonto_bis?: string | null
+  sammel_moeglich?: boolean
+}
+
+// Issue #686: Sammelzahlung – eine Bank-Zahlung auf mehrere Rechnungen
+export type BankSammelVorschau = {
+  fall: 'skonto' | 'voll' | 'teilweise_skonto' | 'verteilt'
+  positionen: { rechnung_id: number; rechnungsnummer: string; restbetrag: string; betrag: string; skonto: boolean }[]
+  zahlung: string
+  ueberschuss: string
+  text: string
 }
 
 export type AutoFilterVorschlag = {
@@ -3721,6 +3734,15 @@ export const bucheUmbuchung = (txId: number, gegenseite: 'transaktion' | 'kasse'
   })
 export const macheUmbuchungRueckgaengig = (txId: number) =>
   request<BankTransaktion[]>(`/bank-import/transaktion/${txId}/umbuchung-rueckgaengig`, { method: 'POST' })
+
+export const sammelVorschau = (txId: number, rechnungIds: number[]) =>
+  request<BankSammelVorschau>(`/bank-import/transaktion/${txId}/sammel-vorschau`, {
+    method: 'POST', body: JSON.stringify({ rechnung_ids: rechnungIds }),
+  })
+export const bucheSammel = (txId: number, rechnungIds: number[]) =>
+  request<BankTransaktion>(`/bank-import/transaktion/${txId}/buchen-sammel`, {
+    method: 'POST', body: JSON.stringify({ rechnung_ids: rechnungIds }),
+  })
 
 export const bucheTransaktion = (
   txId: number,

@@ -4557,8 +4557,8 @@ def _zahlung_korrigieren_paar(
         db.flush()
 
     if nur_storno:
-        db.query(BankTransaktion).filter(BankTransaktion.journal_id.in_((betr.id, priv.id))).update(
-            {"journal_id": None}, synchronize_session=False)
+        from utils.bank_zuordnung import bank_journal_freigeben  # Issue #686: Sammelzahlung beachten
+        bank_journal_freigeben(db, (betr.id, priv.id))
     else:
         satz = betr.ust_satz or Decimal("0")
         if betr.ust_sonderfall in _ADDITIVE_SONDERFAELLE:
@@ -4596,8 +4596,8 @@ def _zahlung_korrigieren_paar(
         )
         # Zielkategorie wie bei der bisherigen Aufteilung (Issue #617)
         aufteilung_abspalten(db, neu, anteil, priv.kategorie_id)
-        db.query(BankTransaktion).filter(BankTransaktion.journal_id.in_((betr.id, priv.id))).update(
-            {"journal_id": neu.id}, synchronize_session=False)
+        from utils.bank_zuordnung import bank_journal_ersetzen
+        bank_journal_ersetzen(db, (betr.id, priv.id), neu.id)
 
     db.flush()
     db.expire(rechnung, ["journaleintraege"])
@@ -4772,8 +4772,10 @@ def zahlung_korrigieren(
 
     if nur_storno:
         db.flush()
-        # Bank-Transaktion wird wieder offen und kann neu zugeordnet werden
-        db.query(BankTransaktion).filter(BankTransaktion.journal_id == e.id).update({"journal_id": None})
+        # Bank-Transaktion wird wieder offen und kann neu zugeordnet werden – bei einer
+        # Sammelzahlung erst, wenn keine ihrer Rechnungen mehr bezahlt ist (Issue #686)
+        from utils.bank_zuordnung import bank_journal_freigeben
+        bank_journal_freigeben(db, (e.id,))
         db.expire(rechnung, ["journaleintraege"])
         _aktualisiere_zahlungsstatus(rechnung)
         db.commit()
@@ -4804,7 +4806,8 @@ def zahlung_korrigieren(
 
     db.flush()
     # Bank-Verknüpfung wandert mit auf die Neubuchung (wie journal.py, Issue #322)
-    db.query(BankTransaktion).filter(BankTransaktion.journal_id == e.id).update({"journal_id": neu.id})
+    from utils.bank_zuordnung import bank_journal_ersetzen
+    bank_journal_ersetzen(db, (e.id,), neu.id)
     db.expire(rechnung, ["journaleintraege"])
     _aktualisiere_zahlungsstatus(rechnung)
     db.commit()

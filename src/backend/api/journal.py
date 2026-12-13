@@ -565,9 +565,8 @@ def update_eintrag(eintrag_id: int, data: JournalEintragCreate, db: Session = De
     # Bank-Verknuepfung wandert mit auf die Neubuchung (Issue #322) - sonst zeigt
     # BankTransaktion.journal_id dauerhaft auf die stornierte, wirtschaftlich nicht mehr
     # existierende Buchung, waehrend die gueltige Neubuchung ohne Bankbezug bleibt.
-    db.query(BankTransaktion).filter(BankTransaktion.journal_id == original.id).update(
-        {"journal_id": neu.id}
-    )
+    from utils.bank_zuordnung import bank_journal_ersetzen  # Issue #686: auch Sammelzahlung
+    bank_journal_ersetzen(db, (original.id,), neu.id)
 
     db.commit()
     db.refresh(neu)
