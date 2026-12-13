@@ -513,7 +513,8 @@ fn freier_pfad(ordner: &std::path::Path, dateiname: &str) -> std::path::PathBuf 
 
 /// Issue #544: Download aus dem PDF-Fenster (Speichern-Symbol des Betrachters) unter Linux.
 /// Ohne Handler speicherte WebKitGTK still als „document.pdf“ in den Download- oder sogar den
-/// Startordner, ohne jede Rückmeldung. Jetzt: Download-Ordner, sprechender Name, Hinweis.
+/// Startordner, ohne jede Rückmeldung. Seit Issue #681: Speichern-Dialog wie unter Windows,
+/// vorgeschlagen Download-Ordner + sprechender Name.
 /// (Windows/WebView2 zeigt einen eigenen Speichern-Dialog – dort kein Handler.)
 #[cfg(target_os = "linux")]
 fn pdf_download(webview: tauri::Webview, event: tauri::webview::DownloadEvent<'_>) -> bool {
@@ -550,17 +551,49 @@ fn pdf_download(webview: tauri::Webview, event: tauri::webview::DownloadEvent<'_
                     name = pdf_dateiname_aus_url(f);
                 }
             }
-            let endpfad = match (success, path) {
-                (true, Some(p)) => Some(verschiebe_download(&p, &ordner(), &name)),
-                _ => None,
-            };
-            let (text, art) = match (success, &endpfad) {
-                (true, Some(p)) => (format!("Gespeichert unter:\n{}", p.display()), MessageDialogKind::Info),
-                (true, None) => ("Die Datei wurde gespeichert.".to_string(), MessageDialogKind::Info),
-                _ => ("Die Datei konnte nicht gespeichert werden.".to_string(), MessageDialogKind::Error),
-            };
-            log::info!("PDF speichern: {text}");
-            app.dialog().message(text).title("PDF speichern").kind(art).show(|_| {});
+            // Issue #681: wie unter Windows fragen, wohin – Vorschlag Download-Ordner + Name.
+            // Abbrechen entfernt die von WebKitGTK schon geschriebene Datei wieder.
+            match (success, path) {
+                (true, Some(p)) => {
+                    let start = ordner();
+                    let app2 = app.clone();
+                    app.dialog()
+                        .file()
+                        .set_title("PDF speichern")
+                        .set_directory(&start)
+                        .set_file_name(&name)
+                        .add_filter("PDF", &["pdf"])
+                        .save_file(move |wahl| {
+                            let Some(ziel) = wahl.and_then(|w| w.into_path().ok()) else {
+                                let _ = std::fs::remove_file(&p);
+                                log::info!("PDF speichern: abgebrochen, {} entfernt", p.display());
+                                return;
+                            };
+                            let ordner = ziel.parent().map(|o| o.to_path_buf()).unwrap_or(start);
+                            let datei = ziel.file_name().and_then(|n| n.to_str()).unwrap_or(&name).to_string();
+                            if ziel.exists() && ziel != p {
+                                let _ = std::fs::remove_file(&ziel); // Überschreiben hat der Dialog bestätigt
+                            }
+                            let endpfad = verschiebe_download(&p, &ordner, &datei);
+                            log::info!("PDF speichern: {}", endpfad.display());
+                            if endpfad != ziel {
+                                app2.dialog()
+                                    .message(format!("Die Datei liegt unter:\n{}", endpfad.display()))
+                                    .title("PDF speichern")
+                                    .kind(MessageDialogKind::Warning)
+                                    .show(|_| {});
+                            }
+                        });
+                }
+                _ => {
+                    log::info!("PDF speichern: fehlgeschlagen");
+                    app.dialog()
+                        .message("Die Datei konnte nicht gespeichert werden.")
+                        .title("PDF speichern")
+                        .kind(MessageDialogKind::Error)
+                        .show(|_| {});
+                }
+            }
             true
         }
         _ => true,
