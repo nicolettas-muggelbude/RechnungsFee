@@ -2753,7 +2753,7 @@ function RechnungDetail({
                         </div>
                       </div>
                       {korrigiereZahlungId === z.id && (
-                        <div className="flex items-center gap-2 mt-1.5 mb-1 px-3">
+                        <div className="flex flex-wrap items-center gap-2 mt-1.5 mb-1 px-3">
                           <DateInput
                             value={korrigiereDatum}
                             onChange={setKorrigiereDatum}
@@ -2784,6 +2784,8 @@ function RechnungDetail({
                               {z.art === 'Ausgabe' && <option value="Privat">Privat bezahlt</option>}
                             </select>
                           )}
+                          {/* Issue #690: Knöpfe rechtsbündig, bei schmalem Fenster in eigener Zeile */}
+                          <div className="flex items-center gap-2 ml-auto">
                           <button
                             onClick={() => {
                               // Issue #567-Folgefund: 0 € = Zahlung zurücknehmen (nur Storno)
@@ -2802,6 +2804,7 @@ function RechnungDetail({
                           >
                             Abbrechen
                           </button>
+                          </div>
                         </div>
                       )}
                     </div>
