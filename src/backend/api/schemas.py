@@ -86,6 +86,7 @@ class UnternehmenBase(BaseModel):
     pdf_artikelnummer: bool = False  # Issue #562
     pdf_positionsdatum: bool = False  # Issue #594
     pdf_falzmarken: bool = False  # Issue #667
+    kopien_kennzeichnen: bool = True  # Issue #682: erneute Ausgabe mit KOPIE-Wasserzeichen
     einleitungstext: Optional[str] = None
     schlusstext: Optional[str] = None
     einleitungstext_angebot: Optional[str] = None

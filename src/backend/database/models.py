@@ -132,6 +132,9 @@ class Unternehmen(Base):
     pdf_positionsdatum: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     # Issue #667: Falz- und Lochmarken (DIN 5008) am linken Rand der ersten Seite
     pdf_falzmarken: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    # Migration 232 (Issue #682): erneute Ausgabe eines archivierten Originals mit KOPIE-Wasserzeichen;
+    # aus = das gespeicherte Original geht unverändert erneut raus (Druck, PDF, alle Mailwege)
+    kopien_kennzeichnen: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1", nullable=False)
     einleitungstext: Mapped[str | None] = mapped_column(Text)
     schlusstext: Mapped[str | None] = mapped_column(Text)
     # Issue #368: eigene Standardtexte je optionalem Dokumenttyp (Rechnung nutzt weiterhin

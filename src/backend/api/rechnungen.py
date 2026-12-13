@@ -2403,6 +2403,12 @@ def setze_extern_erstellt(rechnung_id: int, data: ExternErstelltRequest, db: Ses
     return RechnungResponse.from_orm_extended(rechnung)
 
 
+def kopien_kennzeichnen(unternehmen: "Unternehmen | None") -> bool:
+    """Issue #682: erneute Ausgabe mit KOPIE-Wasserzeichen? Standard an (bisheriges Verhalten)."""
+    wert = getattr(unternehmen, "kopien_kennzeichnen", None)
+    return True if wert is None else bool(wert)
+
+
 @router.get("/{rechnung_id}/pdf")
 def rechnung_als_pdf(rechnung_id: int, vorlage: int = -1, download: bool = False, kopie: bool = False, nur_ansehen: bool = False, stornorechnung: bool = False, original: bool = False, db: Session = Depends(get_db)):
     """PDF der Rechnung generieren und zurückgeben.
@@ -2660,9 +2666,16 @@ def rechnung_als_pdf(rechnung_id: int, vorlage: int = -1, download: bool = False
             )
         # Kein archiviertes Original mehr auffindbar (Datei gelöscht o.ä.) → wie bisher frisch generieren.
 
-    # Issue #682: erneuter Versand über Thunderbird/Mailprogramm ohne Kopie-Kennzeichnung -
-    # archiviertes Original Byte für Byte (wie der SMTP-Weg in mail.py::_pdf_bytes_fuer)
-    if original and darf_archiviert and rechnung.original_pdf_pfad:
+    # Issue #682: erneute Ausgabe ohne Kopie-Kennzeichnung - archiviertes Original Byte für Byte
+    # (wie der SMTP-Weg in mail.py::_pdf_bytes_fuer). original=true wählt das im Einzelfall,
+    # kopie=true erzwingt den Stempel, sonst entscheidet der Schalter unternehmen.kopien_kennzeichnen.
+    if kopie:
+        ohne_stempel = False
+    elif original:
+        ohne_stempel = True
+    else:
+        ohne_stempel = not kopien_kennzeichnen(unternehmen)
+    if ohne_stempel and darf_archiviert and rechnung.original_pdf_pfad:
         orig_pfad = APP_DATA_DIR / rechnung.original_pdf_pfad
         if orig_pfad.exists():
             _prefix = {"Gutschrift": "Gutschrift", "Lieferschein": "Lieferschein",

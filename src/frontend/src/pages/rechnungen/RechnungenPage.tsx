@@ -1337,7 +1337,7 @@ function RechnungDetail({
   const [zeigMailEingabe, setZeigMailEingabe] = useState(false)
   // Issue #682: erneuter Versand als Kopie (Standard) oder als unverändertes Original
   const [zeigVersandWahl, setZeigVersandWahl] = useState(false)
-  const [alsKopie, setAlsKopie] = useState(true)
+  const [alsKopieWahl, setAlsKopie] = useState<boolean | null>(null)  // null = Einstellung
   const kopieWaehlbar = !!rechnung.ausgegeben && !rechnung.ist_entwurf && !rechnung.storniert
     && !['Angebot', 'Auftrag', 'Proforma'].includes(rechnung.dokument_typ ?? '')
   const [mailAdresse, setMailAdresse] = useState('')
@@ -1404,6 +1404,11 @@ function RechnungDetail({
     await openUrl(await getEInvoiceAnsichtUrl(pfad))
   }
   const { data: unternehmen } = useQuery({ queryKey: ['unternehmen'], queryFn: getUnternehmen, staleTime: 1000 * 60 * 10 })
+  // Issue #682: Einstellung „Erneute Ausgabe als KOPIE kennzeichnen“ (Standard an)
+  const kopienKennzeichnen = unternehmen?.kopien_kennzeichnen ?? true
+  const alsKopie = alsKopieWahl ?? kopienKennzeichnen
+  // Wird erneut als Kopie ausgegeben (Beschriftung der Knöpfe, Verlauf)
+  const erneutAlsKopie = !!rechnung.ausgegeben && kopienKennzeichnen
   // Issue #669: „ZUGFeRD ✓“ nur, wenn die PDF die XML wirklich enthält (sonst Grund anzeigen)
   const zugferdErwartet = rechnung.typ === 'ausgang' && !!rechnung.kunde_zugferd_aktiv && !rechnung.ist_entwurf && !rechnung.kunde_oeffentlich
   const { data: zugferdStatus } = useQuery({
@@ -1614,7 +1619,7 @@ function RechnungDetail({
   async function handleDrucken() {
     const base = await getApiBase()
     const url = dokumentPdfUrl(base, rechnung)
-    if (!rechnung.ist_entwurf) void meldeVerlauf(rechnung.id, { art: 'gedruckt', kanal: 'druck', kopie: rechnung.ausgegeben })
+    if (!rechnung.ist_entwurf) void meldeVerlauf(rechnung.id, { art: 'gedruckt', kanal: 'druck', kopie: erneutAlsKopie })
     // Archivierung passiert serverseitig beim Laden der URL, unabhängig vom Aufrufer -
     // kurze Verzögerung damit die Liste den neuen "ausgegeben"-Status zuverlässig zeigt.
     setTimeout(() => qc.invalidateQueries({ queryKey: ['rechnungen'] }), 1500)
@@ -1628,7 +1633,7 @@ function RechnungDetail({
 
   async function handlePdfOeffnen() {
     const base = await getApiBase()
-    if (!rechnung.ist_entwurf) void meldeVerlauf(rechnung.id, { art: 'pdf', kanal: 'druck', kopie: rechnung.ausgegeben })
+    if (!rechnung.ist_entwurf) void meldeVerlauf(rechnung.id, { art: 'pdf', kanal: 'druck', kopie: erneutAlsKopie })
     setTimeout(() => qc.invalidateQueries({ queryKey: ['rechnungen'] }), 1500)
     _zeigePdf(dokumentPdfUrl(base, rechnung), 'Rechnung')
   }
@@ -1693,7 +1698,8 @@ function RechnungDetail({
       && !rechnung.storniert && (rechnung.dokument_typ === 'Rechnung' || rechnung.dokument_typ === 'Abschlagsrechnung')
     // Issue #682: Kopie oder Original - beim SMTP-Weg fragt der Mail-Dialog selbst
     const ohneMailDialog = !!unternehmen?.thunderbird_aktiv || !unternehmen?.smtp_aktiv
-    if (ohneMailDialog && kopieWaehlbar && !wahlGetroffen) { setZeigVersandWahl(true); return }
+    // Ohne Kopie-Kennzeichnung (Einstellung) keine Rückfrage - es geht immer das Original raus
+    if (ohneMailDialog && kopieWaehlbar && kopienKennzeichnen && !wahlGetroffen) { setZeigVersandWahl(true); return }
     const original = kopieWaehlbar && !alsKopie
     const versandAlsKopie = kopieWaehlbar ? alsKopie : rechnung.ausgegeben
     if (unternehmen?.thunderbird_aktiv) {
@@ -1870,9 +1876,9 @@ function RechnungDetail({
                 onClick={handleDrucken}
                 className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300"
               >
-                🖨️ {rechnung.storniert ? 'Stornorechnung drucken' : rechnung.ausgegeben ? 'Kopie drucken' : 'Drucken'}
+                🖨️ {rechnung.storniert ? 'Stornorechnung drucken' : erneutAlsKopie ? 'Kopie drucken' : 'Drucken'}
               </button>
-              {!rechnung.storniert && rechnung.ausgegeben && (
+              {!rechnung.storniert && erneutAlsKopie && (
                 <InfoTooltip text="Das Original wurde gespeichert. Alle weiteren Ausdrucke sind Kopien des Originals – mit gleichem Inhalt und KOPIE-Wasserzeichen." side="bottom" align="right" />
               )}
               <button
@@ -1880,7 +1886,7 @@ function RechnungDetail({
                 disabled={pdfLaeuft || thunderbirdLaeuft}
                 className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 disabled:opacity-50"
               >
-                {pdfLaeuft ? '⏳ PDF…' : thunderbirdLaeuft ? '⏳ Thunderbird…' : rechnung.storniert ? `✉️ Stornorechnung senden${!partnerEmail ? ' …' : ''}` : rechnung.ausgegeben ? `✉️ Kopie senden${!partnerEmail ? ' …' : ''}` : `✉️ Mail senden${!partnerEmail ? ' …' : ''}`}
+                {pdfLaeuft ? '⏳ PDF…' : thunderbirdLaeuft ? '⏳ Thunderbird…' : rechnung.storniert ? `✉️ Stornorechnung senden${!partnerEmail ? ' …' : ''}` : erneutAlsKopie ? `✉️ Kopie senden${!partnerEmail ? ' …' : ''}` : `✉️ Mail senden${!partnerEmail ? ' …' : ''}`}
               </button>
             </>
           )}

@@ -78,10 +78,11 @@ export function MailDialog({ dokument, dokumentTyp, unternehmen, onClose }: Prop
   const [fehler, setFehler] = useState<string | null>(null)
   const [gesendet, setGesendet] = useState(false)
   const [hinweis, setHinweis] = useState<string | null>(null)  // Issue #596: Ordner „Gesendet“
-  // Bereits ausgegebenes, archiviertes Dokument: Standard Kopie, wahlweise das Original erneut
+  // Bereits ausgegebenes, archiviertes Dokument: Kopie oder Original erneut, vorbelegt aus der
+  // Einstellung „Erneute Ausgabe als KOPIE kennzeichnen“ (Issue #682)
   const hatOriginal = dokument.ausgegeben && !dokument.ist_entwurf && !dokument.storniert
     && !['Angebot', 'Auftrag', 'Proforma'].includes(dokument.dokument_typ ?? '')
-  const [alsKopie, setAlsKopie] = useState(true)
+  const [alsKopie, setAlsKopie] = useState(unternehmen?.kopien_kennzeichnen ?? true)
 
   async function senden() {
     if (!an.trim()) return
