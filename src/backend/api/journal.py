@@ -1047,6 +1047,7 @@ def journal_export(
     kategorie_id: Optional[int] = None,
     art: Optional[str] = Query(None, description="Einnahme oder Ausgabe"),
     zahlungsart_typ: Optional[str] = Query(None, description="bar oder unbar"),
+    suche: Optional[str] = Query(None, description="Text-/Betragssuche wie in der Journal-Liste (Issue #687)"),
     format: str = Query("pdf", description="pdf oder csv"),
     db: Session = Depends(get_db),
 ):
@@ -1077,6 +1078,15 @@ def journal_export(
     elif zahlungsart_typ == "unbar":
         q = q.filter(Journaleintrag.zahlungsart != "Bar")
     eintraege = q.order_by(Journaleintrag.datum.asc(), Journaleintrag.id.asc()).all()
+    suche = (suche or "").strip()
+    if suche:
+        # Issue #687: gleiche Suche wie die Liste (Felder der Listenantwort inkl. Storno-Bezug)
+        from utils.journal_suche import eintrag_passt
+        storno_infos = _storno_infos(db, eintraege)
+        eintraege = [
+            e for e in eintraege
+            if eintrag_passt(suche, _mit_storno_info(JournalEintragResponse.from_orm_with_kunde(e), storno_infos[e.id]))
+        ]
 
     kat_map = {k.id: k.name for k in db.query(Kategorie).all()}
     rows = [
@@ -1120,12 +1130,35 @@ def journal_export(
         filter_teile.append("Nur Bar")
     elif zahlungsart_typ == "unbar":
         filter_teile.append("Nur Unbar")
+    if suche:
+        filter_teile.append(f"Suche: „{suche}“")
     filter_zeile = " · ".join(filter_teile) if filter_teile else "Alle Buchungen"
+
+    # Zeitraum für PDF-Titel und CSV-Kopf (Issue #687: stand in der CSV nur im Dateinamen)
+    monate_de = ["", "Januar", "Februar", "März", "April", "Mai", "Juni",
+                 "Juli", "August", "September", "Oktober", "November", "Dezember"]
+    if monat:
+        try:
+            j2, m2 = monat.split("-")
+            zeitraum = f"{monate_de[int(m2)]} {j2}"
+        except Exception:
+            zeitraum = monat
+    elif datum_von and datum_bis and datum_von == datum_bis:
+        zeitraum = datum_von.strftime('%d.%m.%Y')
+    elif datum_von and datum_bis:
+        zeitraum = f"{datum_von.strftime('%d.%m.%Y')} bis {datum_bis.strftime('%d.%m.%Y')}"
+    elif datum_von:
+        zeitraum = f"ab {datum_von.strftime('%d.%m.%Y')}"
+    elif datum_bis:
+        zeitraum = f"bis {datum_bis.strftime('%d.%m.%Y')}"
+    else:
+        zeitraum = "Alle Buchungen"
 
     if format == "csv":
         out = io.StringIO()
         writer = csv.writer(out, delimiter=";")
-        # Filterinfo als erste Zeile
+        # Zeitraum und Filterinfo als erste Zeilen
+        writer.writerow(["Zeitraum:", zeitraum])
         writer.writerow(["Filter:", filter_zeile])
         writer.writerow([])
         writer.writerow(["Datum", "Beleg-Nr.", "Beschreibung", "Kategorie",
@@ -1153,21 +1186,11 @@ def journal_export(
     if unt:
         unt_dict = {"firmenname": unt.firmenname or ""}
 
-    # Titel für PDF-Header
-    monate_de = ["", "Januar", "Februar", "März", "April", "Mai", "Juni",
-                 "Juli", "August", "September", "Oktober", "November", "Dezember"]
-    if monat:
-        try:
-            j2, m2 = monat.split("-")
-            titel = f"Journal – {monate_de[int(m2)]} {j2}"
-        except Exception:
-            titel = f"Journal – {monat}"
-    elif datum_von and datum_bis:
-        titel = f"Journal – {datum_von.strftime('%d.%m.%Y')} bis {datum_bis.strftime('%d.%m.%Y')}"
-    elif datum_von:
-        titel = f"Journal – ab {datum_von.strftime('%d.%m.%Y')}"
+    # Titel für PDF-Header - wie bisher: auch ein einzelner Tag als „TT.MM.JJJJ bis TT.MM.JJJJ“
+    if monat or not (datum_von and datum_bis):
+        titel = f"Journal – {zeitraum}"
     else:
-        titel = "Journal – Alle Buchungen"
+        titel = f"Journal – {datum_von.strftime('%d.%m.%Y')} bis {datum_bis.strftime('%d.%m.%Y')}"
 
     from utils.pdf_journal import erstelle_journal_pdf
     pdf_bytes = erstelle_journal_pdf(unt_dict, rows, titel, filter_zeile)

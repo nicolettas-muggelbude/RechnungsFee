@@ -879,12 +879,14 @@ export const getJournalExportUrl = async (
     kategorie_id?: number
     art?: string
     zahlungsart_typ?: string
+    suche?: string  // Issue #687: Text-/Betragssuche wie in der Liste
     format: 'pdf' | 'csv'
   }
 ): Promise<string> => {
   const base = await getApiBase()
   const p = new URLSearchParams()
   if (params.monat) p.set('monat', params.monat)
+  if (params.suche) p.set('suche', params.suche)
   if (params.datum_von) p.set('datum_von', params.datum_von)
   if (params.datum_bis) p.set('datum_bis', params.datum_bis)
   if (params.kategorie_id) p.set('kategorie_id', String(params.kategorie_id))

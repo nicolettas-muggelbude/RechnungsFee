@@ -176,6 +176,7 @@ export function JournalPage() {
       if (art) p.art = art
       if (kategorieId) p.kategorie_id = Number(kategorieId)
       if (zahlungsartTyp) p.zahlungsart_typ = zahlungsartTyp
+      if (suche.trim()) p.suche = suche.trim()  // Issue #687
       const url = await getJournalExportUrl(p)
       await openUrl(url)
       if (format === 'csv') setCsvErfolg('Journal als CSV exportiert und in deinen Downloads gespeichert.')
