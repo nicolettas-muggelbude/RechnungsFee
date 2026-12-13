@@ -639,6 +639,25 @@ werden beim Artikel von Hand nachgetragen – zeitaufwendig und fehleranfällig 
 
 ---
 
+## 📦 Nach 1.0 – Vermietung und Verpachtung (Issue #691, st3phan76)
+
+Private Vermietung sind Überschusseinkünfte (Anlage V, Werbungskosten), keine Gewinneinkünfte –
+EÜR, Anlage G/S und die Schwelle nach § 141 AO passen dafür nicht. Eigene Tätigkeitsart statt
+Auswahlpunkt, der die vorhandenen Auswertungen falsch weiterlaufen ließe. Rechtsform
+„Privatperson“ ist seit v0.7.18 wählbar (nur Anzeige/EKS). Zeitpunkt nach 1.0, sinnvoll zusammen
+mit GbR/Personengesellschaften (#402), weil Vermietung oft gemeinschaftlich läuft
+(Bruchteilsgemeinschaft/GbR, gesonderte und einheitliche Feststellung).
+
+- [ ] Tätigkeitsart „Vermietung / Vermögensverwaltung“: EÜR, Anlage G/S, GuV-Warnung ausblenden
+- [ ] Kategorien Einnahmen (Miete, Umlagen) und Werbungskosten nach Anlage V
+- [ ] Objekte (Wohnung/Haus) als Zuordnung je Buchung, Auswertung je Objekt
+- [ ] Gebäude-AfA (2 % / 3 % / 2,5 %), Aufteilung Grund und Boden
+- [ ] Steuerbefreiung § 4 Nr. 12 UStG (Wohnraum), Option nach § 9 UStG bei Gewerbemiete
+- [ ] Auswertung Anlage V
+- [ ] Branchenvorlage „Vermietung / Verpachtung“
+
+---
+
 ## 🌿 Release-Strategie nach 1.0 – Stable/Beta-Trennung
 
 **Anlass:** Nach dem 1.0-Release soll die Weiterentwicklung (Beta/2.x) strikt von der stabilen 1.x-Linie getrennt werden. In der Vergangenheit gab es Testversionen (Branches `testing/backend-shutdown`, `testing/qr-code-debug`), bei denen Änderungen versehentlich im `main` landeten – das darf mit dem 1.x-Stable-Branch nicht mehr passieren, reine Disziplin/Worktree-Trennung reicht nicht (siehe auch die frühere `web`-Branch-Worktree-Verwechslung).

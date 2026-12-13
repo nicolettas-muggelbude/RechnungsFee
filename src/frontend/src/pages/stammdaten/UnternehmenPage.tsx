@@ -877,6 +877,7 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
               <option>AG</option>
               <option>e.K.</option>
               <option>Eingetragener Verein (e.V.)</option>
+              <option>Privatperson</option>
               <option>Sonstige</option>
             </select>
           </Field>
