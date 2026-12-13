@@ -54,3 +54,60 @@ def verbindung_testen(db: Session = Depends(get_db)):
     except hellocash.HelloCashFehler as e:
         raise HTTPException(502, str(e)) from e
     return HelloCashTestErgebnis(zahlungsarten=[HelloCashZahlungsart(**a) for a in arten], kassensaldo=saldo)
+
+
+class HelloCashUebernahmeAnfrage(BaseModel):
+    artikel: bool = True
+    dienstleistungen: bool = True
+    kunden: bool = True
+    bestaende: bool = True
+
+
+class HelloCashUebernahmeZeile(BaseModel):
+    hellocash_id: str
+    name: str
+    aktion: str            # neu | verknuepfen | verknuepft | uebersprungen
+    grund: str = ""
+    ziel_id: Optional[int] = None
+    ziel_nummer: Optional[str] = None
+    bestand_alt: Optional[str] = None
+    bestand_neu: Optional[str] = None
+
+
+class HelloCashUebernahmeErgebnis(BaseModel):
+    vorschau: bool
+    artikel: list[HelloCashUebernahmeZeile]
+    dienstleistungen: list[HelloCashUebernahmeZeile]
+    kunden: list[HelloCashUebernahmeZeile]
+    hinweise: list[str]
+
+
+@router.post("/uebernahme", response_model=HelloCashUebernahmeErgebnis)
+def stammdaten_uebernehmen(data: HelloCashUebernahmeAnfrage, vorschau: bool = False,
+                           db: Session = Depends(get_db)):
+    """Artikel, Dienstleistungen und Kunden aus helloCash abgleichen, verknüpfen bzw. anlegen.
+    Mit vorschau=true derselbe Lauf ohne Speichern."""
+    from utils.hellocash_uebernahme import uebernehmen
+
+    token = hellocash_token(db)
+    try:
+        artikel = hellocash.artikel(token) if data.artikel else None
+        try:   # Warengruppen sind nur Beiwerk, ein Fehler dort soll die Übernahme nicht verhindern
+            kategorien = hellocash.artikel_kategorien(token) if data.artikel else {}
+        except hellocash.HelloCashFehler:
+            kategorien = {}
+        dienstleistungen = hellocash.dienstleistungen(token) if data.dienstleistungen else None
+        kunden = hellocash.kunden(token) if data.kunden else None
+    except hellocash.HelloCashFehler as e:
+        raise HTTPException(502, str(e)) from e
+    try:
+        ergebnis = uebernehmen(db, artikel=artikel, dienstleistungen=dienstleistungen, kunden=kunden,
+                               kategorien=kategorien, bestaende=data.bestaende)
+        if vorschau:
+            db.rollback()
+        else:
+            db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return HelloCashUebernahmeErgebnis(vorschau=vorschau, **ergebnis)

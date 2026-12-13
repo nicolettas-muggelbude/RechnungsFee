@@ -9,6 +9,7 @@ import {
 import { InfoTooltip } from '../../components/InfoTooltip'
 import { AdressvorschlaegeDatenschutzDialog } from '../../components/AdressvorschlaegeDatenschutzDialog'
 import { KontostaendeEinrichtenDialog } from '../../components/KontostaendeEinrichtenDialog'
+import { HelloCashUebernahmeDialog } from '../../components/HelloCashUebernahmeDialog'
 import { GespeichertesPasswort } from '../../components/GespeichertesPasswort'
 import { passwortPlatzhalter } from '../../utils/passwortPlatzhalter'
 import { DateInput } from '../../components/DateInput'
@@ -2092,6 +2093,7 @@ function HelloCashSektion({ data }: { data: Unternehmen }) {
   const [testFehler, setTestFehler] = useState<string | null>(null)
   const [gespeichert, setGespeichert] = useState(false)
   const [fehler, setFehler] = useState<string | null>(null)
+  const [zeigeUebernahme, setZeigeUebernahme] = useState(false)
 
   const { data: konten = [] } = useQuery({ queryKey: ['konten-alle'], queryFn: getKontenAlle, enabled: aktiv })
   const zielkonten = konten.filter(k => k.aktiv !== false && k.kontotyp !== 'privat')
@@ -2205,6 +2207,12 @@ function HelloCashSektion({ data }: { data: Unternehmen }) {
             {testLaeuft ? 'Prüfe…' : 'Verbindung testen'}
           </button>
         )}
+        {aktiv && data.hellocash_aktiv && data.hellocash_token_gesetzt && (
+          <button type="button" onClick={() => setZeigeUebernahme(true)}
+            className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300">
+            Stammdaten übernehmen
+          </button>
+        )}
         {gespeichert && <span className="text-sm text-green-600 dark:text-green-400">✓ Gespeichert</span>}
       </div>
       {aktiv && !data.hellocash_token_gesetzt && (
@@ -2217,6 +2225,9 @@ function HelloCashSektion({ data }: { data: Unternehmen }) {
         </p>
       )}
       {testFehler && <p className="text-sm text-red-600 dark:text-red-400">{testFehler}</p>}
+      {zeigeUebernahme && (
+        <HelloCashUebernahmeDialog lagerfuehrung={!!data.lagerführung_aktiv} onSchliessen={() => setZeigeUebernahme(false)} />
+      )}
     </div>
   )
 }

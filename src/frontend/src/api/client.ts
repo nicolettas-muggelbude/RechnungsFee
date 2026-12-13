@@ -3043,6 +3043,30 @@ export type HelloCashTestErgebnis = { zahlungsarten: { id: string; name: string 
 export const helloCashTesten = () =>
   request<HelloCashTestErgebnis>('/hellocash/test', { method: 'POST' })
 
+// Issue #647: Stammdaten aus helloCash übernehmen (vorschau = gleicher Lauf ohne Speichern)
+export type HelloCashUebernahmeAuswahl = { artikel: boolean; dienstleistungen: boolean; kunden: boolean; bestaende: boolean }
+export type HelloCashUebernahmeZeile = {
+  hellocash_id: string
+  name: string
+  aktion: 'neu' | 'verknuepfen' | 'verknuepft' | 'uebersprungen'
+  grund: string
+  ziel_id: number | null
+  ziel_nummer: string | null
+  bestand_alt: string | null
+  bestand_neu: string | null
+}
+export type HelloCashUebernahmeErgebnis = {
+  vorschau: boolean
+  artikel: HelloCashUebernahmeZeile[]
+  dienstleistungen: HelloCashUebernahmeZeile[]
+  kunden: HelloCashUebernahmeZeile[]
+  hinweise: string[]
+}
+export const helloCashUebernehmen = (auswahl: HelloCashUebernahmeAuswahl, vorschau: boolean) =>
+  request<HelloCashUebernahmeErgebnis>(`/hellocash/uebernahme?vorschau=${vorschau}`, {
+    method: 'POST', body: JSON.stringify(auswahl),
+  })
+
 export const postfachTesten = () =>
   request<{ ok: boolean; ordner: string; anzahl_mails: number }>('/postfach/test', { method: 'POST' })
 export const postfachAbrufen = () =>

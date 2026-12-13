@@ -43,7 +43,7 @@ from database.seed import (
 )
 from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf, hellocash, formularfelder
 
-SCHEMA_VERSION = 227
+SCHEMA_VERSION = 228
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -5012,6 +5012,18 @@ def _run_migrations() -> None:
             conn.execute(text("PRAGMA user_version = 227"))
             conn.commit()
             print("[Migration] Schema auf Version 227 (Texte Abschlagsrechnung, Issue #609)")
+
+    if version < 228:
+        with engine.connect() as conn:
+            # Issue #647: Verknüpfung helloCash-Datensatz ↔ Artikel/Kunde (Stammdaten-Übernahme).
+            # Die Tabelle legt create_all() an, hier nur zur Sicherheit, falls sie fehlt.
+            conn.execute(text("""CREATE TABLE IF NOT EXISTS hellocash_verknuepfungen (
+                id INTEGER PRIMARY KEY, bereich VARCHAR(20) NOT NULL, hellocash_id VARCHAR(40) NOT NULL,
+                ziel_id INTEGER NOT NULL, erstellt_am DATETIME DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT uq_hellocash_verknuepfung UNIQUE (bereich, hellocash_id))"""))
+            conn.execute(text("PRAGMA user_version = 228"))
+            conn.commit()
+            print("[Migration] Schema auf Version 228 (helloCash-Verknüpfungen, Issue #647)")
 
 
 def _repariere_vorlagen_positionen_634(conn) -> int:

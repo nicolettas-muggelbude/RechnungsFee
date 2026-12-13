@@ -431,10 +431,11 @@ Paketformate geprüft – beide haben grundlegend unterschiedliche Hürden.
 helloCash bleibt führend für Bons, Z-Bon, TSE und das Kassenbuch der POS-Kasse; RechnungsFee
 übernimmt Tagesumsätze, Kassenbuch-Transfers und führt das Lager. Opt-in. Details im Issue.
 
-- [ ] Stufe 1 (bis 01.01.): Token im Schlüsselbund, POS-Kasse als eigenes Konto/Zahlungsart
+- [x] Stufe 1 (bis 01.01.): Token im Schlüsselbund, POS-Kasse als eigenes Konto/Zahlungsart
   (getrennt von der Handkasse), Zuordnung Zahlungsarten → Konten (Bar, SumUp, Mollie),
   Übernahme Artikel/Dienstleistungen/Kunden/Anfangsbestände – Grundlage in v0.7.17 (Migration 219):
-  Opt-in, Token im Schlüsselbund, Kontoart Kasse, Verbindungstest
+  Opt-in, Token im Schlüsselbund, Kontoart Kasse, Verbindungstest; Stammdaten-Übernahme mit Vorschau
+  und Verknüpfungstabelle in v0.7.18 (Migration 228)
 - [ ] Stufe 2 (Januar, rückwirkend): Tagessummen je Steuersatz und Zahlungsart, Lagerabgang aus
   Bon-Positionen, Kassenbuch-Transfers POS ↔ Handkasse als Umbuchung, Saldo-Kontrolle,
   Gebührenrechnung über das Konto des Zahlungsdienstleisters bezahlen

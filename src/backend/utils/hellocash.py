@@ -85,6 +85,14 @@ def artikel(token: str) -> list[dict]:
     return _alle_seiten(token, "/articles", "articles", {})
 
 
+def artikel_kategorien(token: str) -> dict[str, str]:
+    """Kategorien der Artikel: {category_id: name} (für die Warengruppe beim Übernehmen)."""
+    daten = _anfrage(token, "/articles/categories")
+    eintraege = daten.get("categories", []) if isinstance(daten, dict) else []
+    return {str(k.get("article_category_id")): str(k.get("article_category_name") or "")
+            for k in eintraege if isinstance(k, dict)}
+
+
 def dienstleistungen(token: str) -> list[dict]:
     return _alle_seiten(token, "/services", "services", {})
 
