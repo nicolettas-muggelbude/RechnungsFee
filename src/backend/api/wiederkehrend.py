@@ -294,6 +294,7 @@ def _erstelle_entwurf(vorlage: Rechnungsvorlage, db: Session) -> tuple[int, str,
     db.add(rechnung)
     db.flush()
 
+    from .rechnungen import artikel_kategorie_vorgabe
     positionen_raw: list[dict] = json.loads(vorlage.positionen_json or "[]")
     preisaenderungen: list[dict] = []
     gemeldete_artikel: set[int] = set()
@@ -329,7 +330,7 @@ def _erstelle_entwurf(vorlage: Rechnungsvorlage, db: Session) -> tuple[int, str,
             menge = Decimal(str(p.get("menge", "1"))).quantize(Decimal("0.001"), ROUND_HALF_UP)
             if mehrere_perioden:
                 beschreibung = f"{beschreibung} (Periode {periode.strftime('%d.%m.%Y')})"
-            db.add(Rechnungsposition(
+            pos = Rechnungsposition(
                 rechnung_id=rechnung.id,
                 artikel_id=artikel_id,
                 kategorie_id=p.get("kategorie_id"),
@@ -341,7 +342,9 @@ def _erstelle_entwurf(vorlage: Rechnungsvorlage, db: Session) -> tuple[int, str,
                 ust_satz=ust_satz,
                 ust_betrag=Decimal("0.00"),
                 brutto=Decimal("0.00"),
-            ))
+            )
+            pos.kategorie_id = artikel_kategorie_vorgabe(db, rechnung, pos)  # Issue #678
+            db.add(pos)
 
     # Issue #492: steuerfrei nach § 4 UStG, wenn Befreiungsgrund in den Stammdaten und alle
     # erzeugten Positionen 0 % tragen (gleiche Regel wie bei Umwandlungen)

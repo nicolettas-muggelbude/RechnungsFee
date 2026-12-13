@@ -3512,6 +3512,29 @@ AUSGANG_KATEGORIEN_NICHT_WAEHLBAR = frozenset({
 })
 
 
+def erloes_kategorie_waehlbar(kat: "Kategorie | None") -> bool:
+    """Issue #567/#678: als Positionskategorie einer Ausgangsrechnung frei wählbar."""
+    return bool(kat and kat.kontenart == "Erlös" and not kat.ust_sonderfall
+                and kat.name not in AUSGANG_KATEGORIEN_NICHT_WAEHLBAR)
+
+
+def artikel_kategorie_vorgabe(db: Session, ziel: "Rechnung", pos) -> int | None:
+    """Issue #678: Positionskategorie beim Umwandeln in eine Ausgangsrechnung. Eine schon gewählte
+    Kategorie bleibt, sonst die Erlös-Kategorie des Artikels - nicht bei Sonderfällen, in denen
+    RechnungsFee die Kategorie selbst festlegt (ausgangs_positionskategorie_gesperrt)."""
+    if pos.kategorie_id or not pos.artikel_id or ziel.typ != "ausgang":
+        return pos.kategorie_id
+    if pos.differenzbesteuerung or getattr(pos, "abschlag_rechnung_id", None):
+        return None
+    if any(getattr(ziel, f, False) for f in AUSGANG_FESTE_KATEGORIE_FLAGS):
+        return None
+    artikel = db.get(Artikel, pos.artikel_id)
+    if not artikel or not artikel.erloes_kategorie_id:
+        return None
+    kat = db.get(Kategorie, artikel.erloes_kategorie_id)
+    return kat.id if erloes_kategorie_waehlbar(kat) else None
+
+
 def ausgangs_positionskategorie_gesperrt(rechnung: "Rechnung") -> bool:
     """Issue #567: Ausgangsrechnungen, deren Erlös-Kategorie fachlich festgelegt ist (§ 4 UStG,
     ig. Lieferung, Drittland, Ausfuhr, § 3a-Leistung, § 25a, verrechnete Abschläge), nehmen
@@ -5859,7 +5882,7 @@ def _lieferschein_zu_rechnung_konvertieren(
             neue_pos = Rechnungsposition(
                 rechnung_id=rechnung.id,
                 artikel_id=pos.artikel_id,
-                kategorie_id=pos.kategorie_id,
+                kategorie_id=artikel_kategorie_vorgabe(db, rechnung, pos),  # Issue #678
                 position_nr=pos_nr,
                 beschreibung=pos.beschreibung,
                 menge=pos.menge,
@@ -6696,7 +6719,7 @@ def _kopiere_positionen(quell: "Rechnung", ziel: "Rechnung", db: Session) -> Non
             ust_betrag=pos.ust_betrag,
             brutto=pos.brutto,
             artikel_id=pos.artikel_id,
-            kategorie_id=pos.kategorie_id,
+            kategorie_id=artikel_kategorie_vorgabe(db, ziel, pos),  # Issue #678
             differenzbesteuerung=pos.differenzbesteuerung,
             ek_netto_25a=pos.ek_netto_25a,
             ust_satz_25a=pos.ust_satz_25a,

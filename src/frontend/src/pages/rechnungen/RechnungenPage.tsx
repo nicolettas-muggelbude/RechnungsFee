@@ -53,6 +53,7 @@ import { letzteZahlungsdatumWahl, merkeZahlungsdatumWahl } from '../../utils/zah
 import { letzteZahlungsart, merkeZahlungsart } from '../../utils/zahlungsartWahl'
 import { ZahlungskontoAuswahl } from '../../components/ZahlungskontoAuswahl'
 import { abschlagMailVorlage } from '../../utils/abschlagMailVorlage'
+import { waehlbareErloesKategorien } from '../../utils/erloesKategorien'
 import { LandCombobox } from '../../components/LandCombobox'
 import { rechnungenFilter, lieferscheinFilter, abschlagFilter } from '../../store/filterStore'
 import MarkdownTextfeld from '../../components/MarkdownTextfeld'
@@ -60,17 +61,6 @@ import MarkdownTextfeld from '../../components/MarkdownTextfeld'
 // ---------------------------------------------------------------------------
 // Hilfsfunktionen
 // ---------------------------------------------------------------------------
-
-// Issue #567: Erlös-Kategorien, die RechnungsFee selbst wählt (Steuersatz/Steuerfall-Haken) oder
-// die nicht aus einer Rechnung entstehen - nicht als Positionskategorie anbieten.
-// Gegenstück im Backend: api/rechnungen.py AUSGANG_KATEGORIEN_NICHT_WAEHLBAR.
-const AUSGANG_KATEGORIEN_NICHT_WAEHLBAR = new Set([
-  'Betriebseinnahmen', 'Betriebseinnahmen (7%)', 'Betriebseinnahmen (0%)',
-  'Betriebseinnahmen (Kleinunternehmer)', 'Differenzbesteuerung (§25a)',
-  'Innergemeinschaftliche Lieferungen', 'Nicht steuerbare Auslandsumsätze (Drittland)',
-  'Steuerfreie Ausfuhrlieferungen (Drittland)', 'Erlöse § 13b UStG (Kunde schuldet die Steuer)',
-  'Gewährte Skonti', 'Umsatzsteuer-Erstattung FA', 'Vorsteuererstattung FA',
-])
 
 function formatMenge(v: string | number): string {
   const n = parseFloat(String(v).replace(',', '.'))
@@ -3813,7 +3803,7 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
   // Issue #567: Ausgangsrechnungen bekommen eine Erlös-Kategorie je Position (leer = automatisch).
   // Bei Sonderfällen legt das Backend die Kategorie fest (ausgangs_positionskategorie_gesperrt) -
   // dann keine Auswahl anzeigen und keine Kategorie mitschicken.
-  const erloesKat = alle.filter((k) => k.kontenart === 'Erlös' && !AUSGANG_KATEGORIEN_NICHT_WAEHLBAR.has(k.name))
+  const erloesKat = waehlbareErloesKategorien(alle)
   const ausgangKatGesperrt = typ === 'ausgang' && (
     istReverseCharge || istEuLieferung || istDrittlandLeistung || istAusfuhrlieferung || steuerfrei4 || istRcInland
     || positionen.some((p) => p.differenzbesteuerung || p.abschlag_rechnung_id)
@@ -3988,10 +3978,14 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
     const istDiff = a.differenzbesteuerung
     const ust_satz = (sperreUstAufNull || istDiff || istReverseCharge || istEuLieferung || istDrittlandLeistung || istAusfuhrlieferung || steuerfrei4 || istRcInland) ? '0' : String(parseInt(a.steuersatz))
     const preis = istDiff ? a.vk_brutto : (eingabeModus === 'netto' ? a.vk_netto : a.vk_brutto)
+    // Issue #678: Erlös-Kategorie des Artikels vorbelegen (Ausgang, wenn hier wählbar)
+    const artikelKat = typ === 'ausgang' && a.erloes_kategorie_id && erloesKat.some((k) => k.id === a.erloes_kategorie_id)
+      ? String(a.erloes_kategorie_id) : undefined
     setPositionen((prev) => prev.map((p, idx) =>
       idx === i
         ? {
             ...p,
+            ...(artikelKat ? { kategorie_id: artikelKat } : {}),
             beschreibung: a.beschreibung ? `${a.bezeichnung}\n${a.beschreibung}` : a.bezeichnung,
             einheit: a.einheit,
             ust_satz,
@@ -5204,7 +5198,12 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
             const preis = istDiff ? neu.vk_brutto : (eingabeModus === 'netto' ? neu.vk_netto : neu.vk_brutto)
             setPositionen(prev => {
               const letzteIdx = prev.length - 1
-              const lagerFelder = { art_lager_aktiv: neu.lager_aktiv, art_bestand: neu.bestand_aktuell, art_minusbestand_erlaubt: neu.minusbestand_erlaubt, art_typ: neu.typ }
+              const lagerFelder = {
+                art_lager_aktiv: neu.lager_aktiv, art_bestand: neu.bestand_aktuell, art_minusbestand_erlaubt: neu.minusbestand_erlaubt, art_typ: neu.typ,
+                // Issue #678: Erlös-Kategorie des neuen Artikels vorbelegen
+                ...(typ === 'ausgang' && neu.erloes_kategorie_id && erloesKat.some((k) => k.id === neu.erloes_kategorie_id)
+                  ? { kategorie_id: String(neu.erloes_kategorie_id) } : {}),
+              }
               if (letzteIdx >= 0 && !prev[letzteIdx].beschreibung) {
                 return prev.map((p, idx) => idx === letzteIdx
                   ? { ...p, beschreibung: neu.beschreibung ? `${neu.bezeichnung}\n${neu.beschreibung}` : neu.bezeichnung, einheit: neu.einheit, ust_satz, netto: preis.replace('.', ','), artikel_id: neu.id, differenzbesteuerung: istDiff, ...lagerFelder }

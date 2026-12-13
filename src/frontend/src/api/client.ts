@@ -2365,6 +2365,7 @@ export type Artikel = {
   beschreibung: string | null
   gruppe_id: number | null
   gruppe_obj: { id: number; name: string } | null
+  erloes_kategorie_id?: number | null  // Issue #678
   differenzbesteuerung: boolean
   lager_aktiv: boolean
   bestand_aktuell: string
@@ -2388,6 +2389,7 @@ export type ArtikelSuche = {
   vk_netto: string
   ek_brutto: string | null
   differenzbesteuerung: boolean
+  erloes_kategorie_id?: number | null  // Issue #678: belegt die Positionskategorie vor
   lieferant_name: string | null
   beschreibung: string | null
   lager_aktiv: boolean
@@ -2422,6 +2424,7 @@ export type ArtikelCreate = {
   artikelcode?: string | null
   beschreibung?: string | null
   gruppe_id?: number | null
+  erloes_kategorie_id?: number | null  // Issue #678; null = automatisch
   differenzbesteuerung?: boolean
   lager_aktiv?: boolean
   bestand_aktuell?: string

@@ -6,7 +6,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from database.connection import get_db
-from database.models import Kategorie, Journaleintrag, Rechnungsposition, Rechnung, BankTransaktion, AutoFilterRegel
+from database.models import (
+    Artikel, Kategorie, Journaleintrag, Rechnungsposition, Rechnung, BankTransaktion, AutoFilterRegel,
+)
 from fastapi.responses import FileResponse
 from .schemas import KategorieResponse, KategorieKontoUpdate, KategorieCreate, KategorieUpdate, KategorieBeschreibungUpdate, KategorieAufteilungUpdate
 
@@ -259,5 +261,8 @@ def delete_kategorie(kategorie_id: int, db: Session = Depends(get_db)):
     # Voreinstellungen anderer Kategorien, die hierhin aufteilen, entfallen mit (kein Datenmüll)
     db.query(Kategorie).filter(Kategorie.aufteilung_kategorie_id == kategorie_id).update(
         {"aufteilung_prozent": None, "aufteilung_kategorie_id": None}, synchronize_session=False)
+    # Issue #678: Artikel mit dieser Erlös-Kategorie fallen auf „automatisch“ zurück
+    db.query(Artikel).filter(Artikel.erloes_kategorie_id == kategorie_id).update(
+        {"erloes_kategorie_id": None}, synchronize_session=False)
     db.delete(kat)
     db.commit()

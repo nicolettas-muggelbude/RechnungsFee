@@ -12,9 +12,10 @@ import {
   getLieferanten, getUstSaetze, type Artikel, type ArtikelTyp,
   getArtikelGruppen, createArtikelGruppe, updateArtikelGruppe,
   toggleArtikelGruppeAktiv, deleteArtikelGruppe, getUnternehmen,
-  archiviereArtikel, deleteArtikel, bereichFuerArtikel, type Zusatzfelder,
+  archiviereArtikel, deleteArtikel, bereichFuerArtikel, type Zusatzfelder, getKategorien,
 } from '../../api/client'
 import { artikelNrAnzeige } from '../../utils/artikelnummer'
+import { waehlbareErloesKategorien } from '../../utils/erloesKategorien'
 import {
   ZusatzfelderAnzeige, ZusatzfelderEingabe, fehlendePflichtfelder, useFormularfelder, zusatzfelderFuerSpeichern,
 } from '../../components/Zusatzfelder'
@@ -231,6 +232,7 @@ const schema = z.object({
   artikelcode: z.string().optional(),
   beschreibung: z.string().optional(),
   gruppe_id: z.string().optional(),
+  erloes_kategorie_id: z.string().optional(),
   differenzbesteuerung: z.boolean(),
   // Lagerführung
   lager_aktiv: z.boolean(),
@@ -289,6 +291,7 @@ export function ArtikelFormModal({
       artikelcode: initial.artikelcode ?? '',
       beschreibung: initial.beschreibung ?? '',
       gruppe_id: initial.gruppe_id ? String(initial.gruppe_id) : '',
+      erloes_kategorie_id: initial.erloes_kategorie_id ? String(initial.erloes_kategorie_id) : '',
       differenzbesteuerung: initial.differenzbesteuerung ?? false,
       lager_aktiv: initial.lager_aktiv ?? false,
       bestand_aktuell: String(parseFloat(String(initial.bestand_aktuell ?? '0'))),
@@ -321,6 +324,8 @@ export function ArtikelFormModal({
     queryKey: ['artikel-gruppen', typ],
     queryFn: () => getArtikelGruppen(typ, true),
   })
+  const { data: kategorien } = useQuery({ queryKey: ['kategorien', 'aktiv'], queryFn: () => getKategorien(true) })
+  const erloesKategorien = waehlbareErloesKategorien(kategorien)
 
   // Migration 222: Formularfelder der Branche bzw. eigene Felder (Ware und Leistung getrennt)
   const zusatzBereich = bereichFuerArtikel(typ)
@@ -422,6 +427,8 @@ export function ArtikelFormModal({
         artikelcode: v.artikelcode?.trim() || null,  // Issue #562: eigene Artikelnummer für alle Typen
         beschreibung: v.beschreibung || null,
         gruppe_id: v.gruppe_id ? Number(v.gruppe_id) : null,
+        // Issue #678: bei §25a legt RechnungsFee die Kategorie fest
+        erloes_kategorie_id: !v.differenzbesteuerung && v.erloes_kategorie_id ? Number(v.erloes_kategorie_id) : null,
         differenzbesteuerung: v.differenzbesteuerung,
         lager_aktiv: v.lager_aktiv,
         ...(v.lager_aktiv ? { bestand_aktuell: v.bestand_aktuell || '0' } : {}),
@@ -692,6 +699,23 @@ export function ArtikelFormModal({
               </p>
             )}
           </div>
+
+          {/* Issue #678: Erlös-Kategorie – belegt die Position in der Rechnung vor (bei §25a legt RechnungsFee sie fest) */}
+          {!differenzbesteuerung && (
+            <div>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Erlös-Kategorie</label>
+              <select
+                value={watch('erloes_kategorie_id') ?? ''}
+                onChange={e => setValue('erloes_kategorie_id', e.target.value, { shouldDirty: true })}
+                className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100"
+              >
+                <option value="">— automatisch —</option>
+                {erloesKategorien.map(k => (
+                  <option key={k.id} value={k.id}>{k.name}</option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {/* Lagerführung – nur für physische Artikel und nur wenn global aktiviert */}
           {unt?.lagerführung_aktiv && typ === 'artikel' && (

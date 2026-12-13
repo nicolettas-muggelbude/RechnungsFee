@@ -777,6 +777,9 @@ class Artikel(Base):
     artikelcode: Mapped[str | None] = mapped_column(String(100))
     beschreibung: Mapped[str | None] = mapped_column(Text)
     gruppe_id: Mapped[int | None] = mapped_column(ForeignKey("artikel_gruppen.id"))
+    # Migration 231 (Issue #678): Erlös-Kategorie, mit der eine Rechnungsposition dieses Artikels
+    # vorbelegt wird; leer = automatisch
+    erloes_kategorie_id: Mapped[int | None] = mapped_column(ForeignKey("kategorien.id"))
     differenzbesteuerung: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     # Lagerführung-Light
     lager_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
