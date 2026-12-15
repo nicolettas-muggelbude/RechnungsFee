@@ -542,7 +542,7 @@ Planung und Aufgabenverteilung: [Meilenstein „v0.8.0“](https://github.com/ni
 
 ---
 
-## 🌍 Nach v0.8.0 – Mehrsprachigkeit (Anfrage aus der bulgarischen Community, 2026-12-15)
+## 🌍 Nach v0.8.0 – Mehrsprachigkeit (Issue #695, Anfrage aus der bulgarischen Community, 2026-12-15)
 
 Bisher ist alles fest auf Deutsch: keine Übersetzungsbibliothek, keine Sprachdatei, Texte direkt in
 den 106 `.tsx`-Dateien (mehrere tausend Texte), Fehlermeldungen der API und PDF-Beschriftungen fest im
