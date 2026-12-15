@@ -542,6 +542,32 @@ Planung und Aufgabenverteilung: [Meilenstein „v0.8.0“](https://github.com/ni
 
 ---
 
+## 🌍 Nach v0.8.0 – Mehrsprachigkeit (Anfrage aus der bulgarischen Community, 2026-12-15)
+
+Bisher ist alles fest auf Deutsch: keine Übersetzungsbibliothek, keine Sprachdatei, Texte direkt in
+den 106 `.tsx`-Dateien (mehrere tausend Texte), Fehlermeldungen der API und PDF-Beschriftungen fest im
+Backend. Die alte Planung in `docs/12-hilfe-system.md` („Englisch ab 1.1, Framework schon im MVP“)
+wurde nie umgesetzt.
+
+**Bewusst nach dem Merge von `release/0.8.0`:** Das Redesign (#614) baut fast alle Seiten um –
+Texte vorher herauszuziehen ergäbe Konflikte in praktisch jeder Datei. Nur Schritt 1 ließe sich
+vorab allein vorbereiten.
+
+- [ ] **Grundgerüst** – react-i18next, Deutsch als Ausgangsdatei (`de.json`), Sprachauswahl in den
+  Einstellungen, fehlende Übersetzung → Deutsch. Datums-/Zahlenformate über `Intl` je Sprache
+- [ ] **Texte herausziehen** – Seite für Seite feste Texte durch Schlüssel ersetzen (größter Teil der
+  Arbeit); neue Seiten ab dann nur noch mit Schlüsseln
+- [ ] **Übersetzungsplattform** – Weblate oder Crowdin (für Open Source kostenlos), damit die Community
+  im Browser ohne Git übersetzen kann; erste Zielsprachen Bulgarisch und Englisch
+- [ ] **Meldungen des Backends** – Fehlercodes, die das Frontend übersetzt (oder Übersetzung über
+  `Accept-Language`)
+- [ ] **Fachbegriffe** – Steuerlogik bleibt deutsch; EÜR, UStVA, § 19 usw. in anderen Sprachen erklären
+  statt wörtlich übersetzen, Hinweis „gilt nur für deutsches Steuerrecht“
+- [ ] **Dokumente (getrennt davon)** – Sprache der PDFs (Rechnung, Angebot, Mahnung) je Kunde, nicht
+  nach der Sprache der Oberfläche; Pflichtangaben nach § 14 UStG bleiben vollständig
+
+---
+
 ## 📋 v0.9.0 – REST-API, MCP-Server und Konnektoren
 
 Reihenfolge: zuerst die öffentliche REST-API als gemeinsamer Weg, MCP und Konnektoren setzen darauf
