@@ -4017,7 +4017,8 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
       datum,
       leistung_von: leistungVon !== datum ? leistungVon : undefined,
       leistung_bis: leistungBis || undefined,
-      faellig_am: dokumentTyp === 'Lieferschein' ? undefined : (faelligAm || undefined),
+      // Issue #697: null statt undefined, damit eine geleerte Fälligkeit beim Bearbeiten ankommt
+      faellig_am: dokumentTyp === 'Lieferschein' ? undefined : (faelligAm || null),
       kunde_id: typ === 'ausgang' ? (partnerId ? parseInt(partnerId) : undefined) : undefined,
       lieferant_id: typ === 'eingang' ? (partnerId ? parseInt(partnerId) : undefined) : undefined,
       partner_freitext: partnerFreitext || undefined,

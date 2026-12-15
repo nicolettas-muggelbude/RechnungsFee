@@ -1874,6 +1874,9 @@ def update_rechnung(rechnung_id: int, data: RechnungUpdate, db: Session = Depend
         val = getattr(data, field, None)
         if val is not None:
             setattr(rechnung, field, val)
+    # Issue #697: bewusst geleerte Fälligkeit übernehmen (null im Request), fehlendes Feld lässt sie stehen
+    if "faellig_am" in data.model_fields_set and data.faellig_am is None:
+        rechnung.faellig_am = None
     if rechnung.ist_rc_inland and (rechnung.typ != "ausgang" or ist_kleinunternehmer):
         rechnung.ist_rc_inland = False  # Migration 221: nur Ausgang, nie bei § 19 UStG
     if data.aufteilung_prozent is not None:  # Issue #503/#617 (0 = entfernen)

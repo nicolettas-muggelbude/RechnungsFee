@@ -1920,7 +1920,7 @@ export type RechnungCreate = {
   datum: string
   leistung_von?: string
   leistung_bis?: string
-  faellig_am?: string
+  faellig_am?: string | null
   kunde_id?: number
   lieferant_id?: number
   partner_freitext?: string
