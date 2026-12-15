@@ -334,6 +334,26 @@ def absenderzeile(pdf, unt: dict) -> None:
     pdf.line(L_MARGIN, ADRESS_Y + 5, L_MARGIN + 90, ADRESS_Y + 5)
 
 
+EMP_ZEILE_H = 5.5
+
+
+def empfaenger_zeilen_setzen(pdf, zeilen: list[str], top: float) -> float:
+    """Empfängeranschrift im Adressfeld (90 mm). Zu lange Zeilen (z. B. Firmenname) werden erst
+    leicht verkleinert, dann an Leerzeichen umgebrochen statt in die Datumsspalte zu laufen
+    (Issue #694). Erste Zeile fett, auch ihre Fortsetzung. Gibt das y danach zurück."""
+    y = top
+    pdf.set_text_color(*TEXT_DUNKEL)
+    for i, zeile in enumerate(zeilen):
+        stil = "B" if i == 0 else ""
+        groesse, teile = schrift_einpassen(pdf, zeile, 90, stil, 9.5, 8.5)
+        for teil in teile:
+            pdf.set_font("DejaVu", stil, groesse)
+            pdf.set_xy(L_MARGIN, y)
+            pdf.cell(90, EMP_ZEILE_H, teil)
+            y += EMP_ZEILE_H
+    return y
+
+
 def kopf_namenszeilen(pdf, unt: dict, top: float) -> float:
     """Firmen- und Inhabername oben rechts im Absenderblock. Gibt das y danach zurück."""
     firmenname = unt.get("firmenname") or ""
@@ -812,14 +832,7 @@ class RechnungPDFBase(FPDF):
             if land != "DE":
                 adresszeilen.append(land)
 
-        emp_y = ADRESS_Y + 6.5
-        for i, zeile in enumerate(adresszeilen):
-            self.set_xy(L_MARGIN, emp_y + i * 5.5)
-            self.set_font("DejaVu", "B" if i == 0 else "", 9.5)
-            self.set_text_color(*TEXT_DUNKEL)
-            self.cell(90, 5.5, zeile)
-
-        emp_bottom = emp_y + len(adresszeilen) * 5.5
+        emp_bottom = empfaenger_zeilen_setzen(self, adresszeilen, ADRESS_Y + 6.5)  # Issue #694
 
         meta_x   = L_MARGIN + 95
         meta_lbl = 42.0
