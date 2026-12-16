@@ -207,6 +207,25 @@ def test_anfrage_v2_adresse_und_wiederholung_bei_429(monkeypatch):
     assert len(urls) == 2 and pausen == [2]
 
 
+def test_token_mit_fremden_zeichen_verstaendlicher_fehler(monkeypatch):
+    import urllib.request
+    gesendet = []
+
+    def urlopen(req, timeout=None):
+        gesendet.append(req.get_header("Authorization"))
+        return _Antwort(b'{"data": []}')
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    for falsch in ("abc→def", "abc def", "Kasse ä", ""):
+        with pytest.raises(hellocash.HelloCashFehler) as e:
+            hellocash._anfrage(falsch, "/customers")
+        assert "Token" in str(e.value)
+    assert gesendet == []
+    # Rand-Leerzeichen und vorangestelltes „Bearer“ werden toleriert
+    hellocash._anfrage("  Bearer eyJ.abc-_  \n", "/customers")
+    assert gesendet == ["Bearer eyJ.abc-_"]
+
+
 def test_anfrage_fehlertexte(monkeypatch):
     import urllib.request
     for code, teil in [(401, "Token abgelehnt"), (403, "Berechtigungen"),

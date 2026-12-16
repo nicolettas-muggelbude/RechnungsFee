@@ -44,7 +44,23 @@ def _fehlercode(e: urllib.error.HTTPError) -> str:
         return ""
 
 
+def _token_pruefen(token: str) -> str:
+    """Token für die Kopfzeile: ohne Rand-Leerzeichen, nur ASCII ohne Leerraum (JWT).
+    Sonst bricht urllib mit UnicodeEncodeError ab (z. B. mitkopierter Text aus helloCash)."""
+    token = (token or "").strip()
+    if token.lower().startswith("bearer "):
+        token = token[7:].strip()
+    if not token or not token.isascii() or any(z.isspace() for z in token):
+        raise HelloCashFehler(
+            "Das helloCash-Token enthält Zeichen, die in keinem Token vorkommen (z. B. Leerzeichen, Umlaute "
+            "oder Pfeile). Vermutlich wurde beim Kopieren Text mit eingefügt. Bitte unter Einstellungen nur "
+            "das Token selbst neu eintragen."
+        )
+    return token
+
+
 def _anfrage(token: str, pfad: str, parameter: dict[str, Any] | None = None) -> Any:
+    token = _token_pruefen(token)
     url = f"{BASIS_URL}{pfad}"
     if parameter:
         url += "?" + urllib.parse.urlencode({k: v for k, v in parameter.items() if v is not None})
