@@ -96,6 +96,11 @@ def _anfrage(token: str, pfad: str, parameter: dict[str, Any] | None = None) -> 
             if e.code == 429:
                 raise HelloCashFehler("helloCash bremst gerade zu viele Abfragen. Bitte in einer Minute noch einmal versuchen.") from e
             code = _fehlercode(e)
+            if code == "demo_mode_not_supported":
+                raise HelloCashFehler(
+                    "Die Kasse steht in helloCash im Demo-Modus. Diese Abfrage liefert helloCash nur für Kassen "
+                    "im Echtbetrieb."
+                ) from e
             raise HelloCashFehler(
                 f"helloCash antwortet mit Fehler {e.code}{f' ({code})' if code else ''}. Bitte später noch einmal versuchen."
             ) from e
@@ -146,7 +151,9 @@ def zahlungsarten(token: str) -> list[dict[str, str]]:
 
 def kassensaldo(token: str) -> str | None:
     """Aktueller Saldo des helloCash-Kassenbuchs (als Text mit zwei Nachkommastellen)."""
-    daten = _daten(_anfrage(token, "/cashbook/saldo"))
+    # mode ausdrücklich angeben: ohne mode lehnt v2 Kassen im Demo-Modus mit 422
+    # demo_mode_not_supported ab; "default" = Echtbetrieb (nicht die Testbuchungen)
+    daten = _daten(_anfrage(token, "/cashbook/saldo", {"mode": "default"}))
     saldo = daten.get("saldo") if isinstance(daten, dict) else None
     if saldo is None:
         return None

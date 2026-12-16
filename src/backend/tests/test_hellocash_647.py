@@ -114,7 +114,7 @@ def test_verbindungstest_liefert_zahlungsarten(db, monkeypatch):
             return {"data": [{"id": 1, "name": "Bar", "type": "cash", "status": "active"},
                              {"id": 2, "name": "SumUp", "type": "card", "status": "active"}],
                     "pagination": {"total": 2, "limit": 250, "offset": 0, "has_more": False}}
-        assert pfad == "/cashbook/saldo"
+        assert pfad == "/cashbook/saldo" and parameter == {"mode": "default"}  # sonst 422 bei Demo-Kassen
         return {"data": {"saldo": 312.4, "currency": "EUR", "mode": "default"}}
 
     monkeypatch.setattr(hellocash, "_anfrage", fake)
@@ -228,9 +228,10 @@ def test_token_mit_fremden_zeichen_verstaendlicher_fehler(monkeypatch):
 
 def test_anfrage_fehlertexte(monkeypatch):
     import urllib.request
-    for code, teil in [(401, "Token abgelehnt"), (403, "Berechtigungen"),
-                       (422, "Fehler 422 (offset_must_be_multiple_of_limit)")]:
-        fehler = _http_fehler(code, body=b'{"error": {"code": "offset_must_be_multiple_of_limit", "message": "x"}}')
+    for code, fcode, teil in [(401, "", "Token abgelehnt"), (403, "", "Berechtigungen"),
+                              (422, "offset_must_be_multiple_of_limit", "Fehler 422 (offset_must_be_multiple_of_limit)"),
+                              (422, "demo_mode_not_supported", "Demo-Modus")]:
+        fehler = _http_fehler(code, body=b'{"error": {"code": "%s", "message": "x"}}' % fcode.encode())
 
         def urlopen(req, timeout=None, f=fehler):
             raise f
