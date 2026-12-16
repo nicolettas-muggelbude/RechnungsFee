@@ -2159,7 +2159,7 @@ function HelloCashSektion({ data }: { data: Unternehmen }) {
 
       {aktiv && (
         <div className="space-y-4">
-          <Field label={<>Token <span className="text-xs text-slate-400 font-normal">(helloCash: Kasse → Einstellungen → Allgemein → helloCash API)</span></>}>
+          <Field label={<>Token <span className="text-xs text-slate-400 font-normal">(helloCash: Kassensystem → Einstellungen → Allgemein → helloCash API, Leserechte: Zahlungsarten, Kassenbuch, Artikel, Dienstleistungen, Kunden, Rechnungen, Berichte)</span></>}>
             <input type="password" autoComplete="new-password" value={token}
               onChange={e => { setToken(e.target.value); setTokenEntfernen(false) }}
               placeholder={passwortPlatzhalter(data.hellocash_token_gesetzt, tokenEntfernen, '••••••••')} className={inputCls} />
