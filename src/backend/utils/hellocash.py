@@ -1,9 +1,14 @@
 """
-Issue #647: Zugriff auf die helloCash-API (v1, https://api.hellocash.business/api/v1).
+Issue #647: Zugriff auf die helloCash-API v2 (https://myhellocash.com/api/v2).
 
-Nur lesend. Anmeldung per Bearer-Token (helloCash: Kasse → Einstellungen → Allgemein →
-helloCash API), verfügbar in den Tarifen DEMO, PREMIUM und GASTRO. Doku: API-Blueprint
-`hellocash.apib` (liegt nicht im Repo).
+v1 (api.hellocash.business/api/v1) ist seit v2 (Ende Oktober 2026) abgekündigt. Nur lesend.
+Anmeldung per Bearer-Token (JWT). Benötigte Berechtigungen (Scopes): payment_methods:read,
+cashbook:read, articles:read, services:read, customers:read. Doku: OpenAPI-Spezifikation
+`hellocash-v2-openapi.json` (liegt nicht im Repo, Quelle https://myhellocash.com/docs/api).
+
+Listen liefern `{"data": [...], "pagination": {"total", "limit", "offset", "has_more"}}`,
+Einzelabfragen `{"data": {...}}`, Fehler `{"error": {"code", "message"}}`.
+Bestand, Kategorie und Kommentar stehen nur in der Einzelabfrage (GET /articles/{id}).
 
 Bewusst ohne zusätzliche Abhängigkeit (urllib aus der Standardbibliothek).
 """
@@ -11,18 +16,32 @@ from __future__ import annotations
 
 import json
 import socket
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from decimal import Decimal
 from typing import Any
 
-BASIS_URL = "https://api.hellocash.business/api/v1"
+BASIS_URL = "https://myhellocash.com/api/v2"
 TIMEOUT_SEKUNDEN = 20
-SEITENGROESSE = 1000  # Maximum der API für /invoices und /cashBook
+SEITENGROESSE = 250       # Maximum der API für alle Listen
+MAX_WARTEN_SEKUNDEN = 30  # höchstens so lange auf Retry-After (429) warten
+MAX_VERSUCHE = 4
+
+# Pause zwischen den Wiederholungen; im Test austauschbar
+_schlafen = time.sleep
 
 
 class HelloCashFehler(Exception):
     """Verständliche Fehlermeldung für die Oberfläche."""
+
+
+def _fehlercode(e: urllib.error.HTTPError) -> str:
+    try:
+        return str(json.loads(e.read().decode("utf-8")).get("error", {}).get("code") or "")
+    except Exception:
+        return ""
 
 
 def _anfrage(token: str, pfad: str, parameter: dict[str, Any] | None = None) -> Any:
@@ -34,68 +53,100 @@ def _anfrage(token: str, pfad: str, parameter: dict[str, Any] | None = None) -> 
         "Accept": "application/json",
         "User-Agent": "RechnungsFee",
     })
-    try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT_SEKUNDEN) as antwort:
-            return json.loads(antwort.read().decode("utf-8"))
-    except urllib.error.HTTPError as e:
-        if e.code in (401, 403):
+    for versuch in range(1, MAX_VERSUCHE + 1):
+        try:
+            with urllib.request.urlopen(req, timeout=TIMEOUT_SEKUNDEN) as antwort:
+                return json.loads(antwort.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            if e.code == 429 and versuch < MAX_VERSUCHE:
+                try:
+                    warten = int(e.headers.get("Retry-After") or 1)
+                except ValueError:
+                    warten = 1
+                _schlafen(min(max(warten, 1), MAX_WARTEN_SEKUNDEN))
+                continue
+            if e.code == 401:
+                raise HelloCashFehler(
+                    "helloCash hat das Token abgelehnt. Prüfe, ob es vollständig eingetragen und noch gültig ist."
+                ) from e
+            if e.code == 403:
+                raise HelloCashFehler(
+                    "helloCash verweigert den Zugriff. Das Token braucht die Berechtigungen für Zahlungsarten, "
+                    "Kassenbuch, Artikel, Dienstleistungen und Kunden (jeweils lesen), und die API muss für "
+                    "deinen helloCash-Tarif freigeschaltet sein."
+                ) from e
+            if e.code == 404:
+                raise HelloCashFehler(f"helloCash kennt die Abfrage nicht ({pfad}).") from e
+            if e.code == 429:
+                raise HelloCashFehler("helloCash bremst gerade zu viele Abfragen. Bitte in einer Minute noch einmal versuchen.") from e
+            code = _fehlercode(e)
             raise HelloCashFehler(
-                "helloCash hat den Zugang abgelehnt. Prüfe das Token (helloCash: Kasse → Einstellungen → "
-                "Allgemein → helloCash API). Die Schnittstelle gibt es nur in den Tarifen Premium und Gastro."
+                f"helloCash antwortet mit Fehler {e.code}{f' ({code})' if code else ''}. Bitte später noch einmal versuchen."
             ) from e
-        if e.code == 404:
-            raise HelloCashFehler(f"helloCash kennt die Abfrage nicht ({pfad}).") from e
-        raise HelloCashFehler(f"helloCash antwortet mit Fehler {e.code}. Bitte später noch einmal versuchen.") from e
-    except (urllib.error.URLError, socket.timeout, TimeoutError) as e:
-        raise HelloCashFehler("helloCash ist nicht erreichbar. Besteht eine Internetverbindung?") from e
-    except json.JSONDecodeError as e:
-        raise HelloCashFehler("helloCash hat keine lesbare Antwort geliefert.") from e
+        except (urllib.error.URLError, socket.timeout, TimeoutError) as e:
+            raise HelloCashFehler("helloCash ist nicht erreichbar. Besteht eine Internetverbindung?") from e
+        except json.JSONDecodeError as e:
+            raise HelloCashFehler("helloCash hat keine lesbare Antwort geliefert.") from e
+    raise HelloCashFehler("helloCash antwortet nicht.")  # pragma: no cover
+
+
+def _daten(antwort: Any) -> Any:
+    return antwort.get("data") if isinstance(antwort, dict) else None
+
+
+def _alle_seiten(token: str, pfad: str, parameter: dict[str, Any] | None = None) -> list[dict]:
+    """Holt alle Seiten einer Liste (offset = Anzahl übersprungener Einträge, Vielfaches von limit)."""
+    ergebnis: list[dict] = []
+    offset = 0
+    for _ in range(400):  # Schutz gegen Endlosschleife (100.000 Einträge)
+        antwort = _anfrage(token, pfad, {**(parameter or {}), "limit": SEITENGROESSE, "offset": offset})
+        teil = [e for e in (_daten(antwort) or []) if isinstance(e, dict)]
+        ergebnis.extend(teil)
+        seiten = antwort.get("pagination") if isinstance(antwort, dict) else None
+        weiter = seiten.get("has_more") if isinstance(seiten, dict) else None
+        if not teil or weiter is False or (weiter is None and len(teil) < SEITENGROESSE):
+            break
+        offset += SEITENGROESSE
+    return ergebnis
+
+
+def _mit_details(token: str, pfad: str, liste: list[dict]) -> list[dict]:
+    """Einzelabfrage je Eintrag (Bestand/Kategorie/Kommentar fehlen in der Liste)."""
+    ergebnis = []
+    for eintrag in liste:
+        if eintrag.get("id") is None:
+            ergebnis.append(eintrag)
+            continue
+        detail = _daten(_anfrage(token, f"{pfad}/{eintrag['id']}"))
+        ergebnis.append({**eintrag, **detail} if isinstance(detail, dict) else eintrag)
+    return ergebnis
 
 
 def zahlungsarten(token: str) -> list[dict[str, str]]:
-    """Zahlungsarten der Kasse: [{"id": …, "name": …}]."""
-    daten = _anfrage(token, "/paymentMethods")
-    eintraege = daten.get("paymentMethods", daten) if isinstance(daten, dict) else daten
-    return [{"id": str(z.get("paymentMethod_id", "")), "name": str(z.get("paymentMethod_name", ""))}
-            for z in (eintraege or []) if isinstance(z, dict)]
+    """Aktive Zahlungsarten der Kasse: [{"id": …, "name": …}]."""
+    return [{"id": str(z.get("id", "")), "name": str(z.get("name", ""))}
+            for z in _alle_seiten(token, "/payment-methods")]
 
 
 def kassensaldo(token: str) -> str | None:
-    """Aktueller Saldo des helloCash-Kassenbuchs."""
-    daten = _anfrage(token, "/cashBook/saldo")
-    return daten.get("cashBook_saldo") if isinstance(daten, dict) else None
-
-
-def _alle_seiten(token: str, pfad: str, schluessel: str, parameter: dict[str, Any]) -> list[dict]:
-    """Holt alle Seiten (limit 1000, offset = Seitennummer ab 1)."""
-    ergebnis: list[dict] = []
-    seite = 1
-    while True:
-        daten = _anfrage(token, pfad, {**parameter, "limit": SEITENGROESSE, "offset": seite})
-        teil = daten.get(schluessel, []) if isinstance(daten, dict) else []
-        ergebnis.extend(teil)
-        if len(teil) < SEITENGROESSE:
-            return ergebnis
-        seite += 1
-        if seite > 100:  # Schutz gegen Endlosschleife (100.000 Einträge)
-            return ergebnis
+    """Aktueller Saldo des helloCash-Kassenbuchs (als Text mit zwei Nachkommastellen)."""
+    daten = _daten(_anfrage(token, "/cashbook/saldo"))
+    saldo = daten.get("saldo") if isinstance(daten, dict) else None
+    if saldo is None:
+        return None
+    return str(Decimal(str(saldo)).quantize(Decimal("0.01")))
 
 
 def artikel(token: str) -> list[dict]:
-    return _alle_seiten(token, "/articles", "articles", {})
-
-
-def artikel_kategorien(token: str) -> dict[str, str]:
-    """Kategorien der Artikel: {category_id: name} (für die Warengruppe beim Übernehmen)."""
-    daten = _anfrage(token, "/articles/categories")
-    eintraege = daten.get("categories", []) if isinstance(daten, dict) else []
-    return {str(k.get("article_category_id")): str(k.get("article_category_name") or "")
-            for k in eintraege if isinstance(k, dict)}
+    """Aktive Artikel inkl. Bestand, Mindestbestand und Kategorie (eine Einzelabfrage je Artikel)."""
+    return _mit_details(token, "/articles", _alle_seiten(token, "/articles"))
 
 
 def dienstleistungen(token: str) -> list[dict]:
-    return _alle_seiten(token, "/services", "services", {})
+    """Aktive Dienstleistungen inkl. Kommentar (eine Einzelabfrage je Dienstleistung)."""
+    return _mit_details(token, "/services", _alle_seiten(token, "/services"))
 
 
 def kunden(token: str) -> list[dict]:
-    return _alle_seiten(token, "/users", "users", {})
+    """Kunden (ohne gelöschte)."""
+    return _alle_seiten(token, "/customers")

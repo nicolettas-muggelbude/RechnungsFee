@@ -92,17 +92,13 @@ def stammdaten_uebernehmen(data: HelloCashUebernahmeAnfrage, vorschau: bool = Fa
     token = hellocash_token(db)
     try:
         artikel = hellocash.artikel(token) if data.artikel else None
-        try:   # Warengruppen sind nur Beiwerk, ein Fehler dort soll die Übernahme nicht verhindern
-            kategorien = hellocash.artikel_kategorien(token) if data.artikel else {}
-        except hellocash.HelloCashFehler:
-            kategorien = {}
         dienstleistungen = hellocash.dienstleistungen(token) if data.dienstleistungen else None
         kunden = hellocash.kunden(token) if data.kunden else None
     except hellocash.HelloCashFehler as e:
         raise HTTPException(502, str(e)) from e
     try:
         ergebnis = uebernehmen(db, artikel=artikel, dienstleistungen=dienstleistungen, kunden=kunden,
-                               kategorien=kategorien, bestaende=data.bestaende)
+                               bestaende=data.bestaende)
         if vorschau:
             db.rollback()
         else:

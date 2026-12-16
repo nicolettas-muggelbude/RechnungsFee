@@ -34,10 +34,10 @@ def db():
 
 
 def _hc_artikel(id_, name, **extra):
-    a = {"article_id": id_, "article_name": name, "article_code": "", "article_eanCode": "",
-         "article_taxRate": "19.00", "article_gross_sellingPrice": "11.90", "article_net_purchasePrice": "5.00",
-         "article_unit": "Stk.", "article_stock": "12", "article_minStock": "2", "article_stockStatus": 1,
-         "article_negativeStock": False, "article_comment": "", "article_category_id": None}
+    """Artikel wie GET /articles/{id} der helloCash-API v2 ihn liefert."""
+    a = {"id": id_, "name": name, "code": "", "ean_code": "", "tax_rate": 19,
+         "gross_selling_price": 11.9, "purchase_price": 5, "unit": "Stk.", "stocks": 12, "min_stocks": 2,
+         "stock_status": 1, "negative_stock": False, "comment": "", "category_id": None, "category": None}
     a.update(extra)
     return a
 
@@ -54,8 +54,9 @@ def _ein_artikel(db, **kw):
 # --- Artikel ----------------------------------------------------------------------------------
 
 def test_neuer_artikel_mit_preis_gruppe_und_anfangsbestand(db):
-    erg = uebernehmen(db, artikel=[_hc_artikel("10", "Klingel", article_code="KL-1", article_category_id=3)],
-                      dienstleistungen=None, kunden=None, kategorien={"3": "Zubehör"})
+    erg = uebernehmen(db, artikel=[_hc_artikel(10, "Klingel", code="KL-1", category_id=3,
+                                               category={"id": 3, "name": "Zubehör"})],
+                      dienstleistungen=None, kunden=None)
     z = erg["artikel"][0]
     assert z["aktion"] == "neu" and z["bestand_neu"] == "12"
     a = db.get(Artikel, z["ziel_id"])
@@ -69,7 +70,7 @@ def test_neuer_artikel_mit_preis_gruppe_und_anfangsbestand(db):
 
 
 def test_bestand_nicht_gefuehrt_oder_ohne_lagerfuehrung(db):
-    erg = uebernehmen(db, artikel=[_hc_artikel("11", "Pumpe", article_stockStatus=2)],
+    erg = uebernehmen(db, artikel=[_hc_artikel("11", "Pumpe", stock_status=2)],
                       dienstleistungen=None, kunden=None)
     assert not db.get(Artikel, erg["artikel"][0]["ziel_id"]).lager_aktiv
     db.query(Unternehmen).first().lagerführung_aktiv = False
@@ -80,7 +81,7 @@ def test_bestand_nicht_gefuehrt_oder_ohne_lagerfuehrung(db):
 
 def test_vorhandener_artikel_ueber_ean_verknuepft_mit_bestandskorrektur(db):
     vorhanden = _ein_artikel(db, artikelcode="4006381333931", bestand_aktuell=Decimal("3"))
-    erg = uebernehmen(db, artikel=[_hc_artikel("20", "Fahrradschlauch 28", article_eanCode="4006381333931")],
+    erg = uebernehmen(db, artikel=[_hc_artikel("20", "Fahrradschlauch 28", ean_code="4006381333931")],
                       dienstleistungen=None, kunden=None)
     z = erg["artikel"][0]
     assert z["aktion"] == "verknuepfen" and z["ziel_id"] == vorhanden.id
@@ -115,7 +116,7 @@ def test_mehrdeutig_und_schon_vergeben_werden_uebersprungen(db):
 
 
 def test_unbekannter_steuersatz_wird_uebersprungen(db):
-    erg = uebernehmen(db, artikel=[_hc_artikel("50", "Import", article_taxRate="20.00")],
+    erg = uebernehmen(db, artikel=[_hc_artikel("50", "Import", tax_rate=20)],
                       dienstleistungen=None, kunden=None)
     assert erg["artikel"][0]["aktion"] == "uebersprungen" and "20 %" in erg["artikel"][0]["grund"]
     assert db.query(Artikel).count() == 0
@@ -135,10 +136,10 @@ def test_geloeschtes_ziel_gilt_als_nicht_verknuepft(db):
 def test_dienstleistung_neu_und_ueber_namen_verknuepft(db):
     vorhanden = _ein_artikel(db, typ="dienstleistung", bezeichnung="Inspektion")
     erg = uebernehmen(db, artikel=None, kunden=None, dienstleistungen=[
-        {"service_id": "1", "service_name": "inspektion", "service_eanCode": "", "service_taxRate": "19.00",
-         "service_gross_sellingPrice": "49.00", "service_comment": ""},
-        {"service_id": "2", "service_name": "Schlauch wechseln", "service_eanCode": "", "service_taxRate": "19.00",
-         "service_gross_sellingPrice": "8.00", "service_comment": "inkl. Montage"},
+        {"id": 1, "name": "inspektion", "ean_code": "", "tax_rate": 19, "gross_selling_price": 49,
+         "comment": ""},
+        {"id": 2, "name": "Schlauch wechseln", "ean_code": "", "tax_rate": 19, "gross_selling_price": 8,
+         "comment": "inkl. Montage"},
     ])
     assert erg["dienstleistungen"][0]["ziel_id"] == vorhanden.id
     neu = db.get(Artikel, erg["dienstleistungen"][1]["ziel_id"])
@@ -150,16 +151,17 @@ def test_kunden_neu_und_ueber_email_verknuepft(db):
     db.add(Kunde(vorname="Max", nachname="Muster", email="max@example.de", kundennummer="K-1"))
     db.flush()
     erg = uebernehmen(db, artikel=None, dienstleistungen=None, kunden=[
-        {"user_id": 1, "user_firstname": "Maximilian", "user_surname": "Muster", "user_email": "MAX@example.de"},
-        {"user_id": 2, "user_salutation": "Frau", "user_firstname": "Erika", "user_surname": "Rad",
-         "user_company": None, "user_street": "Ringweg", "user_houseNumber": "4", "user_postalCode": "10115",
-         "user_city": "Berlin", "user_country": "de", "user_email": "erika@example.de", "user_phoneNumber": "030 1"},
-        {"user_id": 3, "user_firstname": None, "user_surname": None, "user_company": None},
+        {"id": 1, "first_name": "Maximilian", "last_name": "Muster", "email": "MAX@example.de"},
+        {"id": 2, "salutation": "Frau", "first_name": "Erika", "last_name": "Rad",
+         "company_name": None, "street": "Ringweg", "house_number": "4", "postal_code": "10115",
+         "city": "Berlin", "country_code": "de", "email": "erika@example.de", "phone_number": "030 1",
+         "comment": "Stammkundin"},
+        {"id": 3, "first_name": None, "last_name": None, "company_name": None},
     ])
     aktionen = [z["aktion"] for z in erg["kunden"]]
     assert aktionen == ["verknuepfen", "neu", "uebersprungen"]
     k = db.get(Kunde, erg["kunden"][1]["ziel_id"])
-    assert (k.anrede, k.land, k.ort, k.telefon) == ("frau", "DE", "Berlin", "030 1")
+    assert (k.anrede, k.land, k.ort, k.telefon, k.notizen) == ("frau", "DE", "Berlin", "030 1", "Stammkundin")
     assert k.kundennummer and k.kundennummer != "K-1"   # ohne helloCash-Nummer: eigener Nummernkreis
 
 
@@ -167,8 +169,8 @@ def test_kundennummer_aus_eigenem_nummernkreis_hellocash_nr_am_kunden(db):
     db.add(Kunde(firmenname="Alt GmbH", email="alt@example.de", kundennummer="KD-0099"))
     db.flush()
     liste = [
-        {"user_id": 1, "user_number": 12, "user_company": "Neu KG"},
-        {"user_id": 2, "user_number": 13, "user_company": "Alt GmbH", "user_email": "alt@example.de"},
+        {"id": 1, "customer_number": 12, "company_name": "Neu KG"},
+        {"id": 2, "customer_number": 13, "company_name": "Alt GmbH", "email": "alt@example.de"},
     ]
     erg = uebernehmen(db, artikel=None, dienstleistungen=None, kunden=liste)
     neu, alt = erg["kunden"]
@@ -179,7 +181,7 @@ def test_kundennummer_aus_eigenem_nummernkreis_hellocash_nr_am_kunden(db):
     assert (k_neu.hellocash_nr, k_alt.hellocash_nr) == ("12", "13")
 
     # Nummer in helloCash geändert: wird beim nächsten Lauf nachgezogen
-    liste[0]["user_number"] = 120
+    liste[0]["customer_number"] = 120
     uebernehmen(db, artikel=None, dienstleistungen=None, kunden=liste)
     db.expire_all()
     assert db.get(Kunde, neu["ziel_id"]).hellocash_nr == "120"
@@ -188,7 +190,7 @@ def test_kundennummer_aus_eigenem_nummernkreis_hellocash_nr_am_kunden(db):
 def test_kunde_response_liefert_hellocash_nr(db):
     from api.schemas import KundeResponse
     erg = uebernehmen(db, artikel=None, dienstleistungen=None,
-                      kunden=[{"user_id": 1, "user_number": 7, "user_company": "Neu KG"}])
+                      kunden=[{"id": 1, "customer_number": 7, "company_name": "Neu KG"}])
     db.commit()
     db.expire_all()
     k = db.get(Kunde, erg["kunden"][0]["ziel_id"])
@@ -198,14 +200,23 @@ def test_kunde_response_liefert_hellocash_nr(db):
 # --- Endpunkt ---------------------------------------------------------------------------------
 
 def _fake_api(monkeypatch):
+    """Antworten wie die helloCash-API v2: Listen ohne Bestand, Details je Artikel."""
+    seite = {"total": 1, "limit": 250, "offset": 0, "has_more": False}
+    detail = _hc_artikel(70, "Lenkerband", category={"id": 1, "name": "Zubehör"})
+    liste = {k: v for k, v in detail.items() if k not in ("stocks", "min_stocks", "stock_status", "category")}
+    aufrufe = []
+
     def fake(token, pfad, parameter=None):
+        aufrufe.append(pfad)
         return {
-            "/articles": {"articles": [_hc_artikel("70", "Lenkerband")]},
-            "/articles/categories": {"categories": []},
-            "/services": {"services": []},
-            "/users": {"users": [{"user_id": 9, "user_company": "Radclub e. V."}]},
+            "/articles": {"data": [liste], "pagination": seite},
+            "/articles/70": {"data": detail},
+            "/services": {"data": [], "pagination": {**seite, "total": 0}},
+            "/customers": {"data": [{"id": 9, "customer_number": 4, "company_name": "Radclub e. V."}],
+                           "pagination": seite},
         }[pfad]
     monkeypatch.setattr(hellocash, "_anfrage", fake)
+    return aufrufe
 
 
 def test_endpunkt_vorschau_speichert_nichts(db, monkeypatch):
@@ -222,6 +233,8 @@ def test_endpunkt_vorschau_speichert_nichts(db, monkeypatch):
 
     erg = hc_api.stammdaten_uebernehmen(hc_api.HelloCashUebernahmeAnfrage(kunden=False), vorschau=False, db=db)
     assert erg.kunden == [] and db.query(Artikel).count() == 1 and db.query(Kunde).count() == 0
+    a = db.query(Artikel).one()   # Bestand und Warengruppe aus der Einzelabfrage
+    assert a.bestand_aktuell == Decimal("12") and db.get(ArtikelGruppe, a.gruppe_id).name == "Zubehör"
 
 
 # --- Migration --------------------------------------------------------------------------------

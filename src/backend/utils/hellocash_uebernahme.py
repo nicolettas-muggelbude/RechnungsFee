@@ -50,6 +50,16 @@ def _zahl(wert: Any) -> Decimal | None:
         return None
 
 
+def _bestand_gefuehrt(hc: dict) -> bool:
+    """helloCash stock_status: 0/1 = Bestand wird geführt, 2 = nicht geführt."""
+    return str(hc.get("stock_status", "1")) != "2"
+
+
+def _kategorie_name(hc: dict) -> str:
+    kat = hc.get("category")
+    return _text(kat.get("name")) if isinstance(kat, dict) else ""
+
+
 def _einheit(wert: Any) -> str:
     s = _text(wert)
     return EINHEITEN.get(s.lower(), s[:50]) if s else "Stück"
@@ -119,9 +129,9 @@ class _Lauf:
 
     def anfangsbestand(self, artikel: Artikel, hc: dict, zeile: dict) -> None:
         """Bestand aus helloCash bei einem gerade verknüpften Artikel als Korrektur buchen."""
-        if not self.bestaende or str(hc.get("article_stockStatus", "1")) == "2":
+        if not self.bestaende or not _bestand_gefuehrt(hc):
             return
-        neu = _zahl(hc.get("article_stock"))
+        neu = _zahl(hc.get("stocks"))
         if neu is None:
             return
         alt = Decimal(artikel.bestand_aktuell or 0)
@@ -196,11 +206,11 @@ def _satz_pruefen(lauf: _Lauf, wert: Any) -> tuple[Decimal | None, str]:
     return satz, ""
 
 
-def _artikel_uebernehmen(lauf: _Lauf, liste: list[dict], kategorien: dict[str, str]) -> list[dict]:
+def _artikel_uebernehmen(lauf: _Lauf, liste: list[dict]) -> list[dict]:
     zeilen = []
     for hc in liste:
-        hc_id = _text(hc.get("article_id"))
-        name = _text(hc.get("article_name"))
+        hc_id = _text(hc.get("id"))
+        name = _text(hc.get("name"))
         if not hc_id or not name:
             zeilen.append(_zeile(hc_id, name or "(ohne Namen)", "uebersprungen", "ohne ID oder Namen"))
             continue
@@ -208,31 +218,31 @@ def _artikel_uebernehmen(lauf: _Lauf, liste: list[dict], kategorien: dict[str, s
         if ziel_id:
             zeilen.append(_zeile(hc_id, name, "verknuepft", "", lauf.db.get(Artikel, ziel_id)))
             continue
-        code, ean = _text(hc.get("article_code")), _text(hc.get("article_eanCode"))
+        code, ean = _text(hc.get("code")), _text(hc.get("ean_code"))
         z = _treffer_auswerten(lauf, "artikel", hc_id, name, _artikel_treffer(lauf, "artikel", [code, ean], name))
         if z:
             if z["aktion"] == "verknuepfen":
                 lauf.anfangsbestand(lauf.db.get(Artikel, z["ziel_id"]), hc, z)
             zeilen.append(z)
             continue
-        satz, fehler = _satz_pruefen(lauf, hc.get("article_taxRate"))
+        satz, fehler = _satz_pruefen(lauf, hc.get("tax_rate"))
         if fehler:
             zeilen.append(_zeile(hc_id, name, "uebersprungen", fehler))
             continue
-        ek = _zahl(hc.get("article_net_purchasePrice") or hc.get("article_net_purchacePrice"))
+        ek = _zahl(hc.get("purchase_price"))  # 0 = kein Einkaufspreis hinterlegt
         a = _neuer_artikel(
-            lauf, "artikel", name=name, satz=satz, brutto=_zahl(hc.get("article_gross_sellingPrice")) or Decimal("0"),
+            lauf, "artikel", name=name, satz=satz, brutto=_zahl(hc.get("gross_selling_price")) or Decimal("0"),
             ek_netto=ek.quantize(Decimal("0.01")) if ek else None, code=code or ean,
-            beschreibung=_text(hc.get("article_comment")), einheit=_einheit(hc.get("article_unit")),
-            gruppe_id=lauf.gruppe("artikel", kategorien.get(_text(hc.get("article_category_id")), "")),
+            beschreibung=_text(hc.get("comment")), einheit=_einheit(hc.get("unit")),
+            gruppe_id=lauf.gruppe("artikel", _kategorie_name(hc)),
         )
         z = _zeile(hc_id, name, "neu", "", a)
-        if lauf.bestaende and str(hc.get("article_stockStatus", "1")) != "2":
-            bestand = _zahl(hc.get("article_stock"))
+        if lauf.bestaende and _bestand_gefuehrt(hc):
+            bestand = _zahl(hc.get("stocks"))
             a.lager_aktiv = True
             a.bestand_aktuell = bestand or Decimal("0")
-            a.mindestbestand = _zahl(hc.get("article_minStock")) or Decimal("0")
-            a.minusbestand_erlaubt = str(hc.get("article_negativeStock")).lower() in ("true", "1")
+            a.mindestbestand = _zahl(hc.get("min_stocks")) or Decimal("0")
+            a.minusbestand_erlaubt = str(hc.get("negative_stock")).lower() in ("true", "1")
             z["bestand_neu"] = str(a.bestand_aktuell)
         lauf.verknuepfen("artikel", hc_id, a.id)
         zeilen.append(z)
@@ -242,8 +252,8 @@ def _artikel_uebernehmen(lauf: _Lauf, liste: list[dict], kategorien: dict[str, s
 def _dienstleistungen_uebernehmen(lauf: _Lauf, liste: list[dict]) -> list[dict]:
     zeilen = []
     for hc in liste:
-        hc_id = _text(hc.get("service_id"))
-        name = _text(hc.get("service_name"))
+        hc_id = _text(hc.get("id"))
+        name = _text(hc.get("name"))
         if not hc_id or not name:
             zeilen.append(_zeile(hc_id, name or "(ohne Namen)", "uebersprungen", "ohne ID oder Namen"))
             continue
@@ -251,20 +261,20 @@ def _dienstleistungen_uebernehmen(lauf: _Lauf, liste: list[dict]) -> list[dict]:
         if ziel_id:
             zeilen.append(_zeile(hc_id, name, "verknuepft", "", lauf.db.get(Artikel, ziel_id)))
             continue
-        ean = _text(hc.get("service_eanCode"))
+        ean = _text(hc.get("ean_code"))
         z = _treffer_auswerten(lauf, "dienstleistung", hc_id, name,
                                _artikel_treffer(lauf, "dienstleistung", [ean], name))
         if z:
             zeilen.append(z)
             continue
-        satz, fehler = _satz_pruefen(lauf, hc.get("service_taxRate"))
+        satz, fehler = _satz_pruefen(lauf, hc.get("tax_rate"))
         if fehler:
             zeilen.append(_zeile(hc_id, name, "uebersprungen", fehler))
             continue
         a = _neuer_artikel(
             lauf, "dienstleistung", name=name, satz=satz,
-            brutto=_zahl(hc.get("service_gross_sellingPrice")) or Decimal("0"), ek_netto=None, code=ean,
-            beschreibung=_text(hc.get("service_comment")), einheit="Stück", gruppe_id=None,
+            brutto=_zahl(hc.get("gross_selling_price")) or Decimal("0"), ek_netto=None, code=ean,
+            beschreibung=_text(hc.get("comment")), einheit="Stück", gruppe_id=None,
         )
         lauf.verknuepfen("dienstleistung", hc_id, a.id)
         zeilen.append(_zeile(hc_id, name, "neu", "", a))
@@ -295,9 +305,9 @@ def _kunden_uebernehmen(lauf: _Lauf, liste: list[dict]) -> list[dict]:
 
     zeilen = []
     for hc in liste:
-        hc_id = _text(hc.get("user_id"))
-        hc_nr = _text(hc.get("user_number"))
-        firma, vorname, nachname = (_text(hc.get(k)) for k in ("user_company", "user_firstname", "user_surname"))
+        hc_id = _text(hc.get("id"))
+        hc_nr = _text(hc.get("customer_number"))
+        firma, vorname, nachname = (_text(hc.get(k)) for k in ("company_name", "first_name", "last_name"))
         name = firma or " ".join(t for t in (vorname, nachname) if t)
         if not hc_id or not name:
             zeilen.append(_zeile(hc_id, name or "(ohne Namen)", "uebersprungen", "ohne ID oder Namen"))
@@ -307,7 +317,7 @@ def _kunden_uebernehmen(lauf: _Lauf, liste: list[dict]) -> list[dict]:
             lauf.nummer_merken("kunde", hc_id, hc_nr)
             zeilen.append(_zeile(hc_id, name, "verknuepft", "", lauf.db.get(Kunde, ziel_id)))
             continue
-        email = _text(hc.get("user_email"))
+        email = _text(hc.get("email"))
         z = _treffer_auswerten(lauf, "kunde", hc_id, name, _kunde_treffer(lauf, email, firma, vorname, nachname))
         if z:
             if z["aktion"] == "verknuepfen":
@@ -316,15 +326,15 @@ def _kunden_uebernehmen(lauf: _Lauf, liste: list[dict]) -> list[dict]:
             continue
         # Kundennummer immer aus dem eigenen Nummernkreis: helloCash kann keine fremden Nummern
         # setzen (Vorschlag 2 vom 2026-12-13), die helloCash-Nummer steht an der Verknüpfung.
-        ust_idnr = _text(hc.get("user_uidNumber")) or None
+        ust_idnr = _text(hc.get("uid_number")) or None
         k = Kunde(
             firmenname=firma[:200] or None, vorname=vorname[:100] or None, nachname=nachname[:100] or None,
-            anrede=ANREDEN.get(_text(hc.get("user_salutation")).lower()),
-            strasse=_text(hc.get("user_street")) or None, hausnummer=_text(hc.get("user_houseNumber")) or None,
-            plz=_text(hc.get("user_postalCode")) or None, ort=_text(hc.get("user_city")) or None,
-            land=(_text(hc.get("user_country")) or "DE").upper()[:2],
-            email=email or None, telefon=_text(hc.get("user_phoneNumber")) or None, ust_idnr=ust_idnr,
-            notizen=_text(hc.get("user_notes")) or None,
+            anrede=ANREDEN.get(_text(hc.get("salutation")).lower()),
+            strasse=_text(hc.get("street")) or None, hausnummer=_text(hc.get("house_number")) or None,
+            plz=_text(hc.get("postal_code")) or None, ort=_text(hc.get("city")) or None,
+            land=(_text(hc.get("country_code")) or "DE").upper()[:2],
+            email=email or None, telefon=_text(hc.get("phone_number")) or None, ust_idnr=ust_idnr,
+            notizen=_text(hc.get("comment")) or None,
             zugferd_aktiv=bool(zugferd_automatisch(firma or None, ust_idnr)),
             kundennummer=naechste_nummer("kunde", lauf.db),
         )
@@ -342,13 +352,14 @@ def _kunden_uebernehmen(lauf: _Lauf, liste: list[dict]) -> list[dict]:
 
 
 def uebernehmen(db: Session, *, artikel: list[dict] | None, dienstleistungen: list[dict] | None,
-                kunden: list[dict] | None, kategorien: dict[str, str] | None = None,
-                bestaende: bool = True) -> dict:
-    """Führt den Abgleich aus (ohne commit). None = Bereich nicht gewählt."""
+                kunden: list[dict] | None, bestaende: bool = True) -> dict:
+    """Führt den Abgleich aus (ohne commit). None = Bereich nicht gewählt.
+    Erwartet die Datensätze in der Form der helloCash-API v2 (Artikel/Dienstleistungen aus der
+    Einzelabfrage, also mit Bestand und Kategorie)."""
     lauf = _Lauf(db, bestaende)
     ergebnis: dict[str, Any] = {"artikel": [], "dienstleistungen": [], "kunden": []}
     if artikel is not None:
-        ergebnis["artikel"] = _artikel_uebernehmen(lauf, artikel, kategorien or {})
+        ergebnis["artikel"] = _artikel_uebernehmen(lauf, artikel)
     if dienstleistungen is not None:
         ergebnis["dienstleistungen"] = _dienstleistungen_uebernehmen(lauf, dienstleistungen)
     if kunden is not None:
