@@ -316,8 +316,10 @@ class RechnungPDF(RechnungPDFBase):
                         }.items():
                             hinweis = hinweis.replace(platzhalter, wert)
                     else:
+                        # Issue #696: ohne Fälligkeit (z. B. Ratenzahlung) kein „bis sofort“
+                        bis = f"bis {faellig} " if r.faellig_am else ""
                         hinweis = (
-                            f"Bitte überweisen Sie {_fmt_euro(r.brutto_gesamt)} bis {faellig} "
+                            f"Bitte überweisen Sie {_fmt_euro(r.brutto_gesamt)} {bis}"
                             f"unter Angabe der Rechnungsnummer {r.rechnungsnummer or ''} "
                             f"auf IBAN {iban}"
                         )

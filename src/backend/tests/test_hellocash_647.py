@@ -110,14 +110,16 @@ def test_verbindungstest_liefert_zahlungsarten(db, monkeypatch):
 
     def fake(token, pfad, parameter=None):
         aufrufe.append((token, pfad))
-        if pfad == "/paymentMethods":
-            return [{"paymentMethod_id": "1", "paymentMethod_name": "Bar", "paymentMethod_text": ""},
-                    {"paymentMethod_id": "2", "paymentMethod_name": "SumUp", "paymentMethod_text": ""}]
-        return {"cashBook_saldo": "312.40"}
+        if pfad == "/payment-methods":
+            return {"data": [{"id": 1, "name": "Bar", "type": "cash", "status": "active"},
+                             {"id": 2, "name": "SumUp", "type": "card", "status": "active"}],
+                    "pagination": {"total": 2, "limit": 250, "offset": 0, "has_more": False}}
+        assert pfad == "/cashbook/saldo" and parameter == {"mode": "default"}  # sonst 422 bei Demo-Kassen
+        return {"data": {"saldo": 312.4, "currency": "EUR", "mode": "default"}}
 
     monkeypatch.setattr(hellocash, "_anfrage", fake)
     erg = hc_api.verbindung_testen(db=db)
-    assert [z.name for z in erg.zahlungsarten] == ["Bar", "SumUp"]
+    assert [(z.id, z.name) for z in erg.zahlungsarten] == [("1", "Bar"), ("2", "SumUp")]
     assert erg.kassensaldo == "312.40"
     assert all(t == "geheim" for t, _ in aufrufe)
 
@@ -136,9 +138,108 @@ def test_verbindungsfehler_wird_502(db, monkeypatch):
 
 
 def test_alle_seiten(monkeypatch):
-    seiten = {1: [{"user_id": i} for i in range(1000)], 2: [{"user_id": 1000}]}
-    monkeypatch.setattr(hellocash, "_anfrage", lambda t, p, par=None: {"users": seiten.get(par["offset"], [])})
-    assert len(hellocash.kunden("t")) == 1001
+    """v2: offset = Anzahl übersprungener Einträge (Vielfaches von limit), Ende über has_more."""
+    offsets = []
+
+    def fake(t, p, par=None):
+        assert p == "/customers" and par["limit"] == 250 and par["offset"] % 250 == 0
+        offsets.append(par["offset"])
+        anzahl = 250 if par["offset"] < 500 else 1
+        return {"data": [{"id": par["offset"] + i} for i in range(anzahl)],
+                "pagination": {"total": 501, "limit": 250, "offset": par["offset"], "has_more": par["offset"] < 500}}
+
+    monkeypatch.setattr(hellocash, "_anfrage", fake)
+    assert len(hellocash.kunden("t")) == 501
+    assert offsets == [0, 250, 500]
+
+
+def test_artikel_mit_einzelabfrage(monkeypatch):
+    def fake(t, p, par=None):
+        if p == "/articles":
+            return {"data": [{"id": 5, "name": "Kette"}], "pagination": {"has_more": False}}
+        assert p == "/articles/5"
+        return {"data": {"id": 5, "name": "Kette", "stocks": 3, "category": {"id": 1, "name": "Teile"}}}
+
+    monkeypatch.setattr(hellocash, "_anfrage", fake)
+    assert hellocash.artikel("t") == [{"id": 5, "name": "Kette", "stocks": 3, "category": {"id": 1, "name": "Teile"}}]
+
+
+class _Antwort:
+    def __init__(self, inhalt: bytes):
+        self.inhalt = inhalt
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def read(self):
+        return self.inhalt
+
+
+def _http_fehler(code, headers=None, body=b"{}"):
+    import io
+    import urllib.error
+    from email.message import Message
+    m = Message()
+    for k, v in (headers or {}).items():
+        m[k] = v
+    return urllib.error.HTTPError("https://myhellocash.com/api/v2/x", code, "x", m, io.BytesIO(body))
+
+
+def test_anfrage_v2_adresse_und_wiederholung_bei_429(monkeypatch):
+    import urllib.request
+    urls, pausen = [], []
+    antworten = [_http_fehler(429, {"Retry-After": "2"}), _Antwort(b'{"data": []}')]
+
+    def urlopen(req, timeout=None):
+        urls.append((req.full_url, req.get_header("Authorization")))
+        a = antworten.pop(0)
+        if isinstance(a, Exception):
+            raise a
+        return a
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(hellocash, "_schlafen", pausen.append)
+    assert hellocash._anfrage("tok", "/customers", {"limit": 250, "offset": 0}) == {"data": []}
+    assert urls[0] == ("https://myhellocash.com/api/v2/customers?limit=250&offset=0", "Bearer tok")
+    assert len(urls) == 2 and pausen == [2]
+
+
+def test_token_mit_fremden_zeichen_verstaendlicher_fehler(monkeypatch):
+    import urllib.request
+    gesendet = []
+
+    def urlopen(req, timeout=None):
+        gesendet.append(req.get_header("Authorization"))
+        return _Antwort(b'{"data": []}')
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    for falsch in ("abc→def", "abc def", "Kasse ä", ""):
+        with pytest.raises(hellocash.HelloCashFehler) as e:
+            hellocash._anfrage(falsch, "/customers")
+        assert "Token" in str(e.value)
+    assert gesendet == []
+    # Rand-Leerzeichen und vorangestelltes „Bearer“ werden toleriert
+    hellocash._anfrage("  Bearer eyJ.abc-_  \n", "/customers")
+    assert gesendet == ["Bearer eyJ.abc-_"]
+
+
+def test_anfrage_fehlertexte(monkeypatch):
+    import urllib.request
+    for code, fcode, teil in [(401, "", "Token abgelehnt"), (403, "", "Berechtigungen"),
+                              (422, "offset_must_be_multiple_of_limit", "Fehler 422 (offset_must_be_multiple_of_limit)"),
+                              (422, "demo_mode_not_supported", "Demo-Modus")]:
+        fehler = _http_fehler(code, body=b'{"error": {"code": "%s", "message": "x"}}' % fcode.encode())
+
+        def urlopen(req, timeout=None, f=fehler):
+            raise f
+
+        monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+        with pytest.raises(hellocash.HelloCashFehler) as e:
+            hellocash._anfrage("tok", "/customers")
+        assert teil in str(e.value)
 
 
 def test_zuordnung_validiert():

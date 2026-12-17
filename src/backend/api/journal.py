@@ -28,6 +28,7 @@ from database.models import (
 from utils.signatur import signatur_journaleintrag
 from utils.aufteilung import aufteilung_abspalten, aufteilung_normalisieren, aufteilung_ziel_pruefen, partner_buchung
 from utils.konten import ist_ig_lieferung_konto
+from utils.kontostaende import zahlungskonto_pruefen
 from utils.zm_meldezeitraum import hinweis_freie_ig_buchung
 from utils.pdfa_konverter import konvertiere_zu_pdfa
 from utils.rechnungs_parser import analysiere_datei
@@ -393,7 +394,13 @@ def _felder_aus_data(data: "JournalEintragCreate", db: Session) -> dict:
     else:
         konto_ust_skr03, konto_ust_skr04 = None, None
 
+    # Issue #670: Konto nur, wenn das Formular es mitschickt - sonst bleibt beim Bearbeiten
+    # das bisherige Konto (z. B. aus dem Bank-Import) stehen
+    konto = {"konto_id": zahlungskonto_pruefen(db, data.zahlungsart, data.konto_id)} \
+        if "konto_id" in data.model_fields_set else {}
+
     return dict(
+        **konto,
         datum=data.datum,
         beschreibung=data.beschreibung,
         kategorie_id=data.kategorie_id,
@@ -534,12 +541,16 @@ def update_eintrag(eintrag_id: int, data: JournalEintragCreate, db: Session = De
         brutto_betrag=s_brutto, vorsteuerabzug=original.vorsteuerabzug,
         ist_ig_erwerb=original.ist_ig_erwerb, ust_sonderfall=original.ust_sonderfall,
         gruppe_id=original.gruppe_id or original.id,
+        konto_id=original.konto_id,  # Issue #670: Storno auf demselben Zahlungskonto
         immutable=True,
     )
     storno.signatur = signatur_journaleintrag(storno)
     db.add(storno)
 
     neu_belegnr = _naechste_belegnr(db, felder["datum"])
+    # Issue #670: ohne Kontoangabe im Request wandert das Konto bei gleicher Zahlungsart mit
+    if "konto_id" not in felder and felder["zahlungsart"] == original.zahlungsart:
+        felder["konto_id"] = original.konto_id
     neu = Journaleintrag(
         belegnr=neu_belegnr, gruppe_id=original.gruppe_id or original.id, immutable=True,
         beleg_id=original.beleg_id,  # ein evtl. angehängter Beleg wandert mit zur Korrektur-Buchung
@@ -554,9 +565,8 @@ def update_eintrag(eintrag_id: int, data: JournalEintragCreate, db: Session = De
     # Bank-Verknuepfung wandert mit auf die Neubuchung (Issue #322) - sonst zeigt
     # BankTransaktion.journal_id dauerhaft auf die stornierte, wirtschaftlich nicht mehr
     # existierende Buchung, waehrend die gueltige Neubuchung ohne Bankbezug bleibt.
-    db.query(BankTransaktion).filter(BankTransaktion.journal_id == original.id).update(
-        {"journal_id": neu.id}
-    )
+    from utils.bank_zuordnung import bank_journal_ersetzen  # Issue #686: auch Sammelzahlung
+    bank_journal_ersetzen(db, (original.id,), neu.id)
 
     db.commit()
     db.refresh(neu)
@@ -816,6 +826,7 @@ def create_split_buchung(data: SplitBuchungCreate, db: Session = Depends(get_db)
             )
 
     unternehmen = db.query(Unternehmen).first()
+    split_konto_id = zahlungskonto_pruefen(db, data.zahlungsart, data.konto_id)  # Issue #670
     ergebnisse = []
     for pos in data.positionen:
         ust_satz = pos.ust_satz
@@ -895,6 +906,7 @@ def create_split_buchung(data: SplitBuchungCreate, db: Session = Depends(get_db)
             kunde_id=data.kunde_id,
             lieferant_id=data.lieferant_id if data.art == "Ausgabe" else None,  # Issue #566
             zahlungsart=data.zahlungsart,
+            konto_id=split_konto_id,
             art=data.art,
             netto_betrag=netto,
             ust_satz=ust_satz,
@@ -1035,6 +1047,7 @@ def journal_export(
     kategorie_id: Optional[int] = None,
     art: Optional[str] = Query(None, description="Einnahme oder Ausgabe"),
     zahlungsart_typ: Optional[str] = Query(None, description="bar oder unbar"),
+    suche: Optional[str] = Query(None, description="Text-/Betragssuche wie in der Journal-Liste (Issue #687)"),
     format: str = Query("pdf", description="pdf oder csv"),
     db: Session = Depends(get_db),
 ):
@@ -1065,6 +1078,15 @@ def journal_export(
     elif zahlungsart_typ == "unbar":
         q = q.filter(Journaleintrag.zahlungsart != "Bar")
     eintraege = q.order_by(Journaleintrag.datum.asc(), Journaleintrag.id.asc()).all()
+    suche = (suche or "").strip()
+    if suche:
+        # Issue #687: gleiche Suche wie die Liste (Felder der Listenantwort inkl. Storno-Bezug)
+        from utils.journal_suche import eintrag_passt
+        storno_infos = _storno_infos(db, eintraege)
+        eintraege = [
+            e for e in eintraege
+            if eintrag_passt(suche, _mit_storno_info(JournalEintragResponse.from_orm_with_kunde(e), storno_infos[e.id]))
+        ]
 
     kat_map = {k.id: k.name for k in db.query(Kategorie).all()}
     rows = [
@@ -1108,12 +1130,35 @@ def journal_export(
         filter_teile.append("Nur Bar")
     elif zahlungsart_typ == "unbar":
         filter_teile.append("Nur Unbar")
+    if suche:
+        filter_teile.append(f"Suche: „{suche}“")
     filter_zeile = " · ".join(filter_teile) if filter_teile else "Alle Buchungen"
+
+    # Zeitraum für PDF-Titel und CSV-Kopf (Issue #687: stand in der CSV nur im Dateinamen)
+    monate_de = ["", "Januar", "Februar", "März", "April", "Mai", "Juni",
+                 "Juli", "August", "September", "Oktober", "November", "Dezember"]
+    if monat:
+        try:
+            j2, m2 = monat.split("-")
+            zeitraum = f"{monate_de[int(m2)]} {j2}"
+        except Exception:
+            zeitraum = monat
+    elif datum_von and datum_bis and datum_von == datum_bis:
+        zeitraum = datum_von.strftime('%d.%m.%Y')
+    elif datum_von and datum_bis:
+        zeitraum = f"{datum_von.strftime('%d.%m.%Y')} bis {datum_bis.strftime('%d.%m.%Y')}"
+    elif datum_von:
+        zeitraum = f"ab {datum_von.strftime('%d.%m.%Y')}"
+    elif datum_bis:
+        zeitraum = f"bis {datum_bis.strftime('%d.%m.%Y')}"
+    else:
+        zeitraum = "Alle Buchungen"
 
     if format == "csv":
         out = io.StringIO()
         writer = csv.writer(out, delimiter=";")
-        # Filterinfo als erste Zeile
+        # Zeitraum und Filterinfo als erste Zeilen
+        writer.writerow(["Zeitraum:", zeitraum])
         writer.writerow(["Filter:", filter_zeile])
         writer.writerow([])
         writer.writerow(["Datum", "Beleg-Nr.", "Beschreibung", "Kategorie",
@@ -1141,21 +1186,11 @@ def journal_export(
     if unt:
         unt_dict = {"firmenname": unt.firmenname or ""}
 
-    # Titel für PDF-Header
-    monate_de = ["", "Januar", "Februar", "März", "April", "Mai", "Juni",
-                 "Juli", "August", "September", "Oktober", "November", "Dezember"]
-    if monat:
-        try:
-            j2, m2 = monat.split("-")
-            titel = f"Journal – {monate_de[int(m2)]} {j2}"
-        except Exception:
-            titel = f"Journal – {monat}"
-    elif datum_von and datum_bis:
-        titel = f"Journal – {datum_von.strftime('%d.%m.%Y')} bis {datum_bis.strftime('%d.%m.%Y')}"
-    elif datum_von:
-        titel = f"Journal – ab {datum_von.strftime('%d.%m.%Y')}"
+    # Titel für PDF-Header - wie bisher: auch ein einzelner Tag als „TT.MM.JJJJ bis TT.MM.JJJJ“
+    if monat or not (datum_von and datum_bis):
+        titel = f"Journal – {zeitraum}"
     else:
-        titel = "Journal – Alle Buchungen"
+        titel = f"Journal – {datum_von.strftime('%d.%m.%Y')} bis {datum_bis.strftime('%d.%m.%Y')}"
 
     from utils.pdf_journal import erstelle_journal_pdf
     pdf_bytes = erstelle_journal_pdf(unt_dict, rows, titel, filter_zeile)
@@ -1297,6 +1332,7 @@ def storno_eintrag(eintrag_id: int, data: StornoRequest, db: Session = Depends(g
             ist_ig_erwerb=o.ist_ig_erwerb,
             ust_sonderfall=o.ust_sonderfall,
             gruppe_id=o.gruppe_id or o.id,
+            konto_id=o.konto_id,  # Issue #670: Storno auf demselben Zahlungskonto
             immutable=True,
         )
         storno.signatur = signatur_journaleintrag(storno)

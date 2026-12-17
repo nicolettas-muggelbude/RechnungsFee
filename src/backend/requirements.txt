@@ -1,6 +1,6 @@
-fastapi==0.165.0
-uvicorn==0.55.0
-sqlalchemy==2.1.9
+fastapi==0.165.2
+uvicorn==0.56.0
+sqlalchemy==2.1.10
 aiofiles==25.1.0
 python-multipart==0.0.34
 fpdf2

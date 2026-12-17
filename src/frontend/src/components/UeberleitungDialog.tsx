@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getCockpitUeberleitung, type UeberleitungZeile } from '../api/client'
+import { useHintergrundSchliessen } from '../hooks/useHintergrundSchliessen'
 
 // Issue #603 Stufe 3: Woher kommt der Unterschied zwischen den Dashboard-Kacheln (brutto,
 // alle Zahlungen) und dem Cockpit (netto, nur EÜR-relevant)? Gleicher Zeitraum wie die Kacheln.
@@ -96,8 +97,9 @@ export function UeberleitungDialog({ von, bis, zeitraumLabel, onClose, onKategor
 
   const s = data?.summen
 
+  const hintergrund = useHintergrundSchliessen(onClose)  // Issue #688
   return (
-    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={onClose}>
+    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" {...hintergrund}>
       <div
         role="dialog"
         aria-modal="true"

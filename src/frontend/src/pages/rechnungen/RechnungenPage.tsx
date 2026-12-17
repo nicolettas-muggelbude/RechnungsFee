@@ -51,6 +51,9 @@ import { getKontorahmenModus, katLabel, KONTORAHMEN_LS_KEY, type KontorahmenModu
 import { istEuLand } from '../../utils/laender'
 import { letzteZahlungsdatumWahl, merkeZahlungsdatumWahl } from '../../utils/zahlungsdatumWahl'
 import { letzteZahlungsart, merkeZahlungsart } from '../../utils/zahlungsartWahl'
+import { ZahlungskontoAuswahl } from '../../components/ZahlungskontoAuswahl'
+import { abschlagMailVorlage } from '../../utils/abschlagMailVorlage'
+import { waehlbareErloesKategorien } from '../../utils/erloesKategorien'
 import { LandCombobox } from '../../components/LandCombobox'
 import { rechnungenFilter, lieferscheinFilter, abschlagFilter } from '../../store/filterStore'
 import MarkdownTextfeld from '../../components/MarkdownTextfeld'
@@ -58,17 +61,6 @@ import MarkdownTextfeld from '../../components/MarkdownTextfeld'
 // ---------------------------------------------------------------------------
 // Hilfsfunktionen
 // ---------------------------------------------------------------------------
-
-// Issue #567: Erlös-Kategorien, die RechnungsFee selbst wählt (Steuersatz/Steuerfall-Haken) oder
-// die nicht aus einer Rechnung entstehen - nicht als Positionskategorie anbieten.
-// Gegenstück im Backend: api/rechnungen.py AUSGANG_KATEGORIEN_NICHT_WAEHLBAR.
-const AUSGANG_KATEGORIEN_NICHT_WAEHLBAR = new Set([
-  'Betriebseinnahmen', 'Betriebseinnahmen (7%)', 'Betriebseinnahmen (0%)',
-  'Betriebseinnahmen (Kleinunternehmer)', 'Differenzbesteuerung (§25a)',
-  'Innergemeinschaftliche Lieferungen', 'Nicht steuerbare Auslandsumsätze (Drittland)',
-  'Steuerfreie Ausfuhrlieferungen (Drittland)', 'Erlöse § 13b UStG (Kunde schuldet die Steuer)',
-  'Gewährte Skonti', 'Umsatzsteuer-Erstattung FA', 'Vorsteuererstattung FA',
-])
 
 function formatMenge(v: string | number): string {
   const n = parseFloat(String(v).replace(',', '.'))
@@ -576,6 +568,7 @@ function ZahlungsDialog({
     return heuteIso()
   })
   const [zahlungsart, setZahlungsart] = useState<'Bar' | 'Karte' | 'PayPal' | 'Bank' | 'Privat'>(() => letzteZahlungsart())
+  const [zahlungKontoId, setZahlungKontoId] = useState<number | null>(null)  // Issue #670
   const [beschreibung, setBeschreibung] = useState('')
   const [fehler, setFehler] = useState<string | null>(null)
 
@@ -699,6 +692,7 @@ function ZahlungsDialog({
       betrag: betragDecimal.toFixed(2),
       datum,
       zahlungsart,
+      ...(zahlungKontoId ? { konto_id: zahlungKontoId } : {}),
       beschreibung: beschreibung || undefined,
       ...(skontoAktiv && berechneterSkontoBetrag > 0 ? { skonto_betrag: berechneterSkontoBetrag.toFixed(2) } : {}),
     }
@@ -956,7 +950,7 @@ function ZahlungsDialog({
                 <button
                   key={val}
                   type="button"
-                  onClick={() => setZahlungsart(val)}
+                  onClick={() => { setZahlungsart(val); setZahlungKontoId(null) }}
                   className={`flex-1 py-2 transition-colors ${
                     zahlungsart === val
                       ? 'bg-blue-600 text-white'
@@ -968,6 +962,9 @@ function ZahlungsDialog({
               ))}
             </div>
           </div>
+
+          {/* Issue #670: Konto nur bei mehreren Konten derselben Art */}
+          <ZahlungskontoAuswahl zahlungsart={zahlungsart} value={zahlungKontoId} onChange={setZahlungKontoId} id="zahlung-konto" />
 
           {/* Beschreibung (optional) */}
           <div>
@@ -1338,6 +1335,11 @@ function RechnungDetail({
   const [stornoSonstiges, setStornoSonstiges] = useState('')
   const [zeigForderungsausfall, setZeigForderungsausfall] = useState(false)
   const [zeigMailEingabe, setZeigMailEingabe] = useState(false)
+  // Issue #682: erneuter Versand als Kopie (Standard) oder als unverändertes Original
+  const [zeigVersandWahl, setZeigVersandWahl] = useState(false)
+  const [alsKopieWahl, setAlsKopie] = useState<boolean | null>(null)  // null = Einstellung
+  const kopieWaehlbar = !!rechnung.ausgegeben && !rechnung.ist_entwurf && !rechnung.storniert
+    && !['Angebot', 'Auftrag', 'Proforma'].includes(rechnung.dokument_typ ?? '')
   const [mailAdresse, setMailAdresse] = useState('')
   const [zeigMailDialog, setZeigMailDialog] = useState(false)
   const [zeigSmtpHinweis, setZeigSmtpHinweis] = useState(false)
@@ -1402,6 +1404,11 @@ function RechnungDetail({
     await openUrl(await getEInvoiceAnsichtUrl(pfad))
   }
   const { data: unternehmen } = useQuery({ queryKey: ['unternehmen'], queryFn: getUnternehmen, staleTime: 1000 * 60 * 10 })
+  // Issue #682: Einstellung „Erneute Ausgabe als KOPIE kennzeichnen“ (Standard an)
+  const kopienKennzeichnen = unternehmen?.kopien_kennzeichnen ?? true
+  const alsKopie = alsKopieWahl ?? kopienKennzeichnen
+  // Wird erneut als Kopie ausgegeben (Beschriftung der Knöpfe, Verlauf)
+  const erneutAlsKopie = !!rechnung.ausgegeben && kopienKennzeichnen
   // Issue #669: „ZUGFeRD ✓“ nur, wenn die PDF die XML wirklich enthält (sonst Grund anzeigen)
   const zugferdErwartet = rechnung.typ === 'ausgang' && !!rechnung.kunde_zugferd_aktiv && !rechnung.ist_entwurf && !rechnung.kunde_oeffentlich
   const { data: zugferdStatus } = useQuery({
@@ -1612,7 +1619,7 @@ function RechnungDetail({
   async function handleDrucken() {
     const base = await getApiBase()
     const url = dokumentPdfUrl(base, rechnung)
-    if (!rechnung.ist_entwurf) void meldeVerlauf(rechnung.id, { art: 'gedruckt', kanal: 'druck', kopie: rechnung.ausgegeben })
+    if (!rechnung.ist_entwurf) void meldeVerlauf(rechnung.id, { art: 'gedruckt', kanal: 'druck', kopie: erneutAlsKopie })
     // Archivierung passiert serverseitig beim Laden der URL, unabhängig vom Aufrufer -
     // kurze Verzögerung damit die Liste den neuen "ausgegeben"-Status zuverlässig zeigt.
     setTimeout(() => qc.invalidateQueries({ queryKey: ['rechnungen'] }), 1500)
@@ -1626,7 +1633,7 @@ function RechnungDetail({
 
   async function handlePdfOeffnen() {
     const base = await getApiBase()
-    if (!rechnung.ist_entwurf) void meldeVerlauf(rechnung.id, { art: 'pdf', kanal: 'druck', kopie: rechnung.ausgegeben })
+    if (!rechnung.ist_entwurf) void meldeVerlauf(rechnung.id, { art: 'pdf', kanal: 'druck', kopie: erneutAlsKopie })
     setTimeout(() => qc.invalidateQueries({ queryKey: ['rechnungen'] }), 1500)
     _zeigePdf(dokumentPdfUrl(base, rechnung), 'Rechnung')
   }
@@ -1665,15 +1672,20 @@ function RechnungDetail({
     // Issue #570: Lieferschein hat keinen Betrag und keine eigenen Mailvorlagen - nicht die
     // Rechnungsvorlage verwenden
     const istLieferschein = rechnung.dokument_typ === 'Lieferschein'
-    const betreffVorlage = istLieferschein
+    let betreffVorlage = istLieferschein
       ? 'Lieferschein {rechnungsnummer}'
       : unternehmen?.mail_betreff_vorlage ?? 'Rechnung {rechnungsnummer}'
-    const subjectText = ersetze(betreffVorlage)
 
     const standardText = istLieferschein
       ? `Anbei der Lieferschein vom ${datumDe}.\n\nLieferschein-Nr.: ${rechnung.rechnungsnummer ?? '—'}\n\nBitte die beigefügte PDF-Datei als Anhang einfügen.`
       : `Anbei die Rechnung vom ${datumDe}.\n\nRechnungsnr.: ${rechnung.rechnungsnummer ?? '—'}\nBetrag: ${formatEuro(rechnung.brutto_gesamt)}\n\nBitte die beigefügte PDF-Datei als Anhang einfügen.`
-    const textVorlage = istLieferschein ? standardText : unternehmen?.mail_text_vorlage ?? standardText
+    let textVorlage = istLieferschein ? standardText : unternehmen?.mail_text_vorlage ?? standardText
+    if (rechnung.dokument_typ === 'Abschlagsrechnung') {
+      // Issue #609: eigene Vorlage, sonst die der Rechnung
+      ;({ betreff: betreffVorlage, text: textVorlage } =
+        abschlagMailVorlage(unternehmen, { betreff: betreffVorlage, text: textVorlage }))
+    }
+    const subjectText = ersetze(betreffVorlage)
     let bodyText = ersetze(textVorlage)
     if (unternehmen?.mail_signatur) {
       bodyText += `\n\n${signaturAlsText(unternehmen.mail_signatur)}`
@@ -1681,9 +1693,15 @@ function RechnungDetail({
     return { subjectText, bodyText }
   }
 
-  async function handleMail() {
+  async function handleMail(wahlGetroffen = false) {
     const istXRechnung = rechnung.typ === 'ausgang' && !!rechnung.kunde_oeffentlich && !rechnung.ist_entwurf
       && !rechnung.storniert && (rechnung.dokument_typ === 'Rechnung' || rechnung.dokument_typ === 'Abschlagsrechnung')
+    // Issue #682: Kopie oder Original - beim SMTP-Weg fragt der Mail-Dialog selbst
+    const ohneMailDialog = !!unternehmen?.thunderbird_aktiv || !unternehmen?.smtp_aktiv
+    // Ohne Kopie-Kennzeichnung (Einstellung) keine Rückfrage - es geht immer das Original raus
+    if (ohneMailDialog && kopieWaehlbar && kopienKennzeichnen && !wahlGetroffen) { setZeigVersandWahl(true); return }
+    const original = kopieWaehlbar && !alsKopie
+    const versandAlsKopie = kopieWaehlbar ? alsKopie : rechnung.ausgegeben
     if (unternehmen?.thunderbird_aktiv) {
       const email = partnerEmail || mailAdresse.trim()
       if (!email) { setZeigMailEingabe(true); return }
@@ -1702,12 +1720,12 @@ function RechnungDetail({
           betreff: subjectText,
           text: bodyText,
           anhaenge: [...xmlAnhang, {
-            url: `${base}/rechnungen/${rechnung.id}/pdf?download=1`,
+            url: `${base}/rechnungen/${rechnung.id}/pdf?download=1${original ? '&original=1' : ''}`,
             dateiname: `${rechnung.dokument_typ === 'Lieferschein' ? 'Lieferschein' : 'Rechnung'}_${rechnung.rechnungsnummer ?? rechnung.id}.pdf`,
           }, ...(await paketAnhaenge(rechnung.dokumentenpaket_id))],
         })
         await meldeVerlauf(rechnung.id, {
-          art: 'mail_uebergeben', kanal: 'thunderbird', kopie: rechnung.ausgegeben,
+          art: 'mail_uebergeben', kanal: 'thunderbird', kopie: versandAlsKopie,
           empfaenger: email, betreff: subjectText,
         })
         qc.invalidateQueries({ queryKey: ['rechnungen'] })
@@ -1734,7 +1752,7 @@ function RechnungDetail({
     setPdfHinweis(false)
     try {
       if (istXRechnung) await speichereXRechnung(rechnung.id, rechnung.rechnungsnummer)
-      await downloadPdfForMail(rechnung.id)
+      await downloadPdfForMail(rechnung.id, original)
       setPdfHinweis(true)
       qc.invalidateQueries({ queryKey: ['rechnungen'] })
     } catch (e) {
@@ -1754,7 +1772,7 @@ function RechnungDetail({
       window.location.href = mailtoUrl
     }
     await meldeVerlauf(rechnung.id, {
-      art: 'mail_uebergeben', kanal: 'mailprogramm', kopie: rechnung.ausgegeben,
+      art: 'mail_uebergeben', kanal: 'mailprogramm', kopie: versandAlsKopie,
       empfaenger: email, betreff: subjectText,
     })
     qc.invalidateQueries({ queryKey: ['rechnungen'] })
@@ -1858,17 +1876,17 @@ function RechnungDetail({
                 onClick={handleDrucken}
                 className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300"
               >
-                🖨️ {rechnung.storniert ? 'Stornorechnung drucken' : rechnung.ausgegeben ? 'Kopie drucken' : 'Drucken'}
+                🖨️ {rechnung.storniert ? 'Stornorechnung drucken' : erneutAlsKopie ? 'Kopie drucken' : 'Drucken'}
               </button>
-              {!rechnung.storniert && rechnung.ausgegeben && (
+              {!rechnung.storniert && erneutAlsKopie && (
                 <InfoTooltip text="Das Original wurde gespeichert. Alle weiteren Ausdrucke sind Kopien des Originals – mit gleichem Inhalt und KOPIE-Wasserzeichen." side="bottom" align="right" />
               )}
               <button
-                onClick={handleMail}
+                onClick={() => handleMail()}
                 disabled={pdfLaeuft || thunderbirdLaeuft}
                 className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 disabled:opacity-50"
               >
-                {pdfLaeuft ? '⏳ PDF…' : thunderbirdLaeuft ? '⏳ Thunderbird…' : rechnung.storniert ? `✉️ Stornorechnung senden${!partnerEmail ? ' …' : ''}` : rechnung.ausgegeben ? `✉️ Kopie senden${!partnerEmail ? ' …' : ''}` : `✉️ Mail senden${!partnerEmail ? ' …' : ''}`}
+                {pdfLaeuft ? '⏳ PDF…' : thunderbirdLaeuft ? '⏳ Thunderbird…' : rechnung.storniert ? `✉️ Stornorechnung senden${!partnerEmail ? ' …' : ''}` : erneutAlsKopie ? `✉️ Kopie senden${!partnerEmail ? ' …' : ''}` : `✉️ Mail senden${!partnerEmail ? ' …' : ''}`}
               </button>
             </>
           )}
@@ -2065,6 +2083,29 @@ function RechnungDetail({
           />
         )}
 
+        {/* Issue #682: Kopie oder Original (Thunderbird/Mailprogramm, beim SMTP-Weg im Mail-Dialog) */}
+        {zeigVersandWahl && (
+          <div className="flex flex-wrap gap-2 items-center">
+            <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 cursor-pointer">
+              <input type="checkbox" checked={alsKopie} onChange={e => setAlsKopie(e.target.checked)} className="rounded" />
+              Als Kopie kennzeichnen
+              <InfoTooltip text="Ohne Haken geht das gespeicherte Original unverändert raus, ohne KOPIE-Wasserzeichen – z. B. wenn der Kunde die Rechnung nach dem Postversand noch per Mail haben möchte." side="bottom" />
+            </label>
+            <button
+              onClick={() => { setZeigVersandWahl(false); handleMail(true) }}
+              className="ml-auto px-3 py-1.5 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700"
+            >
+              Weiter
+            </button>
+            <button
+              onClick={() => setZeigVersandWahl(false)}
+              className="px-3 py-1.5 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg text-sm hover:bg-slate-50 dark:hover:bg-slate-700"
+            >
+              Abbrechen
+            </button>
+          </div>
+        )}
+
         {/* Mail-Eingabe */}
         {zeigMailEingabe && (
           <div className="flex gap-2 items-center">
@@ -2075,10 +2116,10 @@ function RechnungDetail({
               placeholder="E-Mail-Adresse eingeben…"
               className="flex-1 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 dark:bg-slate-700 dark:text-slate-100 dark:placeholder-slate-400"
               autoFocus
-              onKeyDown={(e) => e.key === 'Enter' && handleMail()}
+              onKeyDown={(e) => e.key === 'Enter' && handleMail(true)}
             />
             <button
-              onClick={handleMail}
+              onClick={() => handleMail(true)}
               disabled={!mailAdresse.trim()}
               className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 disabled:opacity-50"
             >
@@ -2712,7 +2753,7 @@ function RechnungDetail({
                         </div>
                       </div>
                       {korrigiereZahlungId === z.id && (
-                        <div className="flex items-center gap-2 mt-1.5 mb-1 px-3">
+                        <div className="flex flex-wrap items-center gap-2 mt-1.5 mb-1 px-3">
                           <DateInput
                             value={korrigiereDatum}
                             onChange={setKorrigiereDatum}
@@ -2743,6 +2784,8 @@ function RechnungDetail({
                               {z.art === 'Ausgabe' && <option value="Privat">Privat bezahlt</option>}
                             </select>
                           )}
+                          {/* Issue #690: Knöpfe rechtsbündig, bei schmalem Fenster in eigener Zeile */}
+                          <div className="flex items-center gap-2 ml-auto">
                           <button
                             onClick={() => {
                               // Issue #567-Folgefund: 0 € = Zahlung zurücknehmen (nur Storno)
@@ -2761,6 +2804,7 @@ function RechnungDetail({
                           >
                             Abbrechen
                           </button>
+                          </div>
                         </div>
                       )}
                     </div>
@@ -3768,7 +3812,7 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
   // Issue #567: Ausgangsrechnungen bekommen eine Erlös-Kategorie je Position (leer = automatisch).
   // Bei Sonderfällen legt das Backend die Kategorie fest (ausgangs_positionskategorie_gesperrt) -
   // dann keine Auswahl anzeigen und keine Kategorie mitschicken.
-  const erloesKat = alle.filter((k) => k.kontenart === 'Erlös' && !AUSGANG_KATEGORIEN_NICHT_WAEHLBAR.has(k.name))
+  const erloesKat = waehlbareErloesKategorien(alle)
   const ausgangKatGesperrt = typ === 'ausgang' && (
     istReverseCharge || istEuLieferung || istDrittlandLeistung || istAusfuhrlieferung || steuerfrei4 || istRcInland
     || positionen.some((p) => p.differenzbesteuerung || p.abschlag_rechnung_id)
@@ -3943,10 +3987,14 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
     const istDiff = a.differenzbesteuerung
     const ust_satz = (sperreUstAufNull || istDiff || istReverseCharge || istEuLieferung || istDrittlandLeistung || istAusfuhrlieferung || steuerfrei4 || istRcInland) ? '0' : String(parseInt(a.steuersatz))
     const preis = istDiff ? a.vk_brutto : (eingabeModus === 'netto' ? a.vk_netto : a.vk_brutto)
+    // Issue #678: Erlös-Kategorie des Artikels vorbelegen (Ausgang, wenn hier wählbar)
+    const artikelKat = typ === 'ausgang' && a.erloes_kategorie_id && erloesKat.some((k) => k.id === a.erloes_kategorie_id)
+      ? String(a.erloes_kategorie_id) : undefined
     setPositionen((prev) => prev.map((p, idx) =>
       idx === i
         ? {
             ...p,
+            ...(artikelKat ? { kategorie_id: artikelKat } : {}),
             beschreibung: a.beschreibung ? `${a.bezeichnung}\n${a.beschreibung}` : a.bezeichnung,
             einheit: a.einheit,
             ust_satz,
@@ -3969,7 +4017,8 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
       datum,
       leistung_von: leistungVon !== datum ? leistungVon : undefined,
       leistung_bis: leistungBis || undefined,
-      faellig_am: dokumentTyp === 'Lieferschein' ? undefined : (faelligAm || undefined),
+      // Issue #697: null statt undefined, damit eine geleerte Fälligkeit beim Bearbeiten ankommt
+      faellig_am: dokumentTyp === 'Lieferschein' ? undefined : (faelligAm || null),
       kunde_id: typ === 'ausgang' ? (partnerId ? parseInt(partnerId) : undefined) : undefined,
       lieferant_id: typ === 'eingang' ? (partnerId ? parseInt(partnerId) : undefined) : undefined,
       partner_freitext: partnerFreitext || undefined,
@@ -5159,7 +5208,12 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
             const preis = istDiff ? neu.vk_brutto : (eingabeModus === 'netto' ? neu.vk_netto : neu.vk_brutto)
             setPositionen(prev => {
               const letzteIdx = prev.length - 1
-              const lagerFelder = { art_lager_aktiv: neu.lager_aktiv, art_bestand: neu.bestand_aktuell, art_minusbestand_erlaubt: neu.minusbestand_erlaubt, art_typ: neu.typ }
+              const lagerFelder = {
+                art_lager_aktiv: neu.lager_aktiv, art_bestand: neu.bestand_aktuell, art_minusbestand_erlaubt: neu.minusbestand_erlaubt, art_typ: neu.typ,
+                // Issue #678: Erlös-Kategorie des neuen Artikels vorbelegen
+                ...(typ === 'ausgang' && neu.erloes_kategorie_id && erloesKat.some((k) => k.id === neu.erloes_kategorie_id)
+                  ? { kategorie_id: String(neu.erloes_kategorie_id) } : {}),
+              }
               if (letzteIdx >= 0 && !prev[letzteIdx].beschreibung) {
                 return prev.map((p, idx) => idx === letzteIdx
                   ? { ...p, beschreibung: neu.beschreibung ? `${neu.bezeichnung}\n${neu.beschreibung}` : neu.bezeichnung, einheit: neu.einheit, ust_satz, netto: preis.replace('.', ','), artikel_id: neu.id, differenzbesteuerung: istDiff, ...lagerFelder }

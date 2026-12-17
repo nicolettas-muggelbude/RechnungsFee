@@ -4,10 +4,12 @@ import { useSearchParams, Link } from 'react-router-dom'
 import {
   getUnternehmen, updateUnternehmen, uploadLogo, deleteLogo, getLogoUrl, sendeTestMail, postfachTesten, getProfile, isTauri,
   getKontenAlle, helloCashTesten, STEUERBEFREIUNGEN_4, type Unternehmen, type HelloCashTestErgebnis,
-  uploadSignaturBild, getSignaturBildUrl,
+  uploadSignaturBild, getSignaturBildUrl, getMahnwesenEinstellungen,
 } from '../../api/client'
 import { InfoTooltip } from '../../components/InfoTooltip'
 import { AdressvorschlaegeDatenschutzDialog } from '../../components/AdressvorschlaegeDatenschutzDialog'
+import { KontostaendeEinrichtenDialog } from '../../components/KontostaendeEinrichtenDialog'
+import { HelloCashUebernahmeDialog } from '../../components/HelloCashUebernahmeDialog'
 import { GespeichertesPasswort } from '../../components/GespeichertesPasswort'
 import { passwortPlatzhalter } from '../../utils/passwortPlatzhalter'
 import { DateInput } from '../../components/DateInput'
@@ -17,6 +19,7 @@ import { useMxAuto } from '../../hooks/useAnsicht'
 import { validiereIban, ladeOpenIbanDaten, OPEN_IBAN_BANK_FALLBACK, OPEN_IBAN_BIC_FALLBACK, openIbanBankdatenFehlgeschlagen, OPEN_IBAN_LAND_TOOLTIP } from '../../utils/iban'
 import MarkdownTextfeld from '../../components/MarkdownTextfeld'
 import { BrancheFelderSektion } from './BrancheFelderSektion'
+import { ANGEBOT_ERINNERUNG_DEFAULT } from '../../utils/angebotErinnerung'
 
 // ---------------------------------------------------------------------------
 // Hilfskomponenten
@@ -208,6 +211,7 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
   const mehrereProfile = (profilListe?.profile.length ?? 0) > 1
   // PR #640: Adressvorschläge erst nach bestätigtem Datenschutzhinweis einschalten
   const [adressDatenschutz, setAdressDatenschutz] = useState(false)
+  const [kontostaendeEinrichten, setKontostaendeEinrichten] = useState(false)
   const [form, setForm] = useState<Partial<Unternehmen>>(() => {
     // logo_pfad gehört nicht ins Formular (eigener Upload-Weg)
     const rest: Partial<Unternehmen> = { ...data }
@@ -285,7 +289,8 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
 
   // Issue #368: Standard-Einleitungs-/Schlusstext je Dokumenttyp - ein Textfeld-Paar pro Typ,
   // Rechnung immer sichtbar, die anderen nur wenn der jeweilige Dokumenttyp aktiviert ist.
-  function textfeldPaar(typLabel: string, einleitungKey: keyof Unternehmen, schlussKey: keyof Unternehmen) {
+  function textfeldPaar(typLabel: string, einleitungKey: keyof Unternehmen, schlussKey: keyof Unternehmen,
+                        hinweis = 'Leer lassen wenn kein Standardtext gewünscht. Pro Dokument überschreibbar.') {
     return (
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="space-y-1.5">
@@ -317,7 +322,7 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
           />
         </div>
         <p className="text-xs text-slate-400 dark:text-slate-500 md:col-span-2 -mt-2">
-          Leer lassen wenn kein Standardtext gewünscht. Pro Dokument überschreibbar.
+          {hinweis}
         </p>
       </div>
     )
@@ -873,6 +878,7 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
               <option>AG</option>
               <option>e.K.</option>
               <option>Eingetragener Verein (e.V.)</option>
+              <option>Privatperson</option>
               <option>Sonstige</option>
             </select>
           </Field>
@@ -1184,6 +1190,9 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
               </p>
             </div>
           </label>
+          {/* Issue #609: leer = Text der Rechnung */}
+          {form.abschlagsrechnungen_aktiv && textfeldPaar('Abschlagsrechnung', 'einleitungstext_abschlag', 'schlusstext_abschlag',
+            'Leer lassen, dann gilt der Text der Rechnung. Pro Dokument überschreibbar.')}
 
           {/* Migration 221: § 13b im Inland - gilt nie für Kleinunternehmer (§ 13b Abs. 5 UStG) */}
           {(!form.ist_kleinunternehmer || form.rc_inland_aktiv) && (
@@ -1243,6 +1252,31 @@ function FirmendatenSektion({ data, activeTab }: { data: Unternehmen; activeTab:
               setAdressDatenschutz(false)
               if (ja) set('adressvorschlaege_aktiv', true)
             }} />
+          )}
+
+          {/* Migration 226 (Issue #670): Kontostände der Zahlungskonten */}
+          <label className="flex items-start gap-3 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={!!form.kontostaende_aktiv}
+              onChange={ev => ev.target.checked ? setKontostaendeEinrichten(true) : set('kontostaende_aktiv', false)}
+              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600"
+            />
+            <div>
+              <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
+                Kontostände der Bank- und Zahlungskonten
+              </span>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Kontoblatt mit laufendem Stand je Konto unter Einstellungen → Konten. Beim Einschalten trägst du die Anfangsbestände laut Kontoauszug ein.
+              </p>
+            </div>
+          </label>
+          {kontostaendeEinrichten && (
+            <KontostaendeEinrichtenDialog
+              wjBeginnMonat={form.wirtschaftsjahr_abweichend_aktiv ? (form.geschaeftsjahr_beginn ?? 1) : 1}
+              onAbbrechen={() => setKontostaendeEinrichten(false)}
+              onFertig={() => { setKontostaendeEinrichten(false); set('kontostaende_aktiv', true) }}
+            />
           )}
 
           <label className="flex items-start gap-3 cursor-pointer">
@@ -1453,7 +1487,7 @@ const PLATZHALTER = [
   { key: '{firmenname}',      desc: 'Dein Firmenname' },
 ]
 
-type VorlagenTyp = 'Rechnung' | 'Angebot' | 'Proforma' | 'Auftrag' | 'Mahnung'
+type VorlagenTyp = 'Rechnung' | 'Abschlagsrechnung' | 'Angebot' | 'Angebotserinnerung' | 'Proforma' | 'Auftrag' | 'Mahnung'
 
 // Issue #561: Platzhalter der Mahnungs-Mail (eigene Liste - kein Betrag/Datum der Rechnung)
 const PLATZHALTER_MAHNUNG = [
@@ -1474,10 +1508,16 @@ const VORLAGEN_DEFAULT: Record<VorlagenTyp, { betreff: string; text: string }> =
     betreff: 'Rechnung {rechnungsnummer}',
     text: 'Hallo {kunde},\n\nanbei findest du die Rechnung {rechnungsnummer} vom {datum}.\n\nBetrag: {betrag}\nFällig bis: {faellig_am}\n\nBitte überweise den Betrag auf das angegebene Konto.\n\nViele Grüße\n{firmenname}',
   },
+  // Issue #609: Vorgabe beim Zurücksetzen; ohne gespeicherte Vorlage gilt die der Rechnung
+  Abschlagsrechnung: {
+    betreff: 'Abschlagsrechnung {rechnungsnummer}',
+    text: 'Hallo {kunde},\n\nanbei findest du die Abschlagsrechnung {rechnungsnummer} vom {datum}.\n\nAbschlag: {betrag}\nFällig bis: {faellig_am}\n\nBitte überweise den Betrag auf das angegebene Konto. Der Abschlag wird in der Schlussrechnung verrechnet.\n\nViele Grüße\n{firmenname}',
+  },
   Angebot: {
     betreff: 'Angebot {rechnungsnummer}',
     text: 'Hallo {kunde},\n\nanbei findest du unser Angebot {rechnungsnummer} vom {datum}.\n\nAngebotsbetrag: {betrag}\nGültig bis: {gueltig_bis}\n\nBei Fragen stehe ich gerne zur Verfügung.\n\nViele Grüße\n{firmenname}',
   },
+  Angebotserinnerung: ANGEBOT_ERINNERUNG_DEFAULT,  // Issue #701
   Proforma: {
     betreff: 'Proforma-Rechnung {rechnungsnummer}',
     text: 'Hallo {kunde},\n\nanbei findest du unsere Proforma-Rechnung {rechnungsnummer} vom {datum}.\n\nBetrag: {betrag}\nZahlungsziel: {faellig_am}\n\nNach Zahlungseingang erstellst du die Rechnung automatisch.\n\nViele Grüße\n{firmenname}',
@@ -1488,31 +1528,55 @@ const VORLAGEN_DEFAULT: Record<VorlagenTyp, { betreff: string; text: string }> =
   },
 }
 
-function betreffFeld(typ: VorlagenTyp): keyof Unternehmen {
-  return typ === 'Rechnung' ? 'mail_betreff_vorlage' : typ === 'Angebot' ? 'mail_betreff_angebot' : typ === 'Proforma' ? 'mail_betreff_proforma' : typ === 'Mahnung' ? 'mail_betreff_mahnung' : 'mail_betreff_auftrag'
+const VORLAGEN_FELDER: Record<VorlagenTyp, [keyof Unternehmen, keyof Unternehmen]> = {
+  Rechnung: ['mail_betreff_vorlage', 'mail_text_vorlage'],
+  Abschlagsrechnung: ['mail_betreff_abschlag', 'mail_text_abschlag'],
+  Angebot: ['mail_betreff_angebot', 'mail_text_angebot'],
+  Angebotserinnerung: ['mail_betreff_angebot_erinnerung', 'mail_text_angebot_erinnerung'],
+  Proforma: ['mail_betreff_proforma', 'mail_text_proforma'],
+  Auftrag: ['mail_betreff_auftrag', 'mail_text_auftrag'],
+  Mahnung: ['mail_betreff_mahnung', 'mail_text_mahnung'],
 }
-function textFeld(typ: VorlagenTyp): keyof Unternehmen {
-  return typ === 'Rechnung' ? 'mail_text_vorlage' : typ === 'Angebot' ? 'mail_text_angebot' : typ === 'Proforma' ? 'mail_text_proforma' : typ === 'Mahnung' ? 'mail_text_mahnung' : 'mail_text_auftrag'
+const betreffFeld = (typ: VorlagenTyp) => VORLAGEN_FELDER[typ][0]
+const textFeld = (typ: VorlagenTyp) => VORLAGEN_FELDER[typ][1]
+
+/** Gespeicherte Vorlage, sonst Vorgabe. Abschlagsrechnung ohne eigene Vorlage zeigt die der Rechnung
+ *  (die gilt dann auch beim Versand, Issue #609). */
+function vorlageVon(data: Unternehmen, typ: VorlagenTyp): { betreff: string; text: string } {
+  const eigen = (feld: keyof Unternehmen) => (data[feld] as string | null | undefined) || null
+  if (typ === 'Abschlagsrechnung' && !eigen(betreffFeld(typ)) && !eigen(textFeld(typ))) {
+    return vorlageVon(data, 'Rechnung')
+  }
+  return {
+    betreff: (data[betreffFeld(typ)] as string | null | undefined) ?? VORLAGEN_DEFAULT[typ].betreff,
+    text: (data[textFeld(typ)] as string | null | undefined) ?? VORLAGEN_DEFAULT[typ].text,
+  }
 }
 
 function MailVorlageSektion({ data }: { data: Unternehmen }) {
   const qc = useQueryClient()
   const [aktTyp, setAktTyp] = useState<VorlagenTyp>('Rechnung')
   const def = VORLAGEN_DEFAULT[aktTyp]
-  const [betreff, setBetreff] = useState(data[betreffFeld(aktTyp)] as string ?? def.betreff)
-  const [text, setText] = useState(data[textFeld(aktTyp)] as string ?? def.text)
+  const [betreff, setBetreff] = useState(vorlageVon(data, 'Rechnung').betreff)
+  const [text, setText] = useState(vorlageVon(data, 'Rechnung').text)
   const [gespeichert, setGespeichert] = useState(false)
   const [fehler, setFehler] = useState<string | null>(null)
+  const [erinnerungTage, setErinnerungTage] = useState(String(data.angebot_erinnerung_tage ?? 7))  // Issue #701
+  // Issue #609: Reiter nur für eingeschaltete Funktionen (wie das Menü unter Fakturierung)
+  const { data: mahnwesen } = useQuery({ queryKey: ['mahnwesen-einstellungen'], queryFn: getMahnwesenEinstellungen })
 
   function ladeTyp(typ: VorlagenTyp) {
     setAktTyp(typ)
-    setBetreff(data[betreffFeld(typ)] as string ?? VORLAGEN_DEFAULT[typ].betreff)
-    setText(data[textFeld(typ)] as string ?? VORLAGEN_DEFAULT[typ].text)
+    setBetreff(vorlageVon(data, typ).betreff)
+    setText(vorlageVon(data, typ).text)
     setGespeichert(false)
   }
 
   const mut = useMutation({
-    mutationFn: () => updateUnternehmen({ [betreffFeld(aktTyp)]: betreff, [textFeld(aktTyp)]: text }),
+    mutationFn: () => updateUnternehmen({
+      [betreffFeld(aktTyp)]: betreff, [textFeld(aktTyp)]: text,
+      ...(aktTyp === 'Angebotserinnerung' ? { angebot_erinnerung_tage: parseInt(erinnerungTage, 10) || 7 } : {}),
+    }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['unternehmen'] })
       setGespeichert(true)
@@ -1522,12 +1586,18 @@ function MailVorlageSektion({ data }: { data: Unternehmen }) {
     onError: (e: Error) => setFehler(e.message),
   })
 
-  const typen: VorlagenTyp[] = ['Rechnung', 'Angebot', 'Proforma', 'Auftrag', 'Mahnung']
+  const typen: VorlagenTyp[] = (['Rechnung', 'Abschlagsrechnung', 'Angebot', 'Angebotserinnerung', 'Proforma', 'Auftrag', 'Mahnung'] as VorlagenTyp[])
+    .filter(t => t === 'Rechnung' || t === aktTyp
+      || (t === 'Abschlagsrechnung' && !!data.abschlagsrechnungen_aktiv)
+      || ((t === 'Angebot' || t === 'Angebotserinnerung') && !!data.angebote_aktiv)
+      || (t === 'Proforma' && !!data.proforma_aktiv)
+      || (t === 'Auftrag' && !!data.auftraege_aktiv)
+      || (t === 'Mahnung' && !!mahnwesen?.aktiv))
   const platzhalter = aktTyp === 'Mahnung' ? PLATZHALTER_MAHNUNG : PLATZHALTER
 
   return (
     <div className="space-y-5">
-      <div className="flex gap-1">
+      <div className="flex flex-wrap gap-1">
         {typen.map(t => (
           <button key={t} onClick={() => ladeTyp(t)}
             className={`px-3 py-1.5 text-xs rounded-lg border transition-colors ${aktTyp === t ? 'bg-blue-600 text-white border-blue-600' : 'border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'}`}>
@@ -1548,11 +1618,29 @@ function MailVorlageSektion({ data }: { data: Unternehmen }) {
         </div>
       </div>
 
+      {aktTyp === 'Abschlagsrechnung' && !data.mail_betreff_abschlag && !data.mail_text_abschlag && (
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          Noch keine eigene Vorlage gespeichert, deshalb gilt die Vorlage „Rechnung“. „Zurücksetzen“ setzt einen Vorschlag für Abschlagsrechnungen ein.
+        </p>
+      )}
+
       {aktTyp === 'Mahnung' && (
         <p className="text-xs text-slate-500 dark:text-slate-400">
           Gilt für den Mailversand aller Mahnstufen. Hat eine Mahnstufe unter Einstellungen → Mahnwesen eine
           eigene Betreff-Vorlage, wird diese verwendet. Der Text im Mahnungs-PDF wird dort je Stufe festgelegt.
         </p>
+      )}
+
+      {aktTyp === 'Angebotserinnerung' && (
+        <div className="space-y-2">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Für den Knopf „Erinnern“ beim Angebot. {'{gueltig_bis}'} zeigt die neue Frist, wenn du sie beim Erinnern verlängerst.
+          </p>
+          <Field label="Im Dashboard anzeigen ab … Tagen vor Ablauf">
+            <input type="number" min={1} max={90} value={erinnerungTage}
+              onChange={ev => setErinnerungTage(ev.target.value)} className={`${inputCls} w-24`} />
+          </Field>
+        </div>
       )}
 
       <Field label="Betreff">
@@ -2025,6 +2113,7 @@ function HelloCashSektion({ data }: { data: Unternehmen }) {
   const [testFehler, setTestFehler] = useState<string | null>(null)
   const [gespeichert, setGespeichert] = useState(false)
   const [fehler, setFehler] = useState<string | null>(null)
+  const [zeigeUebernahme, setZeigeUebernahme] = useState(false)
 
   const { data: konten = [] } = useQuery({ queryKey: ['konten-alle'], queryFn: getKontenAlle, enabled: aktiv })
   const zielkonten = konten.filter(k => k.aktiv !== false && k.kontotyp !== 'privat')
@@ -2089,7 +2178,7 @@ function HelloCashSektion({ data }: { data: Unternehmen }) {
 
       {aktiv && (
         <div className="space-y-4">
-          <Field label={<>Token <span className="text-xs text-slate-400 font-normal">(helloCash: Kasse → Einstellungen → Allgemein → helloCash API)</span></>}>
+          <Field label={<>Token <span className="text-xs text-slate-400 font-normal">(helloCash: Kassensystem → Einstellungen → Allgemein → helloCash API, Leserechte: Zahlungsarten, Kassenbuch, Artikel, Dienstleistungen, Kunden, Rechnungen, Berichte)</span></>}>
             <input type="password" autoComplete="new-password" value={token}
               onChange={e => { setToken(e.target.value); setTokenEntfernen(false) }}
               placeholder={passwortPlatzhalter(data.hellocash_token_gesetzt, tokenEntfernen, '••••••••')} className={inputCls} />
@@ -2138,6 +2227,12 @@ function HelloCashSektion({ data }: { data: Unternehmen }) {
             {testLaeuft ? 'Prüfe…' : 'Verbindung testen'}
           </button>
         )}
+        {aktiv && data.hellocash_aktiv && data.hellocash_token_gesetzt && (
+          <button type="button" onClick={() => setZeigeUebernahme(true)}
+            className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300">
+            Stammdaten übernehmen
+          </button>
+        )}
         {gespeichert && <span className="text-sm text-green-600 dark:text-green-400">✓ Gespeichert</span>}
       </div>
       {aktiv && !data.hellocash_token_gesetzt && (
@@ -2150,6 +2245,9 @@ function HelloCashSektion({ data }: { data: Unternehmen }) {
         </p>
       )}
       {testFehler && <p className="text-sm text-red-600 dark:text-red-400">{testFehler}</p>}
+      {zeigeUebernahme && (
+        <HelloCashUebernahmeDialog lagerfuehrung={!!data.lagerführung_aktiv} onSchliessen={() => setZeigeUebernahme(false)} />
+      )}
     </div>
   )
 }
@@ -2720,7 +2818,9 @@ export function UnternehmenPage() {
         <p className="text-slate-500 dark:text-slate-400 text-sm">Stammdaten, Steuer, Rechnungseinstellungen und Kommunikation</p>
       </div>
 
-      <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+      {/* Issue #699: kein overflow-hidden – das Beschneiden an den runden Ecken ließ die lange
+          Seite unter WebKitGTK (Linux) bei jedem Scrollschritt neu zeichnen und ruckeln */}
+      <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
         <TabNav active={activeTab} onChange={setActiveTab} />
 
         <div className="p-6">

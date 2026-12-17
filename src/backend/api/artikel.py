@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from database.connection import get_db
 from database.models import (
-    Artikel, Lagerbewegung, Lieferant, Nummernkreis, Rechnung, Rechnungsposition, Kunde, UstSatz,
+    Artikel, Kategorie, Lagerbewegung, Lieferant, Nummernkreis, Rechnung, Rechnungsposition, Kunde, UstSatz,
     Unternehmen,
 )
 from utils.lager import bestand_aendern, fmt_menge
@@ -162,6 +162,7 @@ def suche_artikel(
             vk_netto=a.vk_netto,
             ek_brutto=a.ek_brutto,
             differenzbesteuerung=a.differenzbesteuerung,
+            erloes_kategorie_id=a.erloes_kategorie_id,
             lieferant_name=a.lieferant.firmenname if a.lieferant else None,
             beschreibung=a.beschreibung,
             lager_aktiv=a.lager_aktiv,
@@ -185,6 +186,18 @@ def list_artikel(
     return q.order_by(Artikel.bezeichnung).all()
 
 
+def _prüfe_erloes_kategorie(kategorie_id: Optional[int], db: Session) -> None:
+    """Issue #678: nur Erlös-Kategorien, die auch in der Rechnung frei wählbar sind."""
+    if kategorie_id is None:
+        return
+    from .rechnungen import erloes_kategorie_waehlbar
+    if not erloes_kategorie_waehlbar(db.get(Kategorie, kategorie_id)):
+        raise HTTPException(
+            status_code=422,
+            detail="Diese Kategorie passt nicht als Erlös-Kategorie – bitte eine andere wählen oder „automatisch“ lassen.",
+        )
+
+
 def _prüfe_steuersatz(satz: Decimal, db: Session) -> None:
     erlaubt = {row.satz for row in db.query(UstSatz).filter(UstSatz.ist_aktiv == True).all()}
     if satz not in erlaubt:
@@ -198,6 +211,7 @@ def _prüfe_steuersatz(satz: Decimal, db: Session) -> None:
 def create_artikel(data: ArtikelCreate, db: Session = Depends(get_db)):
     if not data.differenzbesteuerung:
         _prüfe_steuersatz(data.steuersatz, db)
+    _prüfe_erloes_kategorie(data.erloes_kategorie_id, db)
     unternehmen = db.query(Unternehmen).first()
     _prüfe_lagerfuehrung(data.lager_aktiv, unternehmen)
     vk_brutto, vk_netto, ek_brutto = _berechne_preise(
@@ -223,6 +237,7 @@ def create_artikel(data: ArtikelCreate, db: Session = Depends(get_db)):
         artikelcode=data.artikelcode,
         beschreibung=data.beschreibung,
         gruppe_id=data.gruppe_id,
+        erloes_kategorie_id=data.erloes_kategorie_id,
         differenzbesteuerung=data.differenzbesteuerung,
         lager_aktiv=data.lager_aktiv,
         bestand_aktuell=data.bestand_aktuell if data.bestand_aktuell is not None else Decimal("0"),
@@ -271,6 +286,8 @@ def update_artikel(artikel_id: int, data: ArtikelUpdate, db: Session = Depends(g
 
     if "steuersatz" in update and not differenzbesteuerung:
         _prüfe_steuersatz(update["steuersatz"], db)
+    if "erloes_kategorie_id" in update:
+        _prüfe_erloes_kategorie(update["erloes_kategorie_id"], db)
 
     # Preise neu berechnen wenn vk_brutto, vk_netto, steuersatz oder differenzbesteuerung geändert wurde
     vk_brutto_in = update.get("vk_brutto", artikel.vk_brutto)

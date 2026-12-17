@@ -19,7 +19,7 @@ from fpdf import FPDF
 from utils.pdf_rechnung_base import (
     L_MARGIN, R_MARGIN, PAGE_W, ADRESS_Y, HEADER_LINE_Y, TEXT_START_Y, zeichne_falzmarken, BLOCK_X, BLOCK_W, FOOTER_H,
     GRAU_RAND, TEXT_GRAU, TEXT_DUNKEL, kopf_zeilenabstand,
-    absenderzeile, kopf_namenszeilen, kopf_kleine_zeile, fusszeilen_spalte,
+    absenderzeile, empfaenger_zeilen_setzen, kopf_namenszeilen, kopf_kleine_zeile, fusszeilen_spalte,
     _find_dejavu_dir, _adresszeilen, _logo_abmessungen, _person_bezeichnung,
 )
 from utils.logo import logo_datei
@@ -185,13 +185,7 @@ class MahnungPDF(FPDF):
     ) -> float:
         absenderzeile(self, self.unt)  # Issue #558/#673
 
-        emp_y = ADRESS_Y + 6.5
-        for i, zeile in enumerate(empfaenger_zeilen):
-            self.set_xy(L_MARGIN, emp_y + i * 5.5)
-            self.set_font("DejaVu", "B" if i == 0 else "", 9.5)
-            self.set_text_color(*TEXT_DUNKEL)
-            self.cell(90, 5.5, zeile)
-        emp_bottom = emp_y + len(empfaenger_zeilen) * 5.5
+        emp_bottom = empfaenger_zeilen_setzen(self, empfaenger_zeilen, ADRESS_Y + 6.5)  # Issue #694
 
         meta_x   = L_MARGIN + 95
         meta_lbl = 42.0

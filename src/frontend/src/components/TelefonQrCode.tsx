@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { telefonUri } from '../utils/telefon'
+import { useHintergrundSchliessen } from '../hooks/useHintergrundSchliessen'
 
 interface Props {
   telefon: string
@@ -24,6 +25,7 @@ export function TelefonQrCode({ telefon, className = '' }: Props) {
     return () => window.removeEventListener('keydown', onKey)
   }, [offen])
 
+  const hintergrund = useHintergrundSchliessen(() => setOffen(false))  // Issue #688
   if (!telefon.trim()) return null
 
   return (
@@ -41,7 +43,7 @@ export function TelefonQrCode({ telefon, className = '' }: Props) {
       {offen && (
         <div
           className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4"
-          onClick={() => setOffen(false)}
+          {...hintergrund}
           role="dialog"
           aria-modal="true"
           aria-label="QR-Code für Telefonie"

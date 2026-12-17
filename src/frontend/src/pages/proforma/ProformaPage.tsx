@@ -411,7 +411,7 @@ function ProformaFormular({
       const payload = {
         typ: 'ausgang' as const,
         datum,
-        faellig_am: faelligAm || undefined,
+        faellig_am: faelligAm || null,  // Issue #697: geleerte Fälligkeit beim Bearbeiten übernehmen
         kunde_id: partnerId ? parseInt(partnerId) : undefined,
         partner_freitext: partnerFreitext || undefined,
         // null statt undefined: „wieder an den Kunden“ muss beim Bearbeiten ankommen

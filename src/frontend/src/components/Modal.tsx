@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react'
 import type { ReactNode } from 'react'
+import { useHintergrundSchliessen } from '../hooks/useHintergrundSchliessen'
 
 // Wiederverwendbare Modal-Basis für alle Dialog-Overlays.
 // Setzt die Barrierefreiheits-Pflichtpunkte der Roadmap zentral um:
@@ -45,6 +46,8 @@ export function Modal({
   const vorherigesElementRef = useRef(document.activeElement as HTMLElement | null)
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
+  // Issue #688: nur schließen, wenn der Klick auch auf dem Hintergrund begonnen hat
+  const hintergrund = useHintergrundSchliessen(() => onCloseRef.current())
 
   useEffect(() => {
     const panel = panelRef.current
@@ -88,7 +91,7 @@ export function Modal({
   return (
     <div
       className={`fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 ${overlayClassName}`}
-      onClick={klickZumSchliessen ? onClose : undefined}
+      {...(klickZumSchliessen ? hintergrund : {})}
     >
       <div
         ref={panelRef}

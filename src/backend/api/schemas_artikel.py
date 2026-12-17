@@ -24,6 +24,7 @@ class ArtikelCreate(BaseModel):
     artikelcode: Optional[str] = None
     beschreibung: Optional[str] = None
     gruppe_id: Optional[int] = None
+    erloes_kategorie_id: Optional[int] = None  # Issue #678, geprüft in artikel.py
     differenzbesteuerung: bool = False
     # Lagerführung
     lager_aktiv: bool = False
@@ -76,6 +77,7 @@ class ArtikelUpdate(BaseModel):
     artikelcode: Optional[str] = None
     beschreibung: Optional[str] = None
     gruppe_id: Optional[int] = None
+    erloes_kategorie_id: Optional[int] = None  # Issue #678; gesendet als None = automatisch
     aktiv: Optional[bool] = None
     differenzbesteuerung: Optional[bool] = None
     # Lagerführung
@@ -134,6 +136,7 @@ class ArtikelResponse(BaseModel):
     beschreibung: Optional[str] = None
     gruppe_id: Optional[int] = None
     gruppe_obj: Optional[ArtikelGruppeKurz] = None
+    erloes_kategorie_id: Optional[int] = None  # Issue #678
     differenzbesteuerung: bool = False
     # Lagerführung
     lager_aktiv: bool = False
@@ -160,6 +163,7 @@ class ArtikelSucheResponse(BaseModel):
     vk_netto: Decimal
     ek_brutto: Optional[Decimal] = None
     differenzbesteuerung: bool = False
+    erloes_kategorie_id: Optional[int] = None  # Issue #678: belegt die Positionskategorie vor
     lieferant_name: Optional[str] = None
     # Lagerführung – für Bestandswarnung im Rechnungsformular
     beschreibung: Optional[str] = None

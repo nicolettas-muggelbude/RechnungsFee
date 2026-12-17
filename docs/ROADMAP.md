@@ -431,14 +431,19 @@ Paketformate geprüft – beide haben grundlegend unterschiedliche Hürden.
 helloCash bleibt führend für Bons, Z-Bon, TSE und das Kassenbuch der POS-Kasse; RechnungsFee
 übernimmt Tagesumsätze, Kassenbuch-Transfers und führt das Lager. Opt-in. Details im Issue.
 
-- [ ] Stufe 1 (bis 01.01.): Token im Schlüsselbund, POS-Kasse als eigenes Konto/Zahlungsart
+- [x] Stufe 1 (bis 01.01.): Token im Schlüsselbund, POS-Kasse als eigenes Konto/Zahlungsart
   (getrennt von der Handkasse), Zuordnung Zahlungsarten → Konten (Bar, SumUp, Mollie),
   Übernahme Artikel/Dienstleistungen/Kunden/Anfangsbestände – Grundlage in v0.7.17 (Migration 219):
-  Opt-in, Token im Schlüsselbund, Kontoart Kasse, Verbindungstest
+  Opt-in, Token im Schlüsselbund, Kontoart Kasse, Verbindungstest; Stammdaten-Übernahme mit Vorschau
+  und Verknüpfungstabelle in v0.7.18 (Migration 228)
 - [ ] Stufe 2 (Januar, rückwirkend): Tagessummen je Steuersatz und Zahlungsart, Lagerabgang aus
   Bon-Positionen, Kassenbuch-Transfers POS ↔ Handkasse als Umbuchung, Saldo-Kontrolle,
   Gebührenrechnung über das Konto des Zahlungsdienstleisters bezahlen
 - [ ] Später: laufender Abgleich, Bons im Kundenverlauf, SumUp/Mollie-Abrechnungen per API
+- [ ] Kunden und Artikel aus RechnungsFee nach helloCash: Kundennummer führt RechnungsFee (entschieden
+  2026-12-13), helloCash vergibt eigene fortlaufende Nummern – eigene Nummer dort mitschreiben (Notiz oder
+  eigenes Kundenfeld; vorher prüfen: findet die Kassensuche Notizen, lassen sich `user_custom_fields` per API
+  schreiben). Artikel: Artikelcode bzw. Artikelnummer ins helloCash-Feld `article_code`
 
 ## ♿ v0.8.0 – Barrierefreiheit & Tastatur (Pflicht vor 1.0)
 
@@ -586,6 +591,32 @@ Planung und Aufgabenverteilung: [Meilenstein „v0.8.0“](https://github.com/ni
 
 ---
 
+## 🌍 Nach v0.8.0 – Mehrsprachigkeit (Issue #695, Anfrage aus der bulgarischen Community, 2026-12-15)
+
+Bisher ist alles fest auf Deutsch: keine Übersetzungsbibliothek, keine Sprachdatei, Texte direkt in
+den 106 `.tsx`-Dateien (mehrere tausend Texte), Fehlermeldungen der API und PDF-Beschriftungen fest im
+Backend. Die alte Planung in `docs/12-hilfe-system.md` („Englisch ab 1.1, Framework schon im MVP“)
+wurde nie umgesetzt.
+
+**Bewusst nach dem Merge von `release/0.8.0`:** Das Redesign (#614) baut fast alle Seiten um –
+Texte vorher herauszuziehen ergäbe Konflikte in praktisch jeder Datei. Nur Schritt 1 ließe sich
+vorab allein vorbereiten.
+
+- [ ] **Grundgerüst** – react-i18next, Deutsch als Ausgangsdatei (`de.json`), Sprachauswahl in den
+  Einstellungen, fehlende Übersetzung → Deutsch. Datums-/Zahlenformate über `Intl` je Sprache
+- [ ] **Texte herausziehen** – Seite für Seite feste Texte durch Schlüssel ersetzen (größter Teil der
+  Arbeit); neue Seiten ab dann nur noch mit Schlüsseln
+- [ ] **Übersetzungsplattform** – Weblate oder Crowdin (für Open Source kostenlos), damit die Community
+  im Browser ohne Git übersetzen kann; erste Zielsprachen Bulgarisch und Englisch
+- [ ] **Meldungen des Backends** – Fehlercodes, die das Frontend übersetzt (oder Übersetzung über
+  `Accept-Language`)
+- [ ] **Fachbegriffe** – Steuerlogik bleibt deutsch; EÜR, UStVA, § 19 usw. in anderen Sprachen erklären
+  statt wörtlich übersetzen, Hinweis „gilt nur für deutsches Steuerrecht“
+- [ ] **Dokumente (getrennt davon)** – Sprache der PDFs (Rechnung, Angebot, Mahnung) je Kunde, nicht
+  nach der Sprache der Oberfläche; Pflichtangaben nach § 14 UStG bleiben vollständig
+
+---
+
 ## 📋 v0.9.0 – REST-API, MCP-Server und Konnektoren
 
 Reihenfolge: zuerst die öffentliche REST-API als gemeinsamer Weg, MCP und Konnektoren setzen darauf
@@ -624,26 +655,28 @@ Widget. Ein einzelnes Konto je Zahlungsart darf trotzdem immer still in `konto_i
 macht späteres Einschalten vollständiger).
 
 Stufe 1 – Kontoblatt:
-- [ ] `konten`: Anfangsbestand + Stichtag (Migration; nur mit Schalter sichtbar)
-- [ ] Beim Einschalten Anfangsbestände erfassen: Dialog mit allen aktiven Zahlungskonten (Bank,
+- [x] `konten`: Anfangsbestand + Stichtag (Migration 226; nur mit Schalter sichtbar)
+- [x] Beim Einschalten Anfangsbestände erfassen: Dialog mit allen aktiven Zahlungskonten (Bank,
   Zahlungsdienstleister, Kassensystem; Barkasse hat schon ihren Kassenbestand), je Konto Stichtag +
-  Stand laut Kontoauszug. Vorschlag Stichtag: Beginn des Wirtschaftsjahres, alternativ Tag vor der
-  ersten Buchung auf dem Konto. Bewegungen vor dem Stichtag zählen nicht in den Saldo. Später unter
-  Einstellungen → Konten änderbar; neue Konten fragen den Anfangsbestand beim Anlegen ab
-- [ ] Konto ohne Anfangsbestand: im Kontoblatt/Widget Hinweis „Anfangsbestand fehlt“ statt eines
-  falschen Saldos
-- [ ] Konto beim Buchen speichern: bei mehreren Konten derselben Art Auswahl in Journal, Split,
-  „Zahlung erfassen“, Schnellbuchungen; bei einem Konto still gesetzt (Bedienung unverändert)
-- [ ] Altbuchungen ohne `konto_id`: dem Standardkonto der Zahlungsart zuordnen (Migration, versiegelte
-  Zeilen nur mit Änderungsprotokoll – oder nur in der Auswertung zuordnen, ohne Zeilen zu ändern)
-- [ ] Kontoblatt je Konto: Bewegungen mit laufendem Saldo ab Stichtag (Einstellungen → Konten oder
-  Kontofilter im Journal), CSV/PDF
+  Stand laut Kontoauszug. Vorschlag Stichtag: Beginn des Wirtschaftsjahres. Bewegungen vor dem
+  Stichtag zählen nicht in den Saldo. Später im Kontoformular änderbar (auch beim Anlegen)
+- [x] Konto ohne Anfangsbestand: Hinweis „Anfangsbestand fehlt“ statt eines falschen Saldos
+- [x] Konto beim Buchen speichern: bei mehreren Konten derselben Art Auswahl in Journal, Split,
+  „Zahlung erfassen“ (Schnellbuchungen laufen übers Journalformular). **Bei einem Konto bewusst kein
+  stilles `konto_id`**: die Auswertung ordnet ohnehin dem einzigen Konto zu, und ein gesetztes Konto
+  mit eigener DATEV-Nummer hätte Vorrang vor der globalen DATEV-Einstellung (Export-Änderung)
+- [x] Altbuchungen ohne `konto_id`: dem Standardkonto der Zahlungsart zuordnen – **entschieden
+  2026-12-10: nur in der Auswertung**, keine Migration auf versiegelte Zeilen
+- [x] Kontoblatt je Konto: Bewegungen mit laufendem Saldo ab Stichtag (Einstellungen → Konten), CSV
+- [x] Kontoblatt als PDF (A4 quer wie der Journal-Export)
 - Nicht: Kontoblätter für Aufwand/Erlös (doppelte Buchführung; dafür Kontenübersicht + DATEV-Export)
 
 Stufe 2 – Dashboard:
-- [ ] Widget „Kontostände“ (standardmäßig ausgeblendet), aktueller Saldo je Zahlungskonto
-- [ ] Abgleich mit dem Kontostand aus dem Bank-CSV (`bank_transaktionen.saldo`, falls geliefert):
-  „laut Bank X, laut RechnungsFee Y“
+- [x] Widget „Kontostände“ (standardmäßig ausgeblendet, nur mit Schalter), aktueller Saldo je Zahlungskonto
+- [x] Abgleich mit dem Kontostand aus dem Bank-CSV (`bank_transaktionen.saldo`, falls geliefert):
+  „laut Bank X, laut RechnungsFee Y“ – beide am Tag der letzten Bankzeile; mehrere Zeilen am Tag →
+  Endstand über die Saldo-Kette (Dateireihenfolge je Bank verschieden), nicht eindeutig → kein Abgleich
+  (`utils/kontostaende.py::bank_saldo`). Nicht für CAMT (liefert keinen Saldo je Zeile)
 
 ---
 
@@ -678,6 +711,46 @@ werden beim Artikel von Hand nachgetragen – zeitaufwendig und fehleranfällig 
 - [ ] Anhang je Lieferung (Foto/Datei, z. B. für Reklamationen)
 - [ ] Artikel-Verlauf (laufender Bestand, Filter, CSV) – kann als eigener kleiner PR vorgezogen werden
 - [ ] Darauf aufbauend: Bestellwesen
+
+---
+
+## 📦 Nach 1.0 – Vermietung und Verpachtung (Issue #691, st3phan76)
+
+Private Vermietung sind Überschusseinkünfte (Anlage V, Werbungskosten), keine Gewinneinkünfte –
+EÜR, Anlage G/S und die Schwelle nach § 141 AO passen dafür nicht. Eigene Tätigkeitsart statt
+Auswahlpunkt, der die vorhandenen Auswertungen falsch weiterlaufen ließe. Rechtsform
+„Privatperson“ ist seit v0.7.18 wählbar (nur Anzeige/EKS). Zeitpunkt nach 1.0, sinnvoll zusammen
+mit GbR/Personengesellschaften (#402), weil Vermietung oft gemeinschaftlich läuft
+(Bruchteilsgemeinschaft/GbR, gesonderte und einheitliche Feststellung).
+
+- [ ] Tätigkeitsart „Vermietung / Vermögensverwaltung“: EÜR, Anlage G/S, GuV-Warnung ausblenden
+- [ ] Kategorien Einnahmen (Miete, Umlagen) und Werbungskosten nach Anlage V
+- [ ] Objekte (Wohnung/Haus) als Zuordnung je Buchung, Auswertung je Objekt
+- [ ] Gebäude-AfA (2 % / 3 % / 2,5 %), Aufteilung Grund und Boden
+- [ ] Steuerbefreiung § 4 Nr. 12 UStG (Wohnraum), Option nach § 9 UStG bei Gewerbemiete
+- [ ] Auswertung Anlage V
+- [ ] Branchenvorlage „Vermietung / Verpachtung“
+
+---
+
+## 📋 Erinnerung an Angebote (Issue #701, st3phan76)
+
+- [x] Stufe 1 (v0.7.18): Knopf „Erinnern“ mit eigener Mailvorlage, Frist dabei verlängern, Verlauf beim Angebot, Dashboard-Widget „Angebote laufen ab“ (Vorlauf einstellbar)
+- [ ] Stufe 2: halbautomatisch/automatisch erinnern (Vorschlagsliste wie im Mahnwesen, Versand per SMTP), höchstens einmal je Frist
+- [ ] Abgelaufene Angebote automatisch auf „Abgelaufen“ setzen (kein Löschen – Geschäftsbrief, Aufbewahrungspflicht)
+
+---
+
+## 📦 Nach 1.0 – Anfragen aus Website-Formularen (Issue #700, st3phan76)
+
+Anfragen kommen heute per Mail aus Kontaktformularen und werden von Hand als Kunde/Angebot
+abgetippt. Schwierigkeit: Jedes Formular baut seine Mail anders auf, Name/Firma/Adresse stehen im
+freien Text (anders als beim Rechnungspostfach #451, das nur PDF/XML-Anhänge übernimmt) – ohne
+Zuordnung je Formular wäre die Erkennung geraten.
+
+- [ ] Weg über die REST-API (#513): Formular legt Kunde bzw. Angebotsentwurf direkt an (zuverlässiger, kein Parsen)
+- [ ] Anfragen-Postfach per IMAP (für Formulare, die sich nicht anpassen lassen): Filter „An/Von/Betreff enthält“, Feldzuordnung je Formular, Übernahme als Kunde oder Angebot
+- [ ] Anfrage optional speichern mit Löschfrist (DSGVO, zweckgebunden)
 
 ---
 

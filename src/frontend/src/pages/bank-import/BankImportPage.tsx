@@ -15,6 +15,8 @@ import {
   bucheTransaktion,
   verknuepfeBankTransaktionMitJournal,
   abgleichTransaktion,
+  sammelVorschau,
+  bucheSammel,
   getUmbuchungVorschlag,
   bucheUmbuchung,
   macheUmbuchungRueckgaengig,
@@ -36,6 +38,7 @@ import { BuchungForm } from '../journal/BuchungForm'
 import { betragPasst, jahresAuswahl } from '../../utils/betragssuche'
 import { BuchungsHinweisDialog } from '../../components/BuchungsHinweisDialog'
 import { useMxAuto } from '../../hooks/useAnsicht'
+import { useHintergrundSchliessen } from '../../hooks/useHintergrundSchliessen'
 
 // Bei sehr großen Import-Dateien werden nur die ersten N Zeilen gerendert – ungebremstes
 // Rendern mehrerer Tausend Tabellenzeilen macht die App auf schwacher Hardware unbenutzbar.
@@ -327,8 +330,9 @@ function ImportDialog({ konten, templates, onClose, onErfolg }: ImportDialogProp
 
   const navigate = useNavigate()
 
+  const hintergrund = useHintergrundSchliessen(onClose)  // Issue #688
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40" onClick={e => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40" {...hintergrund}>
       <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col">
 
         {/* Header */}
@@ -961,8 +965,9 @@ function UmbuchungDialog({ tx, onBuchen, onClose, pending }: {
   const option = 'flex items-start gap-2 rounded-lg border px-3 py-2 text-sm cursor-pointer'
   const optionCls = (w: UmbuchungWahl) => `${option} ${ist(w) ? 'border-blue-400 bg-blue-50 dark:bg-blue-950/40' : 'border-slate-200 dark:border-slate-700'}`
 
+  const hintergrund = useHintergrundSchliessen(onClose)  // Issue #688
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/40" onClick={e => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/40" {...hintergrund}>
       <div role="dialog" aria-modal="true" aria-labelledby="umbuchung-titel"
         className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-lg px-6 py-5 space-y-4">
         <div>
@@ -1045,15 +1050,28 @@ interface AbgleichDialogProps {
   tx: BankTransaktion
   vorschlaege: BankAbgleichVorschlag[]
   onZuordnen: (rechnungId: number, restPrivat: boolean) => void
+  onSammel: (rechnungIds: number[]) => void
   onOhneRechnung: () => void
   onClose: () => void
   buchePending: boolean
 }
 
-function AbgleichDialog({ tx, vorschlaege, onZuordnen, onOhneRechnung, onClose, buchePending }: AbgleichDialogProps) {
+function AbgleichDialog({ tx, vorschlaege, onZuordnen, onSammel, onOhneRechnung, onClose, buchePending }: AbgleichDialogProps) {
   // Issue #502: Rest einer Abbuchung über den offenen Betrag hinaus – Guthaben oder privater Anteil.
   // State hier statt in VorschlagKarte, die bei jedem Rendern neu definiert wird.
   const [restPrivat, setRestPrivat] = useState<Record<number, boolean>>({})
+  // Issue #686: Sammelzahlung – mehrere Rechnungen ankreuzen, Verteilung (inkl. Skonto) vom Server
+  const [auswahl, setAuswahl] = useState<number[]>([])
+  const sammelIds = [...auswahl].sort((a, b) => a - b)
+  const { data: sammel, error: sammelFehler, isFetching: sammelLaedt } = useQuery({
+    queryKey: ['sammel-vorschau', tx.id, sammelIds],
+    queryFn: () => sammelVorschau(tx.id, sammelIds),
+    enabled: sammelIds.length >= 2,
+  })
+  const umschalten = (id: number) => setAuswahl(a => a.includes(id) ? a.filter(x => x !== id) : [...a, id])
+  const ausgewaehlt = vorschlaege.filter(v => auswahl.includes(v.rechnung_id))
+  const offenSumme = ausgewaehlt.reduce((s, v) => s + Math.abs(parseFloat(v.restbetrag)), 0)
+  const sammelMoeglich = vorschlaege.filter(v => v.sammel_moeglich !== false).length >= 2
   const hatScore3 = vorschlaege.some(v => v.score === 3)
   const guteMatches = vorschlaege.filter(v => hatScore3 ? v.score === 3 : v.score >= 2)
   const schwacheMatches = hatScore3 ? [] : vorschlaege.filter(v => v.score === 1)
@@ -1073,18 +1091,29 @@ function AbgleichDialog({ tx, vorschlaege, onZuordnen, onOhneRechnung, onClose, 
     const zeigeRestWahl = parseFloat(tx.betrag) < 0 && v.typ === 'eingang' && v.dokument_typ !== 'Gutschrift' && rest > 0.02
     const privat = restPrivat[v.rechnung_id] ?? false
     return (
-      <div className="border border-slate-200 dark:border-slate-600 rounded-xl p-3 space-y-2">
+      <div className={`border rounded-xl p-3 space-y-2 ${auswahl.includes(v.rechnung_id)
+        ? 'border-blue-400 dark:border-blue-500' : 'border-slate-200 dark:border-slate-600'}`}>
         <div className="flex items-start justify-between gap-2">
-          <div>
+          <div className="flex items-start gap-2">
+            {sammelMoeglich && v.sammel_moeglich !== false && (
+              <input type="checkbox" checked={auswahl.includes(v.rechnung_id)} onChange={() => umschalten(v.rechnung_id)}
+                aria-label={`${v.rechnungsnummer} in Sammelzahlung aufnehmen`}
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600" />
+            )}
+            <div>
             <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">{v.rechnungsnummer}</p>
             {v.externe_belegnr && (
               <p className="text-xs font-mono text-slate-400 dark:text-slate-500">Lief.-Nr. {v.externe_belegnr}</p>
             )}
             <p className="text-xs text-slate-500 dark:text-slate-400">{v.partner} · {datumFmt(v.datum)}</p>
+            </div>
           </div>
           <div className="text-right shrink-0">
             <p className="text-sm font-mono font-bold text-slate-700 dark:text-slate-200">{euroFmt(v.restbetrag)} offen</p>
             <p className="text-[10px] text-slate-400 dark:text-slate-500">von {euroFmt(v.brutto_gesamt)}</p>
+            {v.skonto_betrag && v.skonto_bis && (
+              <p className="text-[10px] text-slate-500 dark:text-slate-400">mit Skonto bis {datumFmt(v.skonto_bis)}: {euroFmt(v.skonto_betrag)}</p>
+            )}
           </div>
         </div>
         <div className="flex items-center gap-1.5 flex-wrap">
@@ -1121,8 +1150,9 @@ function AbgleichDialog({ tx, vorschlaege, onZuordnen, onOhneRechnung, onClose, 
     )
   }
 
+  const hintergrund = useHintergrundSchliessen(onClose)  // Issue #688
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40" onClick={e => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40" {...hintergrund}>
       <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-700">
           <div>
@@ -1155,7 +1185,28 @@ function AbgleichDialog({ tx, vorschlaege, onZuordnen, onOhneRechnung, onClose, 
             <p className="text-sm text-slate-500 dark:text-slate-400 text-center py-4">Keine passenden offenen Rechnungen gefunden.</p>
           )}
         </div>
-        <div className="px-6 py-4 border-t border-slate-200 dark:border-slate-700">
+        <div className="px-6 py-4 border-t border-slate-200 dark:border-slate-700 space-y-3">
+          {sammelMoeglich && auswahl.length < 2 && (
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Bezahlt die Zahlung mehrere Rechnungen, kreuze sie an.
+            </p>
+          )}
+          {auswahl.length >= 2 && (
+            <div className="rounded-lg bg-blue-50 dark:bg-blue-900/30 px-3 py-2 space-y-1.5">
+              <p className="text-xs text-slate-700 dark:text-slate-200">
+                {auswahl.length} Rechnungen · {euroFmt(offenSumme)} offen · Zahlung {euroFmt(Math.abs(parseFloat(tx.betrag)))}
+              </p>
+              {sammel && <p className="text-xs text-slate-600 dark:text-slate-300">{sammel.text}</p>}
+              {sammelFehler && <p className="text-xs text-red-600 dark:text-red-400">{(sammelFehler as Error).message}</p>}
+              <button
+                onClick={() => onSammel(sammelIds)}
+                disabled={buchePending || sammelLaedt || !sammel}
+                className="w-full px-3 py-1.5 text-xs bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-40 font-medium transition-colors"
+              >
+                {buchePending ? 'Buche…' : `${auswahl.length} Rechnungen als bezahlt markieren`}
+              </button>
+            </div>
+          )}
           <button
             onClick={onOhneRechnung}
             disabled={buchePending}
@@ -1183,8 +1234,9 @@ function KategorieWahlDialog({ onBuchen, onClose, pending }: {
   const { data: kategorien } = useQuery({ queryKey: ['kategorien', 'aktiv'], queryFn: () => getKategorien(true) })
   const aufwandKat = (kategorien ?? []).filter(k => k.kontenart === 'Aufwand')
   const anlageKat = (kategorien ?? []).filter(k => k.kontenart === 'Anlage')
+  const hintergrund = useHintergrundSchliessen(onClose)  // Issue #688
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/40" onClick={e => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/40" {...hintergrund}>
       <div role="dialog" aria-modal="true" aria-labelledby="kat-wahl-titel"
         className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-md px-6 py-5 space-y-4">
         <div>
@@ -1302,11 +1354,16 @@ function BuchungsCelle({ tx, ladendeTxId, buchePending, onBuchen }: BuchungsCell
           <div className="flex items-center gap-1.5">
             <span className="text-xs bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300 rounded px-1.5 py-0.5">Bezahlt</span>
             <span className="text-xs font-medium text-slate-700 dark:text-slate-200">{info.rechnungsnummer}</span>
+            {!!tx.weitere_rechnungen?.length && (
+              <span className="text-[10px] text-slate-500 dark:text-slate-400" title={tx.weitere_rechnungen.join(', ')}>
+                + {tx.weitere_rechnungen.length} weitere
+              </span>
+            )}
           </div>
           <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate max-w-[220px]">{info.partner}</p>
           <p className="text-[10px] text-slate-400 dark:text-slate-500">
-            Rechnung: {euroFmt(info.brutto_gesamt)}
-            {!gleichBetrag && <span className="text-amber-600 dark:text-amber-400"> · gebucht: {euroFmt(info.gebuchter_betrag)}</span>}
+            {tx.weitere_rechnungen?.length ? `Sammelzahlung: ${tx.weitere_rechnungen.join(', ')}` : <>Rechnung: {euroFmt(info.brutto_gesamt)}</>}
+            {!gleichBetrag && !tx.weitere_rechnungen?.length && <span className="text-amber-600 dark:text-amber-400"> · gebucht: {euroFmt(info.gebuchter_betrag)}</span>}
           </p>
         </div>
       )
@@ -1532,6 +1589,22 @@ function Transaktionsliste({ konto }: { konto: Konto }) {
       }
       zeigToast(e.message === 'keine_kategorie' ? 'Bitte eine Kategorie für die Buchung wählen.' : (e.message || 'Fehler beim Buchen.'), false)
     },
+  })
+
+  const sammelMut = useMutation({
+    mutationFn: ({ txId, rechnungIds }: { txId: number; rechnungIds: number[] }) => bucheSammel(txId, rechnungIds),
+    onSuccess: (tx, { rechnungIds }) => {
+      qc.invalidateQueries({ queryKey: ['bank-transaktionen', konto.id] })
+      qc.invalidateQueries({ queryKey: ['ueberzahlungen'] })
+      qc.invalidateQueries({ queryKey: ['zm-pruefen'] })
+      qc.invalidateQueries({ queryKey: ['rechnungen'] })
+      setAbgleichDialog(null)
+      if (tx.forderung_id) qc.invalidateQueries({ queryKey: ['forderungen'] })
+      zeigToast(tx.forderung_id
+        ? `${rechnungIds.length} Rechnungen bezahlt – Rest als Guthaben erfasst`
+        : `${rechnungIds.length} Rechnungen als bezahlt markiert`, true)
+    },
+    onError: (e: Error) => zeigToast(e.message || 'Fehler beim Buchen.', false),
   })
 
   const bereinigeMut = useMutation({
@@ -1911,8 +1984,9 @@ function Transaktionsliste({ konto }: { konto: Konto }) {
         <AbgleichDialog
           tx={abgleichDialog.tx}
           vorschlaege={abgleichDialog.vorschlaege}
-          buchePending={bucheMut.isPending}
+          buchePending={bucheMut.isPending || sammelMut.isPending}
           onZuordnen={(rechnungId, restPrivat) => bucheMut.mutate({ txId: abgleichDialog.tx.id, rechnungId, restPrivat })}
+          onSammel={rechnungIds => sammelMut.mutate({ txId: abgleichDialog.tx.id, rechnungIds })}
           onOhneRechnung={() => { setAbgleichDialog(null); proceedOhneAbgleich(abgleichDialog.tx) }}
           onClose={() => setAbgleichDialog(null)}
         />

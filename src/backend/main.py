@@ -43,7 +43,7 @@ from database.seed import (
 )
 from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf, hellocash, formularfelder
 
-SCHEMA_VERSION = 225
+SCHEMA_VERSION = 233
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -4982,6 +4982,115 @@ def _run_migrations() -> None:
             conn.execute(text("PRAGMA user_version = 225"))
             conn.commit()
             print("[Migration] Schema auf Version 225 (kategorien.pauschale)")
+
+    if version < 226:
+        with engine.connect() as conn:
+            # Issue #670: Kontostände der Zahlungskonten (Opt-in). Anfangsbestand zu Beginn des
+            # Stichtags je Konto; Buchungen ohne konto_id ordnet erst die Auswertung zu
+            # (utils/kontostaende.py), versiegelte Zeilen bleiben unverändert.
+            _k226 = {r[1] for r in conn.execute(text("PRAGMA table_info(konten)")).fetchall()}
+            for name, typ in [("anfangsbestand", "NUMERIC(12,2)"), ("anfangsbestand_datum", "DATE")]:
+                if _k226 and name not in _k226:
+                    conn.execute(text(f"ALTER TABLE konten ADD COLUMN {name} {typ}"))
+            _u226 = {r[1] for r in conn.execute(text("PRAGMA table_info(unternehmen)")).fetchall()}
+            if _u226 and "kontostaende_aktiv" not in _u226:
+                conn.execute(text(
+                    "ALTER TABLE unternehmen ADD COLUMN kontostaende_aktiv BOOLEAN NOT NULL DEFAULT 0"))
+            conn.execute(text("PRAGMA user_version = 226"))
+            conn.commit()
+            print("[Migration] Schema auf Version 226 (Kontostände, Issue #670)")
+
+    if version < 227:
+        with engine.connect() as conn:
+            # Issue #609: eigene Standardtexte und Mailvorlage für Abschlagsrechnungen. Leer = wie
+            # bisher die der Rechnung (Rückfall, anders als bei Angebot/Auftrag/Proforma in #368)
+            _u227 = {r[1] for r in conn.execute(text("PRAGMA table_info(unternehmen)")).fetchall()}
+            for name, typ in [("einleitungstext_abschlag", "TEXT"), ("schlusstext_abschlag", "TEXT"),
+                              ("mail_betreff_abschlag", "VARCHAR(500)"), ("mail_text_abschlag", "TEXT")]:
+                if _u227 and name not in _u227:
+                    conn.execute(text(f"ALTER TABLE unternehmen ADD COLUMN {name} {typ}"))
+            conn.execute(text("PRAGMA user_version = 227"))
+            conn.commit()
+            print("[Migration] Schema auf Version 227 (Texte Abschlagsrechnung, Issue #609)")
+
+    if version < 228:
+        with engine.connect() as conn:
+            # Issue #647: Verknüpfung helloCash-Datensatz ↔ Artikel/Kunde (Stammdaten-Übernahme).
+            # Die Tabelle legt create_all() an, hier nur zur Sicherheit, falls sie fehlt.
+            conn.execute(text("""CREATE TABLE IF NOT EXISTS hellocash_verknuepfungen (
+                id INTEGER PRIMARY KEY, bereich VARCHAR(20) NOT NULL, hellocash_id VARCHAR(40) NOT NULL,
+                ziel_id INTEGER NOT NULL, erstellt_am DATETIME DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT uq_hellocash_verknuepfung UNIQUE (bereich, hellocash_id))"""))
+            conn.execute(text("PRAGMA user_version = 228"))
+            conn.commit()
+            print("[Migration] Schema auf Version 228 (helloCash-Verknüpfungen, Issue #647)")
+
+    if version < 229:
+        with engine.connect() as conn:
+            # Issue #647: sichtbare helloCash-Nummer (Kunde: user_number) an der Verknüpfung. Die
+            # Kundennummer vergibt weiter RechnungsFee, helloCash kann keine fremden Nummern setzen.
+            _v229 = {r[1] for r in conn.execute(text("PRAGMA table_info(hellocash_verknuepfungen)")).fetchall()}
+            if _v229 and "hellocash_nummer" not in _v229:
+                conn.execute(text("ALTER TABLE hellocash_verknuepfungen ADD COLUMN hellocash_nummer VARCHAR(40)"))
+            conn.execute(text("PRAGMA user_version = 229"))
+            conn.commit()
+            print("[Migration] Schema auf Version 229 (helloCash-Nummer, Issue #647)")
+
+    if version < 230:
+        with engine.connect() as conn:
+            # Issue #686: Sammelzahlung im Bank-Abgleich – eine Transaktion bezahlt mehrere Rechnungen.
+            # Die Tabelle legt create_all() an, hier nur zur Sicherheit.
+            conn.execute(text("""CREATE TABLE IF NOT EXISTS bank_transaktion_rechnungen (
+                id INTEGER PRIMARY KEY,
+                transaktion_id INTEGER NOT NULL REFERENCES bank_transaktionen(id) ON DELETE CASCADE,
+                rechnung_id INTEGER NOT NULL REFERENCES rechnungen(id) ON DELETE CASCADE,
+                journal_id INTEGER REFERENCES journal(id) ON DELETE SET NULL,
+                betrag NUMERIC(12,2) NOT NULL, skonto BOOLEAN NOT NULL DEFAULT 0,
+                erstellt_am DATETIME DEFAULT CURRENT_TIMESTAMP)"""))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_bank_transaktion_rechnungen_transaktion_id "
+                              "ON bank_transaktion_rechnungen (transaktion_id)"))
+            conn.execute(text("PRAGMA user_version = 230"))
+            conn.commit()
+            print("[Migration] Schema auf Version 230 (Sammelzahlung im Bank-Abgleich, Issue #686)")
+
+    if version < 231:
+        with engine.connect() as conn:
+            # Issue #678: Erlös-Kategorie am Artikel, belegt die Rechnungsposition vor
+            _spalten = {r[1] for r in conn.execute(text("PRAGMA table_info(artikel)")).fetchall()}
+            if _spalten and "erloes_kategorie_id" not in _spalten:
+                conn.execute(text(
+                    "ALTER TABLE artikel ADD COLUMN erloes_kategorie_id INTEGER REFERENCES kategorien(id)"))
+            conn.execute(text("PRAGMA user_version = 231"))
+            conn.commit()
+            print("[Migration] Schema auf Version 231 (Erlös-Kategorie am Artikel, Issue #678)")
+
+    if version < 232:
+        with engine.connect() as conn:
+            # Issue #682: Schalter für das KOPIE-Wasserzeichen bei erneuter Ausgabe, Standard an
+            # (bisheriges Verhalten)
+            _spalten = {r[1] for r in conn.execute(text("PRAGMA table_info(unternehmen)")).fetchall()}
+            if _spalten and "kopien_kennzeichnen" not in _spalten:
+                conn.execute(text(
+                    "ALTER TABLE unternehmen ADD COLUMN kopien_kennzeichnen BOOLEAN NOT NULL DEFAULT 1"))
+            conn.execute(text("PRAGMA user_version = 232"))
+            conn.commit()
+            print("[Migration] Schema auf Version 232 (KOPIE-Wasserzeichen abschaltbar, Issue #682)")
+
+    if version < 233:
+        with engine.connect() as conn:
+            # Issue #701: Erinnerung an Angebote vor Ablauf – eigene Mailvorlage und Vorlauf in Tagen
+            # für das Dashboard-Widget „Angebote laufen ab“
+            _spalten = {r[1] for r in conn.execute(text("PRAGMA table_info(unternehmen)")).fetchall()}
+            for name, typ in [
+                ("mail_betreff_angebot_erinnerung", "VARCHAR(500)"),
+                ("mail_text_angebot_erinnerung", "TEXT"),
+                ("angebot_erinnerung_tage", "INTEGER NOT NULL DEFAULT 7"),
+            ]:
+                if _spalten and name not in _spalten:
+                    conn.execute(text(f"ALTER TABLE unternehmen ADD COLUMN {name} {typ}"))
+            conn.execute(text("PRAGMA user_version = 233"))
+            conn.commit()
+            print("[Migration] Schema auf Version 233 (Erinnerung an Angebote, Issue #701)")
 
 
 def _repariere_vorlagen_positionen_634(conn) -> int:

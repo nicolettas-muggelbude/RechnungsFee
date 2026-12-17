@@ -57,6 +57,7 @@ export function StepSteuern({ onNext, onBack, defaultValues }: Props) {
             <option>AG</option>
             <option>e.K.</option>
             <option>Eingetragener Verein (e.V.)</option>
+            <option>Privatperson</option>
             <option>Sonstige</option>
           </select>
         </div>

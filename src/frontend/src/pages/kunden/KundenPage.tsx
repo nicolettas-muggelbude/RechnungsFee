@@ -1113,6 +1113,7 @@ export function KundenPage() {
     !s || kundeName(k).toLowerCase().includes(s) ||
     (k.email ?? '').toLowerCase().includes(s) ||
     (k.kundennummer ?? '').toLowerCase().includes(s) ||
+    (k.hellocash_nr ?? '').toLowerCase() === s ||
     (k.ort ?? '').toLowerCase().includes(s)
   )
 
@@ -1335,6 +1336,12 @@ export function KundenPage() {
                                 <div>
                                   <span className="font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wide block mb-1">Kundennr.</span>
                                   <span className="text-slate-700 dark:text-slate-200 font-mono">{k.kundennummer}</span>
+                                </div>
+                              )}
+                              {k.hellocash_nr && (
+                                <div>
+                                  <span className="font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wide block mb-1">helloCash-Nr.</span>
+                                  <span className="text-slate-700 dark:text-slate-200 font-mono">{k.hellocash_nr}</span>
                                 </div>
                               )}
                               {k.z_hd && (

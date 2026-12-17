@@ -86,6 +86,7 @@ class UnternehmenBase(BaseModel):
     pdf_artikelnummer: bool = False  # Issue #562
     pdf_positionsdatum: bool = False  # Issue #594
     pdf_falzmarken: bool = False  # Issue #667
+    kopien_kennzeichnen: bool = True  # Issue #682: erneute Ausgabe mit KOPIE-Wasserzeichen
     einleitungstext: Optional[str] = None
     schlusstext: Optional[str] = None
     einleitungstext_angebot: Optional[str] = None
@@ -96,6 +97,8 @@ class UnternehmenBase(BaseModel):
     schlusstext_proforma: Optional[str] = None
     einleitungstext_lieferschein: Optional[str] = None
     schlusstext_lieferschein: Optional[str] = None
+    einleitungstext_abschlag: Optional[str] = None  # Issue #609, leer = Text der Rechnung
+    schlusstext_abschlag: Optional[str] = None
     logo_pfad: Optional[str] = None
     mail_betreff_vorlage: Optional[str] = None
     mail_text_vorlage: Optional[str] = None
@@ -107,6 +110,12 @@ class UnternehmenBase(BaseModel):
     mail_text_auftrag: Optional[str] = None
     mail_betreff_mahnung: Optional[str] = None  # Issue #561
     mail_text_mahnung: Optional[str] = None
+    mail_betreff_abschlag: Optional[str] = None  # Issue #609, leer = Vorlage der Rechnung
+    mail_text_abschlag: Optional[str] = None
+    # Issue #701: Erinnerung an Angebote vor Ablauf
+    mail_betreff_angebot_erinnerung: Optional[str] = None
+    mail_text_angebot_erinnerung: Optional[str] = None
+    angebot_erinnerung_tage: int = 7
     mail_signatur: Optional[str] = None
     smtp_aktiv: bool = False
     smtp_host: Optional[str] = None
@@ -153,6 +162,7 @@ class UnternehmenBase(BaseModel):
     bt22_bemerkung_aktiv: bool = False
     adressvorschlaege_aktiv: bool = False
     rc_inland_aktiv: bool = False  # Migration 221: § 13b im Inland
+    kontostaende_aktiv: bool = False  # Migration 226: Kontostände (Issue #670)
     # Migration 222: Schlüssel der Branchenvorlage (utils/branchen.py), None = keine
     branche: Optional[str] = None
     backup_extern_pfad_1:   Optional[str] = None
@@ -188,6 +198,13 @@ class UnternehmenBase(BaseModel):
         if not isinstance(d, dict) or not all(isinstance(k, str) and isinstance(i, int) for k, i in d.items()):
             raise ValueError("hellocash_zuordnung: Zahlungsart → Konto-ID")
         return json.dumps(d, ensure_ascii=False)
+
+    @field_validator("angebot_erinnerung_tage")
+    @classmethod
+    def check_angebot_erinnerung_tage(cls, v: int) -> int:
+        if not 1 <= v <= 90:
+            raise ValueError("Vorlauf für die Angebotserinnerung muss zwischen 1 und 90 Tagen liegen")
+        return v
 
     @field_validator("imap_intervall_minuten")
     @classmethod
@@ -349,6 +366,9 @@ class KontoBase(BaseModel):
     ist_standard: bool = False
     datev_kontonummer: Optional[str] = None  # individuelles DATEV-Gegenkonto (z.B. 1200, 1210)
     kontoinhaber: Optional[str] = Field(None, max_length=70)  # Issue #604, EPC-QR: max. 70 Zeichen
+    # Issue #670: Anfangsbestand zu Beginn des Stichtags (beide oder keins)
+    anfangsbestand: Optional[Decimal] = Field(None, max_digits=12, decimal_places=2)
+    anfangsbestand_datum: Optional[date] = None
 
     @field_validator("kontoinhaber")
     @classmethod
@@ -399,6 +419,9 @@ class KontoUpdate(BaseModel):
     ist_standard: Optional[bool] = None
     datev_kontonummer: Optional[str] = None
     kontoinhaber: Optional[str] = Field(None, max_length=70)  # "" = zurück auf Standard
+    # Issue #670: nur übernommen, wenn im Request (None = Anfangsbestand entfernen)
+    anfangsbestand: Optional[Decimal] = Field(None, max_digits=12, decimal_places=2)
+    anfangsbestand_datum: Optional[date] = None
     aktiv: Optional[bool] = None
 
 
@@ -499,6 +522,7 @@ class JournalEintragCreate(BaseModel):
     kunde_id: Optional[int] = None
     lieferant_id: Optional[int] = None  # Issue #566: nur bei Ausgaben
     zahlungsart: str = "Bar"  # Bar|Karte|Bank|PayPal
+    konto_id: Optional[int] = None  # Issue #670: Zahlungskonto (nur Bank/Karte/PayPal), nur wenn mitgeschickt
     art: str  # Einnahme|Ausgabe
     brutto_betrag: Decimal
     ust_satz: Decimal = Decimal("0")
@@ -548,6 +572,7 @@ class JournalEintragResponse(BaseModel):
     privatanteil_zu_id: Optional[int] = None  # Issue #503: privater Teil → betrieblicher Teil
     lieferant_name: Optional[str] = None
     zahlungsart: str
+    konto_id: Optional[int] = None  # Issue #670: Zahlungskonto, falls an der Buchung gesetzt
     art: str
     netto_betrag: Decimal
     ust_satz: Decimal
@@ -652,6 +677,7 @@ class SplitBuchungCreate(BaseModel):
     datum: date
     art: str
     zahlungsart: str = "Bar"
+    konto_id: Optional[int] = None  # Issue #670: Zahlungskonto für alle Positionen
     externe_belegnr: Optional[str] = None
     kunde_id: Optional[int] = None
     lieferant_id: Optional[int] = None  # Issue #566: nur bei Ausgaben
@@ -805,6 +831,7 @@ class KundeResponse(KundeBase):
     mahnung_warnung: bool
     mahnsperre_bis: Optional[date] = None
     mahnsperre_grund: Optional[str] = None
+    hellocash_nr: Optional[str] = None  # Issue #647: Nummer in helloCash, nur lesend
     erstellt_am: datetime
     aktualisiert_am: datetime
 

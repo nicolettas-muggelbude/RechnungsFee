@@ -2,17 +2,29 @@
 API-Endpunkte für Bankkonten-Verwaltung.
 """
 
+import csv
+import io
+import re
+from datetime import date
+from decimal import Decimal
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
 from database.connection import get_db
 from database.models import Konto, BankImport, BankTransaktion
 from utils.datev_konten import geldtransit_konto, kontenrahmen, naechste_freie_kontonummer
+from utils.kontostaende import kontoblatt, kontostaende, nicht_zugeordnet
 from .schemas import KontoCreate, KontoUpdate, KontoResponse
 
 router = APIRouter(prefix="/api/konten", tags=["Stammdaten"])
+
+
+def _pruefe_anfangsbestand(konto: Konto) -> None:
+    """Issue #670: Anfangsbestand und Stichtag nur gemeinsam."""
+    if (konto.anfangsbestand is None) != (konto.anfangsbestand_datum is None):
+        raise HTTPException(status_code=422, detail="Anfangsbestand und Stichtag bitte gemeinsam angeben.")
 
 
 @router.get("", response_model=list[KontoResponse])
@@ -39,6 +51,7 @@ def create_konto(data: KontoCreate, db: Session = Depends(get_db)):
     konto_data["datev_kontonummer"] = (data.datev_kontonummer or "").strip() or \
         naechste_freie_kontonummer(db, data.kontoart)
     konto = Konto(**konto_data)
+    _pruefe_anfangsbestand(konto)
     # Wenn dieses Konto Standard wird, alle anderen zurücksetzen
     if konto.ist_standard:
         db.query(Konto).update({"ist_standard": False})
@@ -56,6 +69,64 @@ def datev_vorschlag(kontoart: str = "bank", konto_id: Optional[int] = None, db: 
         "kontonummer": naechste_freie_kontonummer(db, kontoart, ausser_konto_id=konto_id),
         "geldtransit": geldtransit_konto(kontenrahmen(db)),
     }
+
+
+@router.get("/kontostaende")
+def get_kontostaende(db: Session = Depends(get_db)):
+    """Issue #670: aktueller Stand je aktivem Zahlungskonto (ohne Anfangsbestand: saldo null)."""
+    return {"konten": kontostaende(db), "nicht_zugeordnet": nicht_zugeordnet(db)}
+
+
+@router.get("/{konto_id}/kontoblatt")
+def get_kontoblatt(
+    konto_id: int,
+    von: Optional[date] = None,
+    bis: Optional[date] = None,
+    format: str = Query("json", pattern="^(json|csv|pdf)$"),
+    db: Session = Depends(get_db),
+):
+    """Issue #670: Bewegungen eines Zahlungskontos mit laufendem Saldo ab dem Stichtag."""
+    konto = db.query(Konto).filter(Konto.id == konto_id).first()
+    if not konto:
+        raise HTTPException(status_code=404, detail="Konto nicht gefunden.")
+    blatt = kontoblatt(db, konto, von, bis)
+    if format == "json":
+        return blatt
+    dateiname = re.sub(r"[^A-Za-z0-9_-]+", "_", konto.name).strip("_") or "Konto"
+    if format == "pdf":
+        from database.models import Unternehmen
+        from utils.pdf_kontoblatt import erstelle_kontoblatt_pdf
+        unt = db.query(Unternehmen).first()
+        firmenname = (unt.firmenname or f"{unt.vorname or ''} {unt.nachname or ''}".strip()) if unt else ""
+        anschrift = ", ".join(t for t in (
+            f"{unt.strasse or ''} {unt.hausnummer or ''}".strip(),
+            f"{unt.plz or ''} {unt.ort or ''}".strip(),
+        ) if t) if unt else ""
+        return Response(
+            content=erstelle_kontoblatt_pdf(firmenname, blatt, konto.iban, anschrift),
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'inline; filename="Kontoblatt_{dateiname}.pdf"'},
+        )
+
+    def geld(v: Optional[str]) -> str:
+        return f"{Decimal(v):.2f}".replace(".", ",") if v is not None else ""
+
+    out = io.StringIO()
+    w = csv.writer(out, delimiter=";")
+    w.writerow(["Datum", "Beleg-Nr.", "Beschreibung", "Kategorie", "Zahlungsart",
+                "Einnahme (EUR)", "Ausgabe (EUR)", "Kontostand (EUR)"])
+    if blatt["anfangsstand"] is not None:
+        w.writerow([blatt["von"] or "", "", "Anfangsbestand", "", "", "", "", geld(blatt["anfangsstand"])])
+    for z in blatt["zeilen"]:
+        w.writerow([z["datum"], z["belegnr"], z["beschreibung"], z["kategorie"], z["zahlungsart"],
+                    geld(z["einnahme"]), geld(z["ausgabe"]), geld(z["saldo"])])
+    if blatt["endstand"] is not None:
+        w.writerow(["", "", "Endbestand", "", "", "", "", geld(blatt["endstand"])])
+    return Response(
+        content=("﻿" + out.getvalue()).encode("utf-8"),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="Kontoblatt_{dateiname}.csv"'},
+    )
 
 
 @router.get("/{konto_id}", response_model=KontoResponse)
@@ -84,6 +155,11 @@ def update_konto(konto_id: int, data: KontoUpdate, db: Session = Depends(get_db)
     # Issue #604: leerer Kontoinhaber setzt auf Standard (Firmenname) zurück
     if "kontoinhaber" in data.model_fields_set:
         konto.kontoinhaber = (data.kontoinhaber or "").strip() or None
+    # Issue #670: Anfangsbestand auch entfernbar (None im Request)
+    for feld in ("anfangsbestand", "anfangsbestand_datum"):
+        if feld in data.model_fields_set:
+            setattr(konto, feld, getattr(data, feld))
+    _pruefe_anfangsbestand(konto)
     db.commit()
     db.refresh(konto)
     return konto

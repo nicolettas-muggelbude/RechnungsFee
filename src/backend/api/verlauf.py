@@ -21,6 +21,7 @@ _FRONTEND_ARTEN = {
     "gedruckt": {"druck"},
     "pdf": {"druck"},
     "mail_uebergeben": {"thunderbird", "mailprogramm"},
+    "erinnerung_uebergeben": {"thunderbird", "mailprogramm"},  # Issue #701, nur Angebote
 }
 _FRONTEND_MAHNUNG_ARTEN = {
     "mahnung_gedruckt": {"druck"},
@@ -50,6 +51,8 @@ def melde_rechnung(rechnung_id: int, data: VerlaufMeldung, db: Session = Depends
         # Entwürfe sind nur Vorschau – nichts zu protokollieren
         raise HTTPException(status_code=409, detail="Entwürfe haben keinen Verlauf.")
     _pruefe(_FRONTEND_ARTEN, data)
+    if data.art.startswith("erinnerung") and r.dokument_typ != "Angebot":
+        raise HTTPException(status_code=422, detail="Erinnerungen gibt es nur für Angebote.")
     e = protokolliere(db, art=data.art, kanal=data.kanal, rechnung=r, kopie=data.kopie,
                       empfaenger=data.empfaenger, betreff=data.betreff)
     db.commit()
