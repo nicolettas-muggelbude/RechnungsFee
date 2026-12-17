@@ -239,7 +239,9 @@ class GobdBerichtPDF(FPDF):
         self.ln(2)
 
         info_zeile("Exportdatum:", exportdatum)
-        info_zeile("Exportiert durch:", "RechnungsFee v0.1")
+        from utils.app_version import app_version  # Issue #662: stand fest auf v0.1
+        version = app_version()
+        info_zeile("Exportiert durch:", f"RechnungsFee v{version}" if version != "dev" else "RechnungsFee (Entwicklungsversion)")
         info_zeile("Erfasster Zeitraum:", f"01.01.{self._jahr} bis 31.12.{self._jahr}")
         info_zeile("Format:", "ZIP-Archiv (CSV + PDF + XML)")
         info_zeile("CSV-Kodierung:", "UTF-8 mit BOM, Semikolon-getrennt")

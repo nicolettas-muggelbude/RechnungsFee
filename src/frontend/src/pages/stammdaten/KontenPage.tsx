@@ -1,13 +1,15 @@
 import { useState, useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { getKontenAlle, updateKonto, deleteKonto, getKontoDatevVorschlag, type Konto } from '../../api/client'
+import { getKontenAlle, updateKonto, deleteKonto, getKontoDatevVorschlag, getKontostaende, getUnternehmen, type Konto } from '../../api/client'
 import { useMxAuto } from '../../hooks/useAnsicht'
 import { KontoModal } from '../../components/KontoModal'
+import { KontoblattDialog } from '../../components/KontoblattDialog'
 
 const KONTOARTEN: Record<Konto['kontoart'], { label: string; cls: string }> = {
   bank:                  { label: 'Bankkonto',             cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300' },
   zahlungsdienstleister: { label: 'Zahlungsdienstleister', cls: 'bg-violet-100 text-violet-700 dark:bg-violet-900 dark:text-violet-300' },
+  kasse:                 { label: 'Kasse',                 cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-300' },
 }
 
 const KONTOTYPEN: Record<Konto['kontotyp'], string> = {
@@ -80,6 +82,17 @@ export function KontenPage() {
     queryKey: ['konten'],
     queryFn: getKontenAlle,
   })
+  // Issue #670: Kontostände nur mit Schalter unter Funktionen
+  const { data: unternehmen } = useQuery({ queryKey: ['unternehmen'], queryFn: getUnternehmen })
+  const kontostaendeAktiv = !!unternehmen?.kontostaende_aktiv
+  const { data: staende } = useQuery({
+    // alles, was die Zuordnung ändert (aktiv, Standard, Kontoart), lädt die Stände neu
+    queryKey: ['kontostaende', konten.map(k =>
+      `${k.id}:${k.aktiv}:${k.ist_standard}:${k.kontoart}:${k.anfangsbestand}:${k.anfangsbestand_datum}`).join(',')],
+    queryFn: getKontostaende,
+    enabled: kontostaendeAktiv,
+  })
+  const [kontoblatt, setKontoblatt] = useState<Konto | null>(null)
 
   const toggleAktiv = useMutation({
     mutationFn: (k: Konto) => updateKonto(k.id!, { aktiv: !k.aktiv }),
@@ -168,6 +181,23 @@ export function KontenPage() {
                 <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">DATEV-Konto: {k.datev_kontonummer}</p>
               )}
               {!k.datev_kontonummer && k.aktiv && k.kontoart === 'zahlungsdienstleister' && <DatevNummerVorschlag konto={k} />}
+              {kontostaendeAktiv && k.aktiv && (() => {
+                const s = staende?.konten.find(x => x.konto_id === k.id)
+                return (
+                  <p className="text-sm mt-1.5">
+                    {s?.saldo != null ? (
+                      <span className="font-medium text-slate-700 dark:text-slate-200">
+                        Kontostand: {Number(s.saldo).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' })}
+                      </span>
+                    ) : (
+                      <span className="text-amber-700 dark:text-amber-400">Anfangsbestand fehlt</span>
+                    )}
+                    <button type="button" onClick={() => setKontoblatt(k)} className="ml-3 text-blue-600 dark:text-blue-400 hover:underline">
+                      Kontoblatt
+                    </button>
+                  </p>
+                )
+              })()}
             </div>
             <div className="flex items-center gap-1 shrink-0 pt-0.5">
               <button
@@ -199,6 +229,14 @@ export function KontenPage() {
           initialName={modal === 'neu' ? vorbelegung?.name : undefined}
           onClose={() => { setModal(null); setVorbelegung(undefined) }}
         />
+      )}
+
+      {kontoblatt && <KontoblattDialog konto={kontoblatt} onClose={() => setKontoblatt(null)} />}
+
+      {kontostaendeAktiv && !!staende?.nicht_zugeordnet && (
+        <p role="status" className="mt-4 text-xs bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-100 rounded-lg px-3 py-2">
+          {staende.nicht_zugeordnet} Buchung{staende.nicht_zugeordnet === 1 ? '' : 'en'} ohne eindeutiges Konto: Es gibt mehrere Konten derselben Art und keins ist als Standard markiert. Diese Buchungen fehlen in den Kontoständen.
+        </p>
       )}
 
       {/* Löschen-Bestätigung */}

@@ -100,3 +100,61 @@ def test_normalfall_und_kleinunternehmer_unveraendert():
     xml_ku = _xml({}, "DE", None, unt=dict(UNT, ist_kleinunternehmer=True))
     assert _kategorien(xml_ku) == {"E"}
     assert "ExemptionReasonCode" not in xml_ku
+
+
+def _seller(xml: str) -> str:
+    return re.search(r"<ram:SellerTradeParty>.*?</ram:SellerTradeParty>", xml, re.S).group(0)
+
+
+def test_kleinunternehmer_ohne_ustidnr_mit_verkaeuferkennung():
+    """BR-CO-26: Kleinunternehmer nur mit Steuernummer - Steuernummer zusätzlich als BT-29."""
+    unt = dict(UNT, ist_kleinunternehmer=True, ust_idnr="")
+    seller = _seller(_xml({}, "DE", None, unt=unt))
+    assert "<ram:ID>12/345/67890<" in seller
+    assert 'schemeID="FC">12/345/67890<' in seller
+
+
+def test_mit_ustidnr_keine_zusaetzliche_kennung():
+    seller = _seller(_xml({}, "DE", None, satz="19"))
+    assert "<ram:ID>12/345/67890<" not in seller
+    assert 'schemeID="VA">DE123456789<' in seller
+
+
+def test_gutschrift_381_mit_positiven_betraegen_und_verweis():
+    from api.rechnungen import create_gutschrift
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    db = sessionmaker(bind=engine)()
+    db.add(Unternehmen(firmenname="Test GmbH", strasse="Teststraße", hausnummer="1", plz="12345", ort="Testort",
+                       ist_kleinunternehmer=False))
+    kunde = Kunde(firmenname="Kunde GmbH", land="DE", kundennummer="K-00001")
+    db.add(kunde)
+    db.commit()
+    r = create_rechnung(RechnungCreate(
+        typ="ausgang", datum=date(2026, 10, 20), kunde_id=kunde.id,
+        positionen=[RechnungspositionCreate(beschreibung="Leistung", menge=Decimal("2"), netto=Decimal("50"),
+                                            ust_satz=Decimal("19"))],
+    ), db)
+    finalisiere_rechnung(r.id, db)
+    original = db.get(Rechnung, r.id)
+    gs = create_gutschrift(r.id, db)
+    finalisiere_rechnung(gs.id, db)
+    gutschrift = db.get(Rechnung, gs.id)
+    assert gutschrift.brutto_gesamt < 0  # intern weiterhin negativ
+
+    xml = generate_zugferd_xml(gutschrift, UNT).decode("utf-8")
+    assert re.search(r"<rsm:ExchangedDocument>.*?<ram:TypeCode>381<", xml, re.S)
+    assert "-" not in "".join(re.findall(r"<ram:(?:BilledQuantity|LineTotalAmount|BasisAmount|CalculatedAmount|"
+                                         r"TaxBasisTotalAmount|TaxTotalAmount|GrandTotalAmount|DuePayableAmount)"
+                                         r"[^>]*>([^<]*)<", xml))
+    assert re.search(r"<ram:BilledQuantity[^>]*>2(\.0+)?<", xml)
+    assert re.search(r"<ram:GrandTotalAmount>119\.00<", xml)
+    ref = re.search(r"<ram:InvoiceReferencedDocument>.*?</ram:InvoiceReferencedDocument>", xml, re.S).group(0)
+    assert f"<ram:IssuerAssignedID>{original.rechnungsnummer}<" in ref
+    assert "Bitte" not in xml
+
+
+def test_typcode_teilrechnung_bei_abschlag():
+    assert "<ram:TypeCode>380<" in _xml({}, "DE", None, satz="19")
+    xml = _xml({"dokument_typ": "Abschlagsrechnung"}, "DE", None, satz="19")
+    assert re.search(r"<rsm:ExchangedDocument>.*?<ram:TypeCode>326<", xml, re.S)

@@ -95,6 +95,7 @@ try {
         --hidden-import utils.rechnungs_parser `
         --hidden-import utils.pdfa_konverter `
         "--add-data=$BackendDir\fonts;fonts" `
+        "--add-data=$BackendDir\vorlagen;vorlagen" `
         main.py
 } finally {
     Pop-Location

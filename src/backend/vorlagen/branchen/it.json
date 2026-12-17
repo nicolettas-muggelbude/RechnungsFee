@@ -1,0 +1,15 @@
+{
+  "schluessel": "it",
+  "name": "IT / Entwicklung",
+  "symbol": "💻",
+  "reihenfolge": 10,
+  "berufsbezeichnung": "IT-Freelancer",
+  "kammer": null,
+  "gewerbe": false,
+  "steuerbefreiung_4": null,
+  "felder": {
+    "kunde": [],
+    "artikel": [],
+    "dienstleistung": []
+  }
+}

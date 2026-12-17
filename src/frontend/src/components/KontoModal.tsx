@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { createKonto, updateKonto, getUnternehmen, getKontoDatevVorschlag, type Konto } from '../api/client'
 import { InfoTooltip } from './InfoTooltip'
+import { DateInput } from './DateInput'
 import { validiereIban, ladeOpenIbanDaten, OPEN_IBAN_BANK_FALLBACK, OPEN_IBAN_BIC_FALLBACK, openIbanBankdatenFehlgeschlagen, OPEN_IBAN_LAND_TOOLTIP } from '../utils/iban'
 
 const schema = z.discriminatedUnion('kontoart', [
@@ -34,6 +35,19 @@ const schema = z.discriminatedUnion('kontoart', [
     iban:              z.string().optional(),
     bic:               z.string().optional(),
     kennung:           z.string().min(1, 'Kennung erforderlich (z.B. E-Mail-Adresse)'),
+    kontotyp:          z.enum(['geschaeftlich', 'mischkonto', 'privat']),
+    ist_standard:      z.boolean(),
+    datev_kontonummer: z.string().optional().or(z.literal('')),
+    kontoinhaber:      z.string().optional().or(z.literal('')),
+  }),
+  // Issue #647: Kassensystem (z. B. helloCash) als eigene Kasse neben der Barkasse
+  z.object({
+    kontoart:          z.literal('kasse'),
+    name:              z.string().min(1, 'Name erforderlich'),
+    anbieter:          z.string().min(1, 'Kassensystem erforderlich'),
+    iban:              z.string().optional(),
+    bic:               z.string().optional(),
+    kennung:           z.string().optional(),
     kontotyp:          z.enum(['geschaeftlich', 'mischkonto', 'privat']),
     ist_standard:      z.boolean(),
     datev_kontonummer: z.string().optional().or(z.literal('')),
@@ -109,8 +123,17 @@ export function KontoModal({ konto, initialIban, initialKennung, initialName, zI
     }
   }, [konto, datevVorschlag, dirtyFields.datev_kontonummer, setValue])
   const { data: unternehmen } = useQuery({ queryKey: ['unternehmen'], queryFn: getUnternehmen, staleTime: 1000 * 60 * 10 })
+  // Issue #647: Kontoart „Kasse“ nur mit helloCash-Anbindung (oder beim Bearbeiten einer Kasse)
+  const kontoarten = (unternehmen?.hellocash_aktiv || konto?.kontoart === 'kasse')
+    ? (['bank', 'zahlungsdienstleister', 'kasse'] as const)
+    : (['bank', 'zahlungsdienstleister'] as const)
   const standardInhaber = (unternehmen?.firmenname ?? '').trim()
     || [unternehmen?.vorname, unternehmen?.nachname].filter(Boolean).join(' ')
+  // Issue #670: Anfangsbestand (außerhalb des zod-Schemas, nur mit eingeschalteten Kontoständen)
+  const kontostaendeAktiv = !!unternehmen?.kontostaende_aktiv
+  const [abBetrag, setAbBetrag] = useState(konto?.anfangsbestand != null ? String(konto.anfangsbestand).replace('.', ',') : '')
+  const [abDatum, setAbDatum] = useState(konto?.anfangsbestand_datum ?? '')
+  const [abFehler, setAbFehler] = useState<string | null>(null)
   const [bankFehler, setBankFehler] = useState<string | null>(null)
   const [bicFehler, setBicFehler] = useState<string | null>(null)
 
@@ -135,7 +158,19 @@ export function KontoModal({ konto, initialIban, initialKennung, initialName, zI
 
   function onSubmit(data: FormValues) {
     const kennung = (data.kennung ?? '').trim()
+    // Issue #670: Anfangsbestand nur mit Schalter; beide leer = entfernen, sonst beide Pflicht
+    let anfang: { anfangsbestand?: string | null; anfangsbestand_datum?: string | null } = {}
+    if (kontostaendeAktiv) {
+      const betrag = abBetrag.trim().replace(/\./g, '').replace(',', '.')
+      if (!betrag && !abDatum) anfang = konto ? { anfangsbestand: null, anfangsbestand_datum: null } : {}
+      else if (!betrag || !abDatum || isNaN(Number(betrag))) {
+        setAbFehler('Bitte Stichtag und Betrag gemeinsam angeben.')
+        return
+      } else anfang = { anfangsbestand: Number(betrag).toFixed(2), anfangsbestand_datum: abDatum }
+    }
+    setAbFehler(null)
     const payload = {
+      ...anfang,
       ...data,
       bic:               data.bic               || undefined,
       // Beim Bearbeiten leer mitsenden, damit sich die Kennung auch löschen lässt;
@@ -199,7 +234,7 @@ export function KontoModal({ konto, initialIban, initialKennung, initialName, zI
           <div>
             <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1">Kontoart</label>
             <div className="flex gap-2">
-              {(['bank', 'zahlungsdienstleister'] as const).map(art => (
+              {kontoarten.map(art => (
                 <label key={art} className="flex-1 cursor-pointer">
                   <input type="radio" value={art} {...register('kontoart')} className="sr-only" />
                   <span className={`block text-center text-sm py-2 rounded-lg border transition-colors ${
@@ -207,7 +242,7 @@ export function KontoModal({ konto, initialIban, initialKennung, initialName, zI
                       ? 'bg-blue-600 text-white border-blue-600'
                       : 'border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
                   }`}>
-                    {art === 'bank' ? '🏦 Bankkonto' : '💳 Zahlungsdienstleister'}
+                    {art === 'bank' ? '🏦 Bankkonto' : art === 'kasse' ? '🧾 Kasse' : '💳 Zahlungsdienstleister'}
                   </span>
                 </label>
               ))}
@@ -224,11 +259,11 @@ export function KontoModal({ konto, initialIban, initialKennung, initialName, zI
           {/* Anbieter */}
           <div>
             <label className="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">
-              {kontoart === 'bank' ? 'Bank' : 'Anbieter'}
+              {kontoart === 'bank' ? 'Bank' : kontoart === 'kasse' ? 'Kassensystem' : 'Anbieter'}
             </label>
             <input
               {...register('anbieter')}
-              placeholder={kontoart === 'bank' ? 'z.B. Sparkasse München' : 'z.B. PayPal, Stripe'}
+              placeholder={kontoart === 'bank' ? 'z.B. Sparkasse München' : kontoart === 'kasse' ? 'z.B. helloCash' : 'z.B. PayPal, Stripe'}
               className={inp}
             />
             {err(errors.anbieter?.message)}
@@ -309,7 +344,7 @@ export function KontoModal({ konto, initialIban, initialKennung, initialName, zI
           {/* Kennung: bei Zahlungsdienstleistern Pflicht. Bei Bankkonten nur sichtbar, wenn schon
               eine hinterlegt ist (z. B. Konto-ID aus einem Finanzguru-Import, PR #637) – das normale
               Bankkonto-Formular bleibt so unverändert. */}
-          {(kontoart !== 'bank' || !!konto?.kennung || !!initialKennung) && (
+          {kontoart !== 'kasse' && (kontoart !== 'bank' || !!konto?.kennung || !!initialKennung) && (
           <div>
             <label className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mb-0.5">
               {kontoart === 'bank' ? 'Kennung / Konto-ID (optional)' : 'Kennung (E-Mail, Account-ID o.ä.)'}
@@ -320,7 +355,8 @@ export function KontoModal({ konto, initialIban, initialKennung, initialName, zI
           </div>
           )}
 
-          {/* Kontotyp */}
+          {/* Kontotyp – eine Kasse ist immer geschäftlich */}
+          {kontoart !== 'kasse' && (
           <div>
             <label className="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">Verwendung</label>
             <select {...register('kontotyp')} className={inp}>
@@ -329,6 +365,7 @@ export function KontoModal({ konto, initialIban, initialKennung, initialName, zI
               <option value="privat">Privat (nicht für Bank-Import verfügbar)</option>
             </select>
           </div>
+          )}
 
           {/* DATEV-Kontonummer */}
           <div>
@@ -349,6 +386,36 @@ export function KontoModal({ konto, initialIban, initialKennung, initialName, zI
               Ohne Steuerbüro kannst du sie so lassen.
             </p>
           </div>
+
+          {/* Issue #670: Anfangsbestand, nur mit eingeschalteten Kontoständen */}
+          {kontostaendeAktiv && (
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <span className="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">Stichtag</span>
+                <DateInput value={abDatum} onChange={setAbDatum} className={inp} />
+              </div>
+              <div>
+                <label htmlFor="konto-anfangsbestand" className="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">
+                  Anfangsbestand (€)
+                </label>
+                <input
+                  id="konto-anfangsbestand"
+                  type="text"
+                  inputMode="decimal"
+                  value={abBetrag}
+                  onChange={e => setAbBetrag(e.target.value)}
+                  placeholder="z. B. 1.234,56"
+                  aria-describedby="konto-anfangsbestand-hilfe"
+                  className={`${inp} text-right`}
+                />
+              </div>
+              <p id="konto-anfangsbestand-hilfe" className="col-span-2 text-[10px] text-slate-400 dark:text-slate-500 -mt-2">
+                Stand zu Beginn des Stichtags, also der Endstand des Vortags laut Kontoauszug. Buchungen vor dem
+                Stichtag zählen nicht in den Kontostand. Beide Felder leer = kein Anfangsbestand.
+              </p>
+              {abFehler && <p className="col-span-2 text-xs text-red-600 dark:text-red-400">{abFehler}</p>}
+            </div>
+          )}
 
           <label className="flex items-center gap-2 cursor-pointer text-sm text-slate-700 dark:text-slate-300">
             <input type="checkbox" {...register('ist_standard')} className="h-4 w-4 rounded border-slate-300 dark:border-slate-600 accent-blue-600" />

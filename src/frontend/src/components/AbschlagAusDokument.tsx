@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { abschlagAusDokument, type Rechnung } from '../api/client'
+import { useHintergrundSchliessen } from '../hooks/useHintergrundSchliessen'
 
 function euro(wert: number | string) {
   const n = typeof wert === 'number' ? wert : parseFloat(wert) || 0
@@ -80,8 +81,9 @@ function AbschlagDialog({ dokument, onClose }: { dokument: Rechnung; onClose: ()
     }
   }
 
+  const hintergrund = useHintergrundSchliessen(onClose)  // Issue #688
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4" {...hintergrund}>
       <div role="dialog" aria-modal="true" aria-labelledby="abschlag-titel"
         className="w-full max-w-sm bg-white dark:bg-slate-800 rounded-xl shadow-xl p-5 space-y-4"
         onClick={e => e.stopPropagation()}>

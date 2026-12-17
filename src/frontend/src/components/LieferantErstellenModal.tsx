@@ -1,9 +1,11 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useForm } from 'react-hook-form'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { createLieferant, type Lieferant } from '../api/client'
+import { createLieferant, getUnternehmen, type Lieferant } from '../api/client'
 import { LandCombobox } from './LandCombobox'
+import { PlzOrtAutocomplete } from './PlzOrtAutocomplete'
+import { useHintergrundSchliessen } from '../hooks/useHintergrundSchliessen'
 
 const schema = z.object({
   firmenname: z.string().min(1, 'Firmenname erforderlich'),
@@ -43,13 +45,22 @@ interface Props {
 
 export function LieferantErstellenModal({ onSave, onClose, initial }: Props) {
   const qc = useQueryClient()
-  const { register, handleSubmit, watch, setValue, formState: { errors } } = useForm<FormValues>({
+  const { register, handleSubmit, control, setValue, formState: { errors } } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
       ...EMPTY,
       ...Object.fromEntries(Object.entries(initial ?? {}).filter(([, v]) => v)),
     },
   })
+
+  const watchLand = useWatch({ control, name: 'land' })
+  const watchStrasse = useWatch({ control, name: 'strasse' })
+  const watchHausnummer = useWatch({ control, name: 'hausnummer' })
+  const watchPlz = useWatch({ control, name: 'plz' })
+  const watchOrt = useWatch({ control, name: 'ort' })
+  const { data: unternehmenStamm } = useQuery({ queryKey: ['unternehmen'], queryFn: getUnternehmen, staleTime: 1000 * 60 * 5 })
+  // Adressvorschläge: Schalter unter Einstellungen → Unternehmen → Funktionen
+  const adressvorschlaege = !!unternehmenStamm?.adressvorschlaege_aktiv
 
   const mut = useMutation({
     mutationFn: (values: FormValues) => {
@@ -64,8 +75,9 @@ export function LieferantErstellenModal({ onSave, onClose, initial }: Props) {
     },
   })
 
+  const hintergrund = useHintergrundSchliessen(onClose)  // Issue #688
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" onClick={onClose}>
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" {...hintergrund}>
       <div
         className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto"
         onClick={e => e.stopPropagation()}
@@ -92,12 +104,28 @@ export function LieferantErstellenModal({ onSave, onClose, initial }: Props) {
             <div className="col-span-2">
               <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Adresse</label>
               <div className="grid grid-cols-3 gap-2">
-                <input type="text" {...register('strasse')} placeholder="Straße" className={`col-span-2 ${inp}`} />
-                <input type="text" {...register('hausnummer')} placeholder="Nr." className={inp} />
-                <input type="text" {...register('plz')} placeholder="PLZ" className={inp} />
-                <input type="text" {...register('ort')} placeholder="Ort" className={`col-span-2 ${inp}`} />
+                <PlzOrtAutocomplete
+                  strasse={watchStrasse ?? ''}
+                  hausnummer={watchHausnummer ?? ''}
+                  plz={watchPlz ?? ''}
+                  ort={watchOrt ?? ''}
+                  onStrasseChange={(v) => setValue('strasse', v)}
+                  onHausnummerChange={(v) => setValue('hausnummer', v)}
+                  onPlzChange={(v) => setValue('plz', v)}
+                  onOrtChange={(v) => setValue('ort', v)}
+                  onUebernehmen={(plz, ort) => {
+                    setValue('plz', plz, { shouldValidate: true })
+                    setValue('ort', ort, { shouldValidate: true })
+                  }}
+                  strasseClassName={`col-span-2 ${inp}`}
+                  hausnummerClassName={inp}
+                  plzClassName={inp}
+                  ortClassName={`col-span-2 ${inp}`}
+                  land={watchLand ?? 'DE'}
+                  vorschlaegeAktiv={adressvorschlaege}
+                />
                 <div className="col-span-3">
-                  <LandCombobox value={watch('land') ?? ''} onChange={(code) => setValue('land', code)} />
+                  <LandCombobox value={watchLand ?? ''} onChange={(code) => setValue('land', code)} />
                 </div>
               </div>
             </div>

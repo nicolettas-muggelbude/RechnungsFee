@@ -22,6 +22,7 @@ from database.models import Beleg, Forderung, Kunde, KundeBeleg, KundeLieferadre
 from .schemas import KundeCreate, KundeUpdate, KundeResponse
 from .schemas_rechnungen import BelegResponse
 from utils.pdf_dsgvo import generate_dsgvo_pdf
+from utils.zusatzfelder import lesbare_werte
 from utils.pdf_kontokorrent import erstelle_kontokorrent_pdf
 from utils.leitweg_id import leitweg_id_fehler, normalisiere_leitweg_id
 
@@ -86,6 +87,8 @@ def create_kunde(data: KundeCreate, db: Session = Depends(get_db)):
             if not db.query(Kunde).filter(Kunde.debitor_nr == kandidat).first():
                 kunde_data["debitor_nr"] = kandidat
                 break
+    from utils.zusatzfelder import bereinige_werte  # Migration 222
+    kunde_data["zusatzfelder"] = bereinige_werte(db, "kunde", kunde_data.get("zusatzfelder"))
     kunde = Kunde(**kunde_data)
     db.add(kunde)
     db.commit()
@@ -156,6 +159,7 @@ def dsgvo_export(kunde_id: int, db: Session = Depends(get_db)):
             "ist_verein": kunde.ist_verein,
             "ist_gemeinnuetzig": kunde.ist_gemeinnuetzig,
             "notizen": kunde.notizen,
+            "zusatzfelder": lesbare_werte(db, "kunde", kunde.zusatzfelder),  # Migration 222
         },
         "journal": [
             {
@@ -245,6 +249,7 @@ def dsgvo_pdf_kunde(kunde_id: int, db: Session) -> tuple[bytes, str]:
         "ort": kunde.ort, "land": kunde.land, "email": kunde.email,
         "telefon": kunde.telefon, "mobil": kunde.mobil, "webseite": kunde.webseite, "ust_idnr": kunde.ust_idnr,
         "notizen": kunde.notizen,
+        "zusatzfelder": lesbare_werte(db, "kunde", kunde.zusatzfelder),  # Migration 222
     }
     rechnungen_dicts = [
         {
@@ -276,6 +281,7 @@ _PERSONENFELDER_KUNDE = (
     "ust_idnr", "ust_idnr_validierung_datum", "steuernummer_ausland", "email", "telefon", "mobil", "webseite",
     "bescheinigung_paragraph", "bescheinigung_nummer", "bescheinigung_behoerde",
     "bescheinigung_gueltig_bis", "z_hd", "notizen", "leitweg_id", "mahnsperre_bis", "mahnsperre_grund",
+    "zusatzfelder",  # Migration 222: frei definierte Felder können Personendaten enthalten
 )
 
 
@@ -640,7 +646,69 @@ def delete_kunde_beleg(kunde_id: int, kb_id: int, db: Session = Depends(get_db))
 # Zeilen (Zahlung/Gutschrift/Storno) - sonst kann bei Buchungen am selben Tag eine Zahlung vor
 # der Forderung erscheinen, die sie ausgleicht (Saldo-Endstand bleibt korrekt, Zwischenstand wirkt
 # aber falsch).
-_TYP_SORT_PRIO = {"rechnung": 0, "abschlag": 0, "mahngebuehr": 0, "verzugszinsen": 0, "zahlung": 1, "gutschrift": 1, "storno": 1}
+_TYP_SORT_PRIO = {"rechnung": 0, "abschlag": 0, "mahngebuehr": 0, "verzugszinsen": 0, "zahlung": 1, "skonto": 1, "gutschrift": 1, "storno": 1, "verrechnung": 1}
+
+
+def _rechnung_bewegungen(r: Rechnung) -> list[dict]:
+    """Zeile(n) eines Ausgangsdokuments: Forderung bzw. Gutschrift, bei Storno die Gegenzeile.
+
+    Issue #666: Gutschriften haben ein negatives brutto_gesamt (Positionen mit negierter Menge) -
+    früher stand dadurch -(-X) = +X als Forderung im Kontokorrent. Jetzt immer -abs()."""
+    if r.dokument_typ == "Rechnung":
+        typ, betrag = "rechnung", float(r.brutto_gesamt)
+    elif r.dokument_typ == "Abschlagsrechnung":
+        typ, betrag = "abschlag", float(r.brutto_gesamt)
+    elif r.dokument_typ == "Gutschrift":
+        typ, betrag = "gutschrift", -abs(float(r.brutto_gesamt))
+    else:  # Stornorechnung
+        typ, betrag = "storno", -float(r.brutto_gesamt)
+    datum = r.ausgegeben_am.date() if r.ausgegeben_am else r.datum
+    zeilen = [{
+        "datum": str(datum), "typ": typ,
+        "belegnr": r.rechnungsnummer or str(r.id),
+        "beschreibung": f"{r.dokument_typ} {r.rechnungsnummer or '—'}",
+        "betrag": betrag,
+    }]
+    # Storno: eigene Gegenzeile, die die Forderung wieder ausgleicht - "Stornorechnung"
+    # als dokument_typ existiert nicht wirklich (storniert ist ein Flag auf dem Original),
+    # der Zweig oben griff dadurch nie. Eine bereits verbuchte Zahlung bleibt bewusst
+    # stehen (keine automatische Rückerstattung) - das Ergebnis ist ein sichtbares
+    # Guthaben, das über die bestehende Guthaben-Verrechnung ausgeglichen werden kann.
+    if r.storniert and r.dokument_typ in ("Rechnung", "Abschlagsrechnung", "Gutschrift"):
+        zeilen.append({
+            "datum": str(r.storno_datum or datum), "typ": "storno",
+            "belegnr": r.storno_rechnungsnummer or r.rechnungsnummer or str(r.id),
+            "beschreibung": f"Storno {r.rechnungsnummer or '—'}",
+            "betrag": -betrag,
+        })
+    return zeilen
+
+
+def _zahlungen_kunde(rechnung_ids: set[int], db: Session):
+    """Zahlungen und Skonto auf die Dokumente des Kunden. Issue #666: Skonto ist im Journal eine
+    Ausgabe (Erlösschmälerung) und fiel deshalb aus dem Filter art=Einnahme - die Rechnung war
+    bezahlt, im Kontokorrent blieb der Skontobetrag offen."""
+    from sqlalchemy import or_
+    return db.query(Journaleintrag).filter(
+        Journaleintrag.rechnung_id.in_(rechnung_ids),
+        or_(Journaleintrag.art == "Einnahme", Journaleintrag.zahlungsart == "Skonto"),
+    )
+
+
+def _zahlung_bewegung(j: Journaleintrag, guthaben_je_journal: dict[int, Decimal],
+                      nummern: dict[int, str]) -> dict:
+    # Issue #666: Beleg-Nr. = Nummer der bezahlten Rechnung (welche Rechnung wurde bezahlt?),
+    # die Journalnummer steht in journal_nr (Tooltip in der Ansicht)
+    belegnr = nummern.get(j.rechnung_id) or j.belegnr
+    if j.zahlungsart == "Skonto":
+        return {"datum": str(j.datum), "typ": "skonto", "belegnr": belegnr, "journal_nr": j.belegnr,
+                "beschreibung": j.beschreibung, "betrag": -float(j.brutto_betrag)}
+    # Issue #419 Phase 2b: Zahlung zeigt immer den tatsächlich gezahlten Betrag, nicht nur
+    # den auf die Rechnung gekappten Journal-Betrag - ein eventuelles Guthaben ergibt sich
+    # dadurch automatisch aus der Saldo-Summe, braucht keine eigene Zeile.
+    tatsaechlich_gezahlt = float(j.brutto_betrag) + float(guthaben_je_journal.get(j.id, 0))
+    return {"datum": str(j.datum), "typ": "zahlung", "belegnr": belegnr, "journal_nr": j.belegnr,
+            "beschreibung": j.beschreibung, "betrag": -tatsaechlich_gezahlt}
 
 
 class KontokorrentBewegung(BaseModel):
@@ -650,6 +718,7 @@ class KontokorrentBewegung(BaseModel):
     beschreibung: str
     betrag: float     # positiv = Forderung, negativ = Ausgleich
     saldo: float
+    journal_nr: str | None = None  # Issue #666: Journalnummer einer Zahlung (Beleg-Nr. = Rechnung)
 
 
 def _offene_kundenguthaben_je_journal(kunde_id: int, db: Session) -> dict[int, Decimal]:
@@ -674,6 +743,27 @@ def _offene_kundenguthaben_je_journal(kunde_id: int, db: Session) -> dict[int, D
     return {f.journal_id: f.betrag for f in offene}
 
 
+def _verrechnung_bewegung(r: Rechnung, db: Session) -> dict | None:
+    """Issue #657: Gegenzeile für den unbezahlten Rest einer in der Schlussrechnung verrechneten
+    Abschlagsrechnung - der Rest steckt im Betrag der Schlussrechnung und darf nicht zusätzlich
+    als Forderung stehen bleiben. Datum = Datum der Schlussrechnung."""
+    if r.dokument_typ != "Abschlagsrechnung" or r.storniert:
+        return None
+    from utils.abschlag_verrechnung import verrechnende_schlussrechnung, verrechneter_rest
+    rest = verrechneter_rest(db, r)
+    if not rest:
+        return None
+    schluss = verrechnende_schlussrechnung(db, r)
+    datum = schluss.ausgegeben_am.date() if schluss.ausgegeben_am else schluss.datum
+    return {
+        "datum": str(datum),
+        "typ": "verrechnung",
+        "belegnr": schluss.rechnungsnummer or str(schluss.id),
+        "beschreibung": f"Rest {r.rechnungsnummer or '—'} verrechnet in {schluss.rechnungsnummer or '—'}",
+        "betrag": -float(rest),
+    }
+
+
 def _mahngebuehr_bewegungen(kunde_id: int, db: Session) -> list[dict]:
     """Erhobene Mahngebühr/Verzugszinsen als eigene Forderungs-Zeilen (Datum = Versand der
     Mahnung) PLUS die dazugehörigen Verrechnungs-Zahlungen (utils/mahngebuehr_verrechnung.py).
@@ -692,22 +782,41 @@ def _mahngebuehr_bewegungen(kunde_id: int, db: Session) -> list[dict]:
         .filter(Mahnung.kunde_id == kunde_id, Mahnung.status == "versendet")
         .all()
     )
+    # Issue #666: Eine Mahnung übernimmt offene Gebühr/Zinsen älterer Mahnungen in ihre eigenen
+    # Felder (uebertragen_in_mahnung_id auf der alten). Die alte steht schon als Forderung da -
+    # bei der neuen zählt nur der eigene Teil, sonst stünde die übernommene Gebühr zweimal im
+    # Saldo. Übernommen = beim Übertragen offener Rest der alten (danach verrechnet keine Zahlung
+    # mehr auf sie, utils/mahngebuehr_verrechnung.py).
+    versendet = {m.id: m for m in mahnungen}
+    uebernommen: dict[int, list[Decimal]] = {}
+    for alte in mahnungen:
+        ziel = alte.uebertragen_in_mahnung_id
+        if ziel in versendet:
+            werte = uebernommen.setdefault(ziel, [Decimal("0"), Decimal("0"), []])
+            werte[0] += max((alte.mahngebuehr or Decimal("0")) - (alte.mahngebuehr_bezahlt or Decimal("0")), Decimal("0"))
+            werte[1] += max((alte.verzugszinsen or Decimal("0")) - (alte.verzugszinsen_bezahlt or Decimal("0")), Decimal("0"))
+            werte[2].append(alte.mahnnummer or str(alte.id))
+
     raw: list[dict] = []
     for m in mahnungen:
         datum = (m.versendet_am or m.erstellt_am).date()
-        if m.mahngebuehr and m.mahngebuehr > 0:
+        geb_alt, zins_alt, aus = uebernommen.get(m.id, [Decimal("0"), Decimal("0"), []])
+        zusatz = f" (ohne übernommene Beträge aus {', '.join(aus)})" if aus else ""
+        gebuehr = (m.mahngebuehr or Decimal("0")) - geb_alt
+        zinsen = (m.verzugszinsen or Decimal("0")) - zins_alt
+        if gebuehr > 0:
             raw.append({
                 "datum": str(datum), "typ": "mahngebuehr",
                 "belegnr": m.mahnnummer or str(m.id),
-                "beschreibung": f"Mahngebühr {m.mahnnummer or ''}".strip(),
-                "betrag": float(m.mahngebuehr),
+                "beschreibung": f"Mahngebühr {m.mahnnummer or ''}".strip() + zusatz,
+                "betrag": float(gebuehr),
             })
-        if m.verzugszinsen and m.verzugszinsen > 0:
+        if zinsen > 0:
             raw.append({
                 "datum": str(datum), "typ": "verzugszinsen",
                 "belegnr": m.mahnnummer or str(m.id),
-                "beschreibung": f"Verzugszinsen {m.mahnnummer or ''}".strip(),
-                "betrag": float(m.verzugszinsen),
+                "beschreibung": f"Verzugszinsen {m.mahnnummer or ''}".strip() + zusatz,
+                "betrag": float(zinsen),
             })
 
     zahlungen = (
@@ -721,7 +830,7 @@ def _mahngebuehr_bewegungen(kunde_id: int, db: Session) -> list[dict]:
     )
     for j in zahlungen:
         raw.append({
-            "datum": str(j.datum), "typ": "zahlung",
+            "datum": str(j.datum), "typ": "zahlung", "journal_nr": j.belegnr,
             "belegnr": j.belegnr, "beschreibung": j.beschreibung,
             "betrag": -float(j.brutto_betrag),
         })
@@ -748,65 +857,18 @@ def kontokorrent_kunde(kunde_id: int, db: Session = Depends(get_db)):
         .all()
     )
     rechnung_ids = {r.id for r in rechnungen}
+    nummern = {r.id: r.rechnungsnummer for r in rechnungen if r.rechnungsnummer}
 
     for r in rechnungen:
-        if r.dokument_typ == "Rechnung":
-            typ = "rechnung"
-            betrag = float(r.brutto_gesamt)
-        elif r.dokument_typ == "Abschlagsrechnung":
-            typ = "abschlag"
-            betrag = float(r.brutto_gesamt)
-        elif r.dokument_typ == "Gutschrift":
-            typ = "gutschrift"
-            betrag = -float(r.brutto_gesamt)
-        else:  # Stornorechnung
-            typ = "storno"
-            betrag = -float(r.brutto_gesamt)
-        datum = r.ausgegeben_am.date() if r.ausgegeben_am else r.datum
-        bewegungen.append({
-            "datum": str(datum),
-            "typ": typ,
-            "belegnr": r.rechnungsnummer or str(r.id),
-            "beschreibung": f"{r.dokument_typ} {r.rechnungsnummer or '—'}",
-            "betrag": betrag,
-        })
-        # Storno: eigene Gegenzeile, die die Forderung wieder ausgleicht - "Stornorechnung"
-        # als dokument_typ existiert nicht wirklich (storniert ist ein Flag auf dem Original),
-        # der Zweig oben griff dadurch nie. Eine bereits verbuchte Zahlung bleibt bewusst
-        # stehen (keine automatische Rückerstattung) - das Ergebnis ist ein sichtbares
-        # Guthaben, das über die bestehende Guthaben-Verrechnung ausgeglichen werden kann.
-        if r.storniert and r.dokument_typ in ("Rechnung", "Abschlagsrechnung"):
-            storno_datum = r.storno_datum or datum
-            bewegungen.append({
-                "datum": str(storno_datum),
-                "typ": "storno",
-                "belegnr": r.storno_rechnungsnummer or r.rechnungsnummer or str(r.id),
-                "beschreibung": f"Storno {r.rechnungsnummer or '—'}",
-                "betrag": -betrag,
-            })
+        bewegungen.extend(_rechnung_bewegungen(r))
+        verrechnung = _verrechnung_bewegung(r, db)
+        if verrechnung:
+            bewegungen.append(verrechnung)
 
-    # Zahlungseingänge aus dem Journal
-    zahlungen = (
-        db.query(Journaleintrag)
-        .filter(
-            Journaleintrag.rechnung_id.in_(rechnung_ids),
-            Journaleintrag.art == "Einnahme",
-        )
-        .all()
-    )
+    # Zahlungseingänge und Skonto aus dem Journal
     guthaben_je_journal = _offene_kundenguthaben_je_journal(kunde_id, db)
-    for j in zahlungen:
-        # Issue #419 Phase 2b: Zahlung zeigt immer den tatsächlich gezahlten Betrag, nicht nur
-        # den auf die Rechnung gekappten Journal-Betrag - ein eventuelles Guthaben ergibt sich
-        # dadurch automatisch aus der Saldo-Summe, braucht keine eigene Zeile.
-        tatsaechlich_gezahlt = float(j.brutto_betrag) + float(guthaben_je_journal.get(j.id, 0))
-        bewegungen.append({
-            "datum": str(j.datum),
-            "typ": "zahlung",
-            "belegnr": j.belegnr,
-            "beschreibung": j.beschreibung,
-            "betrag": -tatsaechlich_gezahlt,
-        })
+    for j in _zahlungen_kunde(rechnung_ids, db).all():
+        bewegungen.append(_zahlung_bewegung(j, guthaben_je_journal, nummern))
 
     bewegungen.extend(_mahngebuehr_bewegungen(kunde_id, db))
     bewegungen.sort(key=lambda b: (b["datum"], _TYP_SORT_PRIO.get(b["typ"], 0)))
@@ -843,56 +905,24 @@ def _kontokorrent_bewegungen(
         .all()
     )
     rechnung_ids = {r.id for r in rechnungen}
+    nummern = {r.id: r.rechnungsnummer for r in rechnungen if r.rechnungsnummer}
 
     raw: list[dict] = []
     for r in rechnungen:
-        if r.dokument_typ == "Rechnung":
-            typ, betrag = "rechnung", float(r.brutto_gesamt)
-        elif r.dokument_typ == "Abschlagsrechnung":
-            typ, betrag = "abschlag", float(r.brutto_gesamt)
-        elif r.dokument_typ == "Gutschrift":
-            typ, betrag = "gutschrift", -float(r.brutto_gesamt)
-        else:
-            typ, betrag = "storno", -float(r.brutto_gesamt)
-        datum = (r.ausgegeben_am.date() if r.ausgegeben_am else r.datum)
-        if von <= datum <= bis:
-            raw.append({
-                "datum": str(datum), "typ": typ,
-                "belegnr": r.rechnungsnummer or str(r.id),
-                "beschreibung": f"{r.dokument_typ} {r.rechnungsnummer or '—'}",
-                "betrag": betrag,
-            })
-        # Storno: eigene Gegenzeile mit eigenem Datum, die die Forderung wieder ausgleicht -
-        # unabhaengig vom Zeitraumfilter der urspruenglichen Rechnung geprueft, da das
-        # Stornodatum vom Rechnungsdatum abweichen kann.
-        if r.storniert and r.dokument_typ in ("Rechnung", "Abschlagsrechnung"):
-            storno_datum = r.storno_datum or datum
-            if von <= storno_datum <= bis:
-                raw.append({
-                    "datum": str(storno_datum), "typ": "storno",
-                    "belegnr": r.storno_rechnungsnummer or r.rechnungsnummer or str(r.id),
-                    "beschreibung": f"Storno {r.rechnungsnummer or '—'}",
-                    "betrag": -betrag,
-                })
+        # Jede Zeile (auch die Storno-Gegenzeile mit eigenem Datum) einzeln gegen den Zeitraum
+        for zeile in _rechnung_bewegungen(r):
+            if von <= _date.fromisoformat(zeile["datum"]) <= bis:
+                raw.append(zeile)
+        verrechnung = _verrechnung_bewegung(r, db)
+        if verrechnung and von <= _date.fromisoformat(verrechnung["datum"]) <= bis:
+            raw.append(verrechnung)
 
-    zahlungen = (
-        db.query(Journaleintrag)
-        .filter(
-            Journaleintrag.rechnung_id.in_(rechnung_ids),
-            Journaleintrag.art == "Einnahme",
-            Journaleintrag.datum >= von,
-            Journaleintrag.datum <= bis,
-        )
-        .all()
-    )
+    zahlungen = _zahlungen_kunde(rechnung_ids, db).filter(
+        Journaleintrag.datum >= von, Journaleintrag.datum <= bis,
+    ).all()
     guthaben_je_journal = _offene_kundenguthaben_je_journal(kunde_id, db)
     for j in zahlungen:
-        tatsaechlich_gezahlt = float(j.brutto_betrag) + float(guthaben_je_journal.get(j.id, 0))
-        raw.append({
-            "datum": str(j.datum), "typ": "zahlung",
-            "belegnr": j.belegnr, "beschreibung": j.beschreibung,
-            "betrag": -tatsaechlich_gezahlt,
-        })
+        raw.append(_zahlung_bewegung(j, guthaben_je_journal, nummern))
 
     for mb in _mahngebuehr_bewegungen(kunde_id, db):
         if von <= _date.fromisoformat(mb["datum"]) <= bis:
@@ -1006,11 +1036,15 @@ def update_kunde(kunde_id: int, data: KundeUpdate, db: Session = Depends(get_db)
     if not kunde:
         raise HTTPException(status_code=404, detail="Kunde nicht gefunden.")
     dump = data.model_dump(exclude_none=True)
-    for _feld in ("webseite", "mobil", "telefon"):  # Issue #630: geleertes Feld ("" → None) auch speichern
+    for _feld in ("webseite", "mobil", "telefon", "rc_inland_gueltig_bis"):  # Issue #630: geleertes Feld ("" → None) auch speichern
         if _feld in data.model_fields_set:
             dump[_feld] = getattr(data, _feld)
     if "zahlungsziel_tage" in data.model_fields_set:  # Issue #633: leer = zurück zum Standard
         dump["zahlungsziel_tage"] = data.zahlungsziel_tage
+    dump.pop("zusatzfelder", None)
+    if "zusatzfelder" in data.model_fields_set:  # Migration 222: gesendet = ersetzt (Leeren möglich)
+        from utils.zusatzfelder import bereinige_werte
+        dump["zusatzfelder"] = bereinige_werte(db, "kunde", data.zusatzfelder, kunde.zusatzfelder)
     neue_nr = dump.get("kundennummer")
     if neue_nr and neue_nr != kunde.kundennummer:
         if db.query(Kunde).filter(Kunde.kundennummer == neue_nr, Kunde.id != kunde_id).first():

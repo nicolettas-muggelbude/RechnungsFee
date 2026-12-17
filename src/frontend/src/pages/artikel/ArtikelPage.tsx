@@ -12,9 +12,17 @@ import {
   getLieferanten, getUstSaetze, type Artikel, type ArtikelTyp,
   getArtikelGruppen, createArtikelGruppe, updateArtikelGruppe,
   toggleArtikelGruppeAktiv, deleteArtikelGruppe, getUnternehmen,
-  archiviereArtikel, deleteArtikel,
+  archiviereArtikel, deleteArtikel, bereichFuerArtikel, type Zusatzfelder, getKategorien,
 } from '../../api/client'
 import { artikelNrAnzeige } from '../../utils/artikelnummer'
+import { waehlbareErloesKategorien } from '../../utils/erloesKategorien'
+import {
+  ZusatzfelderAnzeige, ZusatzfelderEingabe, fehlendePflichtfelder, useFormularfelder, zusatzfelderFuerSpeichern,
+} from '../../components/Zusatzfelder'
+import { EinheitAuswahl } from '../../components/EinheitAuswahl'
+import { stepFuerEinheit } from '../../utils/einheiten'
+import { ArtikelVerlauf } from './ArtikelVerlauf'
+import { useHintergrundSchliessen } from '../../hooks/useHintergrundSchliessen'
 
 // ---------------------------------------------------------------------------
 // Typen-Config
@@ -43,61 +51,8 @@ function hatLieferant(typ: ArtikelTyp) { return typ === 'artikel' || typ === 'fr
 function hatHersteller(typ: ArtikelTyp) { return typ === 'artikel' }
 
 // ---------------------------------------------------------------------------
-// Einheit-Auswahl (Dropdown + Freitext-Fallback)
+// Einheit-Auswahl: siehe components/EinheitAuswahl.tsx (gemeinsame Liste aller Einheiten)
 // ---------------------------------------------------------------------------
-
-const EINHEITEN = ['Stück', 'Pack', 'Set', 'Lizenz', 'Stunde', 'Tag', 'Monat', 'Pauschal', 'km', 'm²']
-
-// Für Gewicht/Volumen/Länge Dezimalschritt, für alles andere (Stück, Pack …) ganzzahlig
-function stepFuerEinheit(einheit: string | undefined | null): number {
-  const e = (einheit ?? '').trim().toLowerCase()
-  return /^(kg|g|mg|t|l|ml|dl|cl|m[²³]|m|cm|mm)$/.test(e) ? 0.001 : 1
-}
-
-function EinheitAuswahl({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const istBekannt = EINHEITEN.includes(value)
-  const [freitext, setFreitext] = useState(!istBekannt)
-
-  useEffect(() => {
-    if (EINHEITEN.includes(value)) setFreitext(false)
-  }, [value])
-
-  if (freitext) {
-    return (
-      <div className="flex items-center gap-1 w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:bg-slate-700">
-        <input
-          type="text"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className="flex-1 border-0 outline-none bg-transparent text-slate-700 dark:text-slate-100 min-w-0"
-          placeholder="Einheit eingeben"
-        />
-        <button
-          type="button"
-          title="Zur Liste zurück"
-          onClick={() => { setFreitext(false); onChange('Stück') }}
-          className="text-slate-300 hover:text-slate-500 dark:text-slate-500 dark:hover:text-slate-300 shrink-0 leading-none"
-        >
-          ↩
-        </button>
-      </div>
-    )
-  }
-
-  return (
-    <select
-      value={value}
-      onChange={(e) => {
-        if (e.target.value === '__freitext__') { setFreitext(true); onChange('') }
-        else onChange(e.target.value)
-      }}
-      className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
-    >
-      {EINHEITEN.map((e) => <option key={e} value={e}>{e}</option>)}
-      <option value="__freitext__">Freitext…</option>
-    </select>
-  )
-}
 
 // ---------------------------------------------------------------------------
 // Gruppenverwaltung – Modal
@@ -155,8 +110,9 @@ function GruppenModal({ onClose }: { onClose: () => void }) {
 
   const TYPEN: ArtikelTyp[] = ['artikel', 'dienstleistung', 'fremdleistung']
 
+  const hintergrund = useHintergrundSchliessen(onClose)  // Issue #688
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50" onClick={onClose}>
+    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50" {...hintergrund}>
       <div
         className="bg-white dark:bg-slate-800 rounded-xl shadow-xl w-full max-w-lg max-h-[85vh] flex flex-col"
         onClick={e => e.stopPropagation()}
@@ -278,6 +234,7 @@ const schema = z.object({
   artikelcode: z.string().optional(),
   beschreibung: z.string().optional(),
   gruppe_id: z.string().optional(),
+  erloes_kategorie_id: z.string().optional(),
   differenzbesteuerung: z.boolean(),
   // Lagerführung
   lager_aktiv: z.boolean(),
@@ -336,6 +293,7 @@ export function ArtikelFormModal({
       artikelcode: initial.artikelcode ?? '',
       beschreibung: initial.beschreibung ?? '',
       gruppe_id: initial.gruppe_id ? String(initial.gruppe_id) : '',
+      erloes_kategorie_id: initial.erloes_kategorie_id ? String(initial.erloes_kategorie_id) : '',
       differenzbesteuerung: initial.differenzbesteuerung ?? false,
       lager_aktiv: initial.lager_aktiv ?? false,
       bestand_aktuell: String(parseFloat(String(initial.bestand_aktuell ?? '0'))),
@@ -368,6 +326,14 @@ export function ArtikelFormModal({
     queryKey: ['artikel-gruppen', typ],
     queryFn: () => getArtikelGruppen(typ, true),
   })
+  const { data: kategorien } = useQuery({ queryKey: ['kategorien', 'aktiv'], queryFn: () => getKategorien(true) })
+  const erloesKategorien = waehlbareErloesKategorien(kategorien)
+
+  // Migration 222: Formularfelder der Branche bzw. eigene Felder (Ware und Leistung getrennt)
+  const zusatzBereich = bereichFuerArtikel(typ)
+  const { data: zusatzDefinitionen } = useFormularfelder(zusatzBereich)
+  const [zusatz, setZusatz] = useState<Zusatzfelder>(initial?.zusatzfelder ?? {})
+  const [zusatzFehler, setZusatzFehler] = useState<string | null>(null)
 
   // Hilfswerte für die jeweils berechnete Seite (nicht im RHF-Schema)
   const [vkNetto, setVkNetto] = useState(
@@ -463,11 +429,14 @@ export function ArtikelFormModal({
         artikelcode: v.artikelcode?.trim() || null,  // Issue #562: eigene Artikelnummer für alle Typen
         beschreibung: v.beschreibung || null,
         gruppe_id: v.gruppe_id ? Number(v.gruppe_id) : null,
+        // Issue #678: bei §25a legt RechnungsFee die Kategorie fest
+        erloes_kategorie_id: !v.differenzbesteuerung && v.erloes_kategorie_id ? Number(v.erloes_kategorie_id) : null,
         differenzbesteuerung: v.differenzbesteuerung,
         lager_aktiv: v.lager_aktiv,
         ...(v.lager_aktiv ? { bestand_aktuell: v.bestand_aktuell || '0' } : {}),
         mindestbestand: v.mindestbestand || '0',
         minusbestand_erlaubt: v.minusbestand_erlaubt,
+        zusatzfelder: zusatzfelderFuerSpeichern(zusatzDefinitionen, zusatz),
       }
       return initial ? updateArtikel(initial.id, payload) : createArtikel(payload)
     },
@@ -710,6 +679,9 @@ export function ArtikelFormModal({
             </div>
           </div>
 
+          {/* Migration 222: Felder aus der Branchenvorlage / eigene Felder */}
+          <ZusatzfelderEingabe bereich={zusatzBereich} werte={zusatz} onChange={setZusatz} />
+
           {/* Gruppe */}
           <div>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">{GRUPPE_LABELS[typ]}</label>
@@ -729,6 +701,23 @@ export function ArtikelFormModal({
               </p>
             )}
           </div>
+
+          {/* Issue #678: Erlös-Kategorie – belegt die Position in der Rechnung vor (bei §25a legt RechnungsFee sie fest) */}
+          {!differenzbesteuerung && (
+            <div>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Erlös-Kategorie</label>
+              <select
+                value={watch('erloes_kategorie_id') ?? ''}
+                onChange={e => setValue('erloes_kategorie_id', e.target.value, { shouldDirty: true })}
+                className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100"
+              >
+                <option value="">— automatisch —</option>
+                {erloesKategorien.map(k => (
+                  <option key={k.id} value={k.id}>{k.name}</option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {/* Lagerführung – nur für physische Artikel und nur wenn global aktiviert */}
           {unt?.lagerführung_aktiv && typ === 'artikel' && (
@@ -782,6 +771,7 @@ export function ArtikelFormModal({
           {mutation.isError && (
             <p className="text-red-600 dark:text-red-400 text-sm">{(mutation.error as Error).message}</p>
           )}
+          {zusatzFehler && <p className="text-red-600 dark:text-red-400 text-sm">{zusatzFehler}</p>}
 
           <div className="flex gap-3 pt-2">
             <button type="button" onClick={onClose} className="flex-1 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 rounded-lg py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-700">
@@ -790,7 +780,11 @@ export function ArtikelFormModal({
             <button
               type="button"
               disabled={mutation.isPending}
-              onClick={() => handleSubmit(v => mutation.mutate(v))()}
+              onClick={() => handleSubmit(v => {
+                const fehlend = fehlendePflichtfelder(zusatzDefinitionen, zusatz)
+                setZusatzFehler(fehlend.length ? `Bitte ausfüllen: ${fehlend.join(', ')}` : null)
+                if (!fehlend.length) mutation.mutate(v)
+              })()}
               className="flex-1 bg-blue-600 text-white rounded-lg py-2 text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
             >
               {mutation.isPending ? 'Speichert…' : initial ? 'Speichern' : 'Anlegen'}
@@ -845,9 +839,18 @@ function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => vo
   const [loeschenBestaetigung, setLoeschenBestaetigung] = useState(false)
 
   const [bestandEdit, setBestandEdit] = useState<string | null>(null)
+  const [bestandKommentar, setBestandKommentar] = useState('')
   const bestandMut = useMutation({
-    mutationFn: (wert: string) => updateArtikel(artikel.id, { bestand_aktuell: wert }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['artikel'] }); setBestandEdit(null) },
+    mutationFn: (wert: string) => updateArtikel(artikel.id, {
+      bestand_aktuell: wert,
+      bestand_kommentar: bestandKommentar.trim() || undefined,
+    }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['artikel'] })
+      qc.invalidateQueries({ queryKey: ['artikel-verlauf', artikel.id] })
+      setBestandEdit(null)
+      setBestandKommentar('')
+    },
   })
 
   const [mindestEdit, setMindestEdit] = useState<string | null>(null)
@@ -988,6 +991,7 @@ function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => vo
                 <p className="text-sm text-slate-700 dark:text-slate-200 font-mono">{artikel.artikelcode}</p>
               </div>
             )}
+            <ZusatzfelderAnzeige bereich={bereichFuerArtikel(artikel.typ)} werte={artikel.zusatzfelder} />
           </div>
         </div>
 
@@ -1004,24 +1008,33 @@ function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => vo
                 <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2">
                   <div className="flex items-center justify-between mb-0.5">
                     <p className="text-xs text-slate-500 dark:text-slate-400">Bestand</p>
-                    <button onClick={() => setBestandEdit(String(bestand))} className="text-xs text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 leading-none">✎</button>
+                    <button onClick={() => { setBestandEdit(String(bestand)); setBestandKommentar('') }} className="text-xs text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 leading-none">✎</button>
                   </div>
                   {bestandEdit === null ? (
                     <p className={`text-sm font-semibold ${unterschritten ? 'text-red-600 dark:text-red-400' : 'text-slate-800 dark:text-slate-100'}`}>
                       {bestand.toLocaleString('de-DE', { maximumFractionDigits: 3 })} {artikel.einheit}
                     </p>
                   ) : (
-                    <div className="flex items-center gap-1 mt-0.5">
+                    <div className="mt-0.5 space-y-1">
+                      <div className="flex items-center gap-1">
+                        <input
+                          type="number" step={stepFuerEinheit(artikel.einheit)}
+                          value={bestandEdit}
+                          onChange={e => setBestandEdit(e.target.value)}
+                          autoFocus
+                          onKeyDown={e => { if (e.key === 'Enter') bestandMut.mutate(bestandEdit); if (e.key === 'Escape') { setBestandEdit(null); setBestandKommentar('') } }}
+                          className="w-full border border-slate-300 dark:border-slate-600 rounded px-1.5 py-0.5 text-xs dark:bg-slate-700 dark:text-slate-100 text-right"
+                        />
+                        <button onClick={() => bestandMut.mutate(bestandEdit)} disabled={bestandMut.isPending} className="text-xs px-1.5 py-0.5 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50">✓</button>
+                        <button onClick={() => { setBestandEdit(null); setBestandKommentar('') }} className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">×</button>
+                      </div>
                       <input
-                        type="number" step={stepFuerEinheit(artikel.einheit)}
-                        value={bestandEdit}
-                        onChange={e => setBestandEdit(e.target.value)}
-                        autoFocus
-                        onKeyDown={e => { if (e.key === 'Enter') bestandMut.mutate(bestandEdit); if (e.key === 'Escape') setBestandEdit(null) }}
-                        className="w-full border border-slate-300 dark:border-slate-600 rounded px-1.5 py-0.5 text-xs dark:bg-slate-700 dark:text-slate-100 text-right"
+                        type="text"
+                        value={bestandKommentar}
+                        onChange={e => setBestandKommentar(e.target.value)}
+                        placeholder="Grund (Inventur, Schwund ...)"
+                        className="w-full border border-slate-300 dark:border-slate-600 rounded px-1.5 py-0.5 text-xs dark:bg-slate-700 dark:text-slate-100"
                       />
-                      <button onClick={() => bestandMut.mutate(bestandEdit)} disabled={bestandMut.isPending} className="text-xs px-1.5 py-0.5 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50">✓</button>
-                      <button onClick={() => setBestandEdit(null)} className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">×</button>
                     </div>
                   )}
                 </div>
@@ -1102,6 +1115,9 @@ function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => vo
             <p className="text-xs text-slate-400 dark:text-slate-500">Noch in keiner Rechnung verwendet.</p>
           )}
         </div>
+
+        {/* Bestandsverlauf – nur bei aktiver Lagerführung (Artikel und Unternehmen) */}
+        {unt?.lagerführung_aktiv && artikel.lager_aktiv && <ArtikelVerlauf artikel={artikel} />}
       </div>
 
       {/* Footer */}

@@ -104,6 +104,10 @@ KZ_META = [
     ("", "45",
      "Übrige nicht im Inland steuerbare Umsätze (u. a. §3a Abs. 2 UStG Drittland)", False, True),
 
+    # Migration 221: eigene Bau-/Reinigungsleistungen u. a., für die der Kunde die Steuer schuldet
+    ("Ergänzende Angaben zu Umsätzen", "60",
+     "Steuerpflichtige Umsätze, für die der Leistungsempfänger die Steuer nach §13b Abs. 5 UStG schuldet", False, True),
+
     ("C. Innergemeinschaftliche Erwerbe", "89",
      "Steuerpflichtige Erwerbe 19 % – Bemessungsgrundlage", False, True),
     ("", "93", "Steuerpflichtige Erwerbe 7 % – Bemessungsgrundlage", False, True),
@@ -325,6 +329,11 @@ def _berechne_kz(von: date, bis: date, db: Session) -> tuple[dict[str, Decimal],
         r[0] for r in db.query(Rechnung.id)
         .filter(Rechnung.typ == "ausgang", Rechnung.steuerfrei_4 == True).all()  # noqa: E712
     }
+    # KZ 60 (Migration 221): § 13b im Inland - Kunde schuldet die Steuer, Zahlung ohne USt-Konto
+    _rc_inland_rechnung_ids = {
+        r[0] for r in db.query(Rechnung.id)
+        .filter(Rechnung.typ == "ausgang", Rechnung.ist_rc_inland == True).all()  # noqa: E712
+    }
 
     # KZ 41/21 nach Rechnung statt Zahlung (Issue #497): Ausgangsrechnungen ab
     # zm_meldezeitraum.CUTOVER_DATUM melden über zm_meldezeitraum.ig_umsaetze() (unten, dieselbe
@@ -454,6 +463,16 @@ def _berechne_kz(von: date, bis: date, db: Session) -> tuple[dict[str, Decimal],
             elif e.zahlungsart != "Skonto":
                 kz["kz_48"] -= e.netto_betrag
                 posten["kz_48"].append({**quelle, "betrag": -e.netto_betrag})
+
+        # KZ 60 (Migration 221) - wie KZ 48: Einnahme positiv, Storno/Gutschrift negativ, Skonto
+        # nicht (der Zahlungseingang enthält den reduzierten Betrag schon)
+        if e.rechnung_id in _rc_inland_rechnung_ids and e.steuerbefreiung_grund != "§19 UStG":
+            if e.art == "Einnahme":
+                kz["kz_60"] += e.netto_betrag
+                posten["kz_60"].append({**quelle, "betrag": e.netto_betrag})
+            elif e.zahlungsart != "Skonto":
+                kz["kz_60"] -= e.netto_betrag
+                posten["kz_60"].append({**quelle, "betrag": -e.netto_betrag})
 
         # KZ 21/45 (Issue #372) – nicht steuerbare Auslands-Dienstleistungen. Erkennung über
         # rechnung_id statt Konto/steuerbefreiung_grund, da diese Buchungen kein eigenes
@@ -845,6 +864,7 @@ class UStVAErgebnis(BaseModel):
     # Nicht im Inland steuerbare Umsätze (Issue #372)
     kz_21: Decimal = ZERO
     kz_45: Decimal = ZERO
+    kz_60: Decimal = ZERO   # § 13b im Inland, Kunde schuldet die Steuer (Migration 221)
     # C – ig. Erwerb
     kz_89: Decimal = ZERO
     kz_93: Decimal = ZERO
@@ -893,6 +913,7 @@ class UStVASpeichernRequest(BaseModel):
     kz_87: Decimal = ZERO
     kz_21: Decimal = ZERO
     kz_45: Decimal = ZERO
+    kz_60: Decimal = ZERO  # Migration 221
     kz_89: Decimal = ZERO
     kz_93: Decimal = ZERO
     kz_90: Decimal = ZERO
@@ -1119,6 +1140,7 @@ class JahresUStVAErgebnis(BaseModel):
     kz_86: Decimal = ZERO; kz_88: Decimal = ZERO
     kz_41: Decimal = ZERO; kz_43: Decimal = ZERO; kz_87: Decimal = ZERO
     kz_21: Decimal = ZERO; kz_45: Decimal = ZERO
+    kz_60: Decimal = ZERO  # Migration 221
     kz_89: Decimal = ZERO; kz_93: Decimal = ZERO
     kz_90: Decimal = ZERO; kz_95: Decimal = ZERO; kz_98: Decimal = ZERO
     kz_46: Decimal = ZERO; kz_47: Decimal = ZERO
@@ -1411,7 +1433,7 @@ def jahresumsatzsteuer(
         kz_81=kz.get("kz_81", ZERO), kz_83=kz.get("kz_83", ZERO),
         kz_86=kz.get("kz_86", ZERO), kz_88=kz.get("kz_88", ZERO),
         kz_41=kz.get("kz_41", ZERO), kz_43=kz.get("kz_43", ZERO), kz_87=kz.get("kz_87", ZERO),
-        kz_21=kz.get("kz_21", ZERO), kz_45=kz.get("kz_45", ZERO),
+        kz_21=kz.get("kz_21", ZERO), kz_45=kz.get("kz_45", ZERO), kz_60=kz.get("kz_60", ZERO),
         kz_89=kz.get("kz_89", ZERO), kz_93=kz.get("kz_93", ZERO),
         kz_90=kz.get("kz_90", ZERO), kz_95=kz.get("kz_95", ZERO), kz_98=kz.get("kz_98", ZERO),
         kz_46=kz.get("kz_46", ZERO), kz_47=kz.get("kz_47", ZERO),
@@ -1468,7 +1490,7 @@ def jahresumsatzsteuer_pdf(
         kz_81=kz.get("kz_81", ZERO), kz_83=kz.get("kz_83", ZERO),
         kz_86=kz.get("kz_86", ZERO), kz_88=kz.get("kz_88", ZERO),
         kz_41=kz.get("kz_41", ZERO), kz_43=kz.get("kz_43", ZERO), kz_87=kz.get("kz_87", ZERO),
-        kz_21=kz.get("kz_21", ZERO), kz_45=kz.get("kz_45", ZERO),
+        kz_21=kz.get("kz_21", ZERO), kz_45=kz.get("kz_45", ZERO), kz_60=kz.get("kz_60", ZERO),
         kz_89=kz.get("kz_89", ZERO), kz_93=kz.get("kz_93", ZERO),
         kz_90=kz.get("kz_90", ZERO), kz_95=kz.get("kz_95", ZERO), kz_98=kz.get("kz_98", ZERO),
         kz_46=kz.get("kz_46", ZERO), kz_47=kz.get("kz_47", ZERO),

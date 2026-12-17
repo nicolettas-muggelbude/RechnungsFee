@@ -253,6 +253,8 @@ def generate_dsgvo_pdf(
     pdf.key_value("USt-IdNr.", _val(stammdaten.get("ust_idnr")))
     if stammdaten.get("notizen"):
         pdf.key_value("Notizen", _val(stammdaten.get("notizen")))
+    for bezeichnung, wert in (stammdaten.get("zusatzfelder") or {}).items():  # Migration 222
+        pdf.key_value(bezeichnung, _val(wert))
     pdf.ln(4)
 
     # Rechnungen

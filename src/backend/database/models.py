@@ -8,10 +8,10 @@ GoBD-relevante Tabellen sind unveränderbar (immutable=True + Signatur).
 from datetime import date, datetime
 from decimal import Decimal
 from sqlalchemy import (
-    Boolean, Date, DateTime, ForeignKey, Integer, Numeric,
-    String, Text, UniqueConstraint, func,
+    JSON, Boolean, Date, DateTime, ForeignKey, Integer, Numeric,
+    String, Text, UniqueConstraint, func, select,
 )
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 from .connection import Base
 
 
@@ -85,6 +85,13 @@ class Unternehmen(Base):
     profilmanager_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     abschlagsrechnungen_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     bt22_bemerkung_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)  # Issue #474
+    adressvorschlaege_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    # Migration 221: Reverse Charge im Inland (§ 13b Abs. 5 UStG) - Opt-in, Default aus
+    rc_inland_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    # Migration 226 (Issue #670): Kontostände und Kontoblätter der Zahlungskonten - Opt-in
+    kontostaende_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    # Migration 222: Branche (Schlüssel einer Vorlage in vorlagen/branchen/, NULL = keine)
+    branche: Mapped[str | None] = mapped_column(String(40))
     # Buchführung
     versteuerungsart: Mapped[str] = mapped_column(String(4), default="ist", nullable=False)  # ist|soll
     kontenrahmen: Mapped[str] = mapped_column(String(10), default="SKR03", nullable=False)  # SKR03|SKR04|SKR49
@@ -123,6 +130,11 @@ class Unternehmen(Base):
     pdf_artikelnummer: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     # Issue #594: Spalte „Datum“ je Position in beiden Vorlagen und Datumsfeld im Positionsformular
     pdf_positionsdatum: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    # Issue #667: Falz- und Lochmarken (DIN 5008) am linken Rand der ersten Seite
+    pdf_falzmarken: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    # Migration 232 (Issue #682): erneute Ausgabe eines archivierten Originals mit KOPIE-Wasserzeichen;
+    # aus = das gespeicherte Original geht unverändert erneut raus (Druck, PDF, alle Mailwege)
+    kopien_kennzeichnen: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1", nullable=False)
     einleitungstext: Mapped[str | None] = mapped_column(Text)
     schlusstext: Mapped[str | None] = mapped_column(Text)
     # Issue #368: eigene Standardtexte je optionalem Dokumenttyp (Rechnung nutzt weiterhin
@@ -136,6 +148,9 @@ class Unternehmen(Base):
     schlusstext_proforma: Mapped[str | None] = mapped_column(Text)
     einleitungstext_lieferschein: Mapped[str | None] = mapped_column(Text)
     schlusstext_lieferschein: Mapped[str | None] = mapped_column(Text)
+    # Issue #609: leer = Text der Rechnung (Rückfall, Bestandsverhalten)
+    einleitungstext_abschlag: Mapped[str | None] = mapped_column(Text)
+    schlusstext_abschlag: Mapped[str | None] = mapped_column(Text)
     # Logo & Mail-Vorlagen
     logo_pfad: Mapped[str | None] = mapped_column(String(500))
     mail_betreff_vorlage: Mapped[str | None] = mapped_column(String(500))
@@ -149,6 +164,13 @@ class Unternehmen(Base):
     # Issue #561: eigene Mailvorlage für Mahnungen (bisher fest eingebauter Text)
     mail_betreff_mahnung: Mapped[str | None] = mapped_column(String(500))
     mail_text_mahnung: Mapped[str | None] = mapped_column(Text)
+    # Issue #609: eigene Mailvorlage für Abschlagsrechnungen, leer = Vorlage der Rechnung
+    mail_betreff_abschlag: Mapped[str | None] = mapped_column(String(500))
+    mail_text_abschlag: Mapped[str | None] = mapped_column(Text)
+    # Issue #701: Erinnerung an Angebote vor Ablauf (Mailvorlage + Vorlauf fürs Dashboard-Widget)
+    mail_betreff_angebot_erinnerung: Mapped[str | None] = mapped_column(String(500))
+    mail_text_angebot_erinnerung: Mapped[str | None] = mapped_column(Text)
+    angebot_erinnerung_tage: Mapped[int] = mapped_column(Integer, nullable=False, default=7, server_default="7")
     mail_signatur: Mapped[str | None] = mapped_column(Text)
     # SMTP
     smtp_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
@@ -178,6 +200,11 @@ class Unternehmen(Base):
     # Issue #451: Rechnungspostfach per IMAP - PDF/XML-Anhänge landen in einer Importliste
     # (postfach_eingang), übernommen wird jede Rechnung manuell wie beim Einzelimport.
     postfach_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    # Issue #647: helloCash-Kasse anbinden (Opt-in). hellocash_token nur Marker (utils/geheimnisse.py),
+    # hellocash_zuordnung JSON {helloCash-Zahlungsart: konto_id}
+    hellocash_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    hellocash_token: Mapped[str | None] = mapped_column(Text)
+    hellocash_zuordnung: Mapped[str | None] = mapped_column(Text)
     imap_host: Mapped[str | None] = mapped_column(String(200))
     imap_port: Mapped[int] = mapped_column(Integer, default=993, server_default="993", nullable=False)
     imap_ssl: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1", nullable=False)   # SSL/TLS (993) statt STARTTLS (143)
@@ -217,6 +244,10 @@ class Unternehmen(Base):
     @property
     def imap_passwort_gesetzt(self) -> bool:
         return bool(self.imap_passwort)
+
+    @property
+    def hellocash_token_gesetzt(self) -> bool:
+        return bool(self.hellocash_token)
 
     @property
     def backup_extern_passwort_gesetzt(self) -> bool:
@@ -263,7 +294,7 @@ class Konto(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     anbieter: Mapped[str] = mapped_column(String(100), nullable=False)       # Bank- oder Dienstleistername
-    kontoart: Mapped[str] = mapped_column(String(30), default="bank", nullable=False)   # bank|zahlungsdienstleister
+    kontoart: Mapped[str] = mapped_column(String(30), default="bank", nullable=False)   # bank|zahlungsdienstleister|kasse (#647)
     iban: Mapped[str | None] = mapped_column(String(34))                     # nur für kontoart=bank
     bic: Mapped[str | None] = mapped_column(String(11))
     kennung: Mapped[str | None] = mapped_column(String(200))                 # PayPal-E-Mail, Stripe-ID etc.
@@ -273,6 +304,10 @@ class Konto(Base):
     # Issue #604: Name wie bei der Bank hinterlegt (Empfängerüberprüfung) – Empfänger im
     # QR-Code/E-Rechnung, wenn dieses Konto die Rechnungs-IBAN ist; leer = Firmenname bzw. Vor-/Nachname
     kontoinhaber: Mapped[str | None] = mapped_column(String(70))
+    # Migration 226 (Issue #670): Stand zu Beginn des Stichtags (= Endstand des Vortags laut
+    # Kontoauszug); Buchungen vor dem Stichtag zählen nicht in den Kontostand
+    anfangsbestand: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    anfangsbestand_datum: Mapped[date | None] = mapped_column(Date)
     aktiv: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     erstellt_am: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
@@ -308,6 +343,9 @@ class Kategorie(Base):
     # "3_26" Übungsleiter (§ 3 Nr. 26 EStG), "3_26a" Ehrenamtspauschale (§ 3 Nr. 26a EStG), NULL = nein.
     # Wirkt auf EÜR Zeile 78 (Abzug vom Gewinn) und Anlage S Zeile 57.
     steuerfrei_paragraf: Mapped[str | None] = mapped_column(String(10))
+    # Migration 225: Pauschale ohne Beleg/Zahlungsfluss - homeoffice|verpflegung|km|NULL (seed.PAUSCHALEN).
+    # Auswertungen erkennen Pauschalen hierüber, nie über den Kategorienamen.
+    pauschale: Mapped[str | None] = mapped_column(String(20))
     vorsteuer_prozent: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=100, nullable=False)
     # Issue #617: Voreinstellung für die Aufteilung von Ausgaben dieser Kategorie (z. B. Bewirtung:
     # 30 % auf „Bewirtungskosten (nicht abzugsfähig)“) - Eingangsrechnung und Journal füllen sie
@@ -573,6 +611,9 @@ class Kunde(Base):
     # Steuer-/Unternehmens-ID für Drittland-Kunden (z.B. Schweizer UID CHE-xxx.xxx.xxx MWST) -
     # bewusst getrennt von ust_idnr, das für die EU-USt-IdNr. reserviert bleibt (Issue #315)
     steuernummer_ausland: Mapped[str | None] = mapped_column(String(50))
+    # Migration 221: Kunde schuldet die Steuer nach § 13b Abs. 5 UStG (Bescheinigung USt 1 TG, gültig bis)
+    rc_inland: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    rc_inland_gueltig_bis: Mapped[date | None] = mapped_column(Date)
     email: Mapped[str | None] = mapped_column(String(200))
     telefon: Mapped[str | None] = mapped_column(String(50))
     mobil: Mapped[str | None] = mapped_column(String(50))  # Migration 217
@@ -588,6 +629,8 @@ class Kunde(Base):
     debitor_nr: Mapped[str | None] = mapped_column(String(20), unique=True)
     z_hd: Mapped[str | None] = mapped_column(String(200))
     notizen: Mapped[str | None] = mapped_column(Text)
+    # Migration 222: Werte der Formularfelder ({schluessel: wert}, Definition in formularfelder)
+    zusatzfelder: Mapped[dict | None] = mapped_column(JSON)
     zugferd_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     # Issue #530: öffentlicher Auftraggeber → Rechnung ist die XRechnung-XML (PDF nur Sichtkopie)
     oeffentlicher_auftraggeber: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
@@ -741,6 +784,9 @@ class Artikel(Base):
     artikelcode: Mapped[str | None] = mapped_column(String(100))
     beschreibung: Mapped[str | None] = mapped_column(Text)
     gruppe_id: Mapped[int | None] = mapped_column(ForeignKey("artikel_gruppen.id"))
+    # Migration 231 (Issue #678): Erlös-Kategorie, mit der eine Rechnungsposition dieses Artikels
+    # vorbelegt wird; leer = automatisch
+    erloes_kategorie_id: Mapped[int | None] = mapped_column(ForeignKey("kategorien.id"))
     differenzbesteuerung: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     # Lagerführung-Light
     lager_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
@@ -748,6 +794,8 @@ class Artikel(Base):
     mindestbestand: Mapped[Decimal] = mapped_column(Numeric(10, 3), default=0, server_default="0", nullable=False)
     minusbestand_erlaubt: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     aktiv: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1", nullable=False)
+    # Migration 222: Werte der Formularfelder ({schluessel: wert}, Bereich artikel bzw. dienstleistung)
+    zusatzfelder: Mapped[dict | None] = mapped_column(JSON)
     erstellt_am: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     aktualisiert_am: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
 
@@ -763,10 +811,69 @@ class Lagerbewegung(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     artikel_id: Mapped[int] = mapped_column(ForeignKey("artikel.id", ondelete="CASCADE"), nullable=False)
-    rechnung_id: Mapped[int] = mapped_column(ForeignKey("rechnungen.id", ondelete="CASCADE"), nullable=False)
+    # Nullable, weil ein manueller Abzug ohne Rechnung gebucht wird (Artikel-Verlauf).
+    rechnung_id: Mapped[int | None] = mapped_column(
+        ForeignKey("rechnungen.id", ondelete="CASCADE"), nullable=True)
     menge: Mapped[Decimal] = mapped_column(Numeric(10, 3), nullable=False)  # < 0 = Abgang, > 0 = Zugang
-    art: Mapped[str] = mapped_column(String(20), nullable=False)            # abgang | storno
+    art: Mapped[str] = mapped_column(String(20), nullable=False)            # abgang | storno | abzug_manuell
+    kommentar: Mapped[str | None] = mapped_column(Text, nullable=True)
     erstellt_am: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class Formularfeld(Base):
+    """Migration 222: zusätzliches Feld im Kunden- bzw. Artikelformular. Kommt aus der
+    Branchenvorlage (herkunft = Schlüssel der Branche, beim Übernehmen kopiert) oder ist selbst
+    angelegt (herkunft = "eigen"). Die Werte stehen in kunden/artikel.zusatzfelder unter `schluessel`."""
+    __tablename__ = "formularfelder"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    bereich: Mapped[str] = mapped_column(String(20), nullable=False)       # kunde | artikel | dienstleistung
+    schluessel: Mapped[str] = mapped_column(String(60), nullable=False)
+    bezeichnung: Mapped[str] = mapped_column(String(100), nullable=False)
+    typ: Mapped[str] = mapped_column(String(10), nullable=False, default="text")  # text | zahl | datum | auswahl
+    optionen: Mapped[list | None] = mapped_column(JSON)                    # nur bei auswahl
+    pflicht: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    auf_rechnung: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    ausgeblendet: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    sortierung: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    herkunft: Mapped[str] = mapped_column(String(40), default="eigen", server_default="eigen", nullable=False)
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    __table_args__ = (
+        UniqueConstraint("bereich", "schluessel", name="uq_formularfeld_bereich_schluessel"),
+    )
+
+
+class HelloCashVerknuepfung(Base):
+    """Issue #647: Datensatz in helloCash ↔ Datensatz in RechnungsFee (Grundlage für Stufe 2:
+    Lagerabgang aus Bon-Positionen, Kunden am Bon). bereich artikel | dienstleistung (beide →
+    artikel.id, eigene ID-Räume in helloCash) | kunde (→ kunden.id). Bewusst ohne ForeignKey, weil
+    ziel_id je nach Bereich auf zwei Tabellen zeigt; Verknüpfungen auf gelöschte Ziele gelten als
+    nicht vorhanden."""
+    __tablename__ = "hellocash_verknuepfungen"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    bereich: Mapped[str] = mapped_column(String(20), nullable=False)
+    hellocash_id: Mapped[str] = mapped_column(String(40), nullable=False)
+    ziel_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Sichtbare Nummer in helloCash (Kunde: user_number). Die eigentliche Kundennummer vergibt
+    # RechnungsFee, helloCash kann keine fremden Nummern übernehmen (Vorschlag 2, 2026-12-13).
+    hellocash_nummer: Mapped[str | None] = mapped_column(String(40))
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    __table_args__ = (
+        UniqueConstraint("bereich", "hellocash_id", name="uq_hellocash_verknuepfung"),
+    )
+
+
+# Issue #647: helloCash-Kundennummer am Kunden lesbar (KundeResponse.hellocash_nr), nur Anzeige/Suche
+Kunde.hellocash_nr = column_property(
+    select(HelloCashVerknuepfung.hellocash_nummer)
+    .where(HelloCashVerknuepfung.bereich == "kunde", HelloCashVerknuepfung.ziel_id == Kunde.id)
+    .limit(1)
+    .correlate_except(HelloCashVerknuepfung)
+    .scalar_subquery()
+)
 
 
 # ---------------------------------------------------------------------------
@@ -897,6 +1004,8 @@ class Rechnung(Base):
     ist_reverse_charge: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     # Drittland-Dienstleistung (§3a Abs. 2 UStG) - z.B. Schweiz, GB, USA (Issue #315)
     ist_drittland_leistung: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # Migration 221: Reverse Charge im Inland (§ 13b Abs. 5 UStG) - Kunde schuldet die Steuer, UStVA KZ 60
+    ist_rc_inland: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     # Ausfuhrlieferung - Warenlieferung ins Drittland (§4 Nr. 1a i.V.m. §6 UStG, Issue #323)
     ist_ausfuhrlieferung: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     # Dateianhang
@@ -1054,6 +1163,9 @@ class Rechnungsposition(Base):
     # Issue #594: Leistungsdatum der einzelnen Position (Sammelrechnung); leer = Leistungsdatum
     # bzw. -zeitraum der Rechnung
     leistungsdatum: Mapped[date | None] = mapped_column(Date)
+    # Migration 222: beim Finalisieren eingefrorene Formularfelder des Artikels, die auf die Rechnung
+    # gehören ([{"bezeichnung", "wert"}], GoBD). NULL = nicht eingefroren (Entwurf oder Altbestand)
+    zusatzfelder: Mapped[list | None] = mapped_column(JSON)
 
     rechnung: Mapped["Rechnung"] = relationship(back_populates="positionen", foreign_keys=[rechnung_id])
     abschlag_rechnung: Mapped["Rechnung | None"] = relationship(foreign_keys=[abschlag_rechnung_id])
@@ -1278,6 +1390,23 @@ class BankTransaktion(Base):
     konto: Mapped["Konto"] = relationship(back_populates="transaktionen")
     import_: Mapped["BankImport"] = relationship(back_populates="transaktionen")
     kategorie: Mapped["Kategorie | None"] = relationship(back_populates="transaktionen")
+
+
+class BankTransaktionRechnung(Base):
+    """Issue #686: Sammelzahlung – eine Bank-Transaktion bezahlt mehrere Rechnungen. Je Rechnung eine
+    Zeile mit der ersten Zahlungsbuchung. BankTransaktion.rechnung_id/journal_id zeigen weiter auf
+    die erste (Anzeige, ältere Leser); die Transaktion gilt erst als offen, wenn alle Zeilen
+    storniert sind (`utils/bank_zuordnung.py`). Einzelabgleich legt keine Zeilen an."""
+    __tablename__ = "bank_transaktion_rechnungen"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    transaktion_id: Mapped[int] = mapped_column(
+        ForeignKey("bank_transaktionen.id", ondelete="CASCADE"), nullable=False, index=True)
+    rechnung_id: Mapped[int] = mapped_column(ForeignKey("rechnungen.id", ondelete="CASCADE"), nullable=False)
+    journal_id: Mapped[int | None] = mapped_column(ForeignKey("journal.id", ondelete="SET NULL"))
+    betrag: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)   # gebuchter Zahlbetrag
+    skonto: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
 class AutoFilterRegel(Base):
@@ -1574,3 +1703,7 @@ class EksEinstellungen(Base):
     mehraufwand_verpflegung: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     arbeitstage_verpflegung: Mapped[str | None] = mapped_column(String(5))
     aktualisiert_am: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+
+
+# Migration 222: Formularfelder beim Finalisieren einfrieren (before_flush-Listener)
+import utils.zusatzfelder  # noqa: E402,F401

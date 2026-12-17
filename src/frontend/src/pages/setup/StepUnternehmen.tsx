@@ -1,29 +1,35 @@
 import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
-import type { Unternehmen } from '../../api/client'
+import { getBranchen, type Branche, type Unternehmen } from '../../api/client'
 
 // ---------------------------------------------------------------------------
-// Berufsgruppen-Konfiguration
+// Branchen kommen seit Migration 222 aus den Vorlagendateien (src/backend/vorlagen/branchen/);
+// „Sonstiges“ = keine Branche
 // ---------------------------------------------------------------------------
 
-const BERUFSGRUPPEN = [
-  { emoji: '💻', label: 'IT / Entwicklung',        wert: 'IT-Freelancer',        kammer: null },
-  { emoji: '🎨', label: 'Design / Grafik',          wert: 'Designer/in',          kammer: null },
-  { emoji: '✍️', label: 'Text / Journalismus',      wert: 'Journalist/in',        kammer: null },
-  { emoji: '📊', label: 'Beratung / Coaching',      wert: 'Berater/in',           kammer: null },
-  { emoji: '📣', label: 'Marketing / PR',           wert: 'Marketing-Freelancer', kammer: null },
-  { emoji: '🔤', label: 'Übersetzung',              wert: 'Übersetzer/in',        kammer: null },
-  { emoji: '⚖️', label: 'Rechtsanwalt/-anwältin',  wert: 'Rechtsanwältin',       kammer: 'Rechtsanwaltskammer' },
-  { emoji: '🧮', label: 'Steuerberater/in',         wert: 'Steuerberaterin',      kammer: 'Steuerberaterkammer' },
-  { emoji: '🏛️', label: 'Architekt/in',            wert: 'Architektin',          kammer: 'Architektenkammer' },
-  { emoji: '🩺', label: 'Arzt / Ärztin',            wert: 'Ärztin',              kammer: 'Ärztekammer' },
-  { emoji: '🔧', label: 'Handwerk / Gewerbe',       wert: 'Gewerbetreibende/r',   kammer: null },
-  { emoji: '…',  label: 'Sonstiges',                wert: '',                     kammer: null },
-] as const
+type Berufsgruppe = {
+  schluessel: string | null
+  emoji: string
+  label: string
+  wert: string
+  kammer: string | null
+  gewerbe: boolean
+  bezeichnung_des_gewerbes: string
+  steuerbefreiung_4: string | null
+}
 
-type Berufsgruppe = typeof BERUFSGRUPPEN[number]
+const SONSTIGES: Berufsgruppe = {
+  schluessel: null, emoji: '…', label: 'Sonstiges', wert: '', kammer: null, gewerbe: false,
+  bezeichnung_des_gewerbes: '', steuerbefreiung_4: null,
+}
+
+const ausVorlage = (b: Branche): Berufsgruppe => ({
+  schluessel: b.schluessel, emoji: b.symbol, label: b.name, wert: b.berufsbezeichnung, kammer: b.kammer,
+  gewerbe: b.gewerbe, bezeichnung_des_gewerbes: b.bezeichnung_des_gewerbes, steuerbefreiung_4: b.steuerbefreiung_4,
+})
 
 // ---------------------------------------------------------------------------
 
@@ -66,7 +72,12 @@ type Props = {
 }
 
 export function StepUnternehmen({ onNext, defaultValues }: Props) {
+  const { data: branchen = [] } = useQuery({ queryKey: ['branchen'], queryFn: getBranchen, staleTime: Infinity })
+  const BERUFSGRUPPEN: Berufsgruppe[] = [...branchen.map(ausVorlage), SONSTIGES]
+  // Zurück aus Schritt 2: zuvor gewählte Branche wieder markieren
   const [selectedBeruf, setSelectedBeruf] = useState<Berufsgruppe | null>(null)
+  const markiert = selectedBeruf
+    ?? (defaultValues?.branche ? BERUFSGRUPPEN.find(b => b.schluessel === defaultValues.branche) ?? null : null)
 
   const { register, handleSubmit, setValue, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema),
@@ -83,6 +94,7 @@ export function StepUnternehmen({ onNext, defaultValues }: Props) {
     if (beruf.wert) setValue('berufsbezeichnung', beruf.wert)
     if (beruf.kammer) setValue('kammer_mitgliedschaft', beruf.kammer + ' ')
     else setValue('kammer_mitgliedschaft', '')
+    if (beruf.bezeichnung_des_gewerbes) setValue('bezeichnung_des_gewerbes', beruf.bezeichnung_des_gewerbes)
   }
 
   const inp = 'w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100 dark:placeholder-slate-400'
@@ -91,8 +103,10 @@ export function StepUnternehmen({ onNext, defaultValues }: Props) {
     <form
       onSubmit={handleSubmit((data) => onNext({
         ...data,
+        // Migration 222: Branche merken – beim Anlegen kommen ihre Formularfelder dazu
+        branche: markiert?.schluessel ?? null,
         // Issue #492: Heilberufe sind nach § 4 Nr. 14 UStG steuerfrei - im nächsten Schritt änderbar
-        ...(selectedBeruf?.label === 'Arzt / Ärztin' ? { steuerbefreiung_4: '4_nr_14' as const } : {}),
+        ...(markiert?.steuerbefreiung_4 === '4_nr_14' ? { steuerbefreiung_4: '4_nr_14' as const } : {}),
       }))}
       className="space-y-5"
     >
@@ -105,11 +119,11 @@ export function StepUnternehmen({ onNext, defaultValues }: Props) {
         <div className="grid grid-cols-3 gap-2">
           {BERUFSGRUPPEN.map((beruf) => (
             <button
-              key={beruf.wert + beruf.label}
+              key={beruf.schluessel ?? beruf.label}
               type="button"
               onClick={() => handleBerufWahl(beruf)}
               className={`flex flex-col items-center gap-1 rounded-xl border px-2 py-2.5 text-xs font-medium transition-colors
-                ${selectedBeruf?.label === beruf.label
+                ${markiert?.label === beruf.label
                   ? 'border-blue-500 bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300'
                   : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:border-blue-300 hover:bg-blue-50 dark:hover:bg-slate-700'}`}
             >
@@ -121,7 +135,7 @@ export function StepUnternehmen({ onNext, defaultValues }: Props) {
       </div>
 
       {/* Berufsbezeichnung + Kammer (erscheinen nach Auswahl) */}
-      {selectedBeruf && (
+      {markiert && (
         <div className="space-y-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-4 py-3">
           <div>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
@@ -133,7 +147,7 @@ export function StepUnternehmen({ onNext, defaultValues }: Props) {
               className={inp}
             />
           </div>
-          {selectedBeruf.label === 'Handwerk / Gewerbe' && (
+          {markiert.gewerbe && (
             <div>
               <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Bezeichnung des Gewerbes <span className="text-slate-400 font-normal">(z.B. Tischlerei, Buchhandlung – Anlage G Z. 4)</span>
@@ -145,14 +159,14 @@ export function StepUnternehmen({ onNext, defaultValues }: Props) {
               />
             </div>
           )}
-          {selectedBeruf.kammer && (
+          {markiert.kammer && (
             <div>
               <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Kammermitgliedschaft <span className="text-slate-400 font-normal">(optional, erscheint im Rechnungs-Footer)</span>
               </label>
               <input
                 {...register('kammer_mitgliedschaft')}
-                placeholder={`${selectedBeruf.kammer} [Stadt], Mitgl.-Nr. …`}
+                placeholder={`${markiert.kammer} [Stadt], Mitgl.-Nr. …`}
                 className={inp}
               />
             </div>

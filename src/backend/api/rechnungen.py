@@ -18,6 +18,7 @@ from typing import Annotated, List, Literal, Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from utils.pdfa_konverter import konvertiere_zu_pdfa
 from utils.kontoinhaber import kontoinhaber_von
+from utils.kontostaende import zahlungskonto_pruefen
 from pydantic import BaseModel
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from sqlalchemy import extract, func, or_
@@ -26,6 +27,7 @@ from sqlalchemy.orm import Session
 from collections import defaultdict
 
 from database.connection import get_db, APP_DATA_DIR
+from database.seed import RC_INLAND_KATEGORIE
 from database.models import (
     BankTransaktion, Beleg, Forderung, Kunde, Lieferant, Rechnung, RechnungZugferdAnhang, Rechnungsposition,
     Journaleintrag, Kategorie, Unternehmen, Nummernkreis, Artikel, VorsteuerAnspruch, Lagerbewegung,
@@ -159,18 +161,9 @@ def _abgegangen(dok: "Rechnung", db: Session) -> dict[int, Decimal]:
 
 
 def _lager_bestand_aendern(art: "Artikel", abgang: Decimal, menge_text: Decimal) -> None:
-    neuer_bestand = art.bestand_aktuell - abgang
-    if abgang > 0 and not art.minusbestand_erlaubt and neuer_bestand < 0:
-        raise HTTPException(
-            status_code=409,
-            detail=(
-                f'Artikel "{art.bezeichnung}" hat nicht genug Bestand '
-                f"(verfügbar: {_fmt_menge(art.bestand_aktuell)} {art.einheit}, "
-                f"benötigt: {_fmt_menge(menge_text)} {art.einheit}). "
-                f"Minusbestand ist für diesen Artikel nicht erlaubt."
-            ),
-        )
-    art.bestand_aktuell = neuer_bestand
+    # gleiche Prüfung und Meldung wie der manuelle Abzug (PR #649)
+    from utils.lager import bestand_aendern
+    bestand_aendern(art, -abgang, menge_text)
 
 
 def _lager_finalisieren(rechnung: "Rechnung", db: Session) -> None:
@@ -283,6 +276,13 @@ def _erloes_kategorie(db: Session, rechnung: "Rechnung") -> tuple[int | None, "K
         ).first()
         if kat_drittland:
             return kat_drittland.id, kat_drittland
+    if getattr(rechnung, "ist_rc_inland", False):
+        # Migration 221: § 13b im Inland - Erlöskonto 8337/4337, EÜR Zeile 16, UStVA KZ 60
+        kat_rc = db.query(Kategorie).filter(
+            Kategorie.name == RC_INLAND_KATEGORIE["name"], Kategorie.aktiv == True  # noqa: E712
+        ).first()
+        if kat_rc:
+            return kat_rc.id, kat_rc
     if getattr(rechnung, "ist_ausfuhrlieferung", False):
         kat_ausfuhr = db.query(Kategorie).filter(
             Kategorie.name == "Steuerfreie Ausfuhrlieferungen (Drittland)", Kategorie.aktiv == True
@@ -591,6 +591,7 @@ def _absender_snapshot(db: Session) -> str:
         "pdf_positionsnummern":            bool(unt.pdf_positionsnummern),
         "pdf_artikelnummer":            bool(unt.pdf_artikelnummer),
         "pdf_positionsdatum":           bool(unt.pdf_positionsdatum),
+        "pdf_falzmarken":       bool(unt.pdf_falzmarken),  # Issue #667
         "unterschrift_bild":       unt.unterschrift_bild or "",
         "unterschrift_auf_rechnung": bool(unt.unterschrift_auf_rechnung),
         "qr_zahlung_aktiv":        bool(unt.qr_zahlung_aktiv),
@@ -604,6 +605,8 @@ def _absender_snapshot(db: Session) -> str:
         "schlusstext_proforma":         unt.schlusstext_proforma or "",
         "einleitungstext_lieferschein": unt.einleitungstext_lieferschein or "",
         "schlusstext_lieferschein":     unt.schlusstext_lieferschein or "",
+        "einleitungstext_abschlag": unt.einleitungstext_abschlag or "",
+        "schlusstext_abschlag":     unt.schlusstext_abschlag or "",
     }, ensure_ascii=False)
 
 
@@ -766,7 +769,9 @@ def _berechne_rechnung(
 
     if rabatt_betrag:
         gesamt_brutto = netto_sum + ust_sum
-        faktor = (1 - rabatt_betrag / gesamt_brutto) if gesamt_brutto else Decimal("1")
+        # Betrag immer Richtung null mindern - auch bei einer Gutschrift (negative Summe), die
+        # den Euro-Rabatt der Rechnung positiv übernimmt
+        faktor = (1 - abs(rabatt_betrag) / abs(gesamt_brutto)) if gesamt_brutto else Decimal("1")
     elif rabatt_prozent:
         faktor = 1 - rabatt_prozent / 100
     else:
@@ -982,6 +987,13 @@ async def analysiere_rechnung(datei: UploadFile = File(...), db: Session = Depen
             for score, lief in scored[:3]
         ]
 
+    # Issue #663: Empfänger der E-Rechnung gegen die eigenen Stammdaten
+    from utils.erechnung_pflichtangaben import empfaenger_passt
+    if ergebnis.empfaenger_name and not empfaenger_passt(ergebnis.empfaenger_name, db.query(Unternehmen).first()):
+        ergebnis.warnungen.append(
+            f"Die E-Rechnung ist an „{ergebnis.empfaenger_name}“ adressiert, nicht an dich. "
+            "Für den Vorsteuerabzug muss die Rechnung auf dein Unternehmen ausgestellt sein.")
+
     from .schemas_rechnungen import AnalyseFelder, AnalysePositionResponse
     return AnalyseResponse(
         format=ergebnis.format,
@@ -991,6 +1003,7 @@ async def analysiere_rechnung(datei: UploadFile = File(...), db: Session = Depen
         warnungen=ergebnis.warnungen,
         temp_url=temp_url,
         lieferant_vorschlaege=lieferant_vorschlaege,
+        ist_gutschrift=ergebnis.ist_gutschrift,
     )
 
 
@@ -1393,6 +1406,7 @@ def auftrag_erstellen(data: "RechnungCreate", db: Session = Depends(get_db)):
         data.ist_reverse_charge or data.ist_eu_lieferung
         or data.ist_drittland_leistung or data.ist_ausfuhrlieferung
         or data.steuerfrei_4  # Issue #492: steuerfrei nach § 4 UStG - ebenfalls 0 %
+        or data.ist_rc_inland  # Migration 221: § 13b im Inland, Kunde schuldet die Steuer
     )
     auftrag.eingabemodus = data.eingabemodus
     auftrag.rabatt_prozent = getattr(data, "rabatt_prozent", Decimal("0")) or Decimal("0")
@@ -1538,6 +1552,7 @@ def rechnung_vorschau(data: RechnungVorschauRequest, db: Session = Depends(get_d
         data.ist_reverse_charge or data.ist_eu_lieferung
         or data.ist_drittland_leistung or data.ist_ausfuhrlieferung
         or data.steuerfrei_4  # Issue #492: steuerfrei nach § 4 UStG - ebenfalls 0 %
+        or data.ist_rc_inland  # Migration 221
     )
     positionen, ust_additiv = _reverse_charge_positionen(db, data.typ, data.positionen, data.kategorie_id)
     summen = _berechne_rechnung(
@@ -1717,6 +1732,8 @@ def _create_rechnung(data: RechnungCreate, db: Session, import_quelle: str | Non
         ist_drittland_leistung=data.ist_drittland_leistung,
         ist_ausfuhrlieferung=data.ist_ausfuhrlieferung,
         steuerfrei_4=bool(data.steuerfrei_4) and data.typ == "ausgang",
+        # Migration 221: § 13b im Inland - nie bei Kleinunternehmern (§ 13b Abs. 5 letzter Satz UStG)
+        ist_rc_inland=bool(data.ist_rc_inland) and data.typ == "ausgang" and not ist_kleinunternehmer,
         bezahlt=False,
         bezahlt_betrag=Decimal("0.00"),
         zahlungsstatus="offen",
@@ -1735,6 +1752,7 @@ def _create_rechnung(data: RechnungCreate, db: Session, import_quelle: str | Non
         data.ist_reverse_charge or data.ist_eu_lieferung
         or data.ist_drittland_leistung or data.ist_ausfuhrlieferung
         or data.steuerfrei_4  # Issue #492: steuerfrei nach § 4 UStG - ebenfalls 0 %
+        or rechnung.ist_rc_inland  # Migration 221
     )
     rc_positionen, ust_additiv = _reverse_charge_positionen(db, data.typ, data.positionen, data.kategorie_id)  # Issue #459
     override_summen = None
@@ -1852,10 +1870,15 @@ def update_rechnung(rechnung_id: int, data: RechnungUpdate, db: Session = Depend
                   "kategorie_id", "externe_belegnr", "kunden_bestellnummer",
                   "skonto_prozent", "skonto_tage", "gueltig_bis",
                   "ist_reverse_charge", "ist_eu_lieferung", "ist_drittland_leistung", "ist_ausfuhrlieferung", "steuerfrei_4",
-                  "eingabemodus"):
+                  "ist_rc_inland", "eingabemodus"):
         val = getattr(data, field, None)
         if val is not None:
             setattr(rechnung, field, val)
+    # Issue #697: bewusst geleerte Fälligkeit übernehmen (null im Request), fehlendes Feld lässt sie stehen
+    if "faellig_am" in data.model_fields_set and data.faellig_am is None:
+        rechnung.faellig_am = None
+    if rechnung.ist_rc_inland and (rechnung.typ != "ausgang" or ist_kleinunternehmer):
+        rechnung.ist_rc_inland = False  # Migration 221: nur Ausgang, nie bei § 19 UStG
     if data.aufteilung_prozent is not None:  # Issue #503/#617 (0 = entfernen)
         rechnung.aufteilung_prozent = aufteilung_normalisieren(rechnung.typ, data.aufteilung_prozent)
         rechnung.aufteilung_kategorie_id = (
@@ -1919,18 +1942,20 @@ def update_rechnung(rechnung_id: int, data: RechnungUpdate, db: Session = Depend
     if sum([
         rechnung.ist_reverse_charge, rechnung.ist_eu_lieferung,
         rechnung.ist_drittland_leistung, rechnung.ist_ausfuhrlieferung, rechnung.steuerfrei_4,
+        rechnung.ist_rc_inland,
     ]) > 1:
         raise HTTPException(status_code=422, detail=(
             "Reverse Charge (EU-Dienstleistung), innergemeinschaftliche Lieferung (EU-Ware), "
-            "Drittland-Dienstleistung, Ausfuhrlieferung (Drittland-Ware) und steuerfreie Leistung "
-            "nach § 4 UStG schließen sich gegenseitig aus - bei gemischten Rechnungen bitte zwei "
-            "Rechnungen erstellen."
+            "Drittland-Dienstleistung, Ausfuhrlieferung (Drittland-Ware), § 13b im Inland und "
+            "steuerfreie Leistung nach § 4 UStG schließen sich gegenseitig aus - bei gemischten "
+            "Rechnungen bitte zwei Rechnungen erstellen."
         ))
 
     ist_steuerfrei_ausland = (
         rechnung.ist_reverse_charge or rechnung.ist_eu_lieferung
         or rechnung.ist_drittland_leistung or rechnung.ist_ausfuhrlieferung
         or rechnung.steuerfrei_4  # Issue #492
+        or rechnung.ist_rc_inland  # Migration 221
     )
 
     if data.positionen is not None:
@@ -2381,11 +2406,18 @@ def setze_extern_erstellt(rechnung_id: int, data: ExternErstelltRequest, db: Ses
     return RechnungResponse.from_orm_extended(rechnung)
 
 
+def kopien_kennzeichnen(unternehmen: "Unternehmen | None") -> bool:
+    """Issue #682: erneute Ausgabe mit KOPIE-Wasserzeichen? Standard an (bisheriges Verhalten)."""
+    wert = getattr(unternehmen, "kopien_kennzeichnen", None)
+    return True if wert is None else bool(wert)
+
+
 @router.get("/{rechnung_id}/pdf")
-def rechnung_als_pdf(rechnung_id: int, vorlage: int = -1, download: bool = False, kopie: bool = False, nur_ansehen: bool = False, stornorechnung: bool = False, db: Session = Depends(get_db)):
+def rechnung_als_pdf(rechnung_id: int, vorlage: int = -1, download: bool = False, kopie: bool = False, nur_ansehen: bool = False, stornorechnung: bool = False, original: bool = False, db: Session = Depends(get_db)):
     """PDF der Rechnung generieren und zurückgeben.
     Beim ersten Abruf wird die Rechnung automatisch als 'ausgegeben' markiert.
     Folge-Abrufe erhalten ein KOPIE-Banner.
+    original=true: bereits archiviertes Original unverändert (erneuter Mailversand, Issue #682).
     kopie=true: Frontend erzwingt Kopie-Markierung unabhängig vom DB-Zustand.
     nur_ansehen=true: Frisches PDF ohne Archivierung und ohne Status-Änderung."""
     rechnung = db.query(Rechnung).filter(Rechnung.id == rechnung_id).first()
@@ -2458,6 +2490,7 @@ def rechnung_als_pdf(rechnung_id: int, vorlage: int = -1, download: bool = False
                 "pdf_positionsnummern":               bool(unternehmen.pdf_positionsnummern),
                 "pdf_artikelnummer":               bool(unternehmen.pdf_artikelnummer),
                 "pdf_positionsdatum":              bool(unternehmen.pdf_positionsdatum),
+                "pdf_falzmarken":          bool(unternehmen.pdf_falzmarken),  # Issue #667
                 "unterschrift_bild":          unternehmen.unterschrift_bild or "",
                 "unterschrift_auf_rechnung":  unternehmen.unterschrift_auf_rechnung or False,
                 "qr_zahlung_aktiv":           unternehmen.qr_zahlung_aktiv or False,
@@ -2471,6 +2504,8 @@ def rechnung_als_pdf(rechnung_id: int, vorlage: int = -1, download: bool = False
                 "schlusstext_proforma":         unternehmen.schlusstext_proforma or "",
                 "einleitungstext_lieferschein": unternehmen.einleitungstext_lieferschein or "",
                 "schlusstext_lieferschein":     unternehmen.schlusstext_lieferschein or "",
+                "einleitungstext_abschlag": unternehmen.einleitungstext_abschlag or "",
+                "schlusstext_abschlag":     unternehmen.schlusstext_abschlag or "",
             }
 
     # Gutschrift: Originalrechnungsnummer am Objekt hinterlegen (für PDF-Titel)
@@ -2633,6 +2668,30 @@ def rechnung_als_pdf(rechnung_id: int, vorlage: int = -1, download: bool = False
                 },
             )
         # Kein archiviertes Original mehr auffindbar (Datei gelöscht o.ä.) → wie bisher frisch generieren.
+
+    # Issue #682: erneute Ausgabe ohne Kopie-Kennzeichnung - archiviertes Original Byte für Byte
+    # (wie der SMTP-Weg in mail.py::_pdf_bytes_fuer). original=true wählt das im Einzelfall,
+    # kopie=true erzwingt den Stempel, sonst entscheidet der Schalter unternehmen.kopien_kennzeichnen.
+    if kopie:
+        ohne_stempel = False
+    elif original:
+        ohne_stempel = True
+    else:
+        ohne_stempel = not kopien_kennzeichnen(unternehmen)
+    if ohne_stempel and darf_archiviert and rechnung.original_pdf_pfad:
+        orig_pfad = APP_DATA_DIR / rechnung.original_pdf_pfad
+        if orig_pfad.exists():
+            _prefix = {"Gutschrift": "Gutschrift", "Lieferschein": "Lieferschein",
+                       "Abschlagsrechnung": "Abschlagsrechnung"}.get(_dok_typ, "Rechnung")
+            nr = (rechnung.rechnungsnummer or str(rechnung_id)).replace("/", "-").replace(" ", "_")
+            return Response(
+                content=orig_pfad.read_bytes(),
+                media_type="application/pdf",
+                headers={
+                    "Content-Disposition": f'{"attachment" if download else "inline"}; filename="{_prefix}_{nr}.pdf"',
+                    "Cache-Control": "no-store",
+                },
+            )
 
     # Kopie: Original bereits gespeichert → gespeichertes PDF + Wasserzeichen zurückgeben
     # Ausnahme (Issue #394): liegt das Archivieren nur Sekunden zurück, ist diese Anfrage mit
@@ -2948,6 +3007,7 @@ def rechnung_als_zugferd(rechnung_id: int, db: Session = Depends(get_db)):
         "pdf_positionsnummern":            bool(unternehmen.pdf_positionsnummern),
         "pdf_artikelnummer":            bool(unternehmen.pdf_artikelnummer),
         "pdf_positionsdatum":           bool(unternehmen.pdf_positionsdatum),
+        "pdf_falzmarken":       bool(unternehmen.pdf_falzmarken),  # Issue #667
         "unterschrift_bild":       unternehmen.unterschrift_bild or "",
         "unterschrift_auf_rechnung": unternehmen.unterschrift_auf_rechnung or False,
         "qr_zahlung_aktiv":        unternehmen.qr_zahlung_aktiv or False,
@@ -2961,6 +3021,8 @@ def rechnung_als_zugferd(rechnung_id: int, db: Session = Depends(get_db)):
         "schlusstext_proforma":         unternehmen.schlusstext_proforma or "",
         "einleitungstext_lieferschein": unternehmen.einleitungstext_lieferschein or "",
         "schlusstext_lieferschein":     unternehmen.schlusstext_lieferschein or "",
+        "einleitungstext_abschlag": unternehmen.einleitungstext_abschlag or "",
+        "schlusstext_abschlag":     unternehmen.schlusstext_abschlag or "",
     }
 
     try:
@@ -3104,6 +3166,73 @@ def eigene_einvoice_ansicht(rechnung_id: int, db: Session = Depends(get_db)):
         raise HTTPException(422, f"Die E-Rechnung lässt sich noch nicht erzeugen: {e}")
     quelle = "Vorschau des Entwurfs" if rechnung.ist_entwurf else "aktueller Stand (noch nicht versendet)"
     return einvoice_ansicht_antwort(xml_bytes, nr, quelle)
+
+
+def _pdf_hat_einvoice_xml(pdf_bytes: bytes) -> bool:
+    from io import BytesIO
+    from pypdf import PdfReader
+    from utils.zugferd import _RESERVIERTE_XML_NAMEN
+    try:
+        namen = PdfReader(BytesIO(pdf_bytes)).attachments.keys()
+    except Exception:  # noqa: BLE001 – beschädigte Datei zählt als „ohne XML“
+        return False
+    return any(n.lower() in _RESERVIERTE_XML_NAMEN for n in namen)
+
+
+def zugferd_status(rechnung: Rechnung, db: Session) -> dict:
+    """Issue #669: Enthält die PDF dieser Rechnung tatsächlich die E-Rechnung (XML)?
+
+    Das Häkchen „ZUGFeRD ✓“ hing nur am Schalter beim Kunden, die PDF-Erzeugung fällt aber
+    still auf eine normale PDF zurück, wenn Pflichtangaben fehlen, und ein bereits ohne XML
+    archiviertes Original wird danach immer wieder ausgeliefert. Gleiche Bedingungen wie
+    `rechnung_als_pdf` (kunde_zugferd), ohne etwas zu archivieren."""
+    if (
+        rechnung.typ != "ausgang" or rechnung.ist_entwurf or rechnung.import_quelle
+        or (rechnung.dokument_typ or "Rechnung") not in XRECHNUNG_DOKUMENTTYPEN
+        or rechnung.kunde is None or not rechnung.kunde.zugferd_aktiv
+        or ist_oeffentlicher_auftraggeber(rechnung)
+    ):
+        return {"aktiv": False, "ok": False, "grund": None}
+
+    if rechnung.original_pdf_pfad:
+        pfad = APP_DATA_DIR / rechnung.original_pdf_pfad
+        if pfad.is_file():
+            if _pdf_hat_einvoice_xml(pfad.read_bytes()):
+                return {"aktiv": True, "ok": True, "grund": None}
+            return {"aktiv": True, "ok": False, "grund": (
+                "Das Original dieser Rechnung wurde ohne E-Rechnung (XML) gespeichert. "
+                "Jeder weitere Ausdruck und Download ist eine Kopie davon und enthält ebenfalls keine XML."
+            )}
+
+    from utils.zugferd import generate_zugferd_xml, zugferd_pflicht_fehlend
+    if rechnung.absender_snapshot:
+        try:
+            unt_dict = json.loads(rechnung.absender_snapshot)
+        except (json.JSONDecodeError, ValueError):
+            unt_dict = {}
+    else:
+        u = db.query(Unternehmen).first()
+        unt_dict = {c.name: getattr(u, c.name) for c in u.__table__.columns} if u else {}
+    fehlend = zugferd_pflicht_fehlend(unt_dict)
+    if fehlend:
+        grund = "In den Unternehmensdaten fehlt: " + ", ".join(fehlend) + "."
+        if rechnung.absender_snapshot:
+            grund += (" Die Angaben sind mit dem Finalisieren dieser Rechnung festgeschrieben, "
+                      "Nachtragen wirkt erst bei neuen Rechnungen.")
+        return {"aktiv": True, "ok": False, "grund": grund}
+    try:
+        generate_zugferd_xml(rechnung, unt_dict)
+    except Exception as e:  # noqa: BLE001 – Grund anzeigen statt still weglassen
+        return {"aktiv": True, "ok": False, "grund": f"Die E-Rechnung lässt sich nicht erzeugen: {e}"}
+    return {"aktiv": True, "ok": True, "grund": None}
+
+
+@router.get("/{rechnung_id}/zugferd-status")
+def get_zugferd_status(rechnung_id: int, db: Session = Depends(get_db)):
+    rechnung = db.query(Rechnung).filter(Rechnung.id == rechnung_id).first()
+    if not rechnung:
+        raise HTTPException(status_code=404, detail="Rechnung nicht gefunden.")
+    return zugferd_status(rechnung, db)
 
 
 @router.get("/{rechnung_id}/beleg/ansicht")
@@ -3383,6 +3512,7 @@ def _kette_gruppe_id(rechnung: "Rechnung", db: Session) -> int | None:
 
 AUSGANG_FESTE_KATEGORIE_FLAGS = (
     "steuerfrei_4", "ist_eu_lieferung", "ist_drittland_leistung", "ist_ausfuhrlieferung", "ist_reverse_charge",
+    "ist_rc_inland",
 )
 
 # Issue #567: Erlös-Kategorien, die RechnungsFee selbst wählt (Steuersatz bzw. Steuerfall-Haken)
@@ -3393,9 +3523,32 @@ AUSGANG_KATEGORIEN_NICHT_WAEHLBAR = frozenset({
     "Betriebseinnahmen", "Betriebseinnahmen (7%)", "Betriebseinnahmen (0%)",
     "Betriebseinnahmen (Kleinunternehmer)", "Differenzbesteuerung (§25a)",
     "Innergemeinschaftliche Lieferungen", "Nicht steuerbare Auslandsumsätze (Drittland)",
-    "Steuerfreie Ausfuhrlieferungen (Drittland)",
+    "Steuerfreie Ausfuhrlieferungen (Drittland)", RC_INLAND_KATEGORIE["name"],
     "Gewährte Skonti", "Umsatzsteuer-Erstattung FA", "Vorsteuererstattung FA",
 })
+
+
+def erloes_kategorie_waehlbar(kat: "Kategorie | None") -> bool:
+    """Issue #567/#678: als Positionskategorie einer Ausgangsrechnung frei wählbar."""
+    return bool(kat and kat.kontenart == "Erlös" and not kat.ust_sonderfall
+                and kat.name not in AUSGANG_KATEGORIEN_NICHT_WAEHLBAR)
+
+
+def artikel_kategorie_vorgabe(db: Session, ziel: "Rechnung", pos) -> int | None:
+    """Issue #678: Positionskategorie beim Umwandeln in eine Ausgangsrechnung. Eine schon gewählte
+    Kategorie bleibt, sonst die Erlös-Kategorie des Artikels - nicht bei Sonderfällen, in denen
+    RechnungsFee die Kategorie selbst festlegt (ausgangs_positionskategorie_gesperrt)."""
+    if pos.kategorie_id or not pos.artikel_id or ziel.typ != "ausgang":
+        return pos.kategorie_id
+    if pos.differenzbesteuerung or getattr(pos, "abschlag_rechnung_id", None):
+        return None
+    if any(getattr(ziel, f, False) for f in AUSGANG_FESTE_KATEGORIE_FLAGS):
+        return None
+    artikel = db.get(Artikel, pos.artikel_id)
+    if not artikel or not artikel.erloes_kategorie_id:
+        return None
+    kat = db.get(Kategorie, artikel.erloes_kategorie_id)
+    return kat.id if erloes_kategorie_waehlbar(kat) else None
 
 
 def ausgangs_positionskategorie_gesperrt(rechnung: "Rechnung") -> bool:
@@ -3832,6 +3985,8 @@ def zahlung_bar_erstellen(rechnung_id: int, data: BarZahlungCreate, db: Session 
         raise HTTPException(status_code=404, detail="Rechnung nicht gefunden.")
     if rechnung.ist_entwurf:
         raise HTTPException(status_code=409, detail="Entwürfe können nicht kassiert werden. Bitte zuerst finalisieren.")
+    # Issue #670: gewähltes Zahlungskonto für alle Buchungen dieser Zahlung (auch Mahngebühr/Guthaben)
+    zahlung_konto_id = zahlungskonto_pruefen(db, data.zahlungsart, data.konto_id)
     if rechnung.verrechnet_in_rechnung_id:
         raise HTTPException(
             status_code=409,
@@ -4060,6 +4215,7 @@ def zahlung_bar_erstellen(rechnung_id: int, data: BarZahlungCreate, db: Session 
             konto_ust_skr03=ust03,
             konto_ust_skr04=ust04,
             zahlungsart=data.zahlungsart,
+            konto_id=zahlung_konto_id,
             art=art,
             netto_betrag=n,
             ust_satz=satz,
@@ -4250,7 +4406,7 @@ def zahlung_bar_erstellen(rechnung_id: int, data: BarZahlungCreate, db: Session 
         if mahngebuehr_ueberschuss > 0:
             verrechne_mahngebuehren(
                 db, rechnung_id, mahngebuehr_ueberschuss, data.datum, data.zahlungsart,
-                _naechste_belegnr_journal,
+                _naechste_belegnr_journal, konto_id=zahlung_konto_id,
             )
         if kundenguthaben_ueberschuss > 0:
             verrechnungskonto.guthaben_anlegen(
@@ -4258,7 +4414,7 @@ def zahlung_bar_erstellen(rechnung_id: int, data: BarZahlungCreate, db: Session 
                 partner_id=rechnung.kunde_id, partner_name=partner, rechnung_id=rechnung.id,
                 journal_id=erster_eintrag.id,
                 notiz=f"Überzahlung: {partner} · {kundenguthaben_ueberschuss:.2f} €",
-                datum=data.datum, zahlungsart=data.zahlungsart,
+                datum=data.datum, zahlungsart=data.zahlungsart, konto_id=zahlung_konto_id,
             )
 
         db.commit()
@@ -4332,7 +4488,7 @@ def zahlung_bar_erstellen(rechnung_id: int, data: BarZahlungCreate, db: Session 
     if mahngebuehr_ueberschuss > 0:
         _, mahngebuehr_journal_ids = verrechne_mahngebuehren(
             db, rechnung_id, mahngebuehr_ueberschuss, data.datum, data.zahlungsart,
-            _naechste_belegnr_journal,
+            _naechste_belegnr_journal, konto_id=zahlung_konto_id,
         )
     if kundenguthaben_ueberschuss > 0:
         verrechnungskonto.guthaben_anlegen(
@@ -4340,7 +4496,7 @@ def zahlung_bar_erstellen(rechnung_id: int, data: BarZahlungCreate, db: Session 
             partner_id=rechnung.kunde_id, partner_name=partner, rechnung_id=rechnung.id,
             journal_id=eintrag.id if eintrag else (mahngebuehr_journal_ids[0] if mahngebuehr_journal_ids else None),
             notiz=f"Überzahlung: {partner} · {kundenguthaben_ueberschuss:.2f} €",
-            datum=data.datum, zahlungsart=data.zahlungsart,
+            datum=data.datum, zahlungsart=data.zahlungsart, konto_id=zahlung_konto_id,
         )
 
     # War der Rechnungsanteil 0 (reine Mahngebühr-Nachzahlung), gibt es keinen "eintrag" -
@@ -4433,14 +4589,15 @@ def _zahlung_korrigieren_paar(
             vorsteuerabzug=teil.vorsteuerabzug,
             ist_ig_erwerb=teil.ist_ig_erwerb, ust_sonderfall=teil.ust_sonderfall,
             rechnung_id=rechnung.id, gruppe_id=teil.gruppe_id or teil.id, immutable=True,
+            konto_id=teil.konto_id,  # Issue #670: Storno auf demselben Zahlungskonto
         )
         st.signatur = signatur_journaleintrag(st)
         db.add(st)
         db.flush()
 
     if nur_storno:
-        db.query(BankTransaktion).filter(BankTransaktion.journal_id.in_((betr.id, priv.id))).update(
-            {"journal_id": None}, synchronize_session=False)
+        from utils.bank_zuordnung import bank_journal_freigeben  # Issue #686: Sammelzahlung beachten
+        bank_journal_freigeben(db, (betr.id, priv.id))
     else:
         satz = betr.ust_satz or Decimal("0")
         if betr.ust_sonderfall in _ADDITIVE_SONDERFAELLE:
@@ -4478,8 +4635,8 @@ def _zahlung_korrigieren_paar(
         )
         # Zielkategorie wie bei der bisherigen Aufteilung (Issue #617)
         aufteilung_abspalten(db, neu, anteil, priv.kategorie_id)
-        db.query(BankTransaktion).filter(BankTransaktion.journal_id.in_((betr.id, priv.id))).update(
-            {"journal_id": neu.id}, synchronize_session=False)
+        from utils.bank_zuordnung import bank_journal_ersetzen
+        bank_journal_ersetzen(db, (betr.id, priv.id), neu.id)
 
     db.flush()
     db.expire(rechnung, ["journaleintraege"])
@@ -4647,14 +4804,17 @@ def zahlung_korrigieren(
         vorsteuerabzug=e.vorsteuerabzug,
         ist_ig_erwerb=e.ist_ig_erwerb, ust_sonderfall=e.ust_sonderfall,
         rechnung_id=rechnung_id, gruppe_id=e.gruppe_id or e.id, immutable=True,
+        konto_id=e.konto_id,  # Issue #670: Storno auf demselben Zahlungskonto
     )
     storno.signatur = signatur_journaleintrag(storno)
     db.add(storno)
 
     if nur_storno:
         db.flush()
-        # Bank-Transaktion wird wieder offen und kann neu zugeordnet werden
-        db.query(BankTransaktion).filter(BankTransaktion.journal_id == e.id).update({"journal_id": None})
+        # Bank-Transaktion wird wieder offen und kann neu zugeordnet werden – bei einer
+        # Sammelzahlung erst, wenn keine ihrer Rechnungen mehr bezahlt ist (Issue #686)
+        from utils.bank_zuordnung import bank_journal_freigeben
+        bank_journal_freigeben(db, (e.id,))
         db.expire(rechnung, ["journaleintraege"])
         _aktualisiere_zahlungsstatus(rechnung)
         db.commit()
@@ -4685,7 +4845,8 @@ def zahlung_korrigieren(
 
     db.flush()
     # Bank-Verknüpfung wandert mit auf die Neubuchung (wie journal.py, Issue #322)
-    db.query(BankTransaktion).filter(BankTransaktion.journal_id == e.id).update({"journal_id": neu.id})
+    from utils.bank_zuordnung import bank_journal_ersetzen
+    bank_journal_ersetzen(db, (e.id,), neu.id)
     db.expire(rechnung, ["journaleintraege"])
     _aktualisiere_zahlungsstatus(rechnung)
     db.commit()
@@ -4790,6 +4951,7 @@ def storno_rechnung(rechnung_id: int, data: StornoRequest, db: Session = Depends
             # _aktualisiere_zahlungsstatus(), da storno_rechnung() diese Funktion nie selbst
             # aufruft und alle anderen Aufrufer vorher bereits auf rechnung.storniert prüfen.
             rechnung_id=rechnung_id,
+            konto_id=eintrag.konto_id,  # Issue #670: Storno auf demselben Zahlungskonto
             immutable=True,
         )
         gegenbuchung.signatur = signatur_journaleintrag(gegenbuchung)
@@ -4912,6 +5074,7 @@ def rechnung_duplizieren(rechnung_id: int, mit_positionen: bool = True, db: Sess
         ist_reverse_charge=bool(quelle.ist_reverse_charge), ist_eu_lieferung=bool(quelle.ist_eu_lieferung),
         ist_drittland_leistung=bool(quelle.ist_drittland_leistung),
         ist_ausfuhrlieferung=bool(quelle.ist_ausfuhrlieferung), steuerfrei_4=bool(quelle.steuerfrei_4),
+        ist_rc_inland=bool(quelle.ist_rc_inland),
         skonto_prozent=quelle.skonto_prozent, skonto_tage=quelle.skonto_tage,
         rabatt_prozent=quelle.rabatt_prozent or Decimal("0"), rabatt_betrag=quelle.rabatt_betrag,
         positionen=positionen,
@@ -4981,6 +5144,7 @@ def ersatzrechnung_erstellen(rechnung_id: int, db: Session = Depends(get_db)):
         ist_eu_lieferung=original.ist_eu_lieferung,
         ist_drittland_leistung=original.ist_drittland_leistung,
         ist_ausfuhrlieferung=original.ist_ausfuhrlieferung,
+        ist_rc_inland=bool(original.ist_rc_inland),
         ist_entwurf=True,
         bezahlt=False,
         bezahlt_betrag=Decimal("0.00"),
@@ -5178,12 +5342,19 @@ def create_gutschrift(rechnung_id: int, db: Session = Depends(get_db)):
         bemerkung_erechnung=original.bemerkung_erechnung,
         skonto_prozent=None,
         skonto_tage=None,
+        # Rabatt und Eingabeart wie im Original, damit eine spätere Neuberechnung (Formular)
+        # dieselben Beträge ergibt; der Euro-Rabatt bleibt positiv (_berechne_rechnung mindert
+        # immer Richtung null)
+        eingabemodus=original.eingabemodus,
+        rabatt_prozent=original.rabatt_prozent,
+        rabatt_betrag=original.rabatt_betrag,
         ist_entwurf=True,
         ist_reverse_charge=original.ist_reverse_charge,
         ist_eu_lieferung=original.ist_eu_lieferung,
         ist_drittland_leistung=original.ist_drittland_leistung,
         ist_ausfuhrlieferung=original.ist_ausfuhrlieferung,
         steuerfrei_4=bool(original.steuerfrei_4),
+        ist_rc_inland=bool(original.ist_rc_inland),
         bezahlt=False,
         bezahlt_betrag=Decimal("0.00"),
         zahlungsstatus="offen",
@@ -5193,9 +5364,6 @@ def create_gutschrift(rechnung_id: int, db: Session = Depends(get_db)):
     )
     db.add(gutschrift)
     db.flush()
-
-    netto_sum = Decimal("0.00")
-    ust_sum = Decimal("0.00")
 
     for nr_pos, pos in enumerate(
         sorted(original.positionen, key=lambda p: p.position_nr), start=1
@@ -5215,6 +5383,7 @@ def create_gutschrift(rechnung_id: int, db: Session = Depends(get_db)):
             menge=menge_neg,
             einheit=pos.einheit,
             netto=pos.netto,
+            rabatt_prozent=pos.rabatt_prozent,
             ust_satz=pos.ust_satz,
             ust_betrag=-pos.ust_betrag,
             brutto=-pos.brutto,
@@ -5225,14 +5394,14 @@ def create_gutschrift(rechnung_id: int, db: Session = Depends(get_db)):
             leistungsdatum=pos.leistungsdatum,
         )
         db.add(neue_pos)
-        netto_sum += pos.netto * menge_neg
-        # Reverse Charge (Issue #459): USt läuft nur nebenher, gehört nicht in den Gutschriftsbetrag
-        if not _ist_additive_position(pos):
-            ust_sum += -pos.ust_betrag
 
-    gutschrift.netto_gesamt = netto_sum.quantize(Decimal("0.01"), ROUND_HALF_UP)
-    gutschrift.ust_gesamt = ust_sum.quantize(Decimal("0.01"), ROUND_HALF_UP)
-    gutschrift.brutto_gesamt = (netto_sum + ust_sum).quantize(Decimal("0.01"), ROUND_HALF_UP)
+    # Summen gespiegelt statt aus netto × Menge nachgerechnet: das ignorierte Rechnungs- und
+    # Positionsrabatt und las den Einzelpreis bei Brutto-Eingabe als Netto - die Gutschrift
+    # war dann höher als die Rechnung und ließ sich nicht finalisieren. Die gespeicherten
+    # Summen des Originals berücksichtigen auch Reverse Charge (#459) und XML-Import-Summen.
+    gutschrift.netto_gesamt = -(original.netto_gesamt or Decimal("0"))
+    gutschrift.ust_gesamt = -(original.ust_gesamt or Decimal("0"))
+    gutschrift.brutto_gesamt = -(original.brutto_gesamt or Decimal("0"))
 
     db.commit()
     db.refresh(gutschrift)
@@ -5729,7 +5898,7 @@ def _lieferschein_zu_rechnung_konvertieren(
             neue_pos = Rechnungsposition(
                 rechnung_id=rechnung.id,
                 artikel_id=pos.artikel_id,
-                kategorie_id=pos.kategorie_id,
+                kategorie_id=artikel_kategorie_vorgabe(db, rechnung, pos),  # Issue #678
                 position_nr=pos_nr,
                 beschreibung=pos.beschreibung,
                 menge=pos.menge,
@@ -6033,6 +6202,10 @@ class AngebotStatusUpdate(BaseModel):
     status: str  # offen | akzeptiert | abgelehnt | abgelaufen
 
 
+class AngebotGueltigBisUpdate(BaseModel):
+    gueltig_bis: date  # Issue #701
+
+
 # ---------------------------------------------------------------------------
 # Issue #597: Abschlagsrechnung aus Angebot/Auftrag, Abzug in der Schlussrechnung
 # ---------------------------------------------------------------------------
@@ -6063,7 +6236,7 @@ def _neu_berechnen(rechnung: "Rechnung", db: Session) -> None:
     ist_ku = bool(unternehmen and unternehmen.ist_kleinunternehmer)
     steuerfrei = bool(
         rechnung.ist_reverse_charge or rechnung.ist_eu_lieferung or rechnung.ist_drittland_leistung
-        or rechnung.ist_ausfuhrlieferung or rechnung.steuerfrei_4
+        or rechnung.ist_ausfuhrlieferung or rechnung.steuerfrei_4 or rechnung.ist_rc_inland
     )
     positionen = sorted(rechnung.positionen, key=lambda p: p.position_nr or 0)
     summen = _berechne_rechnung(
@@ -6212,6 +6385,7 @@ def abschlag_aus_dokument(dok_id: int, data: AbschlagAusDokumentRequest, db: Ses
         ist_reverse_charge=dok.ist_reverse_charge, ist_eu_lieferung=dok.ist_eu_lieferung,
         ist_drittland_leistung=dok.ist_drittland_leistung, ist_ausfuhrlieferung=dok.ist_ausfuhrlieferung,
         steuerfrei_4=bool(getattr(dok, "steuerfrei_4", False)),
+        ist_rc_inland=bool(getattr(dok, "ist_rc_inland", False)),
         ist_entwurf=True, dokument_typ="Abschlagsrechnung",
         bezahlt=False, bezahlt_betrag=Decimal("0.00"), zahlungsstatus="offen",
         eingabemodus=dok.eingabemodus or "netto",
@@ -6518,6 +6692,28 @@ def angebot_status_setzen(angebot_id: int, data: AngebotStatusUpdate, db: Sessio
     return RechnungResponse.from_orm_extended(angebot)
 
 
+@router.patch("/{angebot_id}/gueltig-bis", response_model=RechnungResponse)
+def angebot_verlaengern(angebot_id: int, data: AngebotGueltigBisUpdate, db: Session = Depends(get_db)):
+    """Issue #701: Angebotsfrist verlängern (z. B. zusammen mit einer Erinnerung). Nur offene oder
+    abgelaufene Angebote; ein abgelaufenes ist danach wieder offen. Angebote werden nicht
+    archiviert, das PDF zeigt danach die neue Frist."""
+    angebot = db.query(Rechnung).filter(
+        Rechnung.id == angebot_id, Rechnung.dokument_typ == "Angebot"
+    ).first()
+    if not angebot:
+        raise HTTPException(status_code=404, detail="Angebot nicht gefunden.")
+    if angebot.angebot_status not in ("offen", "abgelaufen", None):
+        raise HTTPException(status_code=409, detail="Nur offene oder abgelaufene Angebote lassen sich verlängern.")
+    if data.gueltig_bis < date.today() or data.gueltig_bis < angebot.datum:
+        raise HTTPException(status_code=422, detail="Die neue Frist darf nicht in der Vergangenheit liegen.")
+    angebot.gueltig_bis = data.gueltig_bis
+    if angebot.angebot_status == "abgelaufen":
+        angebot.angebot_status = "offen"
+    db.commit()
+    db.refresh(angebot)
+    return RechnungResponse.from_orm_extended(angebot)
+
+
 # ---------------------------------------------------------------------------
 # Aufträge
 # ---------------------------------------------------------------------------
@@ -6565,7 +6761,7 @@ def _kopiere_positionen(quell: "Rechnung", ziel: "Rechnung", db: Session) -> Non
             ust_betrag=pos.ust_betrag,
             brutto=pos.brutto,
             artikel_id=pos.artikel_id,
-            kategorie_id=pos.kategorie_id,
+            kategorie_id=artikel_kategorie_vorgabe(db, ziel, pos),  # Issue #678
             differenzbesteuerung=pos.differenzbesteuerung,
             ek_netto_25a=pos.ek_netto_25a,
             ust_satz_25a=pos.ust_satz_25a,

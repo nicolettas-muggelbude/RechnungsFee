@@ -13,12 +13,16 @@ import {
   openUrl, getApiBase, isTauri, openInPdfWindow, downloadPdfForMail, oeffnePaketVorschau, meldeVerlauf,
   type Rechnung, type ArtikelSuche,
   dokumentPdfUrl,
+  signaturAlsText,
 } from '../../api/client'
 import { ArtikelAutocomplete } from '../../components/ArtikelAutocomplete'
 import { MailDialog } from '../../components/MailDialog'
+import { AngebotErinnerungDialog } from '../../components/AngebotErinnerungDialog'
+import { VerlaufListe } from '../../components/DokumentVerlauf'
 import { StammdatenCombobox } from '../../components/StammdatenCombobox'
 import { EmpfaengerAuswahl } from '../../components/EmpfaengerAuswahl'
 import { KundeErstellenModal } from '../../components/KundeErstellenModal'
+import { einmalkundeVorbelegung } from '../../utils/einmalkunde'
 import { useRechnungVorschau } from '../../hooks/useRechnungVorschau'
 import type { RechnungVorschauRequest } from '../../api/client'
 import { sendeUeberThunderbird, ThunderbirdNichtGefundenError, paketAnhaenge } from '../../utils/thunderbirdVersand'
@@ -505,6 +509,10 @@ function AngebotFormular({
         </div>
         {showNeuKunde && (
           <KundeErstellenModal
+            initial={einmalkundeVorbelegung(partnerId, {
+              name: partnerFreitext, strasse: partnerStrasse, hausnummer: partnerHausnummer,
+              plz: partnerPlz, ort: partnerOrt, land: partnerLand,
+            })}
             onClose={() => setShowNeuKunde(false)}
             onSave={(neu) => {
               setShowNeuKunde(false)
@@ -693,6 +701,7 @@ function AngebotDetail({
   const [zeigMailEingabe, setZeigMailEingabe] = useState(false)
   const [mailAdresse, setMailAdresse] = useState('')
   const [zeigMailDialog, setZeigMailDialog] = useState(false)
+  const [zeigErinnerung, setZeigErinnerung] = useState(false)  // Issue #701
   const [zeigSmtpHinweis, setZeigSmtpHinweis] = useState(false)
   const [zeigThunderbirdHinweis, setZeigThunderbirdHinweis] = useState(false)
   const [thunderbirdFehlerDetails, setThunderbirdFehlerDetails] = useState<{ programm: string; fehler: string }[]>([])
@@ -753,7 +762,7 @@ function AngebotDetail({
     const brutto = (parseFloat(angebot.brutto_gesamt as any) || 0).toFixed(2).replace('.', ',')
     return {
       betreff: `Angebot ${angebot.rechnungsnummer ?? ''} – ${firmenname}`,
-      text: `Guten Tag ${kundeName},\n\nanbei finden Sie unser Angebot ${angebot.rechnungsnummer ?? ''} vom ${datumDe}.\n\nAngebotsbetrag: ${brutto} €\nGültig bis: ${gueltigDe}\n\n${mitAnhangHinweis ? 'Bitte fügen Sie die heruntergeladene PDF-Datei als Anhang hinzu.\n\n' : ''}Mit freundlichen Grüßen\n${firmenname}${unternehmen?.mail_signatur ? '\n\n' + unternehmen.mail_signatur : ''}`,
+      text: `Guten Tag ${kundeName},\n\nanbei finden Sie unser Angebot ${angebot.rechnungsnummer ?? ''} vom ${datumDe}.\n\nAngebotsbetrag: ${brutto} €\nGültig bis: ${gueltigDe}\n\n${mitAnhangHinweis ? 'Bitte fügen Sie die heruntergeladene PDF-Datei als Anhang hinzu.\n\n' : ''}Mit freundlichen Grüßen\n${firmenname}${unternehmen?.mail_signatur ? '\n\n' + signaturAlsText(unternehmen.mail_signatur) : ''}`,
     }
   }
 
@@ -915,6 +924,14 @@ function AngebotDetail({
           <button onClick={() => handleMail()} disabled={pdfLaedt || thunderbirdLaeuft || !!angebot.ist_entwurf} className={btnNeutral}>
             ✉️ {thunderbirdLaeuft ? 'Thunderbird…' : 'Mail senden'}{!angebot.kunde_email ? ' …' : ''}
           </button>
+          {/* Issue #701: Erinnerung vor Ablauf, nur bei offenen/abgelaufenen Angeboten ohne Rechnung */}
+          {!angebot.ist_entwurf && !!angebot.gueltig_bis && !angebot.rechnung_zu_angebot_id
+            && (angebot.angebot_status === 'offen' || angebot.angebot_status === 'abgelaufen') && (
+            <button onClick={() => setZeigErinnerung(true)} className={btnNeutral}
+              title="Kunden an das Angebot erinnern, auf Wunsch mit verlängerter Frist">
+              🔔 Erinnern
+            </button>
+          )}
           <button onClick={onEdit} disabled={hatBezug}
             title={hatBezug ? 'Bereits ein Folgedokument vorhanden' : undefined}
             className={btnNeutral}>
@@ -1089,6 +1106,10 @@ function AngebotDetail({
           />
         )}
 
+        {zeigErinnerung && (
+          <AngebotErinnerungDialog angebot={angebot} unternehmen={unternehmen} onClose={() => setZeigErinnerung(false)} />
+        )}
+
         <AbschlagListe dokument={angebot} />
 
         {/* Status-Umschalter */}
@@ -1127,6 +1148,17 @@ function AngebotDetail({
               {formatDatum(angebot.gueltig_bis)}
             </span>
           </div>
+          {/* Issue #596/#701: Versand und Erinnerungen */}
+          {!angebot.ist_entwurf && (
+            <details className="pt-1">
+              <summary className="cursor-pointer text-slate-500 dark:text-slate-400 select-none">
+                Verlauf ({angebot.verlauf?.length ?? 0})
+              </summary>
+              <div className="mt-2">
+                <VerlaufListe eintraege={[...(angebot.verlauf ?? [])].reverse()} />
+              </div>
+            </details>
+          )}
         </div>
 
         {/* Positionen */}
@@ -1264,9 +1296,13 @@ export function AngebotePage() {
   // ?kunde_id=X aus KundenPage → Formular direkt öffnen
   useEffect(() => {
     const kid = searchParams.get('kunde_id')
+    const id = Number(searchParams.get('id'))  // Issue #701: aus dem Dashboard-Widget
     if (kid) {
       setVorKundeId(kid)
       setFormModus('neu')
+      setSearchParams({}, { replace: true })
+    } else if (id) {
+      setSelectedId(id)
       setSearchParams({}, { replace: true })
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps

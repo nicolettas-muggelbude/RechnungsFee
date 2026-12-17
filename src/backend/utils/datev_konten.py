@@ -17,6 +17,12 @@ FINANZKONTEN: dict[str, list[str]] = {
     "SKR03": ["1200", "1210", "1220", "1230", "1240", "1250"],
     "SKR04": ["1800", "1810", "1820", "1830", "1840", "1850"],
 }
+# Issue #647: Kassensystem (POS) als eigene Kasse neben der Barkasse 1000/1600 – „Nebenkasse 1/2“
+# laut DATEV-Kontenrahmen 2026
+KASSENKONTEN: dict[str, list[str]] = {
+    "SKR03": ["1010", "1020"],
+    "SKR04": ["1610", "1620"],
+}
 
 
 def kontenrahmen(db: Session) -> str:
@@ -38,14 +44,21 @@ def finanzkonten_umstellen(db: Session, alt: Optional[str], neu: Optional[str]) 
     von, nach = _rahmen(alt), _rahmen(neu)
     if von == nach:
         return 0
+    anzahl = 0
+    for bereich in (FINANZKONTEN, KASSENKONTEN):
+        anzahl += _bereich_umstellen(db, bereich, von, nach)
+    return anzahl
+
+
+def _bereich_umstellen(db: Session, bereich: dict[str, list[str]], von: str, nach: str) -> int:
     konten = db.query(Konto).all()
-    umzustellen = [k for k in konten if (k.datev_kontonummer or "").strip() in FINANZKONTEN[von]]
+    umzustellen = [k for k in konten if (k.datev_kontonummer or "").strip() in bereich[von]]
     bleibt = {(k.datev_kontonummer or "").strip() for k in konten if k not in umzustellen} - {""}
     vergeben: set[str] = set()
-    for k in sorted(umzustellen, key=lambda k: FINANZKONTEN[von].index(k.datev_kontonummer.strip())):
-        ziel = FINANZKONTEN[nach][FINANZKONTEN[von].index(k.datev_kontonummer.strip())]
+    for k in sorted(umzustellen, key=lambda k: bereich[von].index(k.datev_kontonummer.strip())):
+        ziel = bereich[nach][bereich[von].index(k.datev_kontonummer.strip())]
         if ziel in bleibt or ziel in vergeben:
-            ziel = next((n for n in FINANZKONTEN[nach] if n not in bleibt and n not in vergeben), None)
+            ziel = next((n for n in bereich[nach] if n not in bleibt and n not in vergeben), None)
         k.datev_kontonummer = ziel
         if ziel:
             vergeben.add(ziel)
@@ -73,7 +86,10 @@ def naechste_freie_kontonummer(db: Session, kontoart: str = "bank",
         q = q.filter(Konto.id != ausser_konto_id)
     an_konten = {(n or "").strip() for (n,) in q.all()} - {""}
 
-    eigene_globale = (unt.datev_konto_paypal if kontoart == "zahlungsdienstleister" else unt.datev_konto_bank) if unt else None
+    if kontoart == "kasse":
+        eigene_globale = None
+    else:
+        eigene_globale = (unt.datev_konto_paypal if kontoart == "zahlungsdienstleister" else unt.datev_konto_bank) if unt else None
     if eigene_globale and eigene_globale.strip() not in an_konten:
         return eigene_globale.strip()
 
@@ -81,4 +97,5 @@ def naechste_freie_kontonummer(db: Session, kontoart: str = "bank",
     if unt:
         belegt |= {(n or "").strip() for n in (unt.datev_konto_bank, unt.datev_konto_karte,
                                                  unt.datev_konto_paypal, unt.datev_konto_bar)} - {""}
-    return next((n for n in FINANZKONTEN[rahmen] if n not in belegt), None)
+    bereich = KASSENKONTEN if kontoart == "kasse" else FINANZKONTEN
+    return next((n for n in bereich[rahmen] if n not in belegt), None)

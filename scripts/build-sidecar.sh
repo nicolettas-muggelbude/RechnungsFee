@@ -89,6 +89,7 @@ pyinstaller \
     --hidden-import utils.rechnungs_parser \
     --hidden-import utils.pdfa_konverter \
     --add-data "$BACKEND_DIR/fonts:fonts" \
+    --add-data "$BACKEND_DIR/vorlagen:vorlagen" \
     main.py
 
 # Binary umbenennen: backend → backend-{triple}

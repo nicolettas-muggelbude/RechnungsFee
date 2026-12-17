@@ -378,6 +378,8 @@ export type Unternehmen = {
   pdf_positionsnummern?: boolean
   pdf_artikelnummer?: boolean  // Issue #562: Spalte „Art.-Nr.“ auf Dokumenten
   pdf_positionsdatum?: boolean  // Issue #594: Spalte „Datum“ und Datumsfeld je Position
+  pdf_falzmarken?: boolean  // Issue #667: Falz- und Lochmarken nach DIN 5008
+  kopien_kennzeichnen?: boolean  // Issue #682: erneute Ausgabe mit KOPIE-Wasserzeichen (Standard an)
   logo_pfad?: string | null
   mail_betreff_vorlage?: string | null
   mail_text_vorlage?: string | null
@@ -389,6 +391,13 @@ export type Unternehmen = {
   mail_text_auftrag?: string | null
   mail_betreff_mahnung?: string | null  // Issue #561
   mail_text_mahnung?: string | null
+  /** Issue #609: eigene Mailvorlage für Abschlagsrechnungen, leer = Vorlage der Rechnung */
+  mail_betreff_abschlag?: string | null
+  mail_text_abschlag?: string | null
+  // Issue #701: Erinnerung an Angebote vor Ablauf
+  mail_betreff_angebot_erinnerung?: string | null
+  mail_text_angebot_erinnerung?: string | null
+  angebot_erinnerung_tage?: number
   mail_signatur?: string | null
   smtp_aktiv?: boolean
   smtp_host?: string | null
@@ -404,6 +413,10 @@ export type Unternehmen = {
   gesendet_imap_host?: string | null
   gesendet_imap_port?: number
   thunderbird_aktiv?: boolean
+  // Issue #647: helloCash-Kasse anbinden
+  hellocash_aktiv?: boolean
+  hellocash_token_gesetzt?: boolean
+  hellocash_zuordnung?: string | null  // JSON {helloCash-Zahlungsart: konto_id}
   // Issue #451: Rechnungspostfach per IMAP
   postfach_aktiv?: boolean
   imap_host?: string | null
@@ -431,6 +444,10 @@ export type Unternehmen = {
   wiederkehrend_aktiv?: boolean
   abschlagsrechnungen_aktiv?: boolean
   bt22_bemerkung_aktiv?: boolean
+  adressvorschlaege_aktiv?: boolean
+  rc_inland_aktiv?: boolean  // Migration 221: § 13b im Inland
+  kontostaende_aktiv?: boolean  // Migration 226: Kontostände (Issue #670)
+  branche?: string | null  // Migration 222: Schlüssel der Branchenvorlage
   buchungsvorlagen_aktiv?: boolean
   lagerführung_aktiv?: boolean
   profilmanager_aktiv?: boolean
@@ -458,6 +475,9 @@ export type Unternehmen = {
   schlusstext_proforma?: string | null
   einleitungstext_lieferschein?: string | null
   schlusstext_lieferschein?: string | null
+  /** Issue #609: leer = Text der Rechnung */
+  einleitungstext_abschlag?: string | null
+  schlusstext_abschlag?: string | null
   guv_aktiv?: boolean
   kontenuebersicht_aktiv?: boolean
   bank_import_aktiv?: boolean
@@ -475,10 +495,12 @@ export interface UnternehmenGeheimnisEingabe {
   imap_passwort?: string | null
   backup_extern_passwort?: string | null
   backup_smb_passwort?: string | null
+  hellocash_token?: string | null
   smtp_passwort_entfernen?: boolean
   imap_passwort_entfernen?: boolean
   backup_extern_passwort_entfernen?: boolean
   backup_smb_passwort_entfernen?: boolean
+  hellocash_token_entfernen?: boolean
 }
 export type UnternehmenEingabe = Partial<Unternehmen> & UnternehmenGeheimnisEingabe
 
@@ -506,6 +528,28 @@ export async function deleteLogo(): Promise<void> {
   }
 }
 
+/** Issue #653: Bild für die Mail-Signatur hochladen – liefert den Markdown-Verweis zum Einfügen */
+export async function uploadSignaturBild(file: File): Promise<{ name: string; markdown: string }> {
+  const base = await getBaseUrl()
+  const form = new FormData()
+  form.append('file', file)
+  const res = await apiFetch(`${base}/mail/signatur-bild`, { method: 'POST', body: form })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }))
+    throw new Error(err.detail ?? 'Bild-Upload fehlgeschlagen')
+  }
+  return res.json()
+}
+
+export async function getSignaturBildUrl(name: string): Promise<string> {
+  return signiereUrl(`${await getBaseUrl()}/mail/signatur-bild/${encodeURIComponent(name)}`)
+}
+
+/** Signatur für reine Textmails (Mailprogramm/Thunderbird): eingebettete Bilder gibt es dort nicht */
+export function signaturAlsText(signatur: string | null | undefined): string {
+  return (signatur ?? '').replace(/!\[[^\]]*\]\((logo|bild:[A-Za-z0-9_.-]+)\)/g, '').replace(/\n{3,}/g, '\n\n').trim()
+}
+
 export async function getLogoUrl(version?: number): Promise<string> {
   const base = await getBaseUrl()
   return signiereUrl(`${base}/unternehmen/logo${version ? `?v=${version}` : ''}`)
@@ -516,7 +560,7 @@ export type Konto = {
   id?: number
   name: string
   anbieter: string
-  kontoart: 'bank' | 'zahlungsdienstleister'
+  kontoart: 'bank' | 'zahlungsdienstleister' | 'kasse'  // kasse: Kassensystem, Issue #647
   iban?: string
   bic?: string
   kennung?: string
@@ -524,8 +568,56 @@ export type Konto = {
   ist_standard: boolean
   datev_kontonummer?: string | null
   kontoinhaber?: string | null  // Issue #604: Empfänger im QR-Code, leer = Firmenname
+  anfangsbestand?: string | null        // Issue #670: Stand zu Beginn des Stichtags
+  anfangsbestand_datum?: string | null  // Issue #670: Stichtag (YYYY-MM-DD)
   aktiv?: boolean
   erstellt_am?: string
+}
+/** Issue #670: Stand je Zahlungskonto; saldo null = Anfangsbestand fehlt */
+export interface Kontostand {
+  konto_id: number
+  name: string
+  kontoart: string
+  anfangsbestand: string | null
+  anfangsbestand_datum: string | null
+  saldo: string | null
+  /** Abgleich: letzter Kontostand aus dem Bank-Import (nur wenn die CSV ihn liefert) */
+  bank_saldo: string | null
+  bank_saldo_datum: string | null
+  /** Stand laut RechnungsFee am Tag der letzten Bankzeile */
+  saldo_am_bank_datum: string | null
+}
+export interface KontoblattZeile {
+  journal_id: number
+  datum: string
+  belegnr: string
+  beschreibung: string
+  kategorie: string
+  zahlungsart: string
+  zugeordnet: 'buchung' | 'standard'
+  einnahme: string | null
+  ausgabe: string | null
+  saldo: string | null
+}
+export interface Kontoblatt {
+  konto_id: number
+  name: string
+  kontoart: string
+  anfangsbestand_fehlt: boolean
+  von: string | null
+  bis: string | null
+  anfangsstand: string | null
+  endstand: string | null
+  zeilen: KontoblattZeile[]
+}
+export const getKontostaende = () =>
+  request<{ konten: Kontostand[]; nicht_zugeordnet: number }>('/konten/kontostaende')
+export const getKontoblatt = (id: number, von?: string, bis?: string) => {
+  const p = new URLSearchParams()
+  if (von) p.set('von', von)
+  if (bis) p.set('bis', bis)
+  const q = p.toString()
+  return request<Kontoblatt>(`/konten/${id}/kontoblatt${q ? `?${q}` : ''}`)
 }
 export const getKonten = () => request<Konto[]>('/konten')
 export const getKontenAlle = () => request<Konto[]>('/konten?nur_aktive=false')
@@ -555,6 +647,7 @@ export type Kategorie = {
   eks_kategorie?: string
   euer_zeile?: number
   steuerfrei_paragraf?: SteuerfreiParagraf | null  // Issue #567
+  pauschale?: 'homeoffice' | 'verpflegung' | 'km' | null  // Migration 225
   ust_sonderfall?: string | null  // ig_erwerb | 13b_abs1 | 13b_abs2 | einfuhr_ust
   vorsteuer_prozent: string
   aufteilung_prozent?: string | null  // Issue #617: Voreinstellung der Aufteilung
@@ -623,6 +716,7 @@ export type JournalEintrag = {
   lieferant_id?: number | null    // Issue #566
   lieferant_name?: string | null
   zahlungsart: 'Bar' | 'Karte' | 'Bank' | 'PayPal' | 'Keine' | 'Privat'  // Privat: Issue #470
+  konto_id?: number | null  // Issue #670
   art: 'Einnahme' | 'Ausgabe'
   netto_betrag: string
   ust_satz: string
@@ -663,6 +757,7 @@ export type JournalEintragCreate = {
   kunde_id?: number
   lieferant_id?: number  // Issue #566: nur bei Ausgaben
   zahlungsart: 'Bar' | 'Karte' | 'Bank' | 'PayPal' | 'Keine' | 'Privat'  // Privat: Issue #470
+  konto_id?: number | null  // Issue #670: Zahlungskonto, nur mitschicken wenn gewählt
   art: 'Einnahme' | 'Ausgabe'
   brutto_betrag: string
   ust_satz: string
@@ -735,6 +830,7 @@ export type SplitBuchungCreate = {
   datum: string
   art: 'Einnahme' | 'Ausgabe'
   zahlungsart: 'Bar' | 'Karte' | 'Bank' | 'PayPal' | 'Keine' | 'Privat'  // Privat: Issue #470
+  konto_id?: number | null  // Issue #670
   externe_belegnr?: string
   kunde_id?: number
   lieferant_id?: number  // Issue #566: nur bei Ausgaben
@@ -763,6 +859,15 @@ export const getJournalBelegUrl = async (id: number, drucken = false, download =
   return `${base}/journal/${id}/beleg${qs ? `?${qs}` : ''}`
 }
 
+/** Issue #670: Kontoblatt eines Zahlungskontos als CSV oder PDF */
+export const getKontoblattUrl = async (id: number, format: 'csv' | 'pdf', von?: string, bis?: string): Promise<string> => {
+  const base = await getApiBase()
+  const p = new URLSearchParams({ format })
+  if (von) p.set('von', von)
+  if (bis) p.set('bis', bis)
+  return `${base}/konten/${id}/kontoblatt?${p.toString()}`
+}
+
 export const getKassenbuchExportUrl = async (
   datumVon: string, datumBis: string, format: 'pdf' | 'csv'
 ): Promise<string> => {
@@ -779,12 +884,14 @@ export const getJournalExportUrl = async (
     kategorie_id?: number
     art?: string
     zahlungsart_typ?: string
+    suche?: string  // Issue #687: Text-/Betragssuche wie in der Liste
     format: 'pdf' | 'csv'
   }
 ): Promise<string> => {
   const base = await getApiBase()
   const p = new URLSearchParams()
   if (params.monat) p.set('monat', params.monat)
+  if (params.suche) p.set('suche', params.suche)
   if (params.datum_von) p.set('datum_von', params.datum_von)
   if (params.datum_bis) p.set('datum_bis', params.datum_bis)
   if (params.kategorie_id) p.set('kategorie_id', String(params.kategorie_id))
@@ -913,6 +1020,7 @@ export type Kunde = {
   ist_gemeinnuetzig: boolean
   kundennummer?: string
   debitor_nr?: string | null
+  hellocash_nr?: string | null   // Issue #647: Kundennummer in helloCash (nur lesend, eigentliche Nummer ist kundennummer)
   z_hd?: string
   notizen?: string
   zugferd_aktiv?: boolean
@@ -922,6 +1030,10 @@ export type Kunde = {
   skonto_tage?: number | null
   /** Issue #633: eigenes Zahlungsziel in Tagen, leer = Unternehmens-Standard */
   zahlungsziel_tage?: number | null
+  rc_inland?: boolean  // Migration 221: schuldet die Steuer nach § 13b (USt 1 TG)
+  rc_inland_gueltig_bis?: string | null
+  /** Migration 222: Werte der Formularfelder {schluessel: wert} */
+  zusatzfelder?: Zusatzfelder | null
   ust_idnr_validiert?: boolean
   ust_idnr_validierung_datum?: string | null
   aktiv?: boolean
@@ -1052,12 +1164,17 @@ export async function dsgvoExportKundePdf(id: number, name?: string) {
 
 export type KontokorrentBewegung = {
   datum: string
-  typ: 'rechnung' | 'zahlung' | 'gutschrift' | 'storno'
-  belegnr: string
+  typ: 'rechnung' | 'abschlag' | 'zahlung' | 'skonto' | 'gutschrift' | 'storno' | 'verrechnung' | 'mahngebuehr' | 'verzugszinsen'
+  belegnr: string            // bei Zahlung/Skonto: Nummer der bezahlten Rechnung
   beschreibung: string
   betrag: number
   saldo: number
+  journal_nr?: string | null // Issue #666: Journalnummer einer Zahlung
 }
+
+/** Tooltip der Beleg-Nr.: Beschreibung, bei Zahlungen zusätzlich die Journalnummer */
+export const kontokorrentTooltip = (b: KontokorrentBewegung) =>
+  b.journal_nr ? `${b.beschreibung} · Journal-Nr. ${b.journal_nr}` : b.beschreibung
 export const getKontokorrentKunde = (id: number) =>
   request<KontokorrentBewegung[]>(`/kunden/${id}/kontokorrent`)
 export const getKontokorrentLieferant = (id: number) =>
@@ -1067,12 +1184,22 @@ export const getNaechsteDebitorNr = () =>
 export const getNaechsteKreditorNr = () =>
   request<{ naechste_nr: string | null }>('/lieferanten/naechste-kreditor-nr')
 
+/** Offener Rechnungsbetrag nach Tagen seit Fälligkeit (Forderungsspiegel) */
+export type Altersgliederung = {
+  nicht_faellig: number
+  tage_1_30: number
+  tage_31_60: number
+  tage_61_90: number
+  ueber_90: number
+}
 export type PartnerSaldo = {
   partner_typ: 'kunde' | 'lieferant'
   partner_id: number
   name: string
+  nummer: string | null  // Debitor- bzw. Kreditornummer
   saldo: number
   status: 'offen' | 'guthaben'
+  alter: Altersgliederung
 }
 export const getKontokorrentUebersicht = () =>
   request<PartnerSaldo[]>('/kontokorrent/uebersicht')
@@ -1354,9 +1481,10 @@ async function _downloadElsterDatei(pfad: string, fallbackName: string): Promise
 
 /** Lädt eine Rechnungs-PDF als Datei herunter (kein Viewer).
  *  Für den Mail-Workflow: User speichert die PDF und hängt sie manuell an. */
-export async function downloadPdfForMail(rechnungId: number): Promise<void> {
+export async function downloadPdfForMail(rechnungId: number, original = false): Promise<void> {
   const base = await getBaseUrl()
-  const res = await apiFetch(`${base}/rechnungen/${rechnungId}/pdf?download=1`)
+  // Issue #682: original = bereits archiviertes Original ohne KOPIE-Wasserzeichen
+  const res = await apiFetch(`${base}/rechnungen/${rechnungId}/pdf?download=1${original ? '&original=1' : ''}`)
   if (!res.ok) throw new Error(`PDF-Download fehlgeschlagen: ${res.status}`)
   const blob = await res.blob()
   const cd = res.headers.get('Content-Disposition') ?? ''
@@ -1368,6 +1496,7 @@ export async function downloadPdfForMail(rechnungId: number): Promise<void> {
 export type VerlaufArt =
   | 'ausgegeben' | 'gedruckt' | 'pdf' | 'mail_gesendet' | 'mail_uebergeben'
   | 'mahnung_gesendet' | 'mahnung_uebergeben' | 'mahnung_gedruckt'
+  | 'erinnerung_gesendet' | 'erinnerung_uebergeben'  // Issue #701, nur Angebote
 export type VerlaufKanal = 'druck' | 'smtp' | 'thunderbird' | 'mailprogramm' | 'unbekannt'
 export type VerlaufEintrag = {
   id: number
@@ -1551,6 +1680,8 @@ export type AnalyseErgebnis = {
   positionen_modus?: 'netto' | 'brutto'
   temp_url?: string
   lieferant_vorschlaege?: LieferantVorschlag[]
+  /** E-Rechnung ist eine Gutschrift (Art 381 / UBL CreditNote) – nicht als Rechnung übernehmen */
+  ist_gutschrift?: boolean
 }
 
 /** Liest eine ausgewählte Datei vollständig in den Speicher. Chromium/WebView2 liest eine
@@ -1722,6 +1853,7 @@ export type Rechnung = {
   gutschrift_zu_rechnung_nr: string | null
   verrechnet_in_rechnung_id?: number | null
   verrechnet_in_rechnung_nr?: string | null
+  verrechnet_abgeschlossen?: boolean  // Issue #657: Schlussrechnung finalisiert
   lieferschein_zu_rechnung_id: number | null
   lieferschein_rechnung_ist_entwurf: boolean | null
   lieferschein_zu_rechnung_nr: string | null
@@ -1780,6 +1912,7 @@ export type Rechnung = {
   ist_drittland_leistung: boolean
   ist_ausfuhrlieferung: boolean
   steuerfrei_4?: boolean  // Issue #492
+  ist_rc_inland?: boolean  // Migration 221
   aufteilung_prozent?: string | null  // Issue #503/#617
   aufteilung_kategorie_id?: number | null
 }
@@ -1792,7 +1925,7 @@ export type RechnungCreate = {
   datum: string
   leistung_von?: string
   leistung_bis?: string
-  faellig_am?: string
+  faellig_am?: string | null
   kunde_id?: number
   lieferant_id?: number
   partner_freitext?: string
@@ -1821,6 +1954,7 @@ export type RechnungCreate = {
   ist_drittland_leistung?: boolean
   ist_ausfuhrlieferung?: boolean
   steuerfrei_4?: boolean  // Issue #492
+  ist_rc_inland?: boolean  // Migration 221
   aufteilung_prozent?: number  // Issue #503/#617: nur Eingang, 0 = keine
   aufteilung_kategorie_id?: number | null  // leer = Privatentnahme
   positionen: RechnungspositionCreate[]
@@ -1854,6 +1988,7 @@ export type BarZahlungCreate = {
   betrag?: string
   datum: string
   zahlungsart: 'Bar' | 'Karte' | 'PayPal' | 'Bank' | 'Keine' | 'Privat'  // Privat: Issue #470
+  konto_id?: number  // Issue #670: Zahlungskonto, nur wenn gewählt
   beschreibung?: string
   kategorie_id?: number
   split?: ZahlungSplitPosition[]
@@ -1910,6 +2045,13 @@ export const angebotStatusSetzen = (angebotId: number, status: string) =>
   request<Rechnung>(`/rechnungen/${angebotId}/angebot-status`, {
     method: 'PATCH',
     body: JSON.stringify({ status }),
+  })
+
+// Issue #701: Angebotsfrist verlängern (abgelaufenes Angebot wird wieder offen)
+export const angebotVerlaengern = (angebotId: number, gueltigBis: string) =>
+  request<Rechnung>(`/rechnungen/${angebotId}/gueltig-bis`, {
+    method: 'PATCH',
+    body: JSON.stringify({ gueltig_bis: gueltigBis }),
   })
 
 // --- Aufträge ---
@@ -2061,6 +2203,10 @@ export const oeffnePaketVorschau = async (paketId: number): Promise<void> => {
 
 export const getRechnung = (id: number) => request<Rechnung>(`/rechnungen/${id}`)
 
+/** Issue #669: enthält die PDF tatsächlich die E-Rechnung (XML)? Sonst steht in grund, warum nicht. */
+export interface ZugferdStatus { aktiv: boolean; ok: boolean; grund: string | null }
+export const getZugferdStatus = (id: number) => request<ZugferdStatus>(`/rechnungen/${id}/zugferd-status`)
+
 /** Issue #464: Steuerfall der letzten Ausgangsrechnung eines Kunden (wird bei neuen Rechnungen übernommen). */
 export type LetzterSteuerfall = {
   ist_reverse_charge: boolean
@@ -2086,6 +2232,7 @@ export type RechnungVorschauRequest = {
   ist_drittland_leistung?: boolean
   ist_ausfuhrlieferung?: boolean
   steuerfrei_4?: boolean  // Issue #492
+  ist_rc_inland?: boolean  // Migration 221
 }
 export type RechnungVorschauPosition = {
   ust_satz: string
@@ -2233,11 +2380,13 @@ export type Artikel = {
   beschreibung: string | null
   gruppe_id: number | null
   gruppe_obj: { id: number; name: string } | null
+  erloes_kategorie_id?: number | null  // Issue #678
   differenzbesteuerung: boolean
   lager_aktiv: boolean
   bestand_aktuell: string
   mindestbestand: string
   minusbestand_erlaubt: boolean
+  zusatzfelder?: Zusatzfelder | null  // Migration 222
   aktiv: boolean
   erstellt_am: string
   aktualisiert_am: string
@@ -2255,6 +2404,7 @@ export type ArtikelSuche = {
   vk_netto: string
   ek_brutto: string | null
   differenzbesteuerung: boolean
+  erloes_kategorie_id?: number | null  // Issue #678: belegt die Positionskategorie vor
   lieferant_name: string | null
   beschreibung: string | null
   lager_aktiv: boolean
@@ -2289,14 +2439,71 @@ export type ArtikelCreate = {
   artikelcode?: string | null
   beschreibung?: string | null
   gruppe_id?: number | null
+  erloes_kategorie_id?: number | null  // Issue #678; null = automatisch
   differenzbesteuerung?: boolean
   lager_aktiv?: boolean
   bestand_aktuell?: string
   mindestbestand?: string
   minusbestand_erlaubt?: boolean
+  zusatzfelder?: Zusatzfelder | null  // Migration 222
 }
 
-export type ArtikelUpdate = Partial<ArtikelCreate> & { aktiv?: boolean }
+export type ArtikelUpdate = Partial<ArtikelCreate> & {
+  aktiv?: boolean
+  /** Grund der Bestandskorrektur – landet als Kommentar an der Lagerbewegung. */
+  bestand_kommentar?: string
+}
+
+// --- Branchenvorlagen und Formularfelder (Migration 222) ---
+export type Zusatzfelder = Record<string, string>
+export type FormularBereich = 'kunde' | 'artikel' | 'dienstleistung'
+export type FeldTyp = 'text' | 'zahl' | 'datum' | 'auswahl'
+export type Formularfeld = {
+  id: number
+  bereich: FormularBereich
+  schluessel: string
+  bezeichnung: string
+  typ: FeldTyp
+  optionen: string[] | null
+  pflicht: boolean
+  auf_rechnung: boolean
+  ausgeblendet: boolean
+  sortierung: number
+  herkunft: string  // Schlüssel der Branche oder "eigen"
+  genutzt: boolean
+}
+export type Branche = {
+  schluessel: string
+  name: string
+  symbol: string
+  berufsbezeichnung: string
+  kammer: string | null
+  gewerbe: boolean
+  bezeichnung_des_gewerbes: string
+  steuerbefreiung_4: string | null
+  felder: Record<FormularBereich, { schluessel: string; bezeichnung: string; typ: FeldTyp }[]>
+}
+export type BrancheUebernehmenErgebnis = {
+  branche: string
+  neue_felder: { bereich: FormularBereich; bezeichnung: string }[]
+}
+/** Waren haben eigene Felder, eigene und Fremdleistungen gemeinsame (wie utils/zusatzfelder.py) */
+export const bereichFuerArtikel = (typ: string): FormularBereich => (typ === 'artikel' ? 'artikel' : 'dienstleistung')
+export const getBranchen = () => request<Branche[]>('/branchen')
+export const brancheUebernehmen = (schluessel: string, vorschau = false) =>
+  request<BrancheUebernehmenErgebnis>(
+    `/branchen/${encodeURIComponent(schluessel)}/uebernehmen${vorschau ? '?vorschau=true' : ''}`, { method: 'POST' })
+export const getFormularfelder = (bereich?: FormularBereich) =>
+  request<Formularfeld[]>(`/formularfelder${toQuery({ bereich })}`)
+export const createFormularfeld = (data: {
+  bereich: FormularBereich; bezeichnung: string; typ: FeldTyp; optionen?: string[] | null
+  pflicht?: boolean; auf_rechnung?: boolean
+}) => request<Formularfeld>('/formularfelder', { method: 'POST', body: JSON.stringify(data) })
+export const updateFormularfeld = (id: number, data: Partial<Pick<Formularfeld,
+  'bezeichnung' | 'typ' | 'optionen' | 'pflicht' | 'auf_rechnung' | 'ausgeblendet' | 'sortierung'>>) =>
+  request<Formularfeld>(`/formularfelder/${id}`, { method: 'PUT', body: JSON.stringify(data) })
+export const deleteFormularfeld = (id: number) =>
+  request<void>(`/formularfelder/${id}`, { method: 'DELETE' })
 
 export const getLagerwarnungListe = () =>
   request<Artikel[]>('/artikel/lagerwarnung/liste')
@@ -2315,6 +2522,46 @@ export const updateArtikel = (id: number, data: ArtikelUpdate) =>
   request<Artikel>(`/artikel/${id}`, { method: 'PUT', body: JSON.stringify(data) })
 export const getArtikelRechnungen = (id: number) =>
   request<ArtikelRechnungKurz[]>(`/artikel/${id}/rechnungen`)
+
+// --- Artikel-Verlauf (Bestandsbewegungen mit laufendem Bestand) ---
+export type ArtikelVerlaufEintrag = {
+  id: number
+  datum: string
+  art: string
+  art_label: string
+  menge: string
+  bestand_danach: string
+  herkunft?: string | null
+  herkunft_id?: number | null
+  kommentar?: string | null
+  storniert: boolean
+}
+
+export type ArtikelVerlauf = {
+  artikel_id: number
+  einheit: string
+  von?: string | null
+  bis?: string | null
+  anfangsbestand: string
+  abgang: string
+  storno_abgang: string
+  korrektur: string
+  endbestand: string
+  bestand_aktuell: string
+  eintraege: ArtikelVerlaufEintrag[]
+}
+
+export const getArtikelVerlauf = (
+  id: number,
+  filter?: { von?: string; bis?: string; art?: string },
+) => {
+  const p = new URLSearchParams()
+  if (filter?.von) p.set('von', filter.von)
+  if (filter?.bis) p.set('bis', filter.bis)
+  if (filter?.art) p.set('art', filter.art)
+  const qs = p.toString()
+  return request<ArtikelVerlauf>(`/artikel/${id}/verlauf${qs ? `?${qs}` : ''}`)
+}
 export const deleteArtikel = (id: number) =>
   request<void>(`/artikel/${id}`, { method: 'DELETE' })
 export const archiviereArtikel = (id: number) =>
@@ -2448,6 +2695,7 @@ export type UStVAErgebnis = {
   kz_48?: string  // Issue #492: steuerfreie Umsätze ohne Vorsteuerabzug
   // Nicht im Inland steuerbare Umsätze
   kz_21: string; kz_45: string
+  kz_60?: string  // Migration 221: § 13b im Inland, Kunde schuldet die Steuer
   // C – ig. Erwerb
   kz_89: string; kz_93: string
   kz_90: string; kz_95: string; kz_98: string
@@ -2522,6 +2770,7 @@ export type JahresUStVAErgebnis = {
   ist_kleinunternehmer: boolean
   kz_81: string; kz_83: string; kz_86: string; kz_88: string
   kz_41: string; kz_43: string; kz_87: string; kz_21: string; kz_45: string
+  kz_60?: string  // Migration 221
   kz_89: string; kz_93: string
   kz_90: string; kz_95: string; kz_98: string
   kz_46: string; kz_47: string; kz_84: string; kz_85: string
@@ -2770,6 +3019,8 @@ export type MailSendenRequest = {
   mahnung_id?: number
   dsgvo_kunde_id?: number
   dsgvo_lieferant_id?: number
+  als_kopie?: boolean  // false = bereits ausgegebenes Original unverändert erneut senden
+  erinnerung?: boolean  // Issue #701: Erinnerung an ein Angebot (Verlauf „Erinnerung“)
 }
 
 // hinweis: Mail gesendet, aber Kopie im Ordner „Gesendet“ (IMAP) fehlgeschlagen (Issue #596)
@@ -2806,6 +3057,35 @@ export type PostfachAbrufErgebnis = {
   uebersprungen: string[]
   weitere_mails: boolean
 }
+
+// Issue #647: helloCash-Kasse
+export type HelloCashTestErgebnis = { zahlungsarten: { id: string; name: string }[]; kassensaldo: string | null }
+export const helloCashTesten = () =>
+  request<HelloCashTestErgebnis>('/hellocash/test', { method: 'POST' })
+
+// Issue #647: Stammdaten aus helloCash übernehmen (vorschau = gleicher Lauf ohne Speichern)
+export type HelloCashUebernahmeAuswahl = { artikel: boolean; dienstleistungen: boolean; kunden: boolean; bestaende: boolean }
+export type HelloCashUebernahmeZeile = {
+  hellocash_id: string
+  name: string
+  aktion: 'neu' | 'verknuepfen' | 'verknuepft' | 'uebersprungen'
+  grund: string
+  ziel_id: number | null
+  ziel_nummer: string | null
+  bestand_alt: string | null
+  bestand_neu: string | null
+}
+export type HelloCashUebernahmeErgebnis = {
+  vorschau: boolean
+  artikel: HelloCashUebernahmeZeile[]
+  dienstleistungen: HelloCashUebernahmeZeile[]
+  kunden: HelloCashUebernahmeZeile[]
+  hinweise: string[]
+}
+export const helloCashUebernehmen = (auswahl: HelloCashUebernahmeAuswahl, vorschau: boolean) =>
+  request<HelloCashUebernahmeErgebnis>(`/hellocash/uebernahme?vorschau=${vorschau}`, {
+    method: 'POST', body: JSON.stringify(auswahl),
+  })
 
 export const postfachTesten = () =>
   request<{ ok: boolean; ordner: string; anzahl_mails: number }>('/postfach/test', { method: 'POST' })
@@ -3336,6 +3616,7 @@ export type BankTransaktion = {
   dedupe_hash?: string | null
   notiz?: string | null
   rechnung_info?: RechnungKurzinfo | null
+  weitere_rechnungen?: string[]  // Issue #686: weitere Rechnungen einer Sammelzahlung
   hinweis?: string | null  // Issue #497, nur in der Antwort aufs Buchen
 }
 
@@ -3353,6 +3634,18 @@ export type BankAbgleichVorschlag = {
   betrag_match: boolean
   nummer_match: boolean
   name_match: boolean
+  skonto_betrag?: string | null   // Issue #686: Betrag mit Skonto, wenn am Zahlungstag gültig
+  skonto_bis?: string | null
+  sammel_moeglich?: boolean
+}
+
+// Issue #686: Sammelzahlung – eine Bank-Zahlung auf mehrere Rechnungen
+export type BankSammelVorschau = {
+  fall: 'skonto' | 'voll' | 'teilweise_skonto' | 'verteilt'
+  positionen: { rechnung_id: number; rechnungsnummer: string; restbetrag: string; betrag: string; skonto: boolean }[]
+  zahlung: string
+  ueberschuss: string
+  text: string
 }
 
 export type AutoFilterVorschlag = {
@@ -3461,6 +3754,15 @@ export const bucheUmbuchung = (txId: number, gegenseite: 'transaktion' | 'kasse'
 export const macheUmbuchungRueckgaengig = (txId: number) =>
   request<BankTransaktion[]>(`/bank-import/transaktion/${txId}/umbuchung-rueckgaengig`, { method: 'POST' })
 
+export const sammelVorschau = (txId: number, rechnungIds: number[]) =>
+  request<BankSammelVorschau>(`/bank-import/transaktion/${txId}/sammel-vorschau`, {
+    method: 'POST', body: JSON.stringify({ rechnung_ids: rechnungIds }),
+  })
+export const bucheSammel = (txId: number, rechnungIds: number[]) =>
+  request<BankTransaktion>(`/bank-import/transaktion/${txId}/buchen-sammel`, {
+    method: 'POST', body: JSON.stringify({ rechnung_ids: rechnungIds }),
+  })
+
 export const bucheTransaktion = (
   txId: number,
   rechnungId: number | null = null,
@@ -3528,12 +3830,6 @@ export const createForderung = (data: {
   journal_id?: number
   notiz?: string
 }) => request<Forderung>('/forderungen', { method: 'POST', body: JSON.stringify(data) })
-
-export const forderungAusgleichen = (forderungId: number, journalId: number) =>
-  request<Forderung>(`/forderungen/${forderungId}/ausgleichen`, {
-    method: 'PATCH',
-    body: JSON.stringify({ journal_id: journalId }),
-  })
 
 export const forderungAusbuchen = (forderungId: number, kategorieId: number, notiz?: string) =>
   request<Forderung>(`/forderungen/${forderungId}/ausbuchen`, {

@@ -16,6 +16,7 @@ Vielen Dank für dein Interesse an RechnungsFee! Wir freuen uns über jeden Beit
 ## 📋 Inhaltsverzeichnis
 
 - [Code of Conduct](#code-of-conduct)
+- [Was in RechnungsFee passt](#-was-in-rechnungsfee-passt)
 - [Wie kann ich beitragen?](#wie-kann-ich-beitragen)
   - [Feedback & Ideen](#-feedback--ideen)
   - [Bugs melden](#-bugs-melden)
@@ -58,6 +59,22 @@ Wir verpflichten uns zu einem offenen und einladenden Umfeld für alle, unabhän
 
 ---
 
+## 🧭 Was in RechnungsFee passt
+
+RechnungsFee ist unter der Haube recht umfangreich. In der Anwendung soll davon aber möglichst wenig auffallen: Wer eine Funktion braucht, findet sie, alle anderen sehen sie nicht. RechnungsFee will keine „eierlegende Wollmilchsau“ sein, sondern eine übersichtliche Fakturierung und Buchhaltung für Freiberufler, Selbstständige und kleine Unternehmen.
+
+Daran messen wir neue Funktionen:
+
+- **Klarer Zweck:** Eine Funktion löst ein konkretes Problem bei der Fakturierung, der Buchhaltung oder den Meldungen ans Finanzamt. „Wäre auch nett“ reicht nicht.
+- **Unauffällig:** Neue Funktionen sind standardmäßig aus und werden unter Einstellungen → Unternehmen → Funktionen eingeschaltet. Erst dann erscheinen Menüpunkte, Felder oder Hinweise.
+- **Bestehendes bleibt:** Was heute funktioniert und genutzt wird, ändern wir nicht nebenbei, auch nicht zum Aufräumen von Auswahllisten.
+- **Keine Steuerberatung:** RechnungsFee bucht und rechnet nach festen Regeln. Tipps, was man noch absetzen könnte, oder Optimierungsvorschläge gehören nicht hinein. Für deren Richtigkeit könnten wir nicht einstehen.
+- **Keine fremden Dienste ohne Zustimmung:** Daten verlassen den Rechner nur, wenn der Nutzer das ausdrücklich eingeschaltet hat.
+
+**Größere Funktionen bitte vorher absprechen.** Öffne zuerst ein Issue und beschreib, für wen die Funktion gedacht ist und wie der Ablauf im Alltag aussieht. So klären wir vorab, ob und in welcher Form sie passt, und deine Arbeit ist nicht umsonst. Fehlerbehebungen und kleine Verbesserungen kannst du jederzeit direkt als Pull Request schicken.
+
+---
+
 ## 🚀 Wie kann ich beitragen?
 
 ### 💬 Feedback & Ideen
@@ -92,6 +109,7 @@ Feature-Wünsche sind willkommen! Bitte:
 
 ### 💻 Code beitragen
 
+0. **Größere Funktion?** Erst ein Issue öffnen und abstimmen (siehe [Was in RechnungsFee passt](#-was-in-rechnungsfee-passt))
 1. **Fork** das Repository
 2. **Clone** deinen Fork: `git clone https://github.com/DEIN-NAME/RechnungsFee.git`
 3. **Branch** vom passenden Basis-Branch erstellen (siehe [Branches](#-branches)), z. B.:

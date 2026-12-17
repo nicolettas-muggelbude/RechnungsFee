@@ -1,0 +1,78 @@
+name: Verdächtige Kommentare ausblenden
+
+# Bots antworten auf frische Bug-Reports mit einer erfundenen Lösung und einem Befehl, der Schadsoftware
+# lädt und ausführt (Issue #669: verschleiertes PowerShell „iex (irm …)“). Dieser Workflow klappt solche
+# Kommentare als Spam ein (umkehrbar, kein Löschen – Fehltreffer lassen sich wieder aufklappen) und
+# warnt einmal je Issue. Kommentartext wird nur über context.payload gelesen, nie per ${{ }} in das
+# Skript eingesetzt (sonst Skript-Injection über den Kommentar).
+
+on:
+  issue_comment:
+    types: [created, edited]
+  issues:
+    types: [opened, edited]
+
+permissions:
+  issues: write
+  pull-requests: write
+
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v9
+        with:
+          script: |
+            const ev = context.payload
+            const eintrag = ev.comment ?? ev.issue
+            if (!eintrag) return
+            if (['OWNER', 'MEMBER', 'COLLABORATOR'].includes(eintrag.author_association)) return
+            if (eintrag.user?.type === 'Bot') return
+            const text = eintrag.body ?? ''
+
+            const muster = [
+              ['PowerShell führt heruntergeladenen Code aus', /\b(iex|invoke-expression)\b/i],
+              ['PowerShell-Download', /\b(irm|iwr|invoke-restmethod|invoke-webrequest)\b/i],
+              ['verschlüsselter PowerShell-Befehl', /powershell(\.exe)?\b[^\n]*\s-(e|ec|enc|encodedcommand)\b/i],
+              ['Download direkt in die Shell', /\b(curl|wget)\b[^\n]*\|\s*(sudo\s+)?(ba|z)?sh\b/i],
+              ['Windows-Hilfsprogramm zum Nachladen', /\b(mshta|certutil|bitsadmin|rundll32|regsvr32)\b/i],
+            ]
+            const treffer = muster.filter(([, re]) => re.test(text)).map(([name]) => name)
+
+            // Programme zum Herunterladen: überall verdächtig außer in unseren Releases;
+            // Archive (zip/7z/rar) nur außerhalb von GitHub (Log-Anhänge liegen unter user-attachments)
+            const eigeneReleases = /^https:\/\/github\.com\/nicolettas-muggelbude\/RechnungsFee\/releases\//i
+            for (const url of text.match(/https?:\/\/[^\s)>\]"'`]+/gi) ?? []) {
+              if (eigeneReleases.test(url)) continue
+              if (/\.(exe|msi|scr|bat|cmd|ps1|vbs|hta|jar|apk|dmg|appimage)([?#]|$)/i.test(url)) {
+                treffer.push('Link auf ein Programm')
+              } else if (/\.(zip|7z|rar)([?#]|$)/i.test(url) && !/^https:\/\/github\.com\//i.test(url)) {
+                treffer.push('Link auf ein Archiv außerhalb von GitHub')
+              }
+            }
+            if (!treffer.length) return
+            core.warning(`Verdächtig (${eintrag.user?.login}): ${[...new Set(treffer)].join(', ')}`)
+
+            if (ev.comment) {
+              await github.graphql(
+                'mutation($id: ID!) { minimizeComment(input: {subjectId: $id, classifier: SPAM}) { minimizedComment { isMinimized } } }',
+                { id: ev.comment.node_id },
+              )
+            }
+
+            const MARKE = '<!-- schadcode-warnung -->'
+            const { owner, repo } = context.repo
+            const issue_number = ev.issue.number
+            const vorhandene = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number, per_page: 100 })
+            if (vorhandene.some((c) => c.body?.includes(MARKE))) return
+
+            const was = ev.comment
+              ? 'Ein Kommentar in diesem Issue wurde automatisch ausgeblendet'
+              : 'Dieses Issue enthält einen verdächtigen Befehl oder Download-Link'
+            await github.rest.issues.createComment({
+              owner, repo, issue_number,
+              body: `${MARKE}
+            ⚠️ **Sicherheitshinweis:** ${was}, weil er einen Befehl oder Download enthält, wie er typischerweise Schadsoftware verbreitet.
+
+            Bitte führe keine Befehle aus Kommentaren aus und lade keine Programme von fremden Seiten herunter. RechnungsFee fordert dich dazu nie auf. Der Beitrag wird von Hand geprüft.`,
+            })

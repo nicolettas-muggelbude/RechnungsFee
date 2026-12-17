@@ -5,7 +5,7 @@ Getrennt von den SQLAlchemy-Models (database/models.py).
 
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Literal, Optional, List
+from typing import Any, Literal, Optional, List
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from .schemas_rechnungen import BelegResponse
@@ -85,6 +85,8 @@ class UnternehmenBase(BaseModel):
     pdf_positionsnummern: bool = False
     pdf_artikelnummer: bool = False  # Issue #562
     pdf_positionsdatum: bool = False  # Issue #594
+    pdf_falzmarken: bool = False  # Issue #667
+    kopien_kennzeichnen: bool = True  # Issue #682: erneute Ausgabe mit KOPIE-Wasserzeichen
     einleitungstext: Optional[str] = None
     schlusstext: Optional[str] = None
     einleitungstext_angebot: Optional[str] = None
@@ -95,6 +97,8 @@ class UnternehmenBase(BaseModel):
     schlusstext_proforma: Optional[str] = None
     einleitungstext_lieferschein: Optional[str] = None
     schlusstext_lieferschein: Optional[str] = None
+    einleitungstext_abschlag: Optional[str] = None  # Issue #609, leer = Text der Rechnung
+    schlusstext_abschlag: Optional[str] = None
     logo_pfad: Optional[str] = None
     mail_betreff_vorlage: Optional[str] = None
     mail_text_vorlage: Optional[str] = None
@@ -106,6 +110,12 @@ class UnternehmenBase(BaseModel):
     mail_text_auftrag: Optional[str] = None
     mail_betreff_mahnung: Optional[str] = None  # Issue #561
     mail_text_mahnung: Optional[str] = None
+    mail_betreff_abschlag: Optional[str] = None  # Issue #609, leer = Vorlage der Rechnung
+    mail_text_abschlag: Optional[str] = None
+    # Issue #701: Erinnerung an Angebote vor Ablauf
+    mail_betreff_angebot_erinnerung: Optional[str] = None
+    mail_text_angebot_erinnerung: Optional[str] = None
+    angebot_erinnerung_tage: int = 7
     mail_signatur: Optional[str] = None
     smtp_aktiv: bool = False
     smtp_host: Optional[str] = None
@@ -121,6 +131,8 @@ class UnternehmenBase(BaseModel):
     gesendet_imap_port: int = 993
     thunderbird_aktiv: bool = False
     postfach_aktiv: bool = False
+    hellocash_aktiv: bool = False      # Issue #647
+    hellocash_zuordnung: Optional[str] = None  # JSON {helloCash-Zahlungsart: konto_id}
     imap_host: Optional[str] = None
     imap_port: int = 993
     imap_ssl: bool = True
@@ -148,6 +160,11 @@ class UnternehmenBase(BaseModel):
     profilmanager_aktiv: bool = False
     abschlagsrechnungen_aktiv: bool = False
     bt22_bemerkung_aktiv: bool = False
+    adressvorschlaege_aktiv: bool = False
+    rc_inland_aktiv: bool = False  # Migration 221: § 13b im Inland
+    kontostaende_aktiv: bool = False  # Migration 226: Kontostände (Issue #670)
+    # Migration 222: Schlüssel der Branchenvorlage (utils/branchen.py), None = keine
+    branche: Optional[str] = None
     backup_extern_pfad_1:   Optional[str] = None
     backup_extern_pfad_2:   Optional[str] = None
     backup_smb_benutzer:    Optional[str] = None
@@ -166,6 +183,28 @@ class UnternehmenBase(BaseModel):
     bank_import_manuell: bool = False
     dashboard_config: Optional[str] = None
     datenmigration_aktiv: bool = False
+
+    @field_validator("hellocash_zuordnung")
+    @classmethod
+    def check_hellocash_zuordnung(cls, v: Optional[str]) -> Optional[str]:
+        # Issue #647: JSON {helloCash-Zahlungsart: konto_id}
+        if v in (None, ""):
+            return None
+        import json
+        try:
+            d = json.loads(v)
+        except ValueError as e:
+            raise ValueError("hellocash_zuordnung muss JSON sein") from e
+        if not isinstance(d, dict) or not all(isinstance(k, str) and isinstance(i, int) for k, i in d.items()):
+            raise ValueError("hellocash_zuordnung: Zahlungsart → Konto-ID")
+        return json.dumps(d, ensure_ascii=False)
+
+    @field_validator("angebot_erinnerung_tage")
+    @classmethod
+    def check_angebot_erinnerung_tage(cls, v: int) -> int:
+        if not 1 <= v <= 90:
+            raise ValueError("Vorlauf für die Angebotserinnerung muss zwischen 1 und 90 Tagen liegen")
+        return v
 
     @field_validator("imap_intervall_minuten")
     @classmethod
@@ -241,6 +280,16 @@ class UnternehmenBase(BaseModel):
         from utils.mailfelder import bereinige_mailfeld
         return bereinige_mailfeld(v)
 
+    @field_validator("branche")
+    @classmethod
+    def check_branche(cls, v: Optional[str]) -> Optional[str]:
+        if not v:
+            return None
+        from utils.branchen import branche
+        if branche(v) is None:
+            raise ValueError(f"Unbekannte Branche: {v}")
+        return v
+
     @model_validator(mode="after")
     def erzwinge_kalenderjahr_wenn_inaktiv(self):
         # geschaeftsjahr_beginn ist die einzige Quelle der Wahrheit für die Zeitraumberechnung
@@ -263,10 +312,12 @@ class GeheimnisEingabe(BaseModel):
     imap_passwort: Optional[str] = None
     backup_extern_passwort: Optional[str] = None
     backup_smb_passwort: Optional[str] = None
+    hellocash_token: Optional[str] = None  # Issue #647
     smtp_passwort_entfernen: bool = False
     imap_passwort_entfernen: bool = False
     backup_extern_passwort_entfernen: bool = False
     backup_smb_passwort_entfernen: bool = False
+    hellocash_token_entfernen: bool = False
 
 
 # Felder aus GeheimnisEingabe – laufen nie durch die setattr-Schleife der Stammdaten-Endpunkte
@@ -295,6 +346,7 @@ class UnternehmenResponse(UnternehmenBase):
     imap_passwort_gesetzt: bool = False
     backup_extern_passwort_gesetzt: bool = False
     backup_smb_passwort_gesetzt: bool = False
+    hellocash_token_gesetzt: bool = False
 
     model_config = {"from_attributes": True}
 
@@ -306,7 +358,7 @@ class UnternehmenResponse(UnternehmenBase):
 class KontoBase(BaseModel):
     name: str
     anbieter: str
-    kontoart: str = "bank"          # bank|zahlungsdienstleister
+    kontoart: str = "bank"          # bank|zahlungsdienstleister|kasse (Kassensystem, Issue #647)
     iban: Optional[str] = None
     bic: Optional[str] = None
     kennung: Optional[str] = None   # PayPal-E-Mail, Stripe-ID etc.
@@ -314,6 +366,9 @@ class KontoBase(BaseModel):
     ist_standard: bool = False
     datev_kontonummer: Optional[str] = None  # individuelles DATEV-Gegenkonto (z.B. 1200, 1210)
     kontoinhaber: Optional[str] = Field(None, max_length=70)  # Issue #604, EPC-QR: max. 70 Zeichen
+    # Issue #670: Anfangsbestand zu Beginn des Stichtags (beide oder keins)
+    anfangsbestand: Optional[Decimal] = Field(None, max_digits=12, decimal_places=2)
+    anfangsbestand_datum: Optional[date] = None
 
     @field_validator("kontoinhaber")
     @classmethod
@@ -337,8 +392,8 @@ class KontoBase(BaseModel):
     @field_validator("kontoart")
     @classmethod
     def check_kontoart(cls, v: str) -> str:
-        if v not in ("bank", "zahlungsdienstleister"):
-            raise ValueError("kontoart muss 'bank' oder 'zahlungsdienstleister' sein")
+        if v not in ("bank", "zahlungsdienstleister", "kasse"):
+            raise ValueError("kontoart muss 'bank', 'zahlungsdienstleister' oder 'kasse' sein")
         return v
 
     @field_validator("kontotyp")
@@ -364,6 +419,9 @@ class KontoUpdate(BaseModel):
     ist_standard: Optional[bool] = None
     datev_kontonummer: Optional[str] = None
     kontoinhaber: Optional[str] = Field(None, max_length=70)  # "" = zurück auf Standard
+    # Issue #670: nur übernommen, wenn im Request (None = Anfangsbestand entfernen)
+    anfangsbestand: Optional[Decimal] = Field(None, max_digits=12, decimal_places=2)
+    anfangsbestand_datum: Optional[date] = None
     aktiv: Optional[bool] = None
 
 
@@ -393,6 +451,7 @@ class KategorieResponse(BaseModel):
     eks_kategorie: Optional[str]
     euer_zeile: Optional[int]
     steuerfrei_paragraf: Optional[str] = None  # Issue #567: 3_26 | 3_26a | None
+    pauschale: Optional[str] = None  # Migration 225: homeoffice | verpflegung | km | None
     ust_sonderfall: Optional[str] = None  # ig_erwerb | 13b_abs1 | 13b_abs2 | einfuhr_ust (Issue #503: nur lesend)
     vorsteuer_prozent: Decimal
     # Issue #617: Voreinstellung der Aufteilung (Ziel leer = Privatentnahme)
@@ -434,6 +493,9 @@ class KategorieCreate(BaseModel):
     ust_satz_standard: int = 0
     beschreibung: Optional[str] = None
     steuerfrei_paragraf: Optional[str] = None  # Issue #567: 3_26 | 3_26a | None (nur Erlös)
+    # Migration 225: eigene Kategorie als Pauschale kennzeichnen (nur Aufwand); beim Bearbeiten nur
+    # übernommen, wenn es im Request steht - ältere Formulare ohne das Feld löschen es nicht
+    pauschale: Optional[str] = None
 
 KategorieUpdate = KategorieCreate
 
@@ -460,6 +522,7 @@ class JournalEintragCreate(BaseModel):
     kunde_id: Optional[int] = None
     lieferant_id: Optional[int] = None  # Issue #566: nur bei Ausgaben
     zahlungsart: str = "Bar"  # Bar|Karte|Bank|PayPal
+    konto_id: Optional[int] = None  # Issue #670: Zahlungskonto (nur Bank/Karte/PayPal), nur wenn mitgeschickt
     art: str  # Einnahme|Ausgabe
     brutto_betrag: Decimal
     ust_satz: Decimal = Decimal("0")
@@ -509,6 +572,7 @@ class JournalEintragResponse(BaseModel):
     privatanteil_zu_id: Optional[int] = None  # Issue #503: privater Teil → betrieblicher Teil
     lieferant_name: Optional[str] = None
     zahlungsart: str
+    konto_id: Optional[int] = None  # Issue #670: Zahlungskonto, falls an der Buchung gesetzt
     art: str
     netto_betrag: Decimal
     ust_satz: Decimal
@@ -613,6 +677,7 @@ class SplitBuchungCreate(BaseModel):
     datum: date
     art: str
     zahlungsart: str = "Bar"
+    konto_id: Optional[int] = None  # Issue #670: Zahlungskonto für alle Positionen
     externe_belegnr: Optional[str] = None
     kunde_id: Optional[int] = None
     lieferant_id: Optional[int] = None  # Issue #566: nur bei Ausgaben
@@ -739,6 +804,11 @@ class KundeBase(BaseModel):
     skonto_tage: Optional[int] = None
     # Issue #633: eigenes Zahlungsziel (Tage), leer = Unternehmens-Standard
     zahlungsziel_tage: Optional[int] = Field(default=None, ge=0, le=365)
+    # Migration 221: schuldet die Steuer nach § 13b Abs. 5 UStG (Bescheinigung USt 1 TG)
+    rc_inland: bool = False
+    rc_inland_gueltig_bis: Optional[date] = None
+    # Migration 222: Werte der Formularfelder {schluessel: wert}, geprüft in kunden.py
+    zusatzfelder: Optional[dict[str, Any]] = None
 
     @field_validator("webseite", "mobil", "telefon")
     @classmethod
@@ -761,6 +831,7 @@ class KundeResponse(KundeBase):
     mahnung_warnung: bool
     mahnsperre_bis: Optional[date] = None
     mahnsperre_grund: Optional[str] = None
+    hellocash_nr: Optional[str] = None  # Issue #647: Nummer in helloCash, nur lesend
     erstellt_am: datetime
     aktualisiert_am: datetime
 

@@ -17,7 +17,9 @@ from database.models import DokumentVerlauf, Mahnung, MahnungRechnung, Rechnung
 # Versand des Dokuments selbst (Spalte „Versand“ in der Liste); Mahnungen zählen nicht dazu
 VERSAND_ARTEN = ("ausgegeben", "gedruckt", "pdf", "mail_gesendet", "mail_uebergeben")
 MAHNUNG_ARTEN = ("mahnung_gesendet", "mahnung_uebergeben", "mahnung_gedruckt")
-ARTEN = VERSAND_ARTEN + MAHNUNG_ARTEN
+# Issue #701: Erinnerung an ein Angebot vor Ablauf – kein erneuter Versand des Dokuments
+ERINNERUNG_ARTEN = ("erinnerung_gesendet", "erinnerung_uebergeben")
+ARTEN = VERSAND_ARTEN + MAHNUNG_ARTEN + ERINNERUNG_ARTEN
 KANAELE = ("druck", "smtp", "thunderbird", "mailprogramm", "unbekannt")
 
 

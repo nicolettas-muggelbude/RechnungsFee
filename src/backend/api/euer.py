@@ -201,6 +201,12 @@ def _zeile_13_beitrag(e: Journaleintrag, ku: Optional[bool], haupt_zeile: Option
     Steuerfreie Umsätze nach § 4 UStG (Heilberufe, Unterricht) laufen seit Issue #492 über
     Rechnungen mit dem Kennzeichen steuerfrei_4 auf „Betriebseinnahmen (0%)“ und damit ebenfalls hier."""
     kat = e.kategorie
+    # Folge Issue #464: Dienstleistung an einen Unternehmer im Ausland (§ 3a Abs. 2 UStG, Reverse
+    # Charge EU oder Drittland) - Leistungsort im Ausland, in Deutschland nicht steuerbar
+    rechnung = e.rechnung
+    if (ku is True and haupt_zeile == _ZEILE_KLEINUNTERNEHMER and rechnung is not None
+            and (rechnung.ist_reverse_charge or rechnung.ist_drittland_leistung)):
+        return haupt_beitrag
     if ku is True and haupt_zeile == _ZEILE_KLEINUNTERNEHMER and kat and kat.euer_zeile == _ZEILE_STEUERFREI:
         # Issue #549: Vor v0.7.6 (#480) buchten Zahlungen auf Kleinunternehmer-Rechnungen
         # automatisch auf „Betriebseinnahmen (0%)“ - das sind normale Kleinunternehmer-Umsätze,

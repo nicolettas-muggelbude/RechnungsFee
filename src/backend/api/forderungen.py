@@ -56,10 +56,6 @@ class ForderungResponse(BaseModel):
     model_config = {"from_attributes": True}
 
 
-class AusgleichRequest(BaseModel):
-    journal_id: int
-
-
 class AusbuchenRequest(BaseModel):
     kategorie_id: int
     notiz: Optional[str] = None
@@ -121,23 +117,9 @@ def create_forderung(data: ForderungCreate, db: Session = Depends(get_db)):
     return f
 
 
-@router.patch("/{forderung_id}/ausgleichen", response_model=ForderungResponse)
-def forderung_ausgleichen(
-    forderung_id: int,
-    data: AusgleichRequest,
-    db: Session = Depends(get_db),
-):
-    """Forderung mit einem bestehenden Journal-Eintrag (Rücküberweisung) ausgleichen."""
-    f = db.query(Forderung).filter(Forderung.id == forderung_id).first()
-    if not f:
-        raise HTTPException(status_code=404, detail="Forderung nicht gefunden.")
-    if f.status != "offen":
-        raise HTTPException(status_code=409, detail="Forderung ist nicht offen.")
-    f.status = "ausgeglichen"
-    f.ausgleich_journal_id = data.journal_id
-    db.commit()
-    db.refresh(f)
-    return f
+# Ausgleichen gibt es nur über Verrechnen, Ausbuchen und die Rückzahlung im Bank-Import. Der frühere
+# PATCH /{id}/ausgleichen (ohne Oberfläche) schloss den Posten ohne Buchung und ließ ein Guthaben auf
+# dem Verrechnungskonto (Nebenfund Issue #502) dauerhaft offen - entfernt.
 
 
 @router.patch("/{forderung_id}/ausbuchen", response_model=ForderungResponse)

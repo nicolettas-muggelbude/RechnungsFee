@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   stornoJournaleintrag, getUnternehmen, getJournalBelegUrl, getJournalAnhangUrl, journalBelege, openUrl, isTauri, type JournalEintrag,
+  signaturAlsText,
 } from '../../api/client'
 import { InfoTooltip } from '../../components/InfoTooltip'
 import { sendeUeberThunderbird, ThunderbirdNichtGefundenError } from '../../utils/thunderbirdVersand'
@@ -94,7 +95,7 @@ export function BuchungDetail({ eintrag: e, bereitsStorniert, onClose, onBearbei
     if (unternehmen?.thunderbird_aktiv) {
       try {
         let text = `anbei der Beleg vom ${datum}.\n\nBeleg-Nr.: ${e.belegnr}\nBetrag: ${formatEuro(e.brutto_betrag)}`
-        if (unternehmen.mail_signatur) text += `\n\n${unternehmen.mail_signatur}`
+        if (unternehmen.mail_signatur) text += `\n\n${signaturAlsText(unternehmen.mail_signatur)}`
         const anhaenge = [
           { url: await getJournalBelegUrl(e.id, false, true), dateiname: `Beleg_${e.belegnr}.pdf` },
           ...await Promise.all(journalBelege(e).map(async (a) => ({
@@ -120,7 +121,7 @@ export function BuchungDetail({ eintrag: e, bereitsStorniert, onClose, onBearbei
     const subject = encodeURIComponent(`Beleg ${e.belegnr}`)
     let bodyText = `anbei der Beleg vom ${datum}.\n\nBeleg-Nr.: ${e.belegnr}\nBetrag: ${formatEuro(e.brutto_betrag)}\n\nBitte den heruntergeladenen Beleg als Anhang einfügen.`
     if (unternehmen?.mail_signatur) {
-      bodyText += `\n\n${unternehmen.mail_signatur}`
+      bodyText += `\n\n${signaturAlsText(unternehmen.mail_signatur)}`
     }
     const body = encodeURIComponent(bodyText)
     const mailtoUrl = `mailto:${email}?subject=${subject}&body=${body}`

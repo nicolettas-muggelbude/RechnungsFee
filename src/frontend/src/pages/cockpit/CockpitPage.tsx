@@ -9,6 +9,7 @@ import { getCockpit, type CockpitDaten } from '../../api/client'
 import { useMxAuto } from '../../hooks/useAnsicht'
 import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
 import { OffeneAnschaffungenHinweis } from '../../components/OffeneAnschaffungenHinweis'
+import { cockpitFilter } from '../../store/filterStore'
 
 // ── Hilfsfunktionen ────────────────────────────────────────────────────────────
 
@@ -101,14 +102,15 @@ function EurTooltip({ active, payload, label }: any) {
 type Zeitraum = 'monat' | 'quartal' | 'jahr'
 
 function useZeitraum() {
-  const jetzt = new Date()
-  const aktJahr = jetzt.getFullYear()
-  const aktMonat = jetzt.getMonth() + 1
-
-  const [art, setArt] = useState<Zeitraum>('monat')
-  const [jahr, setJahr] = useState(aktJahr)
-  const [monat, setMonat] = useState(aktMonat)
-  const [quartal, setQuartal] = useState(Math.ceil(aktMonat / 3))
+  // Issue #671: Auswahl bleibt bis zum Programmende erhalten (filterStore), auch beim Seitenwechsel
+  const [art, _setArt] = useState<Zeitraum>(() => cockpitFilter.art)
+  const [jahr, _setJahr] = useState(() => cockpitFilter.jahr)
+  const [monat, _setMonat] = useState(() => cockpitFilter.monat)
+  const [quartal, _setQuartal] = useState(() => cockpitFilter.quartal)
+  const setArt = (v: Zeitraum) => { cockpitFilter.art = v; _setArt(v) }
+  const setJahr = (v: number) => { cockpitFilter.jahr = v; _setJahr(v) }
+  const setMonat = (v: number) => { cockpitFilter.monat = v; _setMonat(v) }
+  const setQuartal = (v: number) => { cockpitFilter.quartal = v; _setQuartal(v) }
 
   const wert =
     art === 'monat'   ? `${jahr}-${String(monat).padStart(2, '0')}` :

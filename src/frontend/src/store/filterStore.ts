@@ -69,6 +69,24 @@ export const dashboardFilter: DashboardFilterState = {
 }
 
 // ---------------------------------------------------------------------------
+// Cockpit (Issue #671: Zeitraum ging beim Seitenwechsel verloren)
+// ---------------------------------------------------------------------------
+
+export interface CockpitFilterState {
+  art:     'monat' | 'quartal' | 'jahr'
+  jahr:    number
+  monat:   number   // 1–12
+  quartal: number   // 1–4
+}
+
+export const cockpitFilter: CockpitFilterState = {
+  art:     'monat',
+  jahr:    new Date().getFullYear(),
+  monat:   new Date().getMonth() + 1,
+  quartal: Math.ceil((new Date().getMonth() + 1) / 3),
+}
+
+// ---------------------------------------------------------------------------
 // Rechnungen (Ausgangs-/Eingangsrechnungen + Lieferscheine)
 // ---------------------------------------------------------------------------
 

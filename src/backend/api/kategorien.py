@@ -6,7 +6,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from database.connection import get_db
-from database.models import Kategorie, Journaleintrag, Rechnungsposition, Rechnung, BankTransaktion, AutoFilterRegel
+from database.models import (
+    Artikel, Kategorie, Journaleintrag, Rechnungsposition, Rechnung, BankTransaktion, AutoFilterRegel,
+)
 from fastapi.responses import FileResponse
 from .schemas import KategorieResponse, KategorieKontoUpdate, KategorieCreate, KategorieUpdate, KategorieBeschreibungUpdate, KategorieAufteilungUpdate
 
@@ -36,6 +38,19 @@ def _steuerfrei_paragraf(data: KategorieCreate) -> str | None:
         raise HTTPException(status_code=422, detail="Unbekannte Steuerbefreiung.")
     if data.kontenart != "Erlös":
         raise HTTPException(status_code=422, detail="Steuerfreie Einnahmen nach § 3 EStG gibt es nur bei Erlös-Kategorien.")
+    return wert
+
+
+def _pauschale(data: KategorieCreate) -> str | None:
+    """Migration 225: Kennzeichen für Pauschalen ohne Beleg - nur bei Aufwand-Kategorien."""
+    from database.seed import PAUSCHALEN
+    wert = data.pauschale or None
+    if wert is None:
+        return None
+    if wert not in PAUSCHALEN:
+        raise HTTPException(status_code=422, detail="Unbekannte Pauschale.")
+    if data.kontenart != "Aufwand":
+        raise HTTPException(status_code=422, detail="Pauschalen gibt es nur bei Aufwand-Kategorien.")
     return wert
 
 
@@ -80,6 +95,7 @@ def create_kategorie(data: KategorieCreate, db: Session = Depends(get_db)):
         konto_skr04_default=data.konto_skr04,
         euer_zeile=data.euer_zeile,
         steuerfrei_paragraf=_steuerfrei_paragraf(data),
+        pauschale=_pauschale(data),
         eks_kategorie=data.eks_kategorie,
         vorsteuer_prozent=data.vorsteuer_prozent,
         ust_satz_standard=data.ust_satz_standard,
@@ -113,6 +129,10 @@ def update_kategorie(kategorie_id: int, data: KategorieCreate, db: Session = Dep
     kat.konto_skr04_default = data.konto_skr04 or None
     kat.euer_zeile = data.euer_zeile
     kat.steuerfrei_paragraf = _steuerfrei_paragraf(data)
+    if "pauschale" in data.model_fields_set:
+        kat.pauschale = _pauschale(data)
+    elif kat.pauschale and data.kontenart != "Aufwand":
+        kat.pauschale = None  # Kennzeichen passt nach Wechsel der Kontenart nicht mehr
     kat.eks_kategorie = data.eks_kategorie or None
     kat.vorsteuer_prozent = data.vorsteuer_prozent
     kat.ust_satz_standard = data.ust_satz_standard
@@ -241,5 +261,8 @@ def delete_kategorie(kategorie_id: int, db: Session = Depends(get_db)):
     # Voreinstellungen anderer Kategorien, die hierhin aufteilen, entfallen mit (kein Datenmüll)
     db.query(Kategorie).filter(Kategorie.aufteilung_kategorie_id == kategorie_id).update(
         {"aufteilung_prozent": None, "aufteilung_kategorie_id": None}, synchronize_session=False)
+    # Issue #678: Artikel mit dieser Erlös-Kategorie fallen auf „automatisch“ zurück
+    db.query(Artikel).filter(Artikel.erloes_kategorie_id == kategorie_id).update(
+        {"erloes_kategorie_id": None}, synchronize_session=False)
     db.delete(kat)
     db.commit()

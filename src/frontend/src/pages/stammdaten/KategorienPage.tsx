@@ -10,6 +10,7 @@ import { InfoTooltip } from '../../components/InfoTooltip'
 import { AufteilungFeld } from '../../components/AufteilungFeld'
 import { EuerZeileSelect } from '../../components/EuerZeileSelect'
 import { useMxAuto } from '../../hooks/useAnsicht'
+import { useHintergrundSchliessen } from '../../hooks/useHintergrundSchliessen'
 
 const KONTENART_META: Record<string, { label: string; cls: string; beschreibung: string }> = {
   Erlös:   { label: 'Erlöse',   cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300', beschreibung: 'Betriebseinnahmen' },
@@ -168,8 +169,9 @@ function NeuDialog({ onClose, bearbeiten, hatEks }: { onClose: () => void; bearb
   const set = (k: keyof KategorieCreate, v: string | number | undefined) =>
     setForm(f => ({ ...f, [k]: v }))
 
+  const hintergrund = useHintergrundSchliessen(onClose)  // Issue #688
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" {...hintergrund}>
       <div
         className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-lg p-6 space-y-4"
         onClick={e => e.stopPropagation()}

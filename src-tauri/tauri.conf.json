@@ -18,7 +18,7 @@
         "style-src": "'self' 'unsafe-inline'",
         "img-src": "'self' data: blob: http://127.0.0.1:*",
         "font-src": "'self' data:",
-        "connect-src": "'self' ipc: http://ipc.localhost http://127.0.0.1:* https://openiban.com",
+        "connect-src": "'self' ipc: http://ipc.localhost http://127.0.0.1:* https://openiban.com https://openplzapi.org",
         "frame-src": "'self' blob: http://127.0.0.1:*",
         "object-src": "'self' blob:",
         "base-uri": "'self'",

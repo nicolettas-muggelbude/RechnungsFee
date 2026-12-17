@@ -1,0 +1,15 @@
+{
+  "schluessel": "architektur",
+  "name": "Architekt/in",
+  "symbol": "🏛️",
+  "reihenfolge": 90,
+  "berufsbezeichnung": "Architektin",
+  "kammer": "Architektenkammer",
+  "gewerbe": false,
+  "steuerbefreiung_4": null,
+  "felder": {
+    "kunde": [],
+    "artikel": [],
+    "dienstleistung": []
+  }
+}

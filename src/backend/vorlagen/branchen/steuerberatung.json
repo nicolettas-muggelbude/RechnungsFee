@@ -1,0 +1,15 @@
+{
+  "schluessel": "steuerberatung",
+  "name": "Steuerberater/in",
+  "symbol": "🧮",
+  "reihenfolge": 80,
+  "berufsbezeichnung": "Steuerberaterin",
+  "kammer": "Steuerberaterkammer",
+  "gewerbe": false,
+  "steuerbefreiung_4": null,
+  "felder": {
+    "kunde": [],
+    "artikel": [],
+    "dienstleistung": []
+  }
+}

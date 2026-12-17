@@ -1,0 +1,15 @@
+{
+  "schluessel": "marketing",
+  "name": "Marketing / PR",
+  "symbol": "📣",
+  "reihenfolge": 50,
+  "berufsbezeichnung": "Marketing-Freelancer",
+  "kammer": null,
+  "gewerbe": false,
+  "steuerbefreiung_4": null,
+  "felder": {
+    "kunde": [],
+    "artikel": [],
+    "dienstleistung": []
+  }
+}

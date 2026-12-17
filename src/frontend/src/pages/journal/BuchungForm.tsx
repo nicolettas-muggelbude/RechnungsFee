@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { letzteZahlungsart, merkeZahlungsart } from '../../utils/zahlungsartWahl'
+import { ZahlungskontoAuswahl } from '../../components/ZahlungskontoAuswahl'
 import { DateInput } from '../../components/DateInput'
 import { InfoTooltip } from '../../components/InfoTooltip'
 import { AufteilungFeld, kategorieMitVorgabe, useAufteilungVorgabe } from '../../components/AufteilungFeld'
@@ -238,6 +239,14 @@ export function BuchungForm({ onClose, onSuccess, bearbeiten, initialDatum, init
   // Ausgabe ist der USt-Satz des Lieferanten real, nur der Vorsteuerabzug entfällt (Issue #397).
   const sperreUstAufNull = istKleinunternehmer && art === 'Einnahme'
   const sperreUstAufNullSplit = istKleinunternehmer && artSplit === 'Einnahme'
+
+  // Issue #670: Zahlungskonto; beim Bearbeiten nur mitschicken, wenn es geändert wurde
+  // (sonst bliebe z. B. das Konto aus dem Bank-Import nicht erhalten)
+  const [kontoId, setKontoId] = useState<number | null>(bearbeiten?.konto_id ?? null)
+  const [kontoGeaendert, setKontoGeaendert] = useState(false)
+  const waehleKonto = (id: number | null) => { setKontoId(id); setKontoGeaendert(true) }
+  const kontoFeld = (): { konto_id?: number | null } =>
+    bearbeiten ? (kontoGeaendert ? { konto_id: kontoId } : {}) : (kontoId ? { konto_id: kontoId } : {})
 
   // Kassenstand-Prüfung (nur Barkasse)
   const zahlungsart = watch('zahlungsart')
@@ -529,6 +538,7 @@ export function BuchungForm({ onClose, onSuccess, bearbeiten, initialDatum, init
       brutto_betrag: bruttoFinal,
       ust_satz: values.ust_satz,
       zahlungsart: values.zahlungsart,
+      ...kontoFeld(),
       kategorie_id: values.kategorie_id ? Number(values.kategorie_id) : undefined,
       kunde_id: values.kunde_id ? Number(values.kunde_id) : undefined,
       lieferant_id: values.art === 'Ausgabe' && values.lieferant_id ? Number(values.lieferant_id) : undefined,
@@ -559,6 +569,7 @@ export function BuchungForm({ onClose, onSuccess, bearbeiten, initialDatum, init
       datum: values.datum,
       art: values.art,
       zahlungsart: values.zahlungsart,
+      ...kontoFeld(),
       externe_belegnr: values.externe_belegnr || undefined,
       kunde_id: values.kunde_id ? Number(values.kunde_id) : undefined,
       lieferant_id: values.art === 'Ausgabe' && values.lieferant_id ? Number(values.lieferant_id) : undefined,
@@ -709,13 +720,18 @@ export function BuchungForm({ onClose, onSuccess, bearbeiten, initialDatum, init
                 </label>
                 {!keineGeldbewegung && (
                   <select
-                    {...register('zahlungsart')}
+                    {...register('zahlungsart', { onChange: () => waehleKonto(null) })}
                     className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
                   >
                     {['Bar', 'Karte', 'Bank', 'PayPal'].map((z) => <option key={z}>{z}</option>)}
                     {/* Issue #470: aus privaten Mitteln bezahlte Betriebsausgabe = Einlage */}
                     {art === 'Ausgabe' && <option value="Privat">Privat bezahlt</option>}
                   </select>
+                )}
+                {!keineGeldbewegung && (
+                  <div className="mt-2">
+                    <ZahlungskontoAuswahl zahlungsart={zahlungsart} value={kontoId} onChange={waehleKonto} id="buchung-konto" />
+                  </div>
                 )}
               </div>
             </div>
@@ -1148,12 +1164,17 @@ export function BuchungForm({ onClose, onSuccess, bearbeiten, initialDatum, init
                 </label>
                 {!keineGeldbewegung && (
                   <select
-                    {...registerS('zahlungsart')}
+                    {...registerS('zahlungsart', { onChange: () => waehleKonto(null) })}
                     className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100"
                   >
                     {['Bar', 'Karte', 'Bank', 'PayPal'].map((z) => <option key={z}>{z}</option>)}
                     {artSplit === 'Ausgabe' && <option value="Privat">Privat bezahlt</option>}
                   </select>
+                )}
+                {!keineGeldbewegung && (
+                  <div className="mt-2">
+                    <ZahlungskontoAuswahl zahlungsart={zahlungsartSplit} value={kontoId} onChange={waehleKonto} id="split-konto" />
+                  </div>
                 )}
               </div>
             </div>

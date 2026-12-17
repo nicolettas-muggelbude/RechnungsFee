@@ -30,6 +30,7 @@ from api.journal import _naechste_belegnr, _berechne_ust, _berechne_vorsteuer, _
 from api.rechnungen import (
     APP_DATA_DIR, BELEG_DIR, ERLAUBTE_MIME_TYPES, _beleg_loeschen_wenn_unbenutzt, _dateien_entfernen,
 )
+from utils.aufteilung import aufteilung_abspalten
 from utils.signatur import signatur_journaleintrag
 from utils.zm_meldezeitraum import hinweis_freie_ig_buchung
 
@@ -393,6 +394,10 @@ def buche_vorlage(vorlage_id: int, data: BuchenRequest = BuchenRequest(), db: Se
     )
     eintrag.signatur = signatur_journaleintrag(eintrag)
     db.add(eintrag)
+    # Issue #617: Voreinstellung der Kategorie (z. B. 30 % Bewirtung nicht abziehbar) gilt auch hier,
+    # wie im Buchungsformular - ohne eigenes Feld in der Vorlage. Muss vor dem ersten flush laufen.
+    if kat is not None and art == "Ausgabe":
+        aufteilung_abspalten(db, eintrag, kat.aufteilung_prozent, kat.aufteilung_kategorie_id)
     db.flush()
     from database.models import JournalAnhang
     for bid in beleg_ids:
