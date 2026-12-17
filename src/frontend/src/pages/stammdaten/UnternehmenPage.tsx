@@ -2799,7 +2799,9 @@ export function UnternehmenPage() {
         <p className="text-slate-500 dark:text-slate-400 text-sm">Stammdaten, Steuer, Rechnungseinstellungen und Kommunikation</p>
       </div>
 
-      <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+      {/* Issue #699: kein overflow-hidden – das Beschneiden an den runden Ecken ließ die lange
+          Seite unter WebKitGTK (Linux) bei jedem Scrollschritt neu zeichnen und ruckeln */}
+      <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
         <TabNav active={activeTab} onChange={setActiveTab} />
 
         <div className="p-6">
