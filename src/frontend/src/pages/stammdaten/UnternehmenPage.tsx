@@ -19,6 +19,7 @@ import { useMxAuto } from '../../hooks/useAnsicht'
 import { validiereIban, ladeOpenIbanDaten, OPEN_IBAN_BANK_FALLBACK, OPEN_IBAN_BIC_FALLBACK, openIbanBankdatenFehlgeschlagen, OPEN_IBAN_LAND_TOOLTIP } from '../../utils/iban'
 import MarkdownTextfeld from '../../components/MarkdownTextfeld'
 import { BrancheFelderSektion } from './BrancheFelderSektion'
+import { ANGEBOT_ERINNERUNG_DEFAULT } from '../../utils/angebotErinnerung'
 
 // ---------------------------------------------------------------------------
 // Hilfskomponenten
@@ -1486,7 +1487,7 @@ const PLATZHALTER = [
   { key: '{firmenname}',      desc: 'Dein Firmenname' },
 ]
 
-type VorlagenTyp = 'Rechnung' | 'Abschlagsrechnung' | 'Angebot' | 'Proforma' | 'Auftrag' | 'Mahnung'
+type VorlagenTyp = 'Rechnung' | 'Abschlagsrechnung' | 'Angebot' | 'Angebotserinnerung' | 'Proforma' | 'Auftrag' | 'Mahnung'
 
 // Issue #561: Platzhalter der Mahnungs-Mail (eigene Liste - kein Betrag/Datum der Rechnung)
 const PLATZHALTER_MAHNUNG = [
@@ -1516,6 +1517,7 @@ const VORLAGEN_DEFAULT: Record<VorlagenTyp, { betreff: string; text: string }> =
     betreff: 'Angebot {rechnungsnummer}',
     text: 'Hallo {kunde},\n\nanbei findest du unser Angebot {rechnungsnummer} vom {datum}.\n\nAngebotsbetrag: {betrag}\nGültig bis: {gueltig_bis}\n\nBei Fragen stehe ich gerne zur Verfügung.\n\nViele Grüße\n{firmenname}',
   },
+  Angebotserinnerung: ANGEBOT_ERINNERUNG_DEFAULT,  // Issue #701
   Proforma: {
     betreff: 'Proforma-Rechnung {rechnungsnummer}',
     text: 'Hallo {kunde},\n\nanbei findest du unsere Proforma-Rechnung {rechnungsnummer} vom {datum}.\n\nBetrag: {betrag}\nZahlungsziel: {faellig_am}\n\nNach Zahlungseingang erstellst du die Rechnung automatisch.\n\nViele Grüße\n{firmenname}',
@@ -1530,6 +1532,7 @@ const VORLAGEN_FELDER: Record<VorlagenTyp, [keyof Unternehmen, keyof Unternehmen
   Rechnung: ['mail_betreff_vorlage', 'mail_text_vorlage'],
   Abschlagsrechnung: ['mail_betreff_abschlag', 'mail_text_abschlag'],
   Angebot: ['mail_betreff_angebot', 'mail_text_angebot'],
+  Angebotserinnerung: ['mail_betreff_angebot_erinnerung', 'mail_text_angebot_erinnerung'],
   Proforma: ['mail_betreff_proforma', 'mail_text_proforma'],
   Auftrag: ['mail_betreff_auftrag', 'mail_text_auftrag'],
   Mahnung: ['mail_betreff_mahnung', 'mail_text_mahnung'],
@@ -1558,6 +1561,7 @@ function MailVorlageSektion({ data }: { data: Unternehmen }) {
   const [text, setText] = useState(vorlageVon(data, 'Rechnung').text)
   const [gespeichert, setGespeichert] = useState(false)
   const [fehler, setFehler] = useState<string | null>(null)
+  const [erinnerungTage, setErinnerungTage] = useState(String(data.angebot_erinnerung_tage ?? 7))  // Issue #701
   // Issue #609: Reiter nur für eingeschaltete Funktionen (wie das Menü unter Fakturierung)
   const { data: mahnwesen } = useQuery({ queryKey: ['mahnwesen-einstellungen'], queryFn: getMahnwesenEinstellungen })
 
@@ -1569,7 +1573,10 @@ function MailVorlageSektion({ data }: { data: Unternehmen }) {
   }
 
   const mut = useMutation({
-    mutationFn: () => updateUnternehmen({ [betreffFeld(aktTyp)]: betreff, [textFeld(aktTyp)]: text }),
+    mutationFn: () => updateUnternehmen({
+      [betreffFeld(aktTyp)]: betreff, [textFeld(aktTyp)]: text,
+      ...(aktTyp === 'Angebotserinnerung' ? { angebot_erinnerung_tage: parseInt(erinnerungTage, 10) || 7 } : {}),
+    }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['unternehmen'] })
       setGespeichert(true)
@@ -1579,10 +1586,10 @@ function MailVorlageSektion({ data }: { data: Unternehmen }) {
     onError: (e: Error) => setFehler(e.message),
   })
 
-  const typen: VorlagenTyp[] = (['Rechnung', 'Abschlagsrechnung', 'Angebot', 'Proforma', 'Auftrag', 'Mahnung'] as VorlagenTyp[])
+  const typen: VorlagenTyp[] = (['Rechnung', 'Abschlagsrechnung', 'Angebot', 'Angebotserinnerung', 'Proforma', 'Auftrag', 'Mahnung'] as VorlagenTyp[])
     .filter(t => t === 'Rechnung' || t === aktTyp
       || (t === 'Abschlagsrechnung' && !!data.abschlagsrechnungen_aktiv)
-      || (t === 'Angebot' && !!data.angebote_aktiv)
+      || ((t === 'Angebot' || t === 'Angebotserinnerung') && !!data.angebote_aktiv)
       || (t === 'Proforma' && !!data.proforma_aktiv)
       || (t === 'Auftrag' && !!data.auftraege_aktiv)
       || (t === 'Mahnung' && !!mahnwesen?.aktiv))
@@ -1590,7 +1597,7 @@ function MailVorlageSektion({ data }: { data: Unternehmen }) {
 
   return (
     <div className="space-y-5">
-      <div className="flex gap-1">
+      <div className="flex flex-wrap gap-1">
         {typen.map(t => (
           <button key={t} onClick={() => ladeTyp(t)}
             className={`px-3 py-1.5 text-xs rounded-lg border transition-colors ${aktTyp === t ? 'bg-blue-600 text-white border-blue-600' : 'border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'}`}>
@@ -1622,6 +1629,18 @@ function MailVorlageSektion({ data }: { data: Unternehmen }) {
           Gilt für den Mailversand aller Mahnstufen. Hat eine Mahnstufe unter Einstellungen → Mahnwesen eine
           eigene Betreff-Vorlage, wird diese verwendet. Der Text im Mahnungs-PDF wird dort je Stufe festgelegt.
         </p>
+      )}
+
+      {aktTyp === 'Angebotserinnerung' && (
+        <div className="space-y-2">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Für den Knopf „Erinnern“ beim Angebot. {'{gueltig_bis}'} zeigt die neue Frist, wenn du sie beim Erinnern verlängerst.
+          </p>
+          <Field label="Im Dashboard anzeigen ab … Tagen vor Ablauf">
+            <input type="number" min={1} max={90} value={erinnerungTage}
+              onChange={ev => setErinnerungTage(ev.target.value)} className={`${inputCls} w-24`} />
+          </Field>
+        </div>
       )}
 
       <Field label="Betreff">

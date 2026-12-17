@@ -6202,6 +6202,10 @@ class AngebotStatusUpdate(BaseModel):
     status: str  # offen | akzeptiert | abgelehnt | abgelaufen
 
 
+class AngebotGueltigBisUpdate(BaseModel):
+    gueltig_bis: date  # Issue #701
+
+
 # ---------------------------------------------------------------------------
 # Issue #597: Abschlagsrechnung aus Angebot/Auftrag, Abzug in der Schlussrechnung
 # ---------------------------------------------------------------------------
@@ -6683,6 +6687,28 @@ def angebot_status_setzen(angebot_id: int, data: AngebotStatusUpdate, db: Sessio
     if not angebot:
         raise HTTPException(status_code=404, detail="Angebot nicht gefunden.")
     angebot.angebot_status = data.status
+    db.commit()
+    db.refresh(angebot)
+    return RechnungResponse.from_orm_extended(angebot)
+
+
+@router.patch("/{angebot_id}/gueltig-bis", response_model=RechnungResponse)
+def angebot_verlaengern(angebot_id: int, data: AngebotGueltigBisUpdate, db: Session = Depends(get_db)):
+    """Issue #701: Angebotsfrist verlängern (z. B. zusammen mit einer Erinnerung). Nur offene oder
+    abgelaufene Angebote; ein abgelaufenes ist danach wieder offen. Angebote werden nicht
+    archiviert, das PDF zeigt danach die neue Frist."""
+    angebot = db.query(Rechnung).filter(
+        Rechnung.id == angebot_id, Rechnung.dokument_typ == "Angebot"
+    ).first()
+    if not angebot:
+        raise HTTPException(status_code=404, detail="Angebot nicht gefunden.")
+    if angebot.angebot_status not in ("offen", "abgelaufen", None):
+        raise HTTPException(status_code=409, detail="Nur offene oder abgelaufene Angebote lassen sich verlängern.")
+    if data.gueltig_bis < date.today() or data.gueltig_bis < angebot.datum:
+        raise HTTPException(status_code=422, detail="Die neue Frist darf nicht in der Vergangenheit liegen.")
+    angebot.gueltig_bis = data.gueltig_bis
+    if angebot.angebot_status == "abgelaufen":
+        angebot.angebot_status = "offen"
     db.commit()
     db.refresh(angebot)
     return RechnungResponse.from_orm_extended(angebot)

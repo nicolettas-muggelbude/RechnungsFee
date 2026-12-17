@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
-import { getJournal, getUnternehmen, updateUnternehmen, getKleinunternehmerUmsatz, getFaelligeRechnungen, pruefZM, getLagerwarnungListe, getFristen, getGUVSchwellenwert, getUeberzahlungen, ueberzahlungAnerkennen, getOffeneForderungen, forderungAusbuchen, getKategorien, getCockpit, getMahnwesenEinstellungen, getMahnungenFaellig, getPostfachEingang, getKontostaende, type Rechnung, type Forderung, type CockpitDaten } from '../../api/client'
+import { getJournal, getUnternehmen, updateUnternehmen, getKleinunternehmerUmsatz, getFaelligeRechnungen, pruefZM, getLagerwarnungListe, getFristen, getGUVSchwellenwert, getUeberzahlungen, ueberzahlungAnerkennen, getOffeneForderungen, forderungAusbuchen, getKategorien, getCockpit, getMahnwesenEinstellungen, getMahnungenFaellig, getPostfachEingang, getKontostaende, getAngebote, type Rechnung, type Forderung, type CockpitDaten } from '../../api/client'
 import { DateInput } from '../../components/DateInput'
 import { InfoTooltip } from '../../components/InfoTooltip'
 import { UeberleitungDialog } from '../../components/UeberleitungDialog'
 import { dashboardFilter, journalFilter } from '../../store/filterStore'
 import { useMxAuto } from '../../hooks/useAnsicht'
+import { angebotLaeuftAb } from '../../utils/angebotErinnerung'
 
 function formatEuro(val: string | number): string {
   const n = typeof val === 'string' ? parseFloat(val) : val
@@ -446,6 +447,59 @@ function PostfachWidget() {
         ))}
         {rest > 0 && (
           <button onClick={oeffnen} className="text-xs text-blue-600 dark:text-blue-400 hover:underline">
+            + {rest} weitere
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Angebote laufen ab (Issue #701) – offene Angebote, deren Frist bald endet oder schon vorbei ist
+// ---------------------------------------------------------------------------
+
+function AngeboteAblaufWidget() {
+  const navigate = useNavigate()
+  const { data: unt } = useQuery({ queryKey: ['unternehmen'], queryFn: getUnternehmen, staleTime: 1000 * 60 * 5 })
+  const { data: angebote } = useQuery({ queryKey: ['angebote'], queryFn: getAngebote, enabled: !!unt?.angebote_aktiv })
+  if (!unt?.angebote_aktiv || !angebote) return null
+  const tage = unt.angebot_erinnerung_tage ?? 7
+  const liste = angebote.filter(a => angebotLaeuftAb(a, tage))
+    .sort((a, b) => (a.gueltig_bis ?? '').localeCompare(b.gueltig_bis ?? ''))
+  if (liste.length === 0) return null
+  const heute = new Date().toLocaleDateString('sv-SE')
+  const ANGEZEIGT = 5
+  const rest = liste.length - ANGEZEIGT
+
+  return (
+    <div className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-4 mb-4">
+      <div className="flex items-center justify-between mb-3">
+        <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">
+          🔔 {liste.length === 1 ? '1 Angebot läuft' : `${liste.length} Angebote laufen`} ab
+        </p>
+        <button onClick={() => navigate('/angebote')} className="text-xs text-amber-700 dark:text-amber-400 hover:underline">
+          Zu den Angeboten →
+        </button>
+      </div>
+      <div className="space-y-1.5">
+        {liste.slice(0, ANGEZEIGT).map(a => {
+          const vorbei = (a.gueltig_bis ?? '') < heute
+          return (
+            <button key={a.id} onClick={() => navigate(`/angebote?id=${a.id}`)}
+              className="w-full flex items-center justify-between gap-2 text-xs text-left">
+              <span className="min-w-0 truncate">
+                <span className="font-medium text-amber-800 dark:text-amber-300">{a.rechnungsnummer}</span>
+                <span className="text-amber-700 dark:text-amber-400 ml-1.5">{a.kunde_name ?? a.partner_freitext ?? ''}</span>
+              </span>
+              <span className={`shrink-0 ${vorbei ? 'text-red-600 dark:text-red-400 font-medium' : 'text-amber-700 dark:text-amber-400'}`}>
+                {vorbei ? 'abgelaufen am ' : 'gültig bis '}{(a.gueltig_bis ?? '').split('-').reverse().join('.')}
+              </span>
+            </button>
+          )
+        })}
+        {rest > 0 && (
+          <button onClick={() => navigate('/angebote')} className="text-xs text-amber-700 dark:text-amber-400 hover:underline">
             + {rest} weitere
           </button>
         )}
@@ -910,6 +964,7 @@ const WIDGET_DEFS: Array<{ id: string; label: string; warnung: boolean; nurTrans
   { id: 'zufluss_monitor',     label: 'Zufluss-Monitor (Transferleistungen)', warnung: false, nurTransferleistungen: true },
   { id: 'mahnwesen_faellig',   label: 'Mahnungen fällig',                   warnung: false, nurMahnwesen: true },
   { id: 'postfach',            label: 'Rechnungspostfach',                  warnung: false },
+  { id: 'angebote_ablauf',     label: 'Angebote laufen ab',                 warnung: false },  // Issue #701
   // Issue #670: standardmäßig ausgeblendet (nicht in DEFAULT_CONFIG.widget_visibility)
   { id: 'kontostaende',        label: 'Kontostände',                        warnung: false, nurKontostaende: true },
   { id: 'cockpit_widget',      label: 'Cockpit (Monatsvergleich)',          warnung: false },
@@ -924,7 +979,7 @@ const DEFAULT_CONFIG: DashboardConfig = {
   widget_order: WIDGET_DEFS.map(w => w.id),
   widget_visibility: {
     ueberzahlung: true, lieferantenguthaben: true, lager: true,
-    quicklinks: true, zufluss_monitor: true, mahnwesen_faellig: true, postfach: true, faellige: true, letzte_buchungen: true,
+    quicklinks: true, zufluss_monitor: true, mahnwesen_faellig: true, postfach: true, angebote_ablauf: true, faellige: true, letzte_buchungen: true,
   },
   quicklinks: [],
 }
@@ -1553,6 +1608,7 @@ export function Dashboard() {
         if (!zeigeMahnwesen) return null
         return (vis.mahnwesen_faellig ?? true) ? <MahnungenFaelligWidget key="mahnwesen_faellig" /> : null
       case 'postfach': return (vis.postfach ?? true) ? <PostfachWidget key="postfach" /> : null
+      case 'angebote_ablauf': return (vis.angebote_ablauf ?? true) ? <AngeboteAblaufWidget key="angebote_ablauf" /> : null
       case 'kontostaende':
         return zeigeKontostaende && (vis.kontostaende ?? false) ? <KontostaendeWidget key="kontostaende" /> : null
       case 'zufluss_monitor':

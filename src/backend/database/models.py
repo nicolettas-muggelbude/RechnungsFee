@@ -167,6 +167,10 @@ class Unternehmen(Base):
     # Issue #609: eigene Mailvorlage für Abschlagsrechnungen, leer = Vorlage der Rechnung
     mail_betreff_abschlag: Mapped[str | None] = mapped_column(String(500))
     mail_text_abschlag: Mapped[str | None] = mapped_column(Text)
+    # Issue #701: Erinnerung an Angebote vor Ablauf (Mailvorlage + Vorlauf fürs Dashboard-Widget)
+    mail_betreff_angebot_erinnerung: Mapped[str | None] = mapped_column(String(500))
+    mail_text_angebot_erinnerung: Mapped[str | None] = mapped_column(Text)
+    angebot_erinnerung_tage: Mapped[int] = mapped_column(Integer, nullable=False, default=7, server_default="7")
     mail_signatur: Mapped[str | None] = mapped_column(Text)
     # SMTP
     smtp_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)

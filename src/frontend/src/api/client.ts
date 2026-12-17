@@ -394,6 +394,10 @@ export type Unternehmen = {
   /** Issue #609: eigene Mailvorlage für Abschlagsrechnungen, leer = Vorlage der Rechnung */
   mail_betreff_abschlag?: string | null
   mail_text_abschlag?: string | null
+  // Issue #701: Erinnerung an Angebote vor Ablauf
+  mail_betreff_angebot_erinnerung?: string | null
+  mail_text_angebot_erinnerung?: string | null
+  angebot_erinnerung_tage?: number
   mail_signatur?: string | null
   smtp_aktiv?: boolean
   smtp_host?: string | null
@@ -1492,6 +1496,7 @@ export async function downloadPdfForMail(rechnungId: number, original = false): 
 export type VerlaufArt =
   | 'ausgegeben' | 'gedruckt' | 'pdf' | 'mail_gesendet' | 'mail_uebergeben'
   | 'mahnung_gesendet' | 'mahnung_uebergeben' | 'mahnung_gedruckt'
+  | 'erinnerung_gesendet' | 'erinnerung_uebergeben'  // Issue #701, nur Angebote
 export type VerlaufKanal = 'druck' | 'smtp' | 'thunderbird' | 'mailprogramm' | 'unbekannt'
 export type VerlaufEintrag = {
   id: number
@@ -2040,6 +2045,13 @@ export const angebotStatusSetzen = (angebotId: number, status: string) =>
   request<Rechnung>(`/rechnungen/${angebotId}/angebot-status`, {
     method: 'PATCH',
     body: JSON.stringify({ status }),
+  })
+
+// Issue #701: Angebotsfrist verlängern (abgelaufenes Angebot wird wieder offen)
+export const angebotVerlaengern = (angebotId: number, gueltigBis: string) =>
+  request<Rechnung>(`/rechnungen/${angebotId}/gueltig-bis`, {
+    method: 'PATCH',
+    body: JSON.stringify({ gueltig_bis: gueltigBis }),
   })
 
 // --- Aufträge ---
@@ -3008,6 +3020,7 @@ export type MailSendenRequest = {
   dsgvo_kunde_id?: number
   dsgvo_lieferant_id?: number
   als_kopie?: boolean  // false = bereits ausgegebenes Original unverändert erneut senden
+  erinnerung?: boolean  // Issue #701: Erinnerung an ein Angebot (Verlauf „Erinnerung“)
 }
 
 // hinweis: Mail gesendet, aber Kopie im Ordner „Gesendet“ (IMAP) fehlgeschlagen (Issue #596)

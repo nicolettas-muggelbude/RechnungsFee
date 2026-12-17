@@ -58,6 +58,9 @@ class MailSendenRequest(BaseModel):
     # statt mit KOPIE-Stempel (z. B. Kunde bittet nach dem Postversand um die Rechnung per Mail).
     # None = Einstellung unternehmen.kopien_kennzeichnen (Issue #682)
     als_kopie: Optional[bool] = None
+    # Issue #701: Erinnerung an ein Angebot vor Ablauf (Angebot geht als Anhang mit, im Verlauf
+    # als Erinnerung statt als erneuter Versand)
+    erinnerung: bool = False
 
 
 class TestMailRequest(BaseModel):
@@ -420,6 +423,10 @@ def mail_senden(req: MailSendenRequest, db: Session = Depends(get_db)):
     )
     frisches_xml: Optional[str] = None
     war_ausgegeben = False   # Issue #596: Kopie oder Original im Verlauf
+    if req.erinnerung:
+        _dok = db.query(Rechnung).filter(Rechnung.id == req.rechnung_id).first() if req.rechnung_id else None
+        if not _dok or _dok.dokument_typ != "Angebot" or _dok.ist_entwurf:
+            raise HTTPException(422, "Erinnerungen gibt es nur für finalisierte Angebote.")
     if req.rechnung_id:
         _vorher = db.query(Rechnung).filter(Rechnung.id == req.rechnung_id).first()
         war_ausgegeben = bool(_vorher and (_vorher.ausgegeben or _vorher.original_pdf_pfad))
@@ -495,7 +502,10 @@ def mail_senden(req: MailSendenRequest, db: Session = Depends(get_db)):
     an = ", ".join(e for e in empfaenger if e)
     if req.rechnung_id:
         r = db.query(Rechnung).filter(Rechnung.id == req.rechnung_id).first()
-        if r:
+        if r and req.erinnerung:
+            protokolliere(db, art="erinnerung_gesendet", kanal="smtp", rechnung=r,
+                          empfaenger=an, betreff=req.betreff)
+        elif r:
             protokolliere(db, art="mail_gesendet", kanal="smtp", rechnung=r,
                           kopie=war_ausgegeben, empfaenger=an, betreff=req.betreff)
     if req.mahnung_id:

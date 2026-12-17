@@ -112,6 +112,10 @@ class UnternehmenBase(BaseModel):
     mail_text_mahnung: Optional[str] = None
     mail_betreff_abschlag: Optional[str] = None  # Issue #609, leer = Vorlage der Rechnung
     mail_text_abschlag: Optional[str] = None
+    # Issue #701: Erinnerung an Angebote vor Ablauf
+    mail_betreff_angebot_erinnerung: Optional[str] = None
+    mail_text_angebot_erinnerung: Optional[str] = None
+    angebot_erinnerung_tage: int = 7
     mail_signatur: Optional[str] = None
     smtp_aktiv: bool = False
     smtp_host: Optional[str] = None
@@ -194,6 +198,13 @@ class UnternehmenBase(BaseModel):
         if not isinstance(d, dict) or not all(isinstance(k, str) and isinstance(i, int) for k, i in d.items()):
             raise ValueError("hellocash_zuordnung: Zahlungsart → Konto-ID")
         return json.dumps(d, ensure_ascii=False)
+
+    @field_validator("angebot_erinnerung_tage")
+    @classmethod
+    def check_angebot_erinnerung_tage(cls, v: int) -> int:
+        if not 1 <= v <= 90:
+            raise ValueError("Vorlauf für die Angebotserinnerung muss zwischen 1 und 90 Tagen liegen")
+        return v
 
     @field_validator("imap_intervall_minuten")
     @classmethod
