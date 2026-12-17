@@ -24,7 +24,7 @@ export type ChangelogVersion = {
 export const CHANGELOG: ChangelogVersion[] = [
   {
     version: 'v0.7.18',
-    datum: 'in Arbeit',
+    datum: 'Dezember 2026',
     eintraege: [
       { typ: 'neu', text: 'Kontostände: Unter Einstellungen → Unternehmen → Funktionen kannst du Kontostände für Bankkonten, Zahlungsdienstleister und Kassensysteme einschalten. Dabei trägst du je Konto den Anfangsbestand laut Kontoauszug mit Stichtag ein. Unter Einstellungen → Konten steht dann bei jedem Konto der aktuelle Stand, und das Kontoblatt zeigt alle Bewegungen mit laufendem Stand, auch als PDF und CSV. Hast du mehrere Konten derselben Art (z. B. Giro und Tagesgeld), wählst du beim Buchen, bei Split-Buchungen und bei „Zahlung erfassen“ das Konto aus. Buchungen ohne eigenes Konto zählen zum Standardkonto ihrer Zahlungsart. Auf dem Dashboard kannst du das Widget „Kontostände“ einblenden (Dashboard anpassen). Liefert die CSV deiner Bank einen Kontostand, zeigt es zusätzlich den Stand laut Bank und eine Differenz zu RechnungsFee. Danke an ma42 für die Anregung (Issue #670).' },
       { typ: 'neu', text: 'Bank-Import: Eine Zahlung für mehrere Rechnungen lässt sich jetzt in einem Schritt abgleichen. Im Abgleich-Dialog kreuzt du die Rechnungen an, RechnungsFee zeigt die Summe und wie die Zahlung verteilt wird, und bucht je Rechnung eine Zahlung. Skonto wird dabei je Rechnung erkannt, auch wenn er nur bei einigen gezogen wurde. Passt die Zahlung nicht genau, wird sie ohne Skonto verteilt, die älteste Rechnung zuerst. Auf jeder Karte steht außerdem der Betrag mit Skonto, solange die Frist läuft. Danke an pstirnberg für die Anregung (Issue #686).' },
