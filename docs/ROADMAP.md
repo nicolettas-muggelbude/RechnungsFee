@@ -684,6 +684,19 @@ mit GbR/Personengesellschaften (#402), weil Vermietung oft gemeinschaftlich läu
 
 ---
 
+## 📦 Nach 1.0 – Anfragen aus Website-Formularen (Issue #700, st3phan76)
+
+Anfragen kommen heute per Mail aus Kontaktformularen und werden von Hand als Kunde/Angebot
+abgetippt. Schwierigkeit: Jedes Formular baut seine Mail anders auf, Name/Firma/Adresse stehen im
+freien Text (anders als beim Rechnungspostfach #451, das nur PDF/XML-Anhänge übernimmt) – ohne
+Zuordnung je Formular wäre die Erkennung geraten.
+
+- [ ] Weg über die REST-API (#513): Formular legt Kunde bzw. Angebotsentwurf direkt an (zuverlässiger, kein Parsen)
+- [ ] Anfragen-Postfach per IMAP (für Formulare, die sich nicht anpassen lassen): Filter „An/Von/Betreff enthält“, Feldzuordnung je Formular, Übernahme als Kunde oder Angebot
+- [ ] Anfrage optional speichern mit Löschfrist (DSGVO, zweckgebunden)
+
+---
+
 ## 🌿 Release-Strategie nach 1.0 – Stable/Beta-Trennung
 
 **Anlass:** Nach dem 1.0-Release soll die Weiterentwicklung (Beta/2.x) strikt von der stabilen 1.x-Linie getrennt werden. In der Vergangenheit gab es Testversionen (Branches `testing/backend-shutdown`, `testing/qr-code-debug`), bei denen Änderungen versehentlich im `main` landeten – das darf mit dem 1.x-Stable-Branch nicht mehr passieren, reine Disziplin/Worktree-Trennung reicht nicht (siehe auch die frühere `web`-Branch-Worktree-Verwechslung).
