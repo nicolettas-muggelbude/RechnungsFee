@@ -4,9 +4,28 @@ from pathlib import Path
 # Backend-Verzeichnis zum Suchpfad hinzufügen, damit alle Module importierbar sind
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from datetime import date, datetime
+
 import keyring
 import pytest
 from keyring.backend import KeyringBackend
+
+# Tag, an dem der Testlauf startet. Viele Testmodule legen HEUTE = date.today() beim Laden fest
+# (auch in parametrize). Läuft die Suite über Mitternacht (CI-Start kurz vor 0 Uhr UTC), rechnet
+# der Code schon mit dem neuen Tag und die Tests schlagen fehl.
+SITZUNGSTAG = date.today()
+
+
+@pytest.fixture(autouse=True)
+def datum_ueber_mitternacht_festhalten():
+    """Nur wenn der Lauf über Mitternacht geht: Datum auf den Starttag festhalten, die Uhrzeit
+    läuft weiter. Sonst greift nichts, die Tests laufen mit der echten Zeit."""
+    if date.today() == SITZUNGSTAG:
+        yield
+        return
+    from freezegun import freeze_time
+    with freeze_time(datetime.combine(SITZUNGSTAG, datetime.now().time()), tick=True):
+        yield
 
 
 class SpeicherSchluesselbund(KeyringBackend):
