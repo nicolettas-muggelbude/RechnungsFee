@@ -27,6 +27,7 @@ export const CHANGELOG: ChangelogVersion[] = [
     datum: 'in Arbeit',
     eintraege: [
       { typ: 'fix', text: 'Verkauf eines Anlageguts: Für den Verkaufserlös gibt es jetzt die Kategorie „Erlöse aus Anlagenverkauf“. Sie landet in der EÜR in Zeile 19 (Veräußerung oder Entnahme von Anlagevermögen). Den Restbuchwert musst du nicht mehr selbst buchen. Steht im Anlagenverzeichnis ein Verkaufsdatum, setzt die EÜR den Restbuchwert zum Verkauf automatisch in Zeile 38 ein (Vordruck 2026: Zeile 39). Cockpit und GuV berücksichtigen ihn ebenfalls. Bisher kannte RechnungsFee beide Zeilen nicht.' },
+      { typ: 'fix', text: 'Einstellungen → Unternehmen: Zweiter Anlauf gegen das ruckelige Scrollen unter Linux. Die Reiterleiste bricht bei wenig Platz jetzt um, statt selbst seitlich zu scrollen. Danke an Markus fürs geduldige Testen (Issue #699).' },
     ],
   },
   {

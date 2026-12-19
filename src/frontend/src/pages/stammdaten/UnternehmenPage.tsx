@@ -61,7 +61,9 @@ const TABS: { id: TabId; label: string }[] = [
 
 function TabNav({ active, onChange }: { active: TabId; onChange: (t: TabId) => void }) {
   return (
-    <div className="flex gap-0 border-b border-slate-200 dark:border-slate-700 overflow-x-auto">
+    // Issue #699: umbrechen statt overflow-x-auto - ein eigener Scrollbereich innerhalb der
+    // scrollenden Seite ließ WebKitGTK (Linux) die ganze Seite bei jedem Scrollschritt neu zeichnen
+    <div className="flex flex-wrap gap-0 border-b border-slate-200 dark:border-slate-700">
       {TABS.map(t => (
         <button
           key={t.id}

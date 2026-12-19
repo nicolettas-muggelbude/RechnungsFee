@@ -539,6 +539,17 @@ Planung und Aufgabenverteilung: [Meilenstein „v0.8.0“](https://github.com/ni
   nur als bewusst gewählte Option mit Warnung (Zugangsdaten gehen im Klartext übers Netz – die
   Backup-Datei selbst ist AES-256-verschlüsselt). Zugangsdaten wie bei SMB (`backup_smb_*`), Rotation
   über `_EXTERN_BACKUP_RE` wie bei lokal/SMB, Zertifikatsprüfung mit TOFU-Option wie bei SMTP/IMAP.
+- [ ] **Unternehmen-Seite neu gliedern** (Anlass Issue #699) – der Reiter „Funktionen“ ist zu lang
+  und gemischt. Erst nach dem Merge des Redesigns (#620), sonst weitere Konflikte. Vorschlag:
+  - Neuer Reiter **Rechnungen**: Zahlungshinweis, Zahlungsziel, Skonto, Anrede, GiroCode (bisher oben in „Funktionen“)
+  - **Funktionen** nur noch Schalter, gegliedert: *Dokumente* (Lieferscheine, Angebote, Proforma,
+    Aufträge, wiederkehrende Rechnungen, Abschlagsrechnungen) · *Rechnungen & E-Rechnung* (Reverse
+    Charge im Inland, BT-22, ZUGFeRD-Anhänge, öffentliche Auftraggeber) · *Buchhaltung & Bank*
+    (Kontostände, wiederkehrende Buchungen, Bank-CSV-Import, Buchungsanzeige) · *Daten & Komfort*
+    (Adressvorschläge, Datenübernahme, Profile)
+  - Neuer Reiter **Verbindungen**: helloCash (#647), künftige Konnektoren (v0.9.0)
+  - Rechnungspostfach (IMAP) bleibt bei E-Mail (gleiche Zugangsdaten wie der Versand)
+  - Verweise „Einstellungen → Unternehmen → Funktionen“ in Wiki, Hinweistexten und Changelog prüfen
 
 ---
 
