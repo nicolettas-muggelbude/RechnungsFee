@@ -700,7 +700,8 @@ freien Text (anders als beim Rechnungspostfach #451, das nur PDF/XML-Anhänge ü
 Zuordnung je Formular wäre die Erkennung geraten.
 
 - [ ] Weg über die REST-API (#513): Formular legt Kunde bzw. Angebotsentwurf direkt an (zuverlässiger, kein Parsen)
-- [ ] Anfragen-Postfach per IMAP (für Formulare, die sich nicht anpassen lassen): Filter „An/Von/Betreff enthält“, Feldzuordnung je Formular, Übernahme als Kunde oder Angebot
+- [ ] Anfragen-Postfach per IMAP (für Formulare, die sich nicht anpassen lassen, z. B. Baukasten-Websites ohne externe Dienste): Filter „An/Von/Betreff enthält“, Feldzuordnung je Formular, Übernahme als Kunde oder Angebot
+  - Zuordnung per Schlüsselwort (Vorschlag st3phan76): Mailtext lesen (Text-Teil, sonst HTML ohne Tags), zeilenweise ab Startschlüssel (z. B. „Name:“) bis Zeilenende, getrimmt → Feld; Schlüssel je Formular einmal festlegen
 - [ ] Anfrage optional speichern mit Löschfrist (DSGVO, zweckgebunden)
 
 ---
