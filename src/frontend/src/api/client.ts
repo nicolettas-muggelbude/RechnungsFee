@@ -2881,6 +2881,8 @@ export type EUERErgebnis = {
   steuerfrei_taetigkeiten: SteuerfreieTaetigkeit[]
   anlage_zugaenge: string
   aveur_afa: string
+  aveur_restbuchwert?: string  // Restbuchwert verkaufter Anlagegüter (Zeile 38, 2026: 39)
+  zeile_restbuchwert?: number
   bewirtung_nicht_abziehbar?: string  // Issue #617: Zeile 63, Kz 165 – nicht in der Summe
   zeile_bewirtung?: number
   offene_anschaffungen?: OffeneAnschaffung[]  // Issue #607

@@ -47,6 +47,7 @@ EUR_ZEILEN_META: dict[int, tuple[str, str]] = {
     16:  ("Steuerfreie / nicht steuerbare Betriebseinnahmen (§4 UStG)",         "A"),
     17:  ("Vereinnahmte Umsatzsteuer",                                          "A"),
     18:  ("Vom FA erstattete / verrechnete Umsatzsteuer",                       "A"),
+    19:  ("Veräußerung oder Entnahme von Anlagevermögen",                        "A"),
     20:  ("Private Kfz-Nutzung (1-%-Methode / Fahrtenbuch)",                   "A"),
     21:  ("Sonstige Sach-, Nutzungs- und Leistungsentnahmen (Eigenverbrauch)", "A"),
     27:  ("Waren, Rohstoffe, Hilfsstoffe (ohne USt)",                           "B"),
@@ -54,6 +55,8 @@ EUR_ZEILEN_META: dict[int, tuple[str, str]] = {
     30:  ("Löhne, Gehälter, Sozialversicherung",                               "B"),
     33:  ("AfA für bewegliche Wirtschaftsgüter",                                 "B"),
     36:  ("Geringwertige Wirtschaftsgüter (GWG)",                               "B"),
+    # Nur automatisch aus dem Anlagenverzeichnis (Verkaufsdatum), keiner Kategorie zuordenbar
+    38:  ("Restbuchwerte der ausgeschiedenen Anlagegüter",                       "B"),
     39:  ("Miete / Pacht für Geschäftsräume",                                   "B"),
     41:  ("Nebenkosten für Geschäftsräume",                                     "B"),
     43:  ("Aufwendungen für Telekommunikation",                                 "B"),
@@ -125,6 +128,7 @@ def freibetrag_3(paragraf: str, jahr: int) -> Decimal:
 ZEILE_SUMME_EINNAHMEN = 23   # Basis
 ZEILE_SUMME_AUSGABEN = 75    # Basis
 ZEILE_AFA_BEWEGLICH = 33     # Basis
+ZEILE_RESTBUCHWERT = 38      # Basis (2026: 39) - Restbuchwert verkaufter Anlagegüter, Kz 135
 # Issue #617: Zeile 63 hat im Vordruck zwei Felder - „nicht abziehbar“ (Kz 165, nur nachrichtlich)
 # und „abziehbar“ (Kz 175, geht in die Summe). Buchungen auf der nicht abzugsfähigen Bewirtungs-
 # Kategorie zählen deshalb nicht in Zeile 63/Summe/Gewinn, sondern stehen gesondert daneben.
@@ -145,6 +149,8 @@ ABSCHNITT_LABEL = {
 # Issue #480: Davon-Zeilen - nur nachrichtlich, fließen in keine Summe ein und sind keiner
 # Kategorie direkt zuordenbar (werden aus anderen Zeilen abgeleitet)
 ZEILEN_NACHRICHTLICH = {13}
+# Zeilen, die nur die Auswertung selbst füllt (nicht als Kategorie-Zeile wählbar)
+ZEILEN_AUTOMATISCH = {ZEILE_RESTBUCHWERT}
 EINNAHMEN_ZEILEN = {z for z, (_, ab) in EUR_ZEILEN_META.items()
                     if ab == "A" and z not in (106, 107) and z not in ZEILEN_NACHRICHTLICH}
 AUSGABEN_ZEILEN  = {z for z, (_, ab) in EUR_ZEILEN_META.items() if ab == "B" and z not in (106, 107)}
@@ -476,11 +482,18 @@ def _berechne_euer(jahr: int, db: Session) -> dict:
     # großer, eigenständiger Eingriff in eine steuerlich sensible Kernberechnung. Bei
     # abweichendem Wirtschaftsjahr bleibt die AfA-Zuordnung zu "Jahr X" deshalb vorerst
     # kalenderjahrbasiert (Issue #404, bewusste Scope-Entscheidung).
-    from api.anlageverzeichnis import _afa_fuer_jahr, offene_anschaffungen as _offene_anschaffungen
+    from api.anlageverzeichnis import (
+        _afa_fuer_jahr, restbuchwert_bei_verkauf, offene_anschaffungen as _offene_anschaffungen,
+    )
     gueter = db.query(Anlagegut).filter(Anlagegut.aktiv == True).all()
     aveur_afa = sum((_afa_fuer_jahr(g, jahr) for g in gueter), ZERO)
     if aveur_afa:
         zeilen[33] = zeilen.get(33, ZERO) + aveur_afa
+    # Verkauf eines Anlageguts: Restbuchwert zum Verkauf als Betriebsausgabe (Zeile 38) - keine
+    # Buchung im Journal, es fließt dabei kein Geld (der Verkaufserlös wird gebucht, Zeile 19)
+    aveur_restbuchwert = sum((restbuchwert_bei_verkauf(g, jahr) for g in gueter), ZERO)
+    if aveur_restbuchwert:
+        zeilen[ZEILE_RESTBUCHWERT] = zeilen.get(ZEILE_RESTBUCHWERT, ZERO) + aveur_restbuchwert
 
     # Runden
     q = Decimal("0.01")
@@ -523,6 +536,7 @@ def _berechne_euer(jahr: int, db: Session) -> dict:
         "bewirtung_nicht_abziehbar": bewirtung_nicht_abziehbar.quantize(q, ROUND_HALF_UP),
         "anlage_zugaenge": anlage_summe.quantize(q, ROUND_HALF_UP),
         "aveur_afa":       aveur_afa.quantize(q, ROUND_HALF_UP),
+        "aveur_restbuchwert": aveur_restbuchwert.quantize(q, ROUND_HALF_UP),
         # Issue #607: Anlage-Käufe ohne Eintrag im Anlagenverzeichnis - fehlen als Aufwand
         "offene_anschaffungen": _offene_anschaffungen(db, von, bis),
         "nicht_zugeordnet": [
@@ -538,7 +552,7 @@ def euer_zeilen_auswahl() -> list[dict]:
     return [
         {"zeile": z, "bezeichnung": bez, "abschnitt": ab}
         for z, (bez, ab) in sorted(EUR_ZEILEN_META.items())
-        if z not in ZEILEN_NACHRICHTLICH
+        if z not in ZEILEN_NACHRICHTLICH and z not in ZEILEN_AUTOMATISCH
     ]
 
 
@@ -836,6 +850,8 @@ class EUERErgebnis(BaseModel):
     steuerfrei_taetigkeiten: list[SteuerfreieTaetigkeit] = []
     anlage_zugaenge: Decimal
     aveur_afa: Decimal
+    aveur_restbuchwert: Decimal = Decimal("0")  # Zeile 38 (2026: 39), aus dem Anlagenverzeichnis
+    zeile_restbuchwert: int = 38
     # Issue #617: nicht abziehbare Bewirtung (Zeile 63, Kz 165) - nachrichtlich, nicht in der Summe
     bewirtung_nicht_abziehbar: Decimal = Decimal("0")
     zeile_bewirtung: int = 63
@@ -923,6 +939,8 @@ def euer_berechnen(
         steuerfrei_taetigkeiten=daten["steuerfrei_taetigkeiten"],
         anlage_zugaenge=daten["anlage_zugaenge"],
         aveur_afa=daten["aveur_afa"],
+        aveur_restbuchwert=daten["aveur_restbuchwert"],
+        zeile_restbuchwert=formular_zeile(ZEILE_RESTBUCHWERT, daten["jahr"]),
         bewirtung_nicht_abziehbar=daten["bewirtung_nicht_abziehbar"],
         zeile_bewirtung=formular_zeile(ZEILE_BEWIRTUNG, daten["jahr"]),
         offene_anschaffungen=daten["offene_anschaffungen"],
