@@ -13,10 +13,9 @@ import {
   openUrl, getApiBase, isTauri, openInPdfWindow, downloadPdfForMail, oeffnePaketVorschau, meldeVerlauf,
   type Rechnung, type ArtikelSuche,
   dokumentPdfUrl,
-  signaturAlsText,
 } from '../../api/client'
 import { ArtikelAutocomplete } from '../../components/ArtikelAutocomplete'
-import { MailDialog } from '../../components/MailDialog'
+import { MailDialog, dokumentMailVorlage, mailTextErgaenzen } from '../../components/MailDialog'
 import { AngebotErinnerungDialog } from '../../components/AngebotErinnerungDialog'
 import { VerlaufListe } from '../../components/DokumentVerlauf'
 import { StammdatenCombobox } from '../../components/StammdatenCombobox'
@@ -754,16 +753,10 @@ function AngebotDetail({
     } finally { setPdfLaedt(false) }
   }
 
+  // Issue #706: Mailvorlage aus den Einstellungen statt fest eingebautem Text
   function mailBetreffUndText(mitAnhangHinweis: boolean): { betreff: string; text: string } {
-    const datumDe = angebot.datum.split('-').reverse().join('.')
-    const gueltigDe = angebot.gueltig_bis ? angebot.gueltig_bis.split('-').reverse().join('.') : '—'
-    const kundeName = angebot.kunde_name ?? angebot.partner_freitext ?? ''
-    const firmenname = unternehmen?.firmenname ?? [unternehmen?.vorname, unternehmen?.nachname].filter(Boolean).join(' ') ?? 'RechnungsFee'
-    const brutto = (parseFloat(angebot.brutto_gesamt as any) || 0).toFixed(2).replace('.', ',')
-    return {
-      betreff: `Angebot ${angebot.rechnungsnummer ?? ''} – ${firmenname}`,
-      text: `Guten Tag ${kundeName},\n\nanbei finden Sie unser Angebot ${angebot.rechnungsnummer ?? ''} vom ${datumDe}.\n\nAngebotsbetrag: ${brutto} €\nGültig bis: ${gueltigDe}\n\n${mitAnhangHinweis ? 'Bitte fügen Sie die heruntergeladene PDF-Datei als Anhang hinzu.\n\n' : ''}Mit freundlichen Grüßen\n${firmenname}${unternehmen?.mail_signatur ? '\n\n' + signaturAlsText(unternehmen.mail_signatur) : ''}`,
-    }
+    const { betreff, text } = dokumentMailVorlage('Angebot', angebot, unternehmen)
+    return { betreff, text: mailTextErgaenzen(text, mitAnhangHinweis, unternehmen?.mail_signatur) }
   }
 
   async function handleMail() {

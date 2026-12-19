@@ -16,10 +16,9 @@ import {
   getDokumentenPakete, oeffnePaketVorschau,
   type Rechnung, type ArtikelSuche,
   dokumentPdfUrl,
-  signaturAlsText,
 } from '../../api/client'
 import { ArtikelAutocomplete } from '../../components/ArtikelAutocomplete'
-import { MailDialog } from '../../components/MailDialog'
+import { MailDialog, dokumentMailVorlage, mailTextErgaenzen } from '../../components/MailDialog'
 import { sendeUeberThunderbird, ThunderbirdNichtGefundenError, paketAnhaenge } from '../../utils/thunderbirdVersand'
 import { ThunderbirdInstallHinweis } from '../../components/ThunderbirdInstallHinweis'
 import { PaketMailtoWarnung } from '../../components/PaketMailtoWarnung'
@@ -755,15 +754,10 @@ function ProformaDetail({
     } finally { setPdfLaedt(false) }
   }
 
+  // Issue #706: Mailvorlage aus den Einstellungen statt fest eingebautem Text
   function mailBetreffUndText(mitAnhangHinweis: boolean): { betreff: string; text: string } {
-    const datumDe = proforma.datum.split('-').reverse().join('.')
-    const kundeName = proforma.kunde_name ?? proforma.partner_freitext ?? ''
-    const firmenname = unternehmen?.firmenname ?? [unternehmen?.vorname, unternehmen?.nachname].filter(Boolean).join(' ') ?? 'RechnungsFee'
-    const brutto = (parseFloat(proforma.brutto_gesamt as any) || 0).toFixed(2).replace('.', ',')
-    return {
-      betreff: `Proforma-Rechnung ${proforma.rechnungsnummer ?? ''} – ${firmenname}`,
-      text: `Guten Tag ${kundeName},\n\nanbei findest du unsere Proforma-Rechnung ${proforma.rechnungsnummer ?? ''} vom ${datumDe}.\n\nBetrag: ${brutto} €\n\n${mitAnhangHinweis ? 'Bitte füge die heruntergeladene PDF-Datei als Anhang hinzu.\n\n' : ''}Mit freundlichen Grüßen\n${firmenname}${unternehmen?.mail_signatur ? '\n\n' + signaturAlsText(unternehmen.mail_signatur) : ''}`,
-    }
+    const { betreff, text } = dokumentMailVorlage('Proforma', proforma, unternehmen)
+    return { betreff, text: mailTextErgaenzen(text, mitAnhangHinweis, unternehmen?.mail_signatur) }
   }
 
   async function handleMail() {

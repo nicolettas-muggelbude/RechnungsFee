@@ -26,6 +26,7 @@ export const CHANGELOG: ChangelogVersion[] = [
     version: 'v0.7.19',
     datum: 'in Arbeit',
     eintraege: [
+      { typ: 'fix', text: 'Mailversand von Angebot, Proforma-Rechnung und Auftragsbestätigung über Thunderbird oder das Mailprogramm: Betreff und Text kommen jetzt aus deinen Mail-Vorlagen. Bisher galt dort ein fest eingebauter Text, nur der SMTP-Versand nutzte die Vorlage. Danke an MikeFischer für die genaue Beschreibung (Issue #706).' },
       { typ: 'neu', text: 'Bank-Import: Vorlage für Kontist (CSV-Export mit Tabulatoren), wird automatisch erkannt. Danke an mikefischer-dotcom für die genaue Formatbeschreibung (Issue #705).' },
       { typ: 'fix', text: 'Verkauf eines Anlageguts: Für den Verkaufserlös gibt es jetzt die Kategorie „Erlöse aus Anlagenverkauf“. Sie landet in der EÜR in Zeile 19 (Veräußerung oder Entnahme von Anlagevermögen). Den Restbuchwert musst du nicht mehr selbst buchen. Steht im Anlagenverzeichnis ein Verkaufsdatum, setzt die EÜR den Restbuchwert zum Verkauf automatisch in Zeile 38 ein (Vordruck 2026: Zeile 39). Cockpit und GuV berücksichtigen ihn ebenfalls. Bisher kannte RechnungsFee beide Zeilen nicht.' },
       { typ: 'fix', text: 'Einstellungen → Unternehmen: Zweiter Anlauf gegen das ruckelige Scrollen unter Linux. Die Reiterleiste bricht bei wenig Platz jetzt um, statt selbst seitlich zu scrollen. Danke an Markus fürs geduldige Testen (Issue #699).' },
