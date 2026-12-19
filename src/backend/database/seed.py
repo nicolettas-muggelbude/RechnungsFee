@@ -750,6 +750,34 @@ SYSTEM_BANK_TEMPLATES = [
         },
         "erkennungs_spalten": ["Buchungsdatum", "Auftraggeber/Empfänger", "Verwendungszweck", "Betrag"],
     },
+    {
+        # Kontist (Solaris) - Issue #705: tabulatorgetrennt, alle Felder in Anführungszeichen,
+        # Datum ISO, Dezimalkomma. "Kategorie" (Kontist-eigene Steuerkategorie), "Buchungsstatus"
+        # und "Persönliche Notiz" bleiben bewusst ungemappt.
+        "id": "kontist",
+        "name": "Kontist",
+        "bank": "Kontist",
+        "format": "Standard",
+        "delimiter": "\t",
+        "encoding": "UTF-8",
+        "decimal_separator": ",",
+        "date_format": "%Y-%m-%d",
+        "skip_rows": 0,
+        "column_mapping": {
+            "Buchungsdatum":      "datum",
+            "Wertstellungsdatum": "valuta",
+            "Transaktionstyp":    "buchungstext",
+            "Empfänger":          "partner_name",
+            "Betrag":             "betrag",
+            "IBAN":               "partner_iban",
+            "Verwendungszweck":   "verwendungszweck",
+            "end_to_end_id":      "referenz",
+        },
+        "erkennungs_spalten": [
+            "Buchungsdatum", "Wertstellungsdatum", "Transaktionstyp", "Empfänger", "Betrag",
+            "end_to_end_id", "Buchungsstatus",
+        ],
+    },
 ]
 
 
