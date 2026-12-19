@@ -1,5 +1,5 @@
-fastapi==0.165.2
-uvicorn==0.56.0
+fastapi==0.168.1
+uvicorn==0.57.0
 sqlalchemy==2.1.10
 aiofiles==25.1.0
 python-multipart==0.0.34
