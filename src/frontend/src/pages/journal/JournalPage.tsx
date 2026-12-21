@@ -8,6 +8,7 @@ import { TagesabschlussDialog } from './TagesabschlussDialog'
 import { BuchungDetail } from './BuchungDetail'
 import { SchnellbuchungenLeiste } from './SchnellbuchungenLeiste'
 import { DateInput } from '../../components/DateInput'
+import { KategorieGruppen } from '../../components/KategorieGruppen'
 import { journalFilter } from '../../store/filterStore'
 import { betragPasst, jahresAuswahl } from '../../utils/betragssuche'
 
@@ -28,16 +29,6 @@ function aktuellerMonat(): string {
 
 type FilterModus = 'monat' | 'datum' | 'zeitraum' | 'alle' | 'jahr'
 const STORNOS_AUSBLENDEN_KEY = 'journal_stornos_ausblenden'
-
-// Issue #689: Gruppen im Kategorie-Filter (Kontenart → Überschrift), '' = unbekannte Kontenart
-const FILTER_GRUPPEN: [string, string][] = [
-  ['Erlös', 'Erlöse'],
-  ['Aufwand', 'Betriebsausgaben'],
-  ['Anlage', 'Investitionen'],
-  ['Privat', 'Privat'],
-  ['Neutral', 'Durchlaufende Posten'],
-  ['', 'Sonstige'],
-]
 
 function heuteIso(): string {
   return new Date().toISOString().slice(0, 10)
@@ -454,16 +445,7 @@ export function JournalPage() {
           >
             <option value="">Alle Kategorien</option>
             {/* Issue #689: nach Kontenart gruppiert, je Gruppe A–Z */}
-            {FILTER_GRUPPEN.map(([art, label]) => {
-              const liste = (kategorien ?? [])
-                .filter((k) => (FILTER_GRUPPEN.some(([a]) => a === k.kontenart) ? k.kontenart : '') === art)
-                .sort((a, b) => a.name.localeCompare(b.name, 'de'))
-              return liste.length > 0 && (
-                <optgroup key={art} label={label}>
-                  {liste.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
-                </optgroup>
-              )
-            })}
+            <KategorieGruppen kategorien={kategorien} />
           </select>
           <button
             onClick={() => { setNurBebuchte(!nurBebuchte); setKategorieId('') }}

@@ -4,6 +4,7 @@ import {
   getSchnellbuchungen, createSchnellbuchung, updateSchnellbuchung, deleteSchnellbuchung,
   getKategorien, type Schnellbuchung, type SchnellbuchungCreate,
 } from '../../api/client'
+import { KategorieGruppen } from '../../components/KategorieGruppen'
 
 interface Props {
   onAuswahl: (preset: Schnellbuchung) => void
@@ -203,9 +204,8 @@ function VerwaltenDialog({ presets, onClose, onChange }: {
                 className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
               >
                 <option value="">– wählen –</option>
-                {(kategorien ?? []).map(k => (
-                  <option key={k.id} value={k.id}>{k.name}</option>
-                ))}
+                {/* Issue #709: gruppiert wie der Kategorie-Filter im Journal (#689) */}
+                <KategorieGruppen kategorien={kategorien} />
               </select>
             </div>
             <div>
