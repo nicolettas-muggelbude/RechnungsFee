@@ -3155,6 +3155,8 @@ export type Rechnungsvorlage = {
   zahlungsziel_tage: number | null
   notizen: string | null
   positionen: VorlagePosition[]
+  /** Issue #710: Bedeutung von positionen[].netto – Einzelpreis ohne (netto) oder mit USt (brutto) */
+  eingabemodus: 'netto' | 'brutto'
   letzte_erstellung: string | null
   erstellte_rechnungen: number
   erstellt_am: string

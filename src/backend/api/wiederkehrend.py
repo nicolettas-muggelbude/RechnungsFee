@@ -37,6 +37,8 @@ from api.nummernkreise import naechste_nummer
 router = APIRouter(prefix="/api/wiederkehrend", tags=["Wiederkehrend"])
 
 Q = Decimal("0.01")
+Q4 = Decimal("0.0001")  # Issue #710: Einzelpreise wie in Rechnungen (#332) mit 4 Nachkommastellen
+EINGABEMODI = {"netto", "brutto"}
 INTERVALLE = {"taeglich", "woechentlich", "alle4wochen", "monatlich", "quartalsweise", "jaehrlich"}
 
 
@@ -64,6 +66,7 @@ class VorlageCreate(BaseModel):
     notizen: Optional[str] = None
     positionen: list[VorlagePosition] = []
     auftrag_id: Optional[int] = None
+    eingabemodus: str = "netto"
 
 
 class VorlageUpdate(BaseModel):
@@ -77,6 +80,7 @@ class VorlageUpdate(BaseModel):
     notizen: Optional[str] = None
     positionen: Optional[list[VorlagePosition]] = None
     auftrag_id: Optional[int] = None
+    eingabemodus: Optional[str] = None
 
 
 class Preisaenderung(BaseModel):
@@ -118,6 +122,7 @@ class VorlageResponse(BaseModel):
     zahlungsziel_tage: Optional[int]
     notizen: Optional[str]
     positionen: list[VorlagePosition]
+    eingabemodus: str
     letzte_erstellung: Optional[date]
     erstellte_rechnungen: int
     erstellt_am: datetime
@@ -205,6 +210,7 @@ def _to_response(v: Rechnungsvorlage, db: Session) -> VorlageResponse:
         zahlungsziel_tage=v.zahlungsziel_tage,
         notizen=v.notizen,
         positionen=positionen,
+        eingabemodus=v.eingabemodus or "netto",
         letzte_erstellung=v.letzte_erstellung,
         erstellte_rechnungen=anzahl_rechnungen,
         erstellt_am=v.erstellt_am,
@@ -213,6 +219,19 @@ def _to_response(v: Rechnungsvorlage, db: Session) -> VorlageResponse:
         beleg_id=v.beleg_id,
         beleg_name=v.beleg.original_name if v.beleg else None,
     )
+
+
+def _pruefe_eingabemodus(modus: str) -> str:
+    if modus not in EINGABEMODI:
+        raise HTTPException(400, "eingabemodus muss netto oder brutto sein.")
+    return modus
+
+
+def _artikelpreis(art: Artikel, eingabemodus: str) -> Decimal:
+    """Issue #710: Preis des Artikels in der Bedeutung der Vorlage (netto/brutto), ungerundet
+    auf den Cent - sonst wird aus 285,00 € brutto über 239,50 € netto ein Entwurf über 285,01 €."""
+    preis = art.vk_brutto if eingabemodus == "brutto" else art.vk_netto
+    return Decimal(str(preis or 0)).quantize(Q4, ROUND_HALF_UP)
 
 
 def _set_auftrag_laufend(auftrag: Rechnung) -> None:
@@ -290,6 +309,7 @@ def _erstelle_entwurf(vorlage: Rechnungsvorlage, db: Session) -> tuple[int, str,
         ust_gesamt=Decimal("0.00"),
         brutto_gesamt=Decimal("0.00"),
         vorlage_id=vorlage.id,
+        eingabemodus=vorlage.eingabemodus or "netto",  # Issue #710
     )
     db.add(rechnung)
     db.flush()
@@ -303,7 +323,8 @@ def _erstelle_entwurf(vorlage: Rechnungsvorlage, db: Session) -> tuple[int, str,
     for periode in perioden:
         for p in positionen_raw:
             pos_nr += 1
-            netto = Decimal(str(p.get("netto", "0"))).quantize(Q, ROUND_HALF_UP)
+            # Einzelpreis in der Bedeutung von vorlage.eingabemodus, 4 Nachkommastellen (Issue #710)
+            netto = Decimal(str(p.get("netto", "0"))).quantize(Q4, ROUND_HALF_UP)
             ust_satz = Decimal(str(p.get("ust_satz", "0")))
             artikel_id = p.get("artikel_id")
             beschreibung = p.get("beschreibung", "")
@@ -312,17 +333,22 @@ def _erstelle_entwurf(vorlage: Rechnungsvorlage, db: Session) -> tuple[int, str,
             # nicht einmal pro gebündelter Periode.
             if artikel_id:
                 art = db.query(Artikel).filter(Artikel.id == artikel_id).first()
-                if art and art.vk_netto.quantize(Q) != netto:
+                aktuell = _artikelpreis(art, vorlage.eingabemodus or "netto") if art else None
+                # Abweichung erst ab einem Cent melden: Altvorlagen speichern den Preis mit
+                # anderer Genauigkeit (ungerundet bzw. auf den Cent)
+                if art and abs(aktuell - netto) >= Q:
                     if artikel_id not in gemeldete_artikel:
                         preisaenderungen.append({
                             "beschreibung": beschreibung,
                             "artikel_id": artikel_id,
                             "preis_vorlage": str(netto),
-                            "preis_aktuell": str(art.vk_netto),
+                            "preis_aktuell": str(aktuell),
                         })
                         gemeldete_artikel.add(artikel_id)
-                    netto = art.vk_netto.quantize(Q, ROUND_HALF_UP)
+                    netto = aktuell
                     ust_satz = art.steuersatz
+                elif art:
+                    netto = aktuell  # gleicher Preis, aber exakt wie im Artikelstamm
 
             if ist_kleinunternehmer:
                 ust_satz = Decimal("0")
@@ -420,6 +446,7 @@ def erstelle_vorlage(data: VorlageCreate, db: Session = Depends(get_db)):
         notizen=data.notizen,
         positionen_json=json.dumps([p.model_dump() for p in data.positionen], default=str),
         auftrag_id=data.auftrag_id,
+        eingabemodus=_pruefe_eingabemodus(data.eingabemodus),
     )
     db.add(v)
     db.flush()
@@ -470,6 +497,8 @@ def aktualisiere_vorlage(vorlage_id: int, data: VorlageUpdate, db: Session = Dep
         v.notizen = data.notizen
     if data.positionen is not None:
         v.positionen_json = json.dumps([p.model_dump() for p in data.positionen], default=str)
+    if data.eingabemodus is not None:
+        v.eingabemodus = _pruefe_eingabemodus(data.eingabemodus)
     if data.auftrag_id is not None:
         if data.auftrag_id != v.auftrag_id:
             # Alten Auftrag-Status ggf. zurücksetzen
@@ -586,7 +615,8 @@ def entwurf_jetzt(vorlage_id: int, db: Session = Depends(get_db)):
 
 @router.post("/{vorlage_id}/preise-sync", response_model=VorlageResponse)
 def preise_synchronisieren(vorlage_id: int, db: Session = Depends(get_db)):
-    """Aktualisiert alle Artikel-Preise in der Vorlage auf aktuelle vk_netto-Werte."""
+    """Aktualisiert alle Artikel-Preise in der Vorlage auf die aktuellen Artikelpreise
+    (je nach eingabemodus vk_netto oder vk_brutto)."""
     v = db.query(Rechnungsvorlage).filter(Rechnungsvorlage.id == vorlage_id).first()
     if not v:
         raise HTTPException(404, "Vorlage nicht gefunden.")
@@ -595,7 +625,7 @@ def preise_synchronisieren(vorlage_id: int, db: Session = Depends(get_db)):
         if p.get("artikel_id"):
             art = db.query(Artikel).filter(Artikel.id == p["artikel_id"]).first()
             if art:
-                p["netto"] = str(art.vk_netto)
+                p["netto"] = str(_artikelpreis(art, v.eingabemodus or "netto"))
                 p["ust_satz"] = str(art.steuersatz)
     v.positionen_json = json.dumps(positionen, default=str)
     db.commit()

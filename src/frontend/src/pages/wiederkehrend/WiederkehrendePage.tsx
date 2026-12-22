@@ -301,7 +301,10 @@ function VorlageFormular({
     if (defaultAuftrag?.id) return String(defaultAuftrag.id)
     return ''
   })
-  const [eingabeModus, setEingabeModus] = useState<EingabeModus>('netto')
+  // Issue #710: Modus wird an der Vorlage gespeichert (wie bei Rechnungen, #332); Positionen aus
+  // einem Auftrag behalten dessen Modus
+  const [eingabeModus, setEingabeModus] = useState<EingabeModus>(
+    initial?.eingabemodus ?? defaultAuftrag?.eingabemodus ?? 'netto')
   const [fehler, setFehler] = useState<string | null>(null)
 
   const [positionen, setPositionen] = useState<PositionEntwurf[]>(() => {
@@ -328,12 +331,26 @@ function VorlageFormular({
     return [leerPosition()]
   })
 
-  // Gewerbekunde → Netto, Privatkunde → Brutto
-  useEffect(() => {
-    if (!kundeId || !kunden) return
-    const k = kunden.find(k => String(k.id) === kundeId)
-    if (k) setEingabeModus(k.firmenname?.trim() ? 'netto' : 'brutto')
-  }, [kundeId, kunden])
+  // Gewerbekunde → Netto, Privatkunde → Brutto – nur bei Kundenwahl und solange noch keine Preise
+  // eingetragen sind (wie im Rechnungsformular); beim Öffnen bleibt der gespeicherte Modus
+  function kundeWaehlen(id: string) {
+    setKundeId(id)
+    const k = kunden?.find(k => String(k.id) === id)
+    if (k && positionen.every(p => !p.einzelpreis.trim())) setEingabeModus(k.firmenname?.trim() ? 'netto' : 'brutto')
+  }
+
+  // Modus umschalten rechnet die eingegebenen Einzelpreise um (4 Nachkommastellen, #332)
+  function modusWechseln(neu: EingabeModus) {
+    if (neu === eingabeModus) return
+    setPositionen(prev => prev.map(p => {
+      const ep = parseFloat(p.einzelpreis.replace(',', '.'))
+      if (Number.isNaN(ep)) return p
+      const faktor = 1 + (parseFloat(p.ust_satz) || 0) / 100
+      const wert = neu === 'brutto' ? ep * faktor : ep / faktor
+      return { ...p, einzelpreis: String(Math.round(wert * 10000) / 10000) }
+    }))
+    setEingabeModus(neu)
+  }
 
   // Default-USt setzen sobald Sätze geladen sind
   useEffect(() => {
@@ -373,13 +390,15 @@ function VorlageFormular({
       auftrag_id: auftragId ? parseInt(auftragId) : null,
       zahlungsziel_tage: zahlungsziel ? parseInt(zahlungsziel) : null,
       notizen: notizen.trim() || null,
+      eingabemodus: eingabeModus,
       positionen: positionen
         .filter(p => p.beschreibung.trim())
         .map(p => ({
           beschreibung: p.beschreibung.trim(),
           menge: String(parseMenge(p.menge)),
           einheit: p.einheit || 'Stk.',
-          netto: String(nettoProStueck(p, eingabeModus)),
+          // Issue #710: eingegebener Einzelpreis unverändert, Bedeutung über eingabemodus (#332)
+          netto: String(parseFloat(p.einzelpreis.replace(',', '.')) || 0),
           ust_satz: String(parseFloat(p.ust_satz) || 0),
           artikel_id: p.artikel_id ?? null,
           kategorie_id: null,
@@ -424,7 +443,7 @@ function VorlageFormular({
       <div className="grid grid-cols-2 gap-4">
         <div>
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Kunde</label>
-          <select value={kundeId} onChange={e => setKundeId(e.target.value)} className={selectCls}>
+          <select value={kundeId} onChange={e => kundeWaehlen(e.target.value)} className={selectCls}>
             <option value="">— Kein Kunde —</option>
             {kunden?.map(k => (
               <option key={k.id} value={k.id}>
@@ -516,7 +535,7 @@ function VorlageFormular({
           <div className="flex items-center gap-3">
             {!istKleinunternehmer && (
               <button type="button"
-                onClick={() => setEingabeModus(eingabeModus === 'netto' ? 'brutto' : 'netto')}
+                onClick={() => modusWechseln(eingabeModus === 'netto' ? 'brutto' : 'netto')}
                 className="text-xs text-blue-600 hover:text-blue-700 underline"
                 title={eingabeModus === 'netto' ? 'mit MwSt' : 'ohne MwSt'}>
                 {eingabeModus === 'netto' ? 'Brutto eingeben' : 'Netto eingeben'}
@@ -582,7 +601,8 @@ function VorlageKarte({
   const brutto = vorlage.positionen.reduce((s, p) => {
     const n = parseFloat(p.netto || '0')
     const u = parseFloat(p.ust_satz || '0')
-    return s + parseFloat(p.menge || '1') * n * (1 + u / 100)
+    // Issue #710: im Brutto-Modus ist der gespeicherte Preis schon brutto
+    return s + parseFloat(p.menge || '1') * n * (vorlage.eingabemodus === 'brutto' ? 1 : 1 + u / 100)
   }, 0)
 
   return (

@@ -43,7 +43,7 @@ from database.seed import (
 )
 from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf, hellocash, formularfelder
 
-SCHEMA_VERSION = 233
+SCHEMA_VERSION = 234
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -5091,6 +5091,19 @@ def _run_migrations() -> None:
             conn.execute(text("PRAGMA user_version = 233"))
             conn.commit()
             print("[Migration] Schema auf Version 233 (Erinnerung an Angebote, Issue #701)")
+
+    if version < 234:
+        with engine.connect() as conn:
+            # Issue #710: Eingabemodus (netto/brutto) an der Vorlage für wiederkehrende Rechnungen,
+            # wie bei Rechnungen (#332). Bestehende Vorlagen speichern Nettopreise → 'netto'.
+            _spalten = {r[1] for r in conn.execute(text("PRAGMA table_info(rechnungsvorlagen)")).fetchall()}
+            if _spalten and "eingabemodus" not in _spalten:
+                conn.execute(text(
+                    "ALTER TABLE rechnungsvorlagen ADD COLUMN eingabemodus VARCHAR(10) NOT NULL DEFAULT 'netto'"
+                ))
+            conn.execute(text("PRAGMA user_version = 234"))
+            conn.commit()
+            print("[Migration] Schema auf Version 234 (Eingabemodus wiederkehrender Rechnungen, Issue #710)")
 
 
 def _repariere_vorlagen_positionen_634(conn) -> int:

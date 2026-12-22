@@ -1241,6 +1241,9 @@ class Rechnungsvorlage(Base):
     zahlungsziel_tage: Mapped[int | None] = mapped_column(Integer)  # NULL = Unternehmens-Standard
     notizen: Mapped[str | None] = mapped_column(Text)
     positionen_json: Mapped[str] = mapped_column(Text, nullable=False, server_default="[]")
+    # Issue #710: wie rechnungen.eingabemodus (#332) - Bedeutung von "netto" je Position
+    # (netto = Einzelpreis ohne, brutto = mit USt); wird an den erzeugten Entwurf weitergegeben
+    eingabemodus: Mapped[str] = mapped_column(String(10), default="netto", nullable=False, server_default="netto")
     letzte_erstellung: Mapped[date | None] = mapped_column(Date)
     erstellte_rechnungen: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     erstellt_am: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
