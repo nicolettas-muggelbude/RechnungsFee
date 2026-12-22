@@ -753,7 +753,8 @@ SYSTEM_BANK_TEMPLATES = [
     {
         # Kontist (Solaris) - Issue #705: tabulatorgetrennt, alle Felder in Anführungszeichen,
         # Datum ISO, Dezimalkomma. "Kategorie" (Kontist-eigene Steuerkategorie), "Buchungsstatus"
-        # und "Persönliche Notiz" bleiben bewusst ungemappt.
+        # und "Persönliche Notiz" bleiben bewusst ungemappt. Zeilen mit Buchungsstatus
+        # "Vorgemerkt" lässt utils/bank_csv_parser.py beim Import aus.
         "id": "kontist",
         "name": "Kontist",
         "bank": "Kontist",

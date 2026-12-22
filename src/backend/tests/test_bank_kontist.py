@@ -84,6 +84,22 @@ def test_kontist_ueber_import_vorschau(db):
     assert len(vorschau.transaktionen) == 3
 
 
+def test_kontist_vorgemerkte_werden_ausgelassen(db):
+    # Vorgemerkte Umsätze kommen später gebucht noch einmal - sonst Dubletten
+    from api.bank_import import _vorschau_fuer_bytes
+
+    seed_bank_templates(db)
+    csv_mit_vormerkung = KONTIST_CSV + ('\n' + _zeile([
+        '2026-12-05', '2026-12-05', 'Kartenzahlung', 'Tankstelle', '-60,00', '', 'Tank, Diesel', '',
+        'Vorgemerkt', '', '',
+    ])).encode('utf-8')
+    rows, _ = parse_csv_mit_template(csv_mit_vormerkung, db.get(BankTemplate, 'kontist'))
+    assert len(rows) == 3
+    assert all(r['partner_name'] != 'Tankstelle' for r in rows)
+    assert rows[1]['verwendungszweck'] == 'Rechnung 4711, Dezember'
+    assert len(_vorschau_fuer_bytes(csv_mit_vormerkung, None, None, db).transaktionen) == 3
+
+
 def test_kontist_kommt_auch_in_bestehende_datenbank(db):
     run_all_seeds(db)
     db.query(BankTemplate).filter(BankTemplate.id == 'kontist').delete()
