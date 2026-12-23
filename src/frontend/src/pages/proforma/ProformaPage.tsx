@@ -29,6 +29,7 @@ import { einmalkundeVorbelegung } from '../../utils/einmalkunde'
 import { useRechnungVorschau } from '../../hooks/useRechnungVorschau'
 import type { RechnungVorschauRequest } from '../../api/client'
 import MarkdownTextfeld from '../../components/MarkdownTextfeld'
+import DuplizierenKnopf from '../../components/DuplizierenKnopf'
 
 // ---------------------------------------------------------------------------
 // Hilfsfunktionen
@@ -679,11 +680,13 @@ function ProformaDetail({
   onEdit,
   onClose,
   onDelete,
+  onDupliziert,
 }: {
   proforma: Rechnung
   onEdit: () => void
   onClose: () => void
   onDelete: () => void
+  onDupliziert: (neu: Rechnung) => void
 }) {
   const qc = useQueryClient()
   const navigate = useNavigate()
@@ -882,6 +885,7 @@ function ProformaDetail({
             className={btnNeutral}>
             ✏️ Bearbeiten
           </button>
+          <DuplizierenKnopf dokument={proforma} className={btnNeutral} onDupliziert={onDupliziert} onFehler={setFehler} />
           {!proforma.rechnung_zu_proforma_id ? (
             <button
               onClick={handleRechnungErstellen}
@@ -1474,6 +1478,12 @@ export function ProformaPage() {
             onEdit={() => setFormModus('bearbeiten')}
             onClose={() => setSelectedId(null)}
             onDelete={handleDelete}
+            onDupliziert={async (neu) => {
+              // Issue #712: Liste erst neu laden, dann den Entwurf zum Bearbeiten öffnen
+              await qc.invalidateQueries({ queryKey: ['proformas'] })
+              setSelectedId(neu.id)
+              setFormModus('bearbeiten')
+            }}
           />
         </div>
       )}

@@ -27,6 +27,7 @@ import { ThunderbirdInstallHinweis } from '../../components/ThunderbirdInstallHi
 import { PaketMailtoWarnung } from '../../components/PaketMailtoWarnung'
 import { AbschlagErstellenKnopf, AbschlagListe } from '../../components/AbschlagAusDokument'
 import MarkdownTextfeld from '../../components/MarkdownTextfeld'
+import DuplizierenKnopf from '../../components/DuplizierenKnopf'
 
 // ---------------------------------------------------------------------------
 // Hilfsfunktionen
@@ -455,6 +456,11 @@ function AuftragFormular({
         result = await auftragErstellen(payload)
       }
       qc.invalidateQueries({ queryKey: ['auftraege'] })
+      if (initial?.lieferschein_zu_auftrag_id) {
+        // Issue #712: Lieferschein-Entwurf wurde mit angepasst
+        qc.invalidateQueries({ queryKey: ['rechnungen'] })
+        qc.invalidateQueries({ queryKey: ['rechnung', initial.lieferschein_zu_auftrag_id] })
+      }
       onSpeichern(result.id)
     } catch (e: any) {
       setFehler(e?.message ?? 'Fehler beim Speichern.')
@@ -699,11 +705,13 @@ function AuftragDetail({
   onEdit,
   onClose,
   onDelete,
+  onDupliziert,
 }: {
   auftrag: Rechnung
   onEdit: () => void
   onClose: () => void
   onDelete: () => void
+  onDupliziert: (neu: Rechnung) => void
 }) {
   const qc = useQueryClient()
   const navigate = useNavigate()
@@ -865,6 +873,17 @@ function AuftragDetail({
 
   const brutto = parseFloat(auftrag.brutto_gesamt as any) || 0
   const hatBezug = !!(auftrag.rechnung_zu_auftrag_id || auftrag.lieferschein_zu_auftrag_id || auftrag.proforma_zu_auftrag_id)
+  // Issue #712: auch „In Bearbeitung“/„Laufend“ bearbeitbar; ein Lieferschein-Entwurf wird mit
+  // angepasst, ein finalisierter Lieferschein sperrt (prüft auch das Backend)
+  const lsId = auftrag.lieferschein_zu_auftrag_id
+  const { data: lieferschein } = useQuery({
+    queryKey: ['rechnung', lsId], queryFn: () => getRechnung(lsId!), enabled: !!lsId,
+  })
+  const bearbeitenGesperrt =
+    auftrag.rechnung_zu_auftrag_id || auftrag.proforma_zu_auftrag_id ? 'Bereits eine Rechnung oder Proforma vorhanden'
+    : ['rechnung_gestellt', 'abgeschlossen', 'storniert'].includes(auftrag.auftrag_status ?? '') ? 'Abgerechnete, abgeschlossene oder stornierte Aufträge können nicht bearbeitet werden'
+    : lieferschein && !lieferschein.ist_entwurf ? 'Der Lieferschein ist bereits finalisiert'
+    : null
 
   const btnBase = 'flex items-center gap-1.5 px-3 py-1.5 text-sm border rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
   const btnNeutral = `${btnBase} border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300`
@@ -952,10 +971,11 @@ function AuftragDetail({
           </button>
           <button
             onClick={onEdit}
-            disabled={hatBezug || auftrag.auftrag_status === 'in_bearbeitung' || auftrag.auftrag_status === 'laufend' || auftrag.auftrag_status === 'rechnung_gestellt' || auftrag.auftrag_status === 'abgeschlossen' || auftrag.auftrag_status === 'storniert'}
-            title={hatBezug ? 'Bereits ein Folgedokument vorhanden' : auftrag.auftrag_status !== 'offen' ? 'Nur offene Aufträge können bearbeitet werden' : undefined}
+            disabled={!!bearbeitenGesperrt}
+            title={bearbeitenGesperrt || (auftrag.lieferschein_zu_auftrag_id ? 'Der Lieferschein-Entwurf wird mit angepasst' : undefined)}
             className={btnNeutral}
           >✏️ Bearbeiten</button>
+          <DuplizierenKnopf dokument={auftrag} className={btnNeutral} onDupliziert={onDupliziert} onFehler={setFehler} />
 
           {/* → Rechnung */}
           {!auftrag.rechnung_zu_auftrag_id ? (
@@ -1513,6 +1533,11 @@ export function AuftraegePage() {
             onEdit={() => handleEdit(selAuftrag)}
             onClose={() => setSelId(null)}
             onDelete={() => handleDelete(selAuftrag.id)}
+            onDupliziert={(neu) => {
+              qc.invalidateQueries({ queryKey: ['auftraege'] })
+              setSelId(neu.id)
+              handleEdit(neu)
+            }}
           />
         </div>
       )}

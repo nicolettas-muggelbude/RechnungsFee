@@ -1851,8 +1851,9 @@ def update_rechnung(rechnung_id: int, data: RechnungUpdate, db: Session = Depend
         raise HTTPException(status_code=404, detail="Rechnung nicht gefunden.")
     if not rechnung.ist_entwurf and rechnung.dokument_typ not in ("Angebot", "Auftrag", "Proforma"):
         raise HTTPException(status_code=409, detail="Nur Entwürfe können bearbeitet werden.")
-    if rechnung.dokument_typ == "Auftrag" and rechnung.auftrag_status not in ("offen", None):
-        raise HTTPException(status_code=409, detail="Nur offene Aufträge können bearbeitet werden.")
+    auftrag_lieferschein = None
+    if rechnung.dokument_typ == "Auftrag":
+        auftrag_lieferschein = auftrag_bearbeitbar(rechnung, db)
 
     unternehmen = db.query(Unternehmen).first()
     # §19 UStG betrifft nur Ausgangsrechnungen (Issue #397) - siehe create_rechnung()
@@ -2029,6 +2030,10 @@ def update_rechnung(rechnung_id: int, data: RechnungUpdate, db: Session = Depend
     db.expire(rechnung, ["positionen"])
     _pruefe_ausgangs_positionskategorien(rechnung, db)
 
+    # Issue #712: Lieferschein-Entwurf aus dem Auftrag übernimmt die geänderten Positionen
+    if auftrag_lieferschein is not None and data.positionen is not None:
+        _lieferschein_aus_auftrag_abgleichen(rechnung, auftrag_lieferschein, db)
+
     if data.ist_entwurf is not None:
         war_entwurf = rechnung.ist_entwurf
         if war_entwurf and not data.ist_entwurf and rechnung.datum > date.today():
@@ -2056,6 +2061,50 @@ def update_rechnung(rechnung_id: int, data: RechnungUpdate, db: Session = Depend
     db.commit()
     db.refresh(rechnung)
     return RechnungResponse.from_orm_extended(rechnung)
+
+
+AUFTRAG_GESPERRT = ("rechnung_gestellt", "abgeschlossen", "storniert")
+
+
+def auftrag_bearbeitbar(auftrag: "Rechnung", db: Session) -> "Rechnung | None":
+    """Issue #712: ein Auftrag bleibt bearbeitbar, solange daraus keine Rechnung/Proforma
+    entstanden ist und ein Lieferschein noch Entwurf ist - auch im Status „In Bearbeitung“ oder
+    „Laufend“ (beide lassen sich von Hand setzen). Gibt den Lieferschein-Entwurf zurück, der beim
+    Speichern mit angepasst wird, sonst None; nicht bearbeitbar → 409."""
+    if auftrag.auftrag_status in AUFTRAG_GESPERRT:
+        raise HTTPException(status_code=409, detail="Abgerechnete, abgeschlossene oder stornierte Aufträge können nicht bearbeitet werden.")
+    if auftrag.rechnung_zu_auftrag_id or auftrag.proforma_zu_auftrag_id:
+        raise HTTPException(status_code=409, detail="Aus diesem Auftrag wurde bereits eine Rechnung oder Proforma erstellt.")
+    if not auftrag.lieferschein_zu_auftrag_id:
+        return None
+    ls = db.query(Rechnung).filter(Rechnung.id == auftrag.lieferschein_zu_auftrag_id).first()
+    if ls is None:
+        return None
+    if not ls.ist_entwurf:
+        raise HTTPException(status_code=409, detail=(
+            f"Der Lieferschein {ls.rechnungsnummer or ''} ist bereits finalisiert. "
+            "Der Auftrag kann nur bearbeitet werden, solange der Lieferschein ein Entwurf ist."
+        ))
+    return ls
+
+
+def _lieferschein_aus_auftrag_abgleichen(auftrag: "Rechnung", ls: "Rechnung", db: Session) -> None:
+    """Issue #712: Positionen, Summen, Eingabemodus und Rabatt des Lieferschein-Entwurfs wie im
+    Auftrag. Adressen und Texte des Lieferscheins bleiben (dort eigens gewählt)."""
+    for pos in list(ls.positionen):
+        db.delete(pos)
+    db.flush()
+    _kopiere_positionen(auftrag, ls, db)
+    ls.eingabemodus = auftrag.eingabemodus
+    ls.rabatt_prozent = auftrag.rabatt_prozent
+    ls.rabatt_betrag = auftrag.rabatt_betrag
+    ls.netto_gesamt = auftrag.netto_gesamt
+    ls.ust_gesamt = auftrag.ust_gesamt
+    ls.brutto_gesamt = auftrag.brutto_gesamt
+    ls.leistung_von = auftrag.leistung_von
+    ls.leistung_bis = auftrag.leistung_bis
+    db.flush()
+    db.expire(ls, ["positionen"])
 
 
 def _gutschrift_restbetrag(original: "Rechnung", db: Session, ausgenommen_id: int | None = None) -> Decimal:
@@ -5030,12 +5079,16 @@ def rechnung_duplizieren(rechnung_id: int, mit_positionen: bool = True, db: Sess
     wie bei einer neuen Rechnung; Kunde, Adressen, Texte, Steuerfall, Skonto, Rabatt und
     Erfassungsmodus übernommen, Positionen auf Wunsch. Nicht übernommen: Bestellnummer,
     E-Rechnungs-Bemerkung, Notizen, Zahlungen, Anhänge (gehören zur alten Rechnung).
-    Läuft über create_rechnung() - Berechnung, Kategorieprüfung und Nummernkreis unverändert."""
+    Läuft über create_rechnung() - Berechnung, Kategorieprüfung und Nummernkreis unverändert.
+    Issue #712: ebenso für Angebot (gültig bis mit gleichem Abstand), Auftrag (über
+    auftrag_erstellen) und Proforma; Leistungsdatum und Fälligkeit dort nicht vorbelegt."""
     quelle = db.query(Rechnung).filter(Rechnung.id == rechnung_id).first()
     if not quelle:
         raise HTTPException(status_code=404, detail="Rechnung nicht gefunden.")
-    if quelle.typ != "ausgang" or (quelle.dokument_typ or "Rechnung") != "Rechnung":
-        raise HTTPException(status_code=422, detail="Duplizieren ist nur für Ausgangsrechnungen möglich.")
+    dokument_typ = quelle.dokument_typ or "Rechnung"
+    # Issue #712: auch Angebot, Auftrag und Proforma - neuer Entwurf, Status offen
+    if quelle.typ != "ausgang" or dokument_typ not in DUPLIZIERBAR:
+        raise HTTPException(status_code=422, detail="Duplizieren ist nur für Rechnungen, Angebote, Aufträge und Proformas möglich.")
 
     positionen = []
     if mit_positionen:
@@ -5060,10 +5113,19 @@ def rechnung_duplizieren(rechnung_id: int, mit_positionen: bool = True, db: Sess
         )]
 
     heute = date.today()
-    return create_rechnung(RechnungCreate(
-        typ="ausgang", dokument_typ="Rechnung", ist_entwurf=True,
-        datum=heute, leistung_von=heute,
-        faellig_am=_faelligkeit_vorgabe(db, heute, quelle.kunde_id),
+    ist_rechnung = dokument_typ == "Rechnung"
+    gueltig_bis = None
+    if dokument_typ == "Angebot":
+        # Gültigkeit mit demselben Abstand zum Datum wie beim Original, sonst 30 Tage
+        from datetime import timedelta
+        tage = (quelle.gueltig_bis - quelle.datum).days if quelle.gueltig_bis and quelle.datum else 30
+        gueltig_bis = heute + timedelta(days=max(tage, 0))
+    daten = RechnungCreate(
+        typ="ausgang", dokument_typ=dokument_typ, ist_entwurf=True,
+        datum=heute, leistung_von=heute if ist_rechnung else None,
+        # Proforma: Fälligkeit setzt create_rechnung aus dem Zahlungsziel
+        faellig_am=_faelligkeit_vorgabe(db, heute, quelle.kunde_id) if ist_rechnung else None,
+        gueltig_bis=gueltig_bis,
         kunde_id=quelle.kunde_id,
         partner_freitext=quelle.partner_freitext, partner_strasse=quelle.partner_strasse,
         partner_hausnummer=quelle.partner_hausnummer, partner_plz=quelle.partner_plz,
@@ -5078,7 +5140,13 @@ def rechnung_duplizieren(rechnung_id: int, mit_positionen: bool = True, db: Sess
         skonto_prozent=quelle.skonto_prozent, skonto_tage=quelle.skonto_tage,
         rabatt_prozent=quelle.rabatt_prozent or Decimal("0"), rabatt_betrag=quelle.rabatt_betrag,
         positionen=positionen,
-    ), db)
+    )
+    if dokument_typ == "Auftrag":
+        return auftrag_erstellen(daten, db)  # eigener Erstellen-Weg mit Auftragsnummer
+    return create_rechnung(daten, db)
+
+
+DUPLIZIERBAR = ("Rechnung", "Angebot", "Auftrag", "Proforma")
 
 
 @router.post("/{rechnung_id}/ersatzrechnung", response_model=RechnungResponse, status_code=201)

@@ -29,6 +29,7 @@ import { ThunderbirdInstallHinweis } from '../../components/ThunderbirdInstallHi
 import { PaketMailtoWarnung } from '../../components/PaketMailtoWarnung'
 import { AbschlagErstellenKnopf, AbschlagListe } from '../../components/AbschlagAusDokument'
 import MarkdownTextfeld from '../../components/MarkdownTextfeld'
+import DuplizierenKnopf from '../../components/DuplizierenKnopf'
 
 // ---------------------------------------------------------------------------
 // Hilfsfunktionen
@@ -682,11 +683,13 @@ function AngebotDetail({
   onEdit,
   onClose,
   onDelete,
+  onDupliziert,
 }: {
   angebot: Rechnung
   onEdit: () => void
   onClose: () => void
   onDelete: () => void
+  onDupliziert: (neu: Rechnung) => void
 }) {
   const qc = useQueryClient()
   const navigate = useNavigate()
@@ -930,6 +933,7 @@ function AngebotDetail({
             className={btnNeutral}>
             ✏️ Bearbeiten
           </button>
+          <DuplizierenKnopf dokument={angebot} className={btnNeutral} onDupliziert={onDupliziert} onFehler={setFehler} />
           {unternehmen?.auftraege_aktiv && (
             !angebot.auftrag_zu_angebot_id ? (
               <button
@@ -1519,6 +1523,12 @@ export function AngebotePage() {
             onEdit={() => setFormModus('bearbeiten')}
             onClose={() => setSelectedId(null)}
             onDelete={handleDelete}
+            onDupliziert={async (neu) => {
+              // Issue #712: Liste erst neu laden, dann den Entwurf zum Bearbeiten öffnen
+              await qc.invalidateQueries({ queryKey: ['angebote'] })
+              setSelectedId(neu.id)
+              setFormModus('bearbeiten')
+            }}
           />
         </div>
       )}
