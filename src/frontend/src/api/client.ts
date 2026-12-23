@@ -1744,6 +1744,7 @@ export type Rechnungsposition = {
   brutto: string
   differenzbesteuerung: boolean
   rabatt_prozent?: string
+  rabatt_betrag?: string | null  // Issue #713: € auf die ganze Position
   artikelcode: string | null
   abschlag_rechnung_id?: number | null
   leistungsdatum?: string | null  // Issue #594
@@ -1759,6 +1760,7 @@ export type RechnungspositionCreate = {
   kategorie_id?: number
   differenzbesteuerung?: boolean
   rabatt_prozent?: number
+  rabatt_betrag?: number  // Issue #713
   abschlag_rechnung_id?: number
   leistungsdatum?: string  // Issue #594: Leistungsdatum der Position (JJJJ-MM-TT)
 }

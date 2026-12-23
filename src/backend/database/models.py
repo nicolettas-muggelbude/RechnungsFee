@@ -1147,6 +1147,9 @@ class Rechnungsposition(Base):
     einheit: Mapped[str] = mapped_column(String(20), default="Stück", nullable=False)
     netto: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
     rabatt_prozent: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal("0"), nullable=False, server_default="0")
+    # Issue #713: Rabatt in € auf die ganze Position (in der Eingaberichtung des Dokuments,
+    # netto oder brutto); gesetzt hat er Vorrang vor rabatt_prozent
+    rabatt_betrag: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
     ust_satz: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=0, nullable=False)
     ust_betrag: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0, nullable=False)
     brutto: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)

@@ -592,6 +592,7 @@ def _absender_snapshot(db: Session) -> str:
         "pdf_artikelnummer":            bool(unt.pdf_artikelnummer),
         "pdf_positionsdatum":           bool(unt.pdf_positionsdatum),
         "pdf_falzmarken":       bool(unt.pdf_falzmarken),  # Issue #667
+        "rabatt_spalte":        True,  # Issue #713: Rabatt als Spalte (Snapshots ohne Schlüssel: alte Unterzeile)
         "unterschrift_bild":       unt.unterschrift_bild or "",
         "unterschrift_auf_rechnung": bool(unt.unterschrift_auf_rechnung),
         "qr_zahlung_aktiv":        bool(unt.qr_zahlung_aktiv),
@@ -720,13 +721,18 @@ def _berechne_rechnung(
         ust_satz = Decimal("0") if (ist_kleinunternehmer or ist_diff or ist_steuerfrei_ausland) else pos_data.ust_satz
 
         einzelpreis = pos_data.netto.quantize(_Q4, ROUND_HALF_UP)  # Original-Einzelpreis, Bedeutung je nach eingabemodus
-        rabatt_pos = getattr(pos_data, "rabatt_prozent", Decimal("0")) or Decimal("0")
+        rabatt_eur = getattr(pos_data, "rabatt_betrag", None)
+        rabatt_pos = Decimal("0") if rabatt_eur else (getattr(pos_data, "rabatt_prozent", Decimal("0")) or Decimal("0"))
         if rabatt_pos:
             einzelpreis = (einzelpreis * (1 - rabatt_pos / 100)).quantize(_Q4, ROUND_HALF_UP)
 
         # Positionssumme (Einzelpreis x Menge) VOR der Cent-Rundung bilden - sonst vervielfacht
         # sich ein Rundungsfehler beim Aufsummieren mit der Menge (siehe Docstring oben).
         positionssumme = (einzelpreis * pos_data.menge).quantize(_Q4, ROUND_HALF_UP)
+        if rabatt_eur:
+            # Issue #713: fester Abzug auf die ganze Position, immer Richtung null
+            # (Gutschrift mit negativer Menge übernimmt den Rabatt positiv)
+            positionssumme -= abs(Decimal(str(rabatt_eur))).copy_sign(positionssumme or Decimal("1"))
 
         if ust_additiv and ust_additiv[idx] and ust_satz > 0:
             # Reverse Charge (Issue #459): Betrag = Netto, USt nur nebenher (nicht in den Summen)
@@ -1428,6 +1434,7 @@ def auftrag_erstellen(data: "RechnungCreate", db: Session = Depends(get_db)):
             einheit=pos_data.einheit or "Stk.",
             netto=pos_data.netto,      # Original-Einzelpreis (Bedeutung je nach eingabemodus)
             rabatt_prozent=getattr(pos_data, "rabatt_prozent", Decimal("0")) or Decimal("0"),
+            rabatt_betrag=getattr(pos_data, "rabatt_betrag", None) or None,  # Issue #713
             ust_satz=erg.ust_satz,
             ust_betrag=erg.ust_betrag,
             brutto=erg.brutto,
@@ -1814,6 +1821,7 @@ def _create_rechnung(data: RechnungCreate, db: Session, import_quelle: str | Non
             einheit=pos_data.einheit,
             netto=pos_data.netto,          # Original-Einzelpreis (vor Positionsrabatt, Bedeutung je nach eingabemodus)
             rabatt_prozent=getattr(pos_data, "rabatt_prozent", Decimal("0")) or Decimal("0"),
+            rabatt_betrag=getattr(pos_data, "rabatt_betrag", None) or None,  # Issue #713
             ust_satz=erg.ust_satz,
             ust_betrag=erg.ust_betrag,
             brutto=erg.brutto,
@@ -1993,6 +2001,7 @@ def update_rechnung(rechnung_id: int, data: RechnungUpdate, db: Session = Depend
                 einheit=pos_data.einheit,
                 netto=pos_data.netto,      # Original-Einzelpreis (Bedeutung je nach eingabemodus)
                 rabatt_prozent=getattr(pos_data, "rabatt_prozent", Decimal("0")) or Decimal("0"),
+                rabatt_betrag=getattr(pos_data, "rabatt_betrag", None) or None,  # Issue #713
                 ust_satz=erg.ust_satz,
                 ust_betrag=erg.ust_betrag,
                 brutto=erg.brutto,
@@ -2540,6 +2549,7 @@ def rechnung_als_pdf(rechnung_id: int, vorlage: int = -1, download: bool = False
                 "pdf_artikelnummer":               bool(unternehmen.pdf_artikelnummer),
                 "pdf_positionsdatum":              bool(unternehmen.pdf_positionsdatum),
                 "pdf_falzmarken":          bool(unternehmen.pdf_falzmarken),  # Issue #667
+                "rabatt_spalte":           True,  # Issue #713
                 "unterschrift_bild":          unternehmen.unterschrift_bild or "",
                 "unterschrift_auf_rechnung":  unternehmen.unterschrift_auf_rechnung or False,
                 "qr_zahlung_aktiv":           unternehmen.qr_zahlung_aktiv or False,
@@ -3057,6 +3067,7 @@ def rechnung_als_zugferd(rechnung_id: int, db: Session = Depends(get_db)):
         "pdf_artikelnummer":            bool(unternehmen.pdf_artikelnummer),
         "pdf_positionsdatum":           bool(unternehmen.pdf_positionsdatum),
         "pdf_falzmarken":       bool(unternehmen.pdf_falzmarken),  # Issue #667
+        "rabatt_spalte":        True,  # Issue #713
         "unterschrift_bild":       unternehmen.unterschrift_bild or "",
         "unterschrift_auf_rechnung": unternehmen.unterschrift_auf_rechnung or False,
         "qr_zahlung_aktiv":        unternehmen.qr_zahlung_aktiv or False,
@@ -5097,7 +5108,7 @@ def rechnung_duplizieren(rechnung_id: int, mit_positionen: bool = True, db: Sess
                 continue  # verrechnete Abschläge gehören zur alten Schlussrechnung
             positionen.append(RechnungspositionCreate(
                 beschreibung=p.beschreibung, menge=p.menge, einheit=p.einheit or "Stück",
-                netto=p.netto, rabatt_prozent=p.rabatt_prozent or Decimal("0"),
+                netto=p.netto, rabatt_prozent=p.rabatt_prozent or Decimal("0"), rabatt_betrag=p.rabatt_betrag,
                 # §25a speichert in ust_satz 0, der echte Satz steht in ust_satz_25a
                 ust_satz=(p.ust_satz_25a if p.differenzbesteuerung and p.ust_satz_25a is not None else p.ust_satz),
                 artikel_id=p.artikel_id, kategorie_id=p.kategorie_id,
@@ -5236,6 +5247,7 @@ def ersatzrechnung_erstellen(rechnung_id: int, db: Session = Depends(get_db)):
             einheit=pos.einheit,
             netto=pos.netto,
             rabatt_prozent=pos.rabatt_prozent,
+            rabatt_betrag=pos.rabatt_betrag,  # Issue #713
             ust_satz=pos.ust_satz,
             ust_betrag=pos.ust_betrag,
             brutto=pos.brutto,
@@ -5303,7 +5315,8 @@ def _korrigierte_eingangsrechnung(original: Rechnung, db: Session) -> RechnungRe
         db.add(Rechnungsposition(
             rechnung_id=ersatz.id, artikel_id=pos.artikel_id, position_nr=pos.position_nr,
             beschreibung=pos.beschreibung, menge=pos.menge, einheit=pos.einheit, netto=pos.netto,
-            rabatt_prozent=pos.rabatt_prozent, ust_satz=pos.ust_satz, ust_betrag=pos.ust_betrag,
+            rabatt_prozent=pos.rabatt_prozent, rabatt_betrag=pos.rabatt_betrag,
+            ust_satz=pos.ust_satz, ust_betrag=pos.ust_betrag,
             brutto=pos.brutto, differenzbesteuerung=pos.differenzbesteuerung,
             ek_netto_25a=pos.ek_netto_25a, ust_satz_25a=pos.ust_satz_25a, kategorie_id=pos.kategorie_id,
             leistungsdatum=pos.leistungsdatum,
@@ -5452,6 +5465,7 @@ def create_gutschrift(rechnung_id: int, db: Session = Depends(get_db)):
             einheit=pos.einheit,
             netto=pos.netto,
             rabatt_prozent=pos.rabatt_prozent,
+            rabatt_betrag=pos.rabatt_betrag,  # Issue #713
             ust_satz=pos.ust_satz,
             ust_betrag=-pos.ust_betrag,
             brutto=-pos.brutto,
@@ -5973,6 +5987,7 @@ def _lieferschein_zu_rechnung_konvertieren(
                 einheit=pos.einheit,
                 netto=pos.netto,
                 rabatt_prozent=pos.rabatt_prozent,
+                rabatt_betrag=pos.rabatt_betrag,  # Issue #713
                 ust_satz=pos.ust_satz,
                 ust_betrag=pos.ust_betrag,
                 brutto=pos.brutto,
@@ -6825,6 +6840,7 @@ def _kopiere_positionen(quell: "Rechnung", ziel: "Rechnung", db: Session) -> Non
             einheit=pos.einheit,
             netto=pos.netto,
             rabatt_prozent=pos.rabatt_prozent,
+            rabatt_betrag=pos.rabatt_betrag,  # Issue #713
             ust_satz=pos.ust_satz,
             ust_betrag=pos.ust_betrag,
             brutto=pos.brutto,

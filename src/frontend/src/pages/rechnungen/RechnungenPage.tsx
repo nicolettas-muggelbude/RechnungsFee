@@ -30,6 +30,8 @@ import {
 } from '../../api/client'
 import { useRechnungVorschau } from '../../hooks/useRechnungVorschau'
 import { AufteilungFeld, kategorieMitVorgabe, useAufteilungVorgabe } from '../../components/AufteilungFeld'
+import { RabattZelle } from '../../components/PositionsRabatt'
+import { rabattAusPosition, rabattPayload, rabattHinweis } from '../../utils/positionsRabatt'
 import { InfoTooltip } from '../../components/InfoTooltip'
 import { KategorieErstellenModal } from '../../components/KategorieErstellenModal'
 import { LieferantErstellenModal } from '../../components/LieferantErstellenModal'
@@ -2443,7 +2445,8 @@ function RechnungDetail({
                     // unabhängiges Kundenmerkmal). Sonst wird ein bereits brutto erfasster Preis
                     // hier nochmal mit dem USt-Satz hochgerechnet (Nutzer-Feedback 2026-08-04).
                     const istNetto = rechnung.eingabemodus === 'netto'
-                    const posRabatt = parseFloat(pos.rabatt_prozent ?? '0') || 0
+                    const posRabattText = rabattHinweis(pos)  // Issue #713: % oder €
+                    const posRabatt = posRabattText ? 1 : 0
                     const menge = parseFloat(pos.menge)
                     // pos.netto ist bereits der eingegebene Einzelpreis passend zum jeweiligen
                     // Modus (netto ODER brutto, je nach eingabemodus) - keine Umrechnung mit dem
@@ -2502,7 +2505,7 @@ function RechnungDetail({
                     {posRabatt > 0 && rechnung.dokument_typ !== 'Lieferschein' && (
                       <tr key={`${pos.id}-rabatt`} className="bg-slate-50 dark:bg-slate-900/50">
                         <td colSpan={2} className="px-3 pb-1.5 pt-0 text-xs text-slate-400 dark:text-slate-500 italic pl-5">
-                          {posRabatt} % Rabatt
+                          Rabatt {posRabattText?.replace('− ', '')}
                         </td>
                         <td className="px-3 pb-1.5 pt-0 text-right text-xs text-slate-400 dark:text-slate-500 italic" colSpan={2}></td>
                         <td className="px-3 pb-1.5 pt-0 text-right text-xs text-slate-400 dark:text-slate-500 italic">
@@ -3176,6 +3179,7 @@ type Positionszeile = {
   netto: string
   ust_satz: string
   rabatt_prozent?: string
+  rabatt_betrag?: string  // Issue #713: € auf die ganze Position
   artikel_id?: number
   kategorie_id?: string  // nur Eingang, per-Position-Kategorie
   differenzbesteuerung?: boolean
@@ -3345,7 +3349,7 @@ function RechnungForm({
         // schritt mehr (Issue #332: Formular zeigt nur noch, was gespeichert ist).
         netto: Math.abs(parseFloat(p.netto)).toFixed(2).replace('.', ','),  // abs() für alte Gutschrift-Einträge
         ust_satz: String(parseFloat(p.ust_satz)),
-        rabatt_prozent: p.rabatt_prozent && parseFloat(p.rabatt_prozent) > 0 ? String(parseFloat(p.rabatt_prozent)) : '',
+        ...rabattAusPosition(p),
         artikel_id: p.artikel_id ?? undefined,
         kategorie_id: p.kategorie_id != null ? String(p.kategorie_id) : undefined,
         differenzbesteuerung: p.differenzbesteuerung ?? false,
@@ -3839,7 +3843,7 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
       netto: (parseFloat(p.netto.replace(',', '.')) || 0).toFixed(4),
       ust_satz: p.ust_satz || '0',
       differenzbesteuerung: p.differenzbesteuerung ?? false,
-      rabatt_prozent: parseFloat((p.rabatt_prozent ?? '').replace(',', '.')) || undefined,
+      ...rabattPayload(p),
       // Issue #459: Kategorie mitschicken - bei §13b/ig. Erwerb zählt die USt nicht zum Rechnungsbetrag
       kategorie_id: p.kategorie_id ? parseInt(p.kategorie_id) : undefined,
       // Issue #597: Abzugszeilen bleiben vom Rechnungsrabatt ausgenommen - wie beim Speichern
@@ -4076,7 +4080,6 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
       positionen: positionen.map((p) => {
         const istDiff = p.differenzbesteuerung ?? false
         const ust_satz = (sperreUstAufNull || istDiff || istReverseCharge || istEuLieferung || istDrittlandLeistung || istAusfuhrlieferung || steuerfrei4 || istRcInland) ? '0' : (p.ust_satz || '0')
-        const rabatt = parseFloat((p.rabatt_prozent ?? '').replace(',', '.')) || 0
         return {
           beschreibung: p.beschreibung,
           menge: (p.menge || '1').replace(',', '.'),
@@ -4086,7 +4089,7 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
           artikel_id: p.artikel_id,
           kategorie_id: p.kategorie_id && !ausgangKatGesperrt ? parseInt(p.kategorie_id) : undefined,
           differenzbesteuerung: istDiff,
-          rabatt_prozent: rabatt > 0 ? rabatt : undefined,
+          ...rabattPayload(p),
           abschlag_rechnung_id: p.abschlag_rechnung_id,
           leistungsdatum: p.leistungsdatum || undefined,
         } as RechnungspositionCreate
@@ -4945,7 +4948,7 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
                   <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium w-24" title={eingabeModus === 'netto' ? 'ohne MwSt' : 'mit MwSt'}>
                     {eingabeModus === 'netto' ? 'Netto (€)' : 'Brutto (€)'}
                   </th>
-                  <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium w-16">Rabatt %</th>
+                  <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium w-24">Rabatt</th>
                   <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium w-16">USt %</th>
                   {zeigeKatSpalte && (
                     <th className="px-3 py-2 text-left text-slate-500 dark:text-slate-400 font-medium w-28">
@@ -5042,12 +5045,10 @@ const kundeIdNum = partnerId ? parseInt(partnerId) : null
                       />
                     </td>
                     <td className="px-2 py-1.5">
-                      <input
-                        type="text"
-                        value={pos.rabatt_prozent ?? ''}
-                        onChange={(e) => updatePosition(i, 'rabatt_prozent', e.target.value)}
-                        className="w-full border-0 outline-none bg-transparent text-right text-slate-700 dark:text-slate-200 placeholder-slate-300 dark:placeholder-slate-600"
-                        placeholder="0"
+                      <RabattZelle
+                        pos={{ einzelpreis: pos.netto, menge: pos.menge, rabatt_prozent: pos.rabatt_prozent, rabatt_betrag: pos.rabatt_betrag }}
+                        onChange={(f) => setPositionen((prev) => prev.map((p, idx) => idx === i ? { ...p, ...f } : p))}
+                        inputClassName="w-full border-0 outline-none bg-transparent text-slate-700 dark:text-slate-200 placeholder-slate-300 dark:placeholder-slate-600"
                       />
                     </td>
                     <td className="px-2 py-1.5">

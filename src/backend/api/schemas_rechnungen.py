@@ -50,6 +50,7 @@ class RechnungspositionCreate(BaseModel):
     einheit: str = "Stück"
     netto: Decimal
     rabatt_prozent: Decimal = Decimal("0")
+    rabatt_betrag: Optional[Decimal] = None  # Issue #713: € auf die ganze Position, Vorrang vor %
     ust_satz: Decimal = Decimal("0")
     artikel_id: Optional[int] = None
     kategorie_id: Optional[int] = None
@@ -78,6 +79,7 @@ class RechnungspositionResponse(BaseModel):
     einheit: str
     netto: Decimal
     rabatt_prozent: Decimal = Decimal("0")
+    rabatt_betrag: Optional[Decimal] = None  # Issue #713
     ust_satz: Decimal
     ust_betrag: Decimal
     brutto: Decimal

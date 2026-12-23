@@ -17,6 +17,7 @@ from utils.pdf_rechnung_base import (
     _fmt_abzug, _fmt_euro, _fmt_ust_satz, _fmt_zahl, _iso_zu_de, _adresszeilen, _md, anrede_zeile, dokument_text,
     art_nr_spalte, art_nr_anzeige, ohne_ust_spalte, ist_abschlag_abzug,
     pos_datum_spalten, positionsdatum,
+    rabatt_spalte, rabatt_anzeige, hat_positionsrabatt,
     TEXT_GRAU, TEXT_DUNKEL,
     L_MARGIN, R_MARGIN, PAGE_W, NUTZ_W, FOOTER_H,
 )
@@ -131,6 +132,21 @@ class RechnungPDFVorlage1(RechnungPDFBase):
                 del liste[i_ust]
             headers[-1] = "Betrag"
 
+        # Issue #713: Spalte „Rabatt“ nach dem Einzelpreis (Breite von der Beschreibung, beim
+        # Brutto-Layout teils von der breiten Betragsspalte); Betragsspalte dann nach Rabatt
+        mit_rabatt = rabatt_spalte(self._unt, r)
+        RABATT_W = 18
+        if mit_rabatt:
+            i_rab = headers.index("Einzelpreis") + 1
+            rest = RABATT_W
+            if col_w[-1] > 24:
+                col_w[-1] -= 6
+                rest -= 6
+            col_w[desc_col] -= rest
+            col_w.insert(i_rab, RABATT_W)
+            headers.insert(i_rab, "Rabatt")
+            aligns.insert(i_rab, "R")
+
         # Issue #594: „Pos.“ und „Datum“ über die Schalter wie in der Standardvorlage - eine
         # ausgeblendete Spalte gibt ihre Breite an die Beschreibung
         mit_pos, mit_datum = pos_datum_spalten(self._unt, vorlage1=True)
@@ -184,7 +200,7 @@ class RechnungPDFVorlage1(RechnungPDFBase):
             _art_nr = None
             if hat_artikelcode and getattr(pos, "artikel", None):
                 _art_nr = (col_w[code_idx], art_nr_anzeige(pos, self._unt))
-            _rabatt = (getattr(pos, "rabatt_prozent", Decimal("0")) or Decimal("0")) > 0 and not ist_lieferschein
+            _rabatt = not mit_rabatt and hat_positionsrabatt(pos) and not ist_lieferschein
             _hoehe = self._positionshoehe(_beschr, 3.5, 5, 0.75, 1.5 + (5 if _rabatt else 0), art_nr=_art_nr)
             if self._umbruch_vor_position(_hoehe, KOPF_H, vor_umbruch=lambda: _rahmen(tbl_top, self.get_y())):
                 tbl_top = self.get_y()
@@ -211,9 +227,11 @@ class RechnungPDFVorlage1(RechnungPDFBase):
                 netto_ges_vor = pos.netto * pos.menge * _sign
                 netto_ges_eff = (pos.brutto - pos.ust_betrag) * _sign
                 self.cell(col_w[desc_col + 1], ROW_H, _fmt_euro(pos.netto), align="R")
+                if mit_rabatt:
+                    self.cell(col_w[desc_col + 2], ROW_H, rabatt_anzeige(pos), align="R")
                 if not ohne_ust:
-                    self.cell(col_w[desc_col + 2], ROW_H, ust_label, align="R")
-                self.cell(col_w[-1], ROW_H, _fmt_euro(netto_ges_vor), align="R")
+                    self.cell(col_w[desc_col + 2 + int(mit_rabatt)], ROW_H, ust_label, align="R")
+                self.cell(col_w[-1], ROW_H, _fmt_euro(netto_ges_eff if mit_rabatt else netto_ges_vor), align="R")
             else:
                 # pos.netto ist bei eingabemodus="brutto" bereits der eingegebene Brutto-
                 # Einzelpreis (Issue #332) - keine Umrechnung mit dem USt-Satz mehr nötig.
@@ -221,9 +239,11 @@ class RechnungPDFVorlage1(RechnungPDFBase):
                 brutto_ges_vor = ep_brutto * pos.menge * _sign
                 brutto_ges_eff = pos.brutto * _sign
                 self.cell(col_w[desc_col + 1], ROW_H, _fmt_euro(ep_brutto), align="R")
+                if mit_rabatt:
+                    self.cell(col_w[desc_col + 2], ROW_H, rabatt_anzeige(pos), align="R")
                 if not ohne_ust:
-                    self.cell(col_w[desc_col + 2], ROW_H, ust_label, align="R")
-                self.cell(col_w[-1], ROW_H, _fmt_euro(brutto_ges_vor), align="R")
+                    self.cell(col_w[desc_col + 2 + int(mit_rabatt)], ROW_H, ust_label, align="R")
+                self.cell(col_w[-1], ROW_H, _fmt_euro(brutto_ges_eff if mit_rabatt else brutto_ges_vor), align="R")
 
             # Zurück zum Zeilenanfang: Pos., Datum, Art.-Nr., dann Beschreibung mit multi_cell
             self.set_xy(L_MARGIN, row_y)
@@ -237,8 +257,8 @@ class RechnungPDFVorlage1(RechnungPDFBase):
             self.multi_cell(col_w[desc_col], DESC_H, positionstext(pos, r),
                             new_x="LMARGIN", new_y="NEXT", align="L")
 
-            # Rabatt-Unterzeile
-            if pos_rabatt > 0 and not ist_lieferschein:
+            # Rabatt-Unterzeile (Dokumente vor #713)
+            if pos_rabatt > 0 and not ist_lieferschein and not mit_rabatt:
                 self.set_font("DejaVu", "", 7.5)
                 self.set_text_color(*TEXT_GRAU)
                 pre_total_w = sum(col_w[:-1])
