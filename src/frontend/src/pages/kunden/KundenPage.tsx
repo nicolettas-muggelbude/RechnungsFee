@@ -1247,7 +1247,7 @@ export function KundenPage() {
                                   )}
                                   {mw.anzahl_entwurf > 0 && (
                                     <span className="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300">
-                                      {mw.anzahl_entwurf} Entwurf
+                                      {mw.anzahl_entwurf} nicht versendet
                                     </span>
                                   )}
                                   {mw.anzahl_versendet > 0 && (
