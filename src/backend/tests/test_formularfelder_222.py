@@ -277,3 +277,16 @@ def test_migration_222_bestehende_db(tmp_path: Path, monkeypatch):
     assert "branche" in spalten["unternehmen"]
     for t in ("kunden", "artikel", "rechnungspositionen"):
         assert "zusatzfelder" in spalten[t]
+
+
+def test_mehrzeiliger_text_bis_2000_zeichen_und_einzeilig_auf_rechnung(fahrrad):
+    """Textfelder wachsen mit (mehrzeilig): Umbrüche bleiben gespeichert, auf der Rechnung
+    stehen sie in einer Zeile."""
+    a = _rad(fahrrad, modell="Kathmandu\nHybrid 625")
+    assert a.zusatzfelder["modell"] == "Kathmandu\nHybrid 625"
+    update_artikel(a.id, ArtikelUpdate(zusatzfelder={"modell": "x" * 2000}), fahrrad)
+    with pytest.raises(HTTPException):
+        update_artikel(a.id, ArtikelUpdate(zusatzfelder={"modell": "x" * 2001}), fahrrad)
+    update_artikel(a.id, ArtikelUpdate(zusatzfelder={"modell": "Kathmandu\nHybrid 625", "rahmennummer": "WCU1"}), fahrrad)
+    r = _rechnung(fahrrad, fahrrad.get(Artikel, a.id))
+    assert positionstext(r.positionen[0], r).endswith("Modell: Kathmandu, Hybrid 625 · Rahmennummer: WCU1")
