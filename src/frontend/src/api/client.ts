@@ -3067,6 +3067,28 @@ export type HelloCashTestErgebnis = { zahlungsarten: { id: string; name: string 
 export const helloCashTesten = () =>
   request<HelloCashTestErgebnis>('/hellocash/test', { method: 'POST' })
 
+// Issue #647: geparkte Belege aus helloCash als Rechnungs-Entwurf übernehmen
+export type HelloCashGeparkterBeleg = {
+  id: string
+  name: string
+  positionen: number
+  brutto: string
+  geaendert_am: string | null
+  rechnung_id: number | null
+}
+export type HelloCashGeparktListe = {
+  belege: HelloCashGeparkterBeleg[]
+  mitarbeiter: { id: string; name: string }[]
+  mitarbeiter_fehler: string | null
+}
+export type HelloCashGeparktErgebnis = { rechnung_id: number; name: string; verworfen: boolean; hinweis: string | null }
+export const getHelloCashGeparkt = () => request<HelloCashGeparktListe>('/hellocash/geparkt')
+export const helloCashGeparktUebernehmen = (belegId: string, mitarbeiterId: number) =>
+  request<HelloCashGeparktErgebnis>(`/hellocash/geparkt/${encodeURIComponent(belegId)}/uebernehmen`, {
+    method: 'POST',
+    body: JSON.stringify({ mitarbeiter_id: mitarbeiterId }),
+  })
+
 // Issue #647: Stammdaten aus helloCash übernehmen (vorschau = gleicher Lauf ohne Speichern)
 export type HelloCashUebernahmeAuswahl = { artikel: boolean; dienstleistungen: boolean; kunden: boolean; bestaende: boolean }
 export type HelloCashUebernahmeZeile = {

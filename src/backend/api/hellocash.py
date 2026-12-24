@@ -4,6 +4,8 @@ Issue #647: helloCash-Kasse anbinden.
 Stufe 1: Verbindungstest (Token prüfen, Zahlungsarten und Kassensaldo lesen). Der Abruf von
 Bons und Kassenbuch folgt in Stufe 2.
 """
+from datetime import date
+from decimal import Decimal
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -11,8 +13,9 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from database.connection import get_db
-from database.models import Unternehmen
+from database.models import Artikel, HelloCashVerknuepfung, Unternehmen
 from utils import geheimnisse, hellocash
+from .schemas_rechnungen import RechnungCreate, RechnungspositionCreate
 
 router = APIRouter(prefix="/api/hellocash", tags=["helloCash"])
 
@@ -54,6 +57,153 @@ def verbindung_testen(db: Session = Depends(get_db)):
     except hellocash.HelloCashFehler as e:
         raise HTTPException(502, str(e)) from e
     return HelloCashTestErgebnis(zahlungsarten=[HelloCashZahlungsart(**a) for a in arten], kassensaldo=saldo)
+
+
+# ── Geparkte Belege → Rechnungs-Entwurf ──────────────────────────────────────────────────────
+# Für Rechnungen parkt man den Beleg an der Kasse (Zahlungsart „Rechnung“ in helloCash aus, damit
+# nicht versehentlich eine Rechnung statt eines EC-Belegs entsteht). RechnungsFee übernimmt ihn als
+# Entwurf ohne Kunde (geparkte Belege haben keinen), danach wird er in helloCash verworfen.
+# Übernommene merkt sich hellocash_verknuepfungen (bereich "geparkt" → rechnungen.id).
+
+GEPARKT_GRUND = "In RechnungsFee als Rechnungsentwurf übernommen"
+
+
+class HelloCashMitarbeiter(BaseModel):
+    id: str
+    name: str
+
+
+class HelloCashGeparkterBeleg(BaseModel):
+    id: str
+    name: str
+    positionen: int
+    brutto: Decimal
+    geaendert_am: Optional[str] = None
+    rechnung_id: Optional[int] = None  # schon übernommen (nur das Verwerfen ist noch offen)
+
+
+class HelloCashGeparktListe(BaseModel):
+    belege: list[HelloCashGeparkterBeleg]
+    mitarbeiter: list[HelloCashMitarbeiter]
+    mitarbeiter_fehler: Optional[str] = None
+
+
+class HelloCashGeparktAnfrage(BaseModel):
+    mitarbeiter_id: int
+
+
+class HelloCashGeparktErgebnis(BaseModel):
+    rechnung_id: int
+    name: str
+    verworfen: bool
+    hinweis: Optional[str] = None
+
+
+def _uebernommene(db: Session) -> dict[str, int]:
+    return {v.hellocash_id: v.ziel_id for v in
+            db.query(HelloCashVerknuepfung).filter(HelloCashVerknuepfung.bereich == "geparkt").all()}
+
+
+@router.get("/geparkt", response_model=HelloCashGeparktListe)
+def geparkte_belege(db: Session = Depends(get_db)):
+    token = hellocash_token(db)
+    try:
+        belege = hellocash.geparkte_belege(token)
+    except hellocash.HelloCashFehler as e:
+        raise HTTPException(502, str(e)) from e
+    mitarbeiter, mitarbeiter_fehler = [], None
+    try:
+        mitarbeiter = hellocash.mitarbeiter(token)
+    except hellocash.HelloCashFehler:
+        mitarbeiter_fehler = ("helloCash liefert keine Mitarbeiter. Ergänze im Token das Leserecht „Mitarbeiter“, "
+                              "sonst kann RechnungsFee den Beleg nach der Übernahme nicht verwerfen.")
+    uebernommen = _uebernommene(db)
+    return HelloCashGeparktListe(
+        belege=[HelloCashGeparkterBeleg(
+            id=str(b.get("id")), name=str(b.get("name") or "").strip() or "(ohne Namen)",
+            positionen=int(b.get("positions_count") or 0),
+            brutto=Decimal(str(b.get("total_gross") or 0)).quantize(Decimal("0.01")),
+            geaendert_am=b.get("updated_at"), rechnung_id=uebernommen.get(str(b.get("id"))),
+        ) for b in belege],
+        mitarbeiter=[HelloCashMitarbeiter(**m) for m in mitarbeiter],
+        mitarbeiter_fehler=mitarbeiter_fehler,
+    )
+
+
+def rechnung_aus_geparktem_beleg(db: Session, beleg: dict) -> RechnungCreate:
+    """Entwurf einer Ausgangsrechnung im Brutto-Modus (helloCash rechnet brutto). Positionen mit
+    verknüpftem Artikel/Dienstleistung bekommen den Artikel (Einheit, Erlös-Kategorie)."""
+    verknuepft = {(v.bereich, v.hellocash_id): v.ziel_id for v in
+                  db.query(HelloCashVerknuepfung).filter(HelloCashVerknuepfung.bereich.in_(["artikel", "dienstleistung"]))}
+    positionen = []
+    for p in beleg.get("items") or []:
+        artikel = None
+        if p.get("article_id") is not None:
+            ziel = verknuepft.get(("artikel", str(p["article_id"])))
+        elif p.get("service_id") is not None:
+            ziel = verknuepft.get(("dienstleistung", str(p["service_id"])))
+        else:
+            ziel = None
+        if ziel:
+            artikel = db.get(Artikel, ziel)
+        menge = Decimal(str(p.get("quantity") or 0))
+        preis = Decimal(str(p.get("price") or 0))
+        rabatt_prozent, rabatt_betrag = Decimal("0"), None
+        wert = Decimal(str(p.get("discount_value") or 0))
+        if p.get("discount_unit") == "percent" and wert:
+            rabatt_prozent = wert
+        elif p.get("discount_unit") == "absolute" and wert:
+            # Zeilensumme der Kasse ist maßgeblich (gleich ob der Betrag je Stück oder je Zeile gemeint ist)
+            summe = Decimal(str(p.get("gross_total") if p.get("gross_total") is not None else menge * preis))
+            rabatt_betrag = abs(menge * preis - summe).quantize(Decimal("0.01")) or None
+        beschreibung = str(p.get("name") or "").strip() or (artikel.bezeichnung if artikel else "Position")
+        if p.get("note"):
+            beschreibung += f"\n{p['note']}"
+        positionen.append(RechnungspositionCreate(
+            beschreibung=beschreibung, menge=menge, einheit=(artikel.einheit if artikel and artikel.einheit else "Stück"),
+            netto=preis, rabatt_prozent=rabatt_prozent, rabatt_betrag=rabatt_betrag,
+            ust_satz=Decimal(str(p.get("tax_rate") or 0)),
+            artikel_id=artikel.id if artikel else None,
+            kategorie_id=artikel.erloes_kategorie_id if artikel else None,
+        ))
+    if not positionen:
+        raise HTTPException(422, "Der geparkte Beleg hat keine Positionen.")
+    # Ausgangsrechnung braucht Kunde oder Freitext: der Name des Belegs steht als Freitext im Feld
+    # Kunde, bis man einen Kunden wählt (das Formular leert ihn dann)
+    name = str(beleg.get("name") or "").strip() or f"helloCash-Beleg {beleg.get('id')}"
+    return RechnungCreate(
+        typ="ausgang", datum=date.today(), ist_entwurf=True, eingabemodus="brutto", partner_freitext=name[:200],
+        rabatt_prozent=Decimal(str(beleg.get("discount_percent") or 0)), positionen=positionen,
+    )
+
+
+@router.post("/geparkt/{beleg_id}/uebernehmen", response_model=HelloCashGeparktErgebnis)
+def geparkten_beleg_uebernehmen(beleg_id: str, data: HelloCashGeparktAnfrage, db: Session = Depends(get_db)):
+    """Entwurf anlegen (einmal je Beleg), danach den Beleg in helloCash verwerfen. Scheitert das
+    Verwerfen, bleibt der Entwurf; ein erneuter Aufruf versucht nur noch das Verwerfen."""
+    from api.rechnungen import _create_rechnung
+
+    token = hellocash_token(db)
+    name = ""
+    rechnung_id = _uebernommene(db).get(beleg_id)
+    if rechnung_id is None:
+        try:
+            beleg = hellocash.geparkter_beleg(token, beleg_id)
+        except hellocash.HelloCashFehler as e:
+            raise HTTPException(502, str(e)) from e
+        name = str(beleg.get("name") or "").strip()
+        rechnung = _create_rechnung(rechnung_aus_geparktem_beleg(db, beleg), db)
+        rechnung_id = rechnung.id
+        db.add(HelloCashVerknuepfung(bereich="geparkt", hellocash_id=beleg_id, ziel_id=rechnung_id))
+        db.commit()
+    try:
+        hellocash.geparkten_beleg_verwerfen(token, beleg_id, data.mitarbeiter_id, GEPARKT_GRUND)
+    except hellocash.HelloCashFehler as e:
+        return HelloCashGeparktErgebnis(
+            rechnung_id=rechnung_id, name=name, verworfen=False,
+            hinweis=f"Der Entwurf ist angelegt, aber helloCash hat den geparkten Beleg nicht verworfen: {e} "
+                    "Verwirf ihn in helloCash von Hand oder versuche es hier erneut.")
+    return HelloCashGeparktErgebnis(rechnung_id=rechnung_id, name=name, verworfen=True)
 
 
 class HelloCashUebernahmeAnfrage(BaseModel):

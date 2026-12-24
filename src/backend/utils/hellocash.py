@@ -1,7 +1,8 @@
 """
 Issue #647: Zugriff auf die helloCash-API v2 (https://myhellocash.com/api/v2).
 
-v1 (api.hellocash.business/api/v1) ist seit v2 (Ende Oktober 2026) abgekündigt. Nur lesend.
+v1 (api.hellocash.business/api/v1) ist seit v2 (Ende Oktober 2026) abgekündigt. Nur lesend, einzige Ausnahme: geparkte Belege nach der
+Übernahme verwerfen (parked_invoices:write).
 Anmeldung per Bearer-Token (JWT). Benötigte Berechtigungen (Scopes): payment_methods:read,
 cashbook:read, articles:read, services:read, customers:read. Doku: OpenAPI-Spezifikation
 `hellocash-v2-openapi.json` (liegt nicht im Repo, Quelle https://myhellocash.com/docs/api).
@@ -59,20 +60,27 @@ def _token_pruefen(token: str) -> str:
     return token
 
 
-def _anfrage(token: str, pfad: str, parameter: dict[str, Any] | None = None) -> Any:
+def _anfrage(token: str, pfad: str, parameter: dict[str, Any] | None = None, *,
+             methode: str = "GET", daten: dict[str, Any] | None = None) -> Any:
     token = _token_pruefen(token)
     url = f"{BASIS_URL}{pfad}"
     if parameter:
         url += "?" + urllib.parse.urlencode({k: v for k, v in parameter.items() if v is not None})
-    req = urllib.request.Request(url, headers={
+    kopf = {
         "Authorization": f"Bearer {token}",
         "Accept": "application/json",
         "User-Agent": "RechnungsFee",
-    })
+    }
+    inhalt = None
+    if daten is not None:
+        inhalt = json.dumps(daten).encode("utf-8")
+        kopf["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=inhalt, headers=kopf, method=methode)
     for versuch in range(1, MAX_VERSUCHE + 1):
         try:
             with urllib.request.urlopen(req, timeout=TIMEOUT_SEKUNDEN) as antwort:
-                return json.loads(antwort.read().decode("utf-8"))
+                roh = antwort.read().decode("utf-8")
+                return json.loads(roh) if roh.strip() else None  # 204 ohne Inhalt
         except urllib.error.HTTPError as e:
             if e.code == 429 and versuch < MAX_VERSUCHE:
                 try:
@@ -88,8 +96,9 @@ def _anfrage(token: str, pfad: str, parameter: dict[str, Any] | None = None) -> 
             if e.code == 403:
                 raise HelloCashFehler(
                     "helloCash verweigert den Zugriff. Das Token braucht die Berechtigungen für Zahlungsarten, "
-                    "Kassenbuch, Artikel, Dienstleistungen und Kunden (jeweils lesen), und die API muss für "
-                    "deinen helloCash-Tarif freigeschaltet sein."
+                    "Kassenbuch, Artikel, Dienstleistungen, Kunden, Rechnungen, Berichte und Mitarbeiter (jeweils "
+                    "lesen), für geparkte Belege zusätzlich lesen und schreiben, und die API muss für deinen "
+                    "helloCash-Tarif freigeschaltet sein."
                 ) from e
             if e.code == 404:
                 raise HelloCashFehler(f"helloCash kennt die Abfrage nicht ({pfad}).") from e
@@ -149,6 +158,32 @@ def zahlungsarten(token: str) -> list[dict[str, str]]:
     return [{"id": str(z.get("id", "")), "name": str(z.get("name", ""))}
             for z in _alle_seiten(token, "/payment-methods", {"status": "active"})
             if z.get("status", "active") == "active"]
+
+
+def geparkte_belege(token: str) -> list[dict]:
+    """Geparkte Belege der Kasse (Liste ohne Positionen)."""
+    return _alle_seiten(token, "/parked-invoices")
+
+
+def geparkter_beleg(token: str, beleg_id: int | str) -> dict:
+    """Ein geparkter Beleg mit Positionen (items)."""
+    daten = _daten(_anfrage(token, f"/parked-invoices/{beleg_id}"))
+    if not isinstance(daten, dict):
+        raise HelloCashFehler("helloCash hat den geparkten Beleg nicht geliefert.")
+    return daten
+
+
+def geparkten_beleg_verwerfen(token: str, beleg_id: int | str, mitarbeiter_id: int, grund: str) -> None:
+    """Einziger Schreibzugriff: geparkten Beleg in helloCash verwerfen. helloCash löscht nichts,
+    sondern schließt ihn und protokolliert das Verwerfen (mit Mitarbeiter und Grund)."""
+    _anfrage(token, f"/parked-invoices/{beleg_id}/discard", methode="POST",
+             daten={"employee_id": int(mitarbeiter_id), "reason": grund[:255]})
+
+
+def mitarbeiter(token: str) -> list[dict[str, str]]:
+    """Mitarbeiter der Kasse (fürs Verwerfen geparkter Belege): [{"id": …, "name": …}]."""
+    return [{"id": str(m.get("id", "")), "name": str(m.get("name", ""))}
+            for m in _alle_seiten(token, "/employees")]
 
 
 def kassensaldo(token: str) -> str | None:

@@ -40,6 +40,7 @@ import { einmalkundeVorbelegung } from '../../utils/einmalkunde'
 import { ArtikelFormModal } from '../artikel/ArtikelPage'
 import { ArtikelAutocomplete } from '../../components/ArtikelAutocomplete'
 import { MailDialog } from '../../components/MailDialog'
+import { HelloCashGeparktDialog } from '../../components/HelloCashGeparktDialog'
 import { VersandSymbol, VerlaufListe } from '../../components/DokumentVerlauf'
 import { ThunderbirdInstallHinweis } from '../../components/ThunderbirdInstallHinweis'
 import { sendeUeberThunderbird, ThunderbirdNichtGefundenError, paketAnhaenge } from '../../utils/thunderbirdVersand'
@@ -6006,6 +6007,7 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
   // Issue #451: Import aus dem Postfach-Eingang - Startdatei für den Import-Dialog und Eintrag,
   // der nach dem Speichern als übernommen markiert wird
   const [zeigPostfach, setZeigPostfach] = useState(false)
+  const [zeigHelloCash, setZeigHelloCash] = useState(false)  // Issue #647: geparkte Belege
   const [postfachMeldung, setPostfachMeldung] = useState<string | null>(null)
   const [importStartDatei, setImportStartDatei] = useState<File | null>(null)
   const [importPostfachId, setImportPostfachId] = useState<number | null>(null)
@@ -6266,6 +6268,19 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
 
   return (
     <div className="flex h-full">
+      {zeigHelloCash && (
+        <HelloCashGeparktDialog
+          onSchliessen={() => setZeigHelloCash(false)}
+          onUebernommen={async (erg) => {
+            setZeigHelloCash(false)
+            const r = await getRechnung(erg.rechnung_id)
+            setPendingEditRechnung(r)
+            setSelectedId(r.id)
+            setFormModus('bearbeiten')
+            if (erg.hinweis) window.alert(erg.hinweis)
+          }}
+        />
+      )}
       {zeigPostfach && (
         <PostfachDialog
           meldung={postfachMeldung}
@@ -6337,6 +6352,15 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
                   className="px-4 py-2 text-sm font-medium border border-blue-300 dark:border-blue-700 text-blue-700 dark:text-blue-300 rounded-xl hover:bg-blue-50 dark:hover:bg-blue-950 transition-colors"
                 >
                   📬 Postfach{postfachOffen > 0 && <span className="ml-1.5 inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1 text-xs font-semibold bg-blue-600 text-white rounded-full">{postfachOffen}</span>}
+                </button>
+              )}
+              {typ === 'ausgang' && !lieferscheinModus && !istAbschlagSeite && unternehmen?.hellocash_aktiv && (
+                <button
+                  onClick={() => setZeigHelloCash(true)}
+                  title="Geparkte Belege aus helloCash als Rechnungs-Entwurf übernehmen"
+                  className="px-4 py-2 text-sm font-medium border border-blue-300 dark:border-blue-700 text-blue-700 dark:text-blue-300 rounded-xl hover:bg-blue-50 dark:hover:bg-blue-950 transition-colors"
+                >
+                  Aus helloCash
                 </button>
               )}
               {typ === 'eingang' && (

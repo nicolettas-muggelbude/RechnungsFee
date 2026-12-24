@@ -847,7 +847,8 @@ class Formularfeld(Base):
 class HelloCashVerknuepfung(Base):
     """Issue #647: Datensatz in helloCash ↔ Datensatz in RechnungsFee (Grundlage für Stufe 2:
     Lagerabgang aus Bon-Positionen, Kunden am Bon). bereich artikel | dienstleistung (beide →
-    artikel.id, eigene ID-Räume in helloCash) | kunde (→ kunden.id). Bewusst ohne ForeignKey, weil
+    artikel.id, eigene ID-Räume in helloCash) | kunde (→ kunden.id) | geparkt (geparkter Beleg →
+    übernommener Rechnungs-Entwurf, rechnungen.id). Bewusst ohne ForeignKey, weil
     ziel_id je nach Bereich auf zwei Tabellen zeigt; Verknüpfungen auf gelöschte Ziele gelten als
     nicht vorhanden."""
     __tablename__ = "hellocash_verknuepfungen"
