@@ -13,19 +13,18 @@ const formatDatum = (iso: string) =>
 
 const EINGABE = 'w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100'
 
-/** Textfeld, das mit dem Inhalt in die Höhe wächst (mehrzeilig, z. B. Gerätelisten). */
+/** Textfeld, das mit dem Inhalt in die Höhe wächst (mehrzeilig, z. B. Gerätelisten) und sich
+ *  zusätzlich von Hand aufziehen lässt. Automatisch nur größer, damit eine gezogene Höhe bleibt. */
 function WachsendesTextfeld({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
   const ref = useRef<HTMLTextAreaElement>(null)
   useLayoutEffect(() => {
     const el = ref.current
-    if (!el) return
-    el.style.height = 'auto'
-    el.style.height = `${el.scrollHeight + 2}px`   // + Rahmen
+    if (el && el.scrollHeight > el.clientHeight) el.style.height = `${el.scrollHeight + 2}px`   // + Rahmen
   }, [value])
   return (
     <textarea id={id} ref={ref} rows={1} value={value} maxLength={2000}
       onChange={e => onChange(e.target.value)}
-      className={`${EINGABE} resize-none overflow-hidden leading-snug`} />
+      className={`${EINGABE} resize-y leading-snug`} />
   )
 }
 
