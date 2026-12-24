@@ -1,31 +1,45 @@
 // Issue #647: neue Kunden aus helloCash abholen und offene Fälle klären. Ohne möglichen Treffer
 // legt RechnungsFee den Kunden selbst an; gibt es einen (gleiche E-Mail, Firma oder Name), wird nie
 // automatisch zusammengeführt – hier entscheidest du: zuordnen, eigener Kunde oder ignorieren.
-import { useEffect, useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useCallback, useEffect, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  HELLOCASH_KUNDEN_KEY, helloCashKundenAbgleich, helloCashKundeKlaeren,
-  type HelloCashKundeFall, type HelloCashKundenAbgleich,
+  getKunden, HELLOCASH_KUNDEN_KEY, helloCashKundenAbgleich, helloCashKundeKlaeren,
+  type HelloCashKundeFall, type HelloCashKundenAbgleich, type Kunde,
 } from '../api/client'
 
-function Fall({ fall, onErledigt }: { fall: HelloCashKundeFall; onErledigt: (meldung: string) => void }) {
+const kundenName = (k: Kunde) => k.firmenname || [k.vorname, k.nachname].filter(Boolean).join(' ') || `Kunde ${k.id}`
+
+function Fall({ fall, kunden, onErledigt }: {
+  fall: HelloCashKundeFall
+  kunden: Kunde[]
+  onErledigt: (meldung: string | null) => void
+}) {
   const [kundeId, setKundeId] = useState(String(fall.vorschlaege[0]?.kunde_id ?? ''))
   const [laeuft, setLaeuft] = useState(false)
   const [fehler, setFehler] = useState<string | null>(null)
+  const vorschlagIds = new Set(fall.vorschlaege.map(v => v.kunde_id))
+  const weitere = kunden.filter(k => k.id != null && !vorschlagIds.has(k.id) && k.aktiv !== false)
+    .sort((a, b) => kundenName(a).localeCompare(kundenName(b), 'de'))
 
   async function klaeren(aktion: 'zuordnen' | 'anlegen' | 'ignorieren') {
     setLaeuft(true)
     setFehler(null)
     try {
       const erg = await helloCashKundeKlaeren(fall.hellocash_id, aktion, aktion === 'zuordnen' ? parseInt(kundeId) : undefined)
+      const gewaehlt = kunden.find(k => String(k.id) === kundeId)
       const ziel = fall.vorschlaege.find(v => String(v.kunde_id) === kundeId)?.name
+        ?? (gewaehlt ? kundenName(gewaehlt) : undefined)
       onErledigt(
         aktion === 'zuordnen'
-          ? `${fall.name} → ${ziel}${erg.adresse_ergaenzt ? ' (Anschrift als zusätzliche Adresse)' : ''}`
+          ? `${fall.name} → ${ziel ?? 'Kunde'}${erg.adresse_ergaenzt ? ' (Anschrift als zusätzliche Adresse)' : ''}`
           : aktion === 'anlegen' ? `${fall.name} als eigener Kunde angelegt` : `${fall.name} ignoriert`,
       )
     } catch (e) {
-      setFehler(e instanceof Error ? e.message : 'Unbekannter Fehler')
+      const text = e instanceof Error ? e.message : 'Unbekannter Fehler'
+      // schon an anderer Stelle geklärt (z. B. im Hintergrund) → Liste neu laden statt Fehler
+      if (text.includes('schon zugeordnet oder ignoriert')) onErledigt(null)
+      else setFehler(text)
       setLaeuft(false)
     }
   }
@@ -45,11 +59,22 @@ function Fall({ fall, onErledigt }: { fall: HelloCashKundeFall; onErledigt: (mel
         <select value={kundeId} onChange={e => setKundeId(e.target.value)} disabled={laeuft}
           aria-label={`Kunde für ${fall.name}`}
           className="min-w-0 flex-1 px-2 py-1.5 text-sm border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100">
-          {fall.vorschlaege.map(v => (
-            <option key={v.kunde_id} value={v.kunde_id}>
-              {v.name}{v.kundennummer ? ` (${v.kundennummer})` : ''}{v.anschrift ? ` – ${v.anschrift}` : ''}
-            </option>
-          ))}
+          <optgroup label="Ähnliche Kunden">
+            {fall.vorschlaege.map(v => (
+              <option key={v.kunde_id} value={v.kunde_id}>
+                {v.name}{v.kundennummer ? ` (${v.kundennummer})` : ''}{v.anschrift ? ` – ${v.anschrift}` : ''}
+              </option>
+            ))}
+          </optgroup>
+          {weitere.length > 0 && (
+            <optgroup label="Alle anderen Kunden">
+              {weitere.map(k => (
+                <option key={k.id} value={k.id}>
+                  {kundenName(k)}{k.kundennummer ? ` (${k.kundennummer})` : ''}
+                </option>
+              ))}
+            </optgroup>
+          )}
         </select>
         <button type="button" onClick={() => klaeren('zuordnen')} disabled={laeuft || !kundeId}
           className="px-3 py-1.5 text-sm rounded-lg bg-blue-600 text-white hover:bg-blue-700 font-medium disabled:opacity-50">
@@ -74,26 +99,27 @@ export function HelloCashKundenDialog({ onSchliessen }: { onSchliessen: () => vo
   const [ergebnis, setErgebnis] = useState<HelloCashKundenAbgleich | null>(null)
   const [fehler, setFehler] = useState<string | null>(null)
   const [erledigt, setErledigt] = useState<string[]>([])
+  const [angelegt, setAngelegt] = useState<string[]>([])
+  const { data: kunden = [] } = useQuery({ queryKey: ['kunden'], queryFn: getKunden })
 
-  useEffect(() => {
+  // Abgleich laden; nach jeder Entscheidung erneut, damit die Vorschläge stimmen (ein gerade
+  // angelegter Kunde ist sofort als Vorschlag für die übrigen Fälle da)
+  const laden = useCallback(() => {
     helloCashKundenAbgleich()
       .then((erg) => {
         setErgebnis(erg)
+        setAngelegt(a => [...a, ...erg.angelegt.map(x => x.name)])
         qc.setQueryData(HELLOCASH_KUNDEN_KEY, erg)
-        if (erg.angelegt.length) qc.invalidateQueries({ queryKey: ['kunden'] })
+        qc.invalidateQueries({ queryKey: ['kunden'] })
       })
       .catch((e) => setFehler(e instanceof Error ? e.message : 'Unbekannter Fehler'))
   }, [qc])
 
-  function fallErledigt(id: string, meldung: string) {
-    setErledigt(m => [...m, meldung])
-    setErgebnis(erg => {
-      if (!erg) return erg
-      const neu = { ...erg, offen: erg.offen.filter(f => f.hellocash_id !== id) }
-      qc.setQueryData(HELLOCASH_KUNDEN_KEY, neu)
-      return neu
-    })
-    qc.invalidateQueries({ queryKey: ['kunden'] })
+  useEffect(() => { laden() }, [laden])
+
+  function fallErledigt(meldung: string | null) {
+    if (meldung) setErledigt(m => [...m, meldung])
+    laden()
   }
 
   return (
@@ -113,9 +139,9 @@ export function HelloCashKundenDialog({ onSchliessen }: { onSchliessen: () => vo
         {ergebnis && (
           <>
             <p className="text-sm text-slate-700 dark:text-slate-200">
-              {ergebnis.angelegt.length === 0
+              {angelegt.length === 0
                 ? 'Keine neuen Kunden zum Anlegen.'
-                : `${ergebnis.angelegt.length} neue${ergebnis.angelegt.length === 1 ? 'r Kunde' : ' Kunden'} angelegt: ${ergebnis.angelegt.map(a => a.name).join(', ')}.`}
+                : `${angelegt.length} neue${angelegt.length === 1 ? 'r Kunde' : ' Kunden'} angelegt: ${angelegt.join(', ')}.`}
             </p>
             {ergebnis.hinweise.map(h => <p key={h} className="text-xs text-amber-700 dark:text-amber-300">{h}</p>)}
 
@@ -128,7 +154,9 @@ export function HelloCashKundenDialog({ onSchliessen }: { onSchliessen: () => vo
                 </p>
                 <ul className="divide-y divide-slate-200 dark:divide-slate-700 border border-slate-200 dark:border-slate-700 rounded-lg">
                   {ergebnis.offen.map(f => (
-                    <Fall key={f.hellocash_id} fall={f} onErledigt={(m) => fallErledigt(f.hellocash_id, m)} />
+                    // key mit Vorschlägen: nach dem Neuladen startet die Auswahl beim aktuellen ersten Vorschlag
+                    <Fall key={f.hellocash_id + ':' + f.vorschlaege.map(v => v.kunde_id).join(',')}
+                      fall={f} kunden={kunden} onErledigt={fallErledigt} />
                   ))}
                 </ul>
               </div>
