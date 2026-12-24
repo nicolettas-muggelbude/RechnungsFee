@@ -504,6 +504,8 @@ def delete_artikel(artikel_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=409, detail=f"Artikel ist in {links} Rechnung(en) verwendet und kann nicht gelöscht werden.")
     if artikel.lager_aktiv and artikel.bestand_aktuell and artikel.bestand_aktuell != Decimal("0"):
         raise HTTPException(status_code=409, detail=f"Lagerbestand ist {artikel.bestand_aktuell} – bitte zuerst auf 0 setzen.")
+    from utils.hellocash_uebernahme import verknuepfungen_entfernen
+    verknuepfungen_entfernen(db, ["artikel", "dienstleistung"], artikel_id)  # Issue #647
     db.delete(artikel)
     db.commit()
 

@@ -177,3 +177,47 @@ def test_zuordnung_loesen_fall_kommt_wieder(db, kasse):
     with pytest.raises(HTTPException) as e:
         hc_api.kunden_verknuepfung_loesen(999, db=db)
     assert e.value.status_code == 404
+
+
+def test_kunde_loeschen_nimmt_zuordnung_mit(db, kasse):
+    from api.kunden import delete_kunde
+    hc_api.kunden_abgleich(db=db)
+    karl = db.query(Kunde).filter_by(nachname="Kunde").one()
+    delete_kunde(karl.id, db=db)
+    assert db.query(HelloCashVerknuepfung).filter_by(bereich="kunde", hellocash_id="4").count() == 0
+    # nächster Abgleich legt ihn wieder an (er steht ja noch in helloCash) – ohne falsche Altzuordnung
+    erg = hc_api.kunden_abgleich(db=db)
+    assert [a.name for a in erg.angelegt] == ["Karl Kunde"]
+
+
+def test_altbestand_zuordnung_auf_geloeschten_kunden_wird_aufgeraeumt(db, kasse):
+    hc_api.kunden_abgleich(db=db)
+    karl = db.query(Kunde).filter_by(nachname="Kunde").one()
+    db.delete(karl)          # wie vor dem Fix: Kunde weg, Zuordnung bleibt
+    db.commit()
+    assert db.query(HelloCashVerknuepfung).filter_by(bereich="kunde", hellocash_id="4").count() == 1
+    erg = hc_api.kunden_abgleich(db=db)
+    assert [a.name for a in erg.angelegt] == ["Karl Kunde"]
+
+
+def test_anonymisieren_ignoriert_den_hellocash_kunden(db, kasse):
+    from api.kunden import anonymisiere_kunde
+    hc_api.kunden_abgleich(db=db)
+    karl = db.query(Kunde).filter_by(nachname="Kunde").one()
+    anonymisiere_kunde(karl.id, db=db)
+    v = db.query(HelloCashVerknuepfung).filter_by(hellocash_id="4").one()
+    assert (v.bereich, v.ziel_id, v.hellocash_nummer) == ("kunde_ignoriert", 0, None)
+    assert hc_api.kunden_abgleich(db=db).angelegt == []
+
+
+def test_artikel_loeschen_nimmt_zuordnung_mit(db):
+    from decimal import Decimal
+    from api.artikel import delete_artikel
+    from database.models import Artikel
+    a = Artikel(artikelnummer="ART-1", bezeichnung="Schlauch", typ="artikel", vk_netto=Decimal("1"), vk_brutto=Decimal("1.19"))
+    db.add(a)
+    db.flush()
+    db.add(HelloCashVerknuepfung(bereich="artikel", hellocash_id="77", ziel_id=a.id))
+    db.commit()
+    delete_artikel(a.id, db=db)
+    assert db.query(HelloCashVerknuepfung).count() == 0

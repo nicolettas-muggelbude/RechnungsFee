@@ -455,10 +455,32 @@ def _anschrift(strasse, hausnummer, plz, ort) -> str:
     return ", ".join(t for t in teile if t)
 
 
+def verknuepfungen_entfernen(db: Session, bereiche: list[str], ziel_id: int, *, ignorieren: bool = False) -> None:
+    """Beim Löschen eines Kunden/Artikels dessen helloCash-Zuordnungen mitlöschen. Sonst zeigen sie
+    ins Leere – und SQLite vergibt die frei gewordene ID an den nächsten neuen Datensatz, die alte
+    Zuordnung hinge dann am falschen Kunden. ignorieren=True (Anonymisieren): der helloCash-Kunde
+    wird beim Abgleich übergangen, statt seine Daten neu anzulegen. Committet nicht."""
+    for v in db.query(HelloCashVerknuepfung).filter(
+            HelloCashVerknuepfung.bereich.in_(bereiche), HelloCashVerknuepfung.ziel_id == ziel_id).all():
+        if ignorieren and v.bereich == "kunde":
+            v.bereich, v.ziel_id, v.hellocash_nummer = IGNORIERT, 0, None
+        else:
+            db.delete(v)
+    db.flush()
+
+
 def bekannte_kunden_ids(db: Session) -> set[str]:
-    """helloCash-Kunden, die schon verknüpft oder bewusst ignoriert sind."""
-    return {v.hellocash_id for v in db.query(HelloCashVerknuepfung)
-            .filter(HelloCashVerknuepfung.bereich.in_(["kunde", IGNORIERT]))}
+    """helloCash-Kunden, die schon verknüpft oder bewusst ignoriert sind. Zuordnungen auf gelöschte
+    Kunden (Altbestand vor dem Mitlöschen) werden dabei entfernt."""
+    vorhanden = {k for (k,) in db.query(Kunde.id)}
+    bekannt = set()
+    for v in db.query(HelloCashVerknuepfung).filter(HelloCashVerknuepfung.bereich.in_(["kunde", IGNORIERT])).all():
+        if v.bereich == "kunde" and v.ziel_id not in vorhanden:
+            db.delete(v)
+            continue
+        bekannt.add(v.hellocash_id)
+    db.flush()
+    return bekannt
 
 
 def _kandidaten(db: Session, hc: dict) -> list[Kunde]:
