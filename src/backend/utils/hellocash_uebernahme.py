@@ -74,6 +74,7 @@ class _Lauf:
         self.bestaende = bestaende and self.lager
         self.saetze = {Decimal(s.satz) for s in db.query(UstSatz).filter(UstSatz.ist_aktiv == True).all()}  # noqa: E712
         self.hinweise: list[str] = []
+        self.neue_kundenfelder: list[str] = []
         if bestaende and not self.lager:
             self.hinweise.append(
                 "Lagerbestände wurden nicht übernommen, weil die Lagerführung unter Funktionen ausgeschaltet ist.")
@@ -299,6 +300,73 @@ def _kunde_treffer(lauf: _Lauf, email: str, firma: str, vorname: str, nachname: 
     return None
 
 
+# Kundenfelder aus helloCash, die RechnungsFee schon als eigenes Feld hat (Bezeichnung klein)
+FESTNETZ_FELDER = {"festnetz", "telefon", "festnetznummer"}
+
+
+def _zusatzfeld(lauf: _Lauf, bezeichnung: str):
+    """Kundenfeld mit dieser Bezeichnung (ohne Groß-/Kleinschreibung), sonst neu als Textfeld."""
+    from api.formularfelder import _schluessel_aus
+    from database.models import Formularfeld
+    from utils.zusatzfelder import felder
+
+    vorhandene = felder(lauf.db, "kunde")
+    for f in vorhandene:
+        if f.bezeichnung.strip().lower() == bezeichnung.lower():
+            return f
+    f = Formularfeld(
+        bereich="kunde", schluessel=_schluessel_aus(bezeichnung, {x.schluessel for x in vorhandene}),
+        bezeichnung=bezeichnung[:100], typ="text", herkunft="eigen",
+        sortierung=max((x.sortierung for x in vorhandene), default=0) + 10,
+    )
+    lauf.db.add(f)
+    lauf.db.flush()
+    lauf.neue_kundenfelder.append(f.bezeichnung)
+    return f
+
+
+def _kunde_ergaenzen(lauf: _Lauf, k: Kunde, hc: dict) -> list[str]:
+    """Telefonnummern und Zusatzfelder aus helloCash eintragen, nur wo in RechnungsFee noch nichts
+    steht. helloCash-Telefon = Handy → Mobil, Kundenfeld „Festnetz“ → Telefon. Gibt die ergänzten
+    Angaben zurück."""
+    from utils.zusatzfelder import _normalisiere
+
+    ergaenzt: list[str] = []
+    handy = _text(hc.get("phone_number"))[:50]
+    zusatz = {(_text(b)): _text(w) for b, w in (hc.get("custom_fields") or {}).items() if _text(b) and _text(w)}
+    festnetz = next((w for b, w in zusatz.items() if b.lower() in FESTNETZ_FELDER), "")[:50]
+    if handy and not k.mobil:
+        if k.telefon == handy:   # frühere Übernahme hatte das Handy unter Telefon abgelegt
+            k.telefon = None
+        k.mobil = handy
+        ergaenzt.append("Mobil")
+    if festnetz and not k.telefon:
+        k.telefon = festnetz
+        ergaenzt.append("Telefon")
+    werte = dict(k.zusatzfelder or {})
+    for bezeichnung, wert in zusatz.items():
+        if bezeichnung.lower() in FESTNETZ_FELDER:
+            continue
+        feld = _zusatzfeld(lauf, bezeichnung)
+        if werte.get(feld.schluessel) not in (None, ""):
+            continue
+        try:
+            normal = _normalisiere(feld, wert)
+        except ValueError:
+            lauf.hinweise.append(f"„{wert}“ passt nicht zum Kundenfeld „{feld.bezeichnung}“ und wurde nicht übernommen.")
+            continue
+        if normal is not None:
+            werte[feld.schluessel] = normal
+            ergaenzt.append(feld.bezeichnung)
+    if werte != (k.zusatzfelder or {}):
+        k.zusatzfelder = werte or None
+    return ergaenzt
+
+
+def _ergaenzt_text(ergaenzt: list[str]) -> str:
+    return "ergänzt: " + ", ".join(ergaenzt) if ergaenzt else ""
+
+
 def _kunden_uebernehmen(lauf: _Lauf, liste: list[dict]) -> list[dict]:
     from api.kunden import zugferd_automatisch
     from api.nummernkreise import naechste_nummer
@@ -315,13 +383,18 @@ def _kunden_uebernehmen(lauf: _Lauf, liste: list[dict]) -> list[dict]:
         ziel_id = lauf.verknuepfung("kunde", hc_id)
         if ziel_id:
             lauf.nummer_merken("kunde", hc_id, hc_nr)
-            zeilen.append(_zeile(hc_id, name, "verknuepft", "", lauf.db.get(Kunde, ziel_id)))
+            kunde = lauf.db.get(Kunde, ziel_id)
+            ergaenzt = _kunde_ergaenzen(lauf, kunde, hc)
+            zeilen.append(_zeile(hc_id, name, "verknuepft", _ergaenzt_text(ergaenzt), kunde))
             continue
         email = _text(hc.get("email"))
         z = _treffer_auswerten(lauf, "kunde", hc_id, name, _kunde_treffer(lauf, email, firma, vorname, nachname))
         if z:
             if z["aktion"] == "verknuepfen":
                 lauf.nummer_merken("kunde", hc_id, hc_nr)
+                ergaenzt = _kunde_ergaenzen(lauf, lauf.db.get(Kunde, z["ziel_id"]), hc)
+                if ergaenzt:
+                    z["grund"] = "; ".join(t for t in (z["grund"], _ergaenzt_text(ergaenzt)) if t)
             zeilen.append(z)
             continue
         # Kundennummer immer aus dem eigenen Nummernkreis: helloCash kann keine fremden Nummern
@@ -333,7 +406,7 @@ def _kunden_uebernehmen(lauf: _Lauf, liste: list[dict]) -> list[dict]:
             strasse=_text(hc.get("street")) or None, hausnummer=_text(hc.get("house_number")) or None,
             plz=_text(hc.get("postal_code")) or None, ort=_text(hc.get("city")) or None,
             land=(_text(hc.get("country_code")) or "DE").upper()[:2],
-            email=email or None, telefon=_text(hc.get("phone_number")) or None, ust_idnr=ust_idnr,
+            email=email or None, ust_idnr=ust_idnr,
             notizen=_text(hc.get("comment")) or None,
             zugferd_aktiv=bool(zugferd_automatisch(firma or None, ust_idnr)),
             kundennummer=naechste_nummer("kunde", lauf.db),
@@ -343,6 +416,7 @@ def _kunden_uebernehmen(lauf: _Lauf, liste: list[dict]) -> list[dict]:
             if not kandidat or not lauf.db.query(Kunde).filter(Kunde.debitor_nr == kandidat).first():
                 k.debitor_nr = kandidat
                 break
+        _kunde_ergaenzen(lauf, k, hc)   # Mobil, Festnetz → Telefon, Zusatzfelder
         lauf.db.add(k)
         lauf.db.flush()
         lauf.verknuepfen("kunde", hc_id, k.id)
@@ -364,5 +438,9 @@ def uebernehmen(db: Session, *, artikel: list[dict] | None, dienstleistungen: li
         ergebnis["dienstleistungen"] = _dienstleistungen_uebernehmen(lauf, dienstleistungen)
     if kunden is not None:
         ergebnis["kunden"] = _kunden_uebernehmen(lauf, kunden)
+    if lauf.neue_kundenfelder:
+        lauf.hinweise.append("Neue Kundenfelder für die Zusatzfelder aus helloCash: "
+                             + ", ".join(lauf.neue_kundenfelder)
+                             + ". Du findest sie unter Einstellungen → Unternehmen → Branche & Felder.")
     ergebnis["hinweise"] = lauf.hinweise
     return ergebnis

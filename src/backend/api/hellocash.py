@@ -243,7 +243,7 @@ def stammdaten_uebernehmen(data: HelloCashUebernahmeAnfrage, vorschau: bool = Fa
     try:
         artikel = hellocash.artikel(token) if data.artikel else None
         dienstleistungen = hellocash.dienstleistungen(token) if data.dienstleistungen else None
-        kunden = hellocash.kunden(token) if data.kunden else None
+        kunden = hellocash.kunden_mit_zusatzfeldern(token) if data.kunden else None
     except hellocash.HelloCashFehler as e:
         raise HTTPException(502, str(e)) from e
     try:

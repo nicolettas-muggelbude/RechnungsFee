@@ -161,7 +161,8 @@ def test_kunden_neu_und_ueber_email_verknuepft(db):
     aktionen = [z["aktion"] for z in erg["kunden"]]
     assert aktionen == ["verknuepfen", "neu", "uebersprungen"]
     k = db.get(Kunde, erg["kunden"][1]["ziel_id"])
-    assert (k.anrede, k.land, k.ort, k.telefon, k.notizen) == ("frau", "DE", "Berlin", "030 1", "Stammkundin")
+    # helloCash-Telefon ist das Handy → Mobil (Festnetz käme aus dem Kundenfeld „Festnetz“)
+    assert (k.anrede, k.land, k.ort, k.mobil, k.telefon, k.notizen) == ("frau", "DE", "Berlin", "030 1", None, "Stammkundin")
     assert k.kundennummer and k.kundennummer != "K-1"   # ohne helloCash-Nummer: eigener Nummernkreis
 
 
@@ -197,6 +198,63 @@ def test_kunde_response_liefert_hellocash_nr(db):
     assert KundeResponse.model_validate(k).hellocash_nr == "7"
 
 
+# --- Kunden: Telefon, Zusatzfelder ------------------------------------------------------------
+
+def _hc_kunde(**extra):
+    k = {"id": 31, "customer_number": 7, "company_name": "Büro Meyer", "email": "meyer@example.org",
+         "phone_number": "0171 1234567",
+         "custom_fields": {"Festnetz": "040 998877", "Geräte": "Lenovo T14, HP LaserJet", "OS": "Windows 11"}}
+    k.update(extra)
+    return k
+
+
+def test_neuer_kunde_handy_festnetz_und_zusatzfelder(db):
+    from database.models import Formularfeld
+    erg = uebernehmen(db, artikel=None, dienstleistungen=None, kunden=[_hc_kunde()])
+    k = db.query(Kunde).one()
+    assert (k.mobil, k.telefon) == ("0171 1234567", "040 998877")
+    felder = {f.bezeichnung: f for f in db.query(Formularfeld).filter_by(bereich="kunde")}
+    assert set(felder) == {"Geräte", "OS"} and all(f.typ == "text" for f in felder.values())
+    assert k.zusatzfelder == {felder["Geräte"].schluessel: "Lenovo T14, HP LaserJet", felder["OS"].schluessel: "Windows 11"}
+    assert any("Geräte, OS" in h for h in erg["hinweise"])
+
+
+def test_vorhandenes_feld_und_vorhandene_werte_bleiben(db):
+    from database.models import Formularfeld
+    db.add(Formularfeld(bereich="kunde", schluessel="os", bezeichnung="OS", typ="text"))
+    kunde = Kunde(firmenname="Büro Meyer", email="meyer@example.org", telefon="0171 1234567",
+                  zusatzfelder={"os": "macOS"})
+    db.add(kunde)
+    db.commit()
+    erg = uebernehmen(db, artikel=None, dienstleistungen=None, kunden=[_hc_kunde()])
+    z = erg["kunden"][0]
+    assert z["aktion"] == "verknuepfen" and "ergänzt" in z["grund"]
+    db.commit()
+    # Handy stand aus einer früheren Übernahme unter Telefon → wandert nach Mobil, Festnetz rückt nach
+    assert (kunde.mobil, kunde.telefon) == ("0171 1234567", "040 998877")
+    assert kunde.zusatzfelder["os"] == "macOS"   # schon ausgefüllt → unverändert
+    assert db.query(Formularfeld).filter_by(bereich="kunde", bezeichnung="OS").count() == 1
+    # zweiter Lauf (schon verknüpft) ändert nichts mehr
+    erg2 = uebernehmen(db, artikel=None, dienstleistungen=None, kunden=[_hc_kunde()])
+    assert erg2["kunden"][0]["aktion"] == "verknuepft" and erg2["kunden"][0]["grund"] == ""
+
+
+def test_kunden_mit_zusatzfeldern_einzelabfrage_nur_bei_feldern(monkeypatch):
+    seite = {"total": 1, "limit": 250, "offset": 0, "has_more": False}
+    aufrufe = []
+
+    def fake(token, pfad, parameter=None):
+        aufrufe.append(pfad)
+        return {
+            "/customers": {"data": [{"id": 31, "company_name": "Büro Meyer"}], "pagination": seite},
+            "/custom-fields": {"data": [{"id": 1, "label": "OS"}], "pagination": seite},
+            "/customers/31": {"data": _hc_kunde()},
+        }[pfad]
+    monkeypatch.setattr(hellocash, "_anfrage", fake)
+    assert hellocash.kunden_mit_zusatzfeldern("t")[0]["custom_fields"]["OS"] == "Windows 11"
+    assert aufrufe == ["/customers", "/custom-fields", "/customers/31"]
+
+
 # --- Endpunkt ---------------------------------------------------------------------------------
 
 def _fake_api(monkeypatch):
@@ -214,6 +272,7 @@ def _fake_api(monkeypatch):
             "/services": {"data": [], "pagination": {**seite, "total": 0}},
             "/customers": {"data": [{"id": 9, "customer_number": 4, "company_name": "Radclub e. V."}],
                            "pagination": seite},
+            "/custom-fields": {"data": [], "pagination": {**seite, "total": 0}},
         }[pfad]
     monkeypatch.setattr(hellocash, "_anfrage", fake)
     return aufrufe

@@ -210,3 +210,12 @@ def dienstleistungen(token: str) -> list[dict]:
 def kunden(token: str) -> list[dict]:
     """Kunden (ohne gelöschte)."""
     return _alle_seiten(token, "/customers")
+
+
+def kunden_mit_zusatzfeldern(token: str) -> list[dict]:
+    """Kunden; hat die Firma eigene Kundenfelder, je Kunde mit Einzelabfrage, denn nur die liefert
+    custom_fields ({Bezeichnung: Wert}, leere fehlen)."""
+    liste = kunden(token)
+    if liste and _alle_seiten(token, "/custom-fields"):
+        return _mit_details(token, "/customers", liste)
+    return liste
