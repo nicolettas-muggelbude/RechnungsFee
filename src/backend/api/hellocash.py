@@ -318,14 +318,23 @@ def ist_ust_idnr(wert: str) -> bool:
 def telefon_international(nummer: str, land: str) -> str:
     """helloCash erwartet die Ländervorwahl: 0171 1234567 → +49 171 1234567."""
     nummer = (nummer or "").strip()
-    if not nummer or nummer.startswith("+"):
+    if not nummer:
         return nummer
     if nummer.startswith("00"):
-        return "+" + nummer[2:].lstrip()
+        nummer = "+" + nummer[2:].lstrip()
+    if nummer.startswith("+"):
+        # „+49 0171…“ / „+490171…“: die 0 der Ortsvorwahl gehört nicht hinter die Ländervorwahl
+        for vw in sorted(HELLOCASH_LAENDER.values(), key=len, reverse=True):
+            rest = nummer[1:].lstrip()
+            if rest.startswith(vw):
+                rest = rest[len(vw):].lstrip()
+                return f"+{vw} {rest[1:].lstrip() if rest.startswith('0') else rest}"
+        return nummer
     vorwahl = HELLOCASH_LAENDER.get(land)
-    if vorwahl and nummer.startswith("0"):
-        return f"+{vorwahl} {nummer[1:].lstrip()}"
-    return nummer
+    if not vorwahl:
+        return nummer
+    # ohne Ländervorwahl: Vorwahl des Landes davor, führende 0 weg (auch Nummern ohne 0)
+    return f"+{vorwahl} {nummer[1:].lstrip() if nummer.startswith('0') else nummer}"
 
 
 def hellocash_daten_aus_kunde(db: Session, k) -> dict:

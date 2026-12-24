@@ -273,6 +273,9 @@ def test_uebertragen_steuernummer_getrennt_und_zusatzfelder_im_kommentar(db):
     assert telefon_international("0664 1234567", "at") == "+43 664 1234567"
     assert telefon_international("0049 171 1", "de") == "+49 171 1"
     assert telefon_international("+41 79 1", "de") == "+41 79 1"
+    assert telefon_international("4321", "de") == "+49 4321"              # ohne führende 0
+    assert telefon_international("+49017898765", "de") == "+49 17898765"  # 0 hinter Ländervorwahl
+    assert telefon_international("+49 0171 2", "de") == "+49 171 2"
     db.add(Formularfeld(bereich="kunde", schluessel="geraete", bezeichnung="Geräte", typ="text"))
     firma = Kunde(firmenname="Büro Meyer", ust_idnr="12/345/67890", land="AT", telefon="01 234",
                   zusatzfelder={"geraete": "Lenovo T14\nHP LaserJet"})
