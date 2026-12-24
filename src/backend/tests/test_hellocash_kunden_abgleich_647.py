@@ -243,7 +243,7 @@ def test_kunde_uebertragen_legt_an_und_verknuepft(db, monkeypatch):
     assert (v.hellocash_id, v.hellocash_nummer) == ("99", "42")
     assert gesendet["phone_number"] == "+49 171 2" and gesendet["salutation"] == "Frau"
     assert gesendet["other_identification_number"] == "KD-0030"
-    assert gesendet["comment"] == "Festnetz: +49 30 1\nStammkundin" and gesendet["country_code"] == "de"
+    assert gesendet["comment"] == "Stammkundin\nFestnetz: +49 30 1" and gesendet["country_code"] == "de"
     # verknüpft → Abgleich kennt ihn, zweites Übertragen abgelehnt
     from utils.hellocash_uebernahme import bekannte_kunden_ids
     assert "99" in bekannte_kunden_ids(db)

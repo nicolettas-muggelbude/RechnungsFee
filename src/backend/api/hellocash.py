@@ -362,12 +362,11 @@ def hellocash_daten_aus_kunde(db: Session, k) -> dict:
             steuernr = wert
         elif not uid:
             uid = wert
-    zeilen = []
+    # Reihenfolge im Kommentar: erst die Notizen, dann Festnetz und Zusatzfelder
+    zeilen = [k.notizen.strip()] if (k.notizen or "").strip() else []
     if k.telefon and k.mobil:
         zeilen.append(f"Festnetz: {telefon_international(k.telefon, land)}")
     zeilen += [f"{b}: {w}" for b, w in lesbare_werte(db, "kunde", k.zusatzfelder).items()]
-    if k.notizen:
-        zeilen.append(k.notizen.strip())
     return {
         "country_code": land,
         "salutation": ANREDE_HELLOCASH.get(k.anrede or ""),
