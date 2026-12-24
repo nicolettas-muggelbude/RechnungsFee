@@ -15,12 +15,22 @@ function Fall({ fall, kunden, onErledigt }: {
   kunden: Kunde[]
   onErledigt: (meldung: string | null) => void
 }) {
-  const [kundeId, setKundeId] = useState(String(fall.vorschlaege[0]?.kunde_id ?? ''))
+  // bewusst ohne Vorbelegung: zuordnen erst nach eigener Wahl
+  const [kundeId, setKundeId] = useState('')
   const [laeuft, setLaeuft] = useState(false)
   const [fehler, setFehler] = useState<string | null>(null)
   const vorschlagIds = new Set(fall.vorschlaege.map(v => v.kunde_id))
   const weitere = kunden.filter(k => k.id != null && !vorschlagIds.has(k.id) && k.aktiv !== false)
     .sort((a, b) => kundenName(a).localeCompare(kundenName(b), 'de'))
+
+  const gewaehlterKunde = kunden.find(k => String(k.id) === kundeId)
+  const gewaehlterName = fall.vorschlaege.find(v => String(v.kunde_id) === kundeId)?.name
+    ?? (gewaehlterKunde ? kundenName(gewaehlterKunde) : '')
+  const gewaehlteAnschrift = gewaehlterKunde
+    ? [[gewaehlterKunde.strasse, gewaehlterKunde.hausnummer].filter(Boolean).join(' '),
+       [gewaehlterKunde.plz, gewaehlterKunde.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ')
+    : ''
+  const andereAnschrift = !!fall.anschrift && fall.anschrift !== gewaehlteAnschrift
 
   async function klaeren(aktion: 'zuordnen' | 'anlegen' | 'ignorieren') {
     setLaeuft(true)
@@ -59,6 +69,7 @@ function Fall({ fall, kunden, onErledigt }: {
         <select value={kundeId} onChange={e => setKundeId(e.target.value)} disabled={laeuft}
           aria-label={`Kunde für ${fall.name}`}
           className="min-w-0 flex-1 px-2 py-1.5 text-sm border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100">
+          <option value="">– Kunde wählen –</option>
           <optgroup label="Ähnliche Kunden">
             {fall.vorschlaege.map(v => (
               <option key={v.kunde_id} value={v.kunde_id}>
@@ -89,6 +100,14 @@ function Fall({ fall, kunden, onErledigt }: {
           Ignorieren
         </button>
       </div>
+      {kundeId && (
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          Zuordnen: gehört zu {gewaehlterName}.
+          {andereAnschrift
+            ? ` Die Anschrift ${fall.anschrift} kommt als zusätzliche Adresse dazu, falls es sie dort noch nicht gibt.`
+            : ' Die Anschrift ist dieselbe, es kommt keine Adresse dazu.'}
+        </p>
+      )}
       {fehler && <p className="text-xs text-red-600 dark:text-red-400">{fehler}</p>}
     </li>
   )
