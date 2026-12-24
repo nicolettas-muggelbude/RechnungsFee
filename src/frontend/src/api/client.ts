@@ -4157,6 +4157,7 @@ export type MahnungHistorieItem = Mahnung & {
 export type MahnwesenRechnungMini = {
   rechnung_id: number
   rechnungsnummer: string | null
+  dokument_typ?: string | null
   faellig_am: string | null
   offener_betrag: string
   mahnstufe_aktuell: number

@@ -50,6 +50,11 @@ const STATUS_FARBE: Record<string, string> = {
   storniert: 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400',
 }
 
+// Issue #714: Abschlagsrechnungen stehen auf ihrer eigenen Seite, nicht unter „Rechnungen“
+function rechnungPfad(rechnungId: number, dokumentTyp?: string | null): string {
+  return `${dokumentTyp === 'Abschlagsrechnung' ? '/abschlagsrechnungen' : '/rechnungen'}?open=${rechnungId}`
+}
+
 function kundeHatStatus(k: MahnwesenKundeUebersicht, s: StatusKind): boolean {
   if (s === 'faellig') return k.aktionsfaellig || k.anzahl_zahlungserinnerung_faellig > 0
   if (s === 'entwurf') return k.anzahl_entwurf > 0
@@ -169,6 +174,7 @@ function KundeDetail({
   unternehmen: Unternehmen | null | undefined
 }) {
   const qc = useQueryClient()
+  const navigate = useNavigate()
   const [zeRechnungId, setZeRechnungId] = useState<number | null>(null)
   const [zeVorschau, setZeVorschau] = useState<MahnungVorschau | null>(null)
   const [vorschau, setVorschau] = useState<MahnungVorschau | null>(null)
@@ -441,7 +447,14 @@ function KundeDetail({
                   className={`flex items-center justify-between text-sm rounded-lg px-3 py-2 bg-slate-50 dark:bg-slate-900 ${rm.zahlungserinnerung_faellig ? 'cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800' : ''}`}
                 >
                   <div>
-                    <span className="font-mono text-xs text-slate-500 dark:text-slate-400 mr-2">{rm.rechnungsnummer ?? '–'}</span>
+                    <button
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); navigate(rechnungPfad(rm.rechnung_id, rm.dokument_typ)) }}
+                      title={rm.dokument_typ === 'Abschlagsrechnung' ? 'Abschlagsrechnung öffnen' : 'Rechnung öffnen'}
+                      className="font-mono text-xs text-blue-600 dark:text-blue-400 hover:underline mr-2"
+                    >
+                      {rm.rechnungsnummer ?? '–'}
+                    </button>
                     <span className="text-xs text-slate-400 dark:text-slate-500">
                       fällig {formatDatum(rm.faellig_am)} ({tageSeit(rm.faellig_am)}d) · {formatEuro(rm.offener_betrag)}
                     </span>
@@ -803,7 +816,7 @@ export function MahnwesenPage() {
               {letzteErgebnisse.flatMap(({ ergebnis, nrMap }) => ergebnis.rechnung_ids.map((rid) => (
                 <button
                   key={`${ergebnis.id}-${rid}`}
-                  onClick={() => navigate(`/rechnungen?open=${rid}`)}
+                  onClick={() => navigate(rechnungPfad(rid, kunden.flatMap((k) => k.rechnungen).find((r) => r.rechnung_id === rid)?.dokument_typ))}
                   className="underline hover:text-green-900 dark:hover:text-green-100"
                 >
                   → {nrMap.get(rid) ?? `Rechnung #${rid}`} ansehen

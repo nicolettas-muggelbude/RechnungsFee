@@ -1217,6 +1217,7 @@ class MahnungHistorieItem(MahnungResponse):
 class MahnwesenRechnungMini(BaseModel):
     rechnung_id: int
     rechnungsnummer: Optional[str] = None
+    dokument_typ: Optional[str] = None  # Issue #714: Abschlagsrechnung öffnet ihre eigene Seite
     faellig_am: Optional[date] = None
     offener_betrag: Decimal
     mahnstufe_aktuell: int
