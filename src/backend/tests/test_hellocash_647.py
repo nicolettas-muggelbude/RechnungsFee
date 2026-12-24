@@ -111,9 +111,12 @@ def test_verbindungstest_liefert_zahlungsarten(db, monkeypatch):
     def fake(token, pfad, parameter=None):
         aufrufe.append((token, pfad))
         if pfad == "/payment-methods":
+            assert parameter["status"] == "active"
+            # helloCash lieferte trotzdem abgeschaltete mit → selbst herausfiltern
             return {"data": [{"id": 1, "name": "Bar", "type": "cash", "status": "active"},
-                             {"id": 2, "name": "SumUp", "type": "card", "status": "active"}],
-                    "pagination": {"total": 2, "limit": 250, "offset": 0, "has_more": False}}
+                             {"id": 2, "name": "SumUp", "type": "card", "status": "active"},
+                             {"id": 3, "name": "Kreditkarte", "type": "credit_card", "status": "inactive"}],
+                    "pagination": {"total": 3, "limit": 250, "offset": 0, "has_more": False}}
         assert pfad == "/cashbook/saldo" and parameter == {"mode": "default"}  # sonst 422 bei Demo-Kassen
         return {"data": {"saldo": 312.4, "currency": "EUR", "mode": "default"}}
 

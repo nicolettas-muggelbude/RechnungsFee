@@ -2203,7 +2203,12 @@ function HelloCashSektion({ data }: { data: Unternehmen }) {
               </p>
               {zahlungsarten.map(name => (
                 <div key={name} className="grid grid-cols-2 gap-3 items-center">
-                  <span className="text-sm text-slate-700 dark:text-slate-200">{name}</span>
+                  <span className="text-sm text-slate-700 dark:text-slate-200">
+                    {name}
+                    {test && !test.zahlungsarten.some(z => z.name === name) && (
+                      <span className="text-xs text-slate-400 dark:text-slate-500"> (in helloCash inaktiv)</span>
+                    )}
+                  </span>
                   <select value={zuordnung[name] ?? ''} onChange={e => zuordnen(name, e.target.value)}
                     aria-label={`Konto für ${name}`} className={inputCls}>
                     <option value="">– nicht zugeordnet –</option>

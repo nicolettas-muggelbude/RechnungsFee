@@ -144,9 +144,11 @@ def _mit_details(token: str, pfad: str, liste: list[dict]) -> list[dict]:
 
 
 def zahlungsarten(token: str) -> list[dict[str, str]]:
-    """Aktive Zahlungsarten der Kasse: [{"id": …, "name": …}]."""
+    """Aktive Zahlungsarten der Kasse: [{"id": …, "name": …}]. status=active ausdrücklich, und
+    zusätzlich selbst gefiltert: helloCash lieferte auch abgeschaltete (z. B. Kreditkarte)."""
     return [{"id": str(z.get("id", "")), "name": str(z.get("name", ""))}
-            for z in _alle_seiten(token, "/payment-methods")]
+            for z in _alle_seiten(token, "/payment-methods", {"status": "active"})
+            if z.get("status", "active") == "active"]
 
 
 def kassensaldo(token: str) -> str | None:
