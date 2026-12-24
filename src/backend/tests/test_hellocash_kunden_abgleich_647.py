@@ -221,3 +221,46 @@ def test_artikel_loeschen_nimmt_zuordnung_mit(db):
     db.commit()
     delete_artikel(a.id, db=db)
     assert db.query(HelloCashVerknuepfung).count() == 0
+
+
+# --- Übertragen RechnungsFee → helloCash -----------------------------------------------------
+
+def test_kunde_uebertragen_legt_an_und_verknuepft(db, monkeypatch):
+    gesendet = {}
+
+    def fake(token, pfad, parameter=None, *, methode="GET", daten=None):
+        assert (pfad, methode) == ("/customers", "POST")
+        gesendet.update(daten)
+        return {"data": {"id": 99, "customer_number": 42}}
+
+    monkeypatch.setattr(hellocash, "_anfrage", fake)
+    k = Kunde(kundennummer="KD-0030", anrede="frau", vorname="Erika", nachname="Rad", strasse="Ringweg",
+              hausnummer="4", plz="10115", ort="Berlin", land="DE", email="erika@example.de",
+              telefon="030 1", mobil="0171 2", notizen="Stammkundin")
+    db.add(k)
+    db.commit()
+    v = hc_api.kunde_uebertragen(k.id, db=db)
+    assert (v.hellocash_id, v.hellocash_nummer) == ("99", "42")
+    assert gesendet["phone_number"] == "0171 2" and gesendet["salutation"] == "Frau"
+    assert gesendet["other_identification_number"] == "KD-0030"
+    assert gesendet["comment"] == "Festnetz: 030 1\nStammkundin" and gesendet["country_code"] == "DE"
+    # verknüpft → Abgleich kennt ihn, zweites Übertragen abgelehnt
+    from utils.hellocash_uebernahme import bekannte_kunden_ids
+    assert "99" in bekannte_kunden_ids(db)
+    with pytest.raises(HTTPException) as e:
+        hc_api.kunde_uebertragen(k.id, db=db)
+    assert e.value.status_code == 409
+
+
+def test_kunde_uebertragen_nur_bei_eingeschalteter_anbindung(db):
+    db.query(Unternehmen).first().hellocash_aktiv = False
+    k = Kunde(kundennummer="KD-0031", nachname="Muster")
+    db.add(k)
+    db.commit()
+    with pytest.raises(HTTPException) as e:
+        hc_api.kunde_uebertragen(k.id, db=db)
+    assert e.value.status_code == 409
+    for aufruf in (lambda: hc_api.kunden_abgleich(db=db), lambda: hc_api.geparkte_belege(db=db)):
+        with pytest.raises(HTTPException) as e:
+            aufruf()
+        assert e.value.status_code == 409

@@ -97,8 +97,8 @@ def _anfrage(token: str, pfad: str, parameter: dict[str, Any] | None = None, *,
                 raise HelloCashFehler(
                     "helloCash verweigert den Zugriff. Das Token braucht die Berechtigungen für Zahlungsarten, "
                     "Kassenbuch, Artikel, Dienstleistungen, Kunden, Rechnungen, Berichte und Mitarbeiter (jeweils "
-                    "lesen), für geparkte Belege zusätzlich lesen und schreiben, und die API muss für deinen "
-                    "helloCash-Tarif freigeschaltet sein."
+                    "lesen), für geparkte Belege zusätzlich schreiben, zum Übertragen von Kunden „Kunden "
+                    "schreiben“, und die API muss für deinen helloCash-Tarif freigeschaltet sein."
                 ) from e
             if e.code == 404:
                 raise HelloCashFehler(f"helloCash kennt die Abfrage nicht ({pfad}).") from e
@@ -219,6 +219,14 @@ def kunden_mit_zusatzfeldern(token: str, liste: list[dict] | None = None) -> lis
     if liste and _alle_seiten(token, "/custom-fields"):
         return _mit_details(token, "/customers", liste)
     return liste
+
+
+def kunde_anlegen(token: str, daten: dict) -> dict:
+    """Kunden in helloCash anlegen (Scope customers:write). Zusatzfelder nimmt die API dabei nicht an."""
+    neu = _daten(_anfrage(token, "/customers", methode="POST", daten=daten))
+    if not isinstance(neu, dict) or neu.get("id") is None:
+        raise HelloCashFehler("helloCash hat den Kunden nicht angelegt.")
+    return neu
 
 
 def kunde(token: str, kunden_id: int | str) -> dict:

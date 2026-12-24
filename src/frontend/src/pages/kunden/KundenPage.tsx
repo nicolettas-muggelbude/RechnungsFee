@@ -1360,8 +1360,8 @@ export function KundenPage() {
                                   <span className="text-slate-700 dark:text-slate-200 font-mono">{k.kundennummer}</span>
                                 </div>
                               )}
-                              {k.hellocash_nr && k.id != null && (
-                                <HelloCashNummern kundeId={k.id} loesbar={!!unternehmen?.hellocash_aktiv} />
+                              {(k.hellocash_nr || unternehmen?.hellocash_aktiv) && k.id != null && (
+                                <HelloCashNummern kundeId={k.id} aktiv={!!unternehmen?.hellocash_aktiv} />
                               )}
                               {k.z_hd && (
                                 <div>

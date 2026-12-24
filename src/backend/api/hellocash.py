@@ -299,6 +299,56 @@ class HelloCashKundeVerknuepfung(BaseModel):
     hellocash_nummer: Optional[str] = None
 
 
+ANREDE_HELLOCASH = {"herr": "Herr", "frau": "Frau"}
+
+
+def hellocash_daten_aus_kunde(k) -> dict:
+    """Kunde → helloCash (POST /customers). helloCash-Telefon ist das Handy (wie bei der Übernahme),
+    Festnetz in den Kommentar; RechnungsFee-Kundennummer als sonstige Identifikationsnummer, damit
+    man den Kunden an der Kasse darüber findet. Zusatzfelder nimmt die API beim Anlegen nicht an."""
+    def t(wert, laenge):
+        wert = (wert or "").strip()
+        return wert[:laenge] or None
+
+    kommentar = "\n".join(x for x in (f"Festnetz: {k.telefon}" if k.telefon and k.mobil else "", k.notizen or "") if x)
+    return {
+        "country_code": (k.land or "DE").upper()[:2],
+        "salutation": ANREDE_HELLOCASH.get(k.anrede or ""),
+        "first_name": t(k.vorname, 100), "last_name": t(k.nachname, 100), "company_name": t(k.firmenname, 100),
+        "email": t(k.email, 100), "phone_number": t(k.mobil or k.telefon, 50),
+        "street": t(k.strasse, 100), "house_number": t(k.hausnummer, 20),
+        "postal_code": t(k.plz, 20), "city": t(k.ort, 100),
+        "uid_number": t(k.ust_idnr, 50), "tax_number": t(k.steuernummer_ausland, 50),
+        "other_identification_number": t(k.kundennummer, 50),
+        "comment": t(kommentar, 2000),
+    }
+
+
+@router.post("/kunden/uebertragen/{kunde_id}", response_model=HelloCashKundeVerknuepfung)
+def kunde_uebertragen(kunde_id: int, db: Session = Depends(get_db)):
+    """Kunden aus RechnungsFee in helloCash anlegen und verknüpfen (z. B. Kunde, der bisher nur per
+    Rechnung kam und jetzt an der Kasse kauft). Nur mit eingeschalteter Anbindung (hellocash_token)."""
+    from database.models import Kunde
+
+    token = hellocash_token(db)
+    k = db.get(Kunde, kunde_id)
+    if k is None:
+        raise HTTPException(404, "Kunde nicht gefunden.")
+    if db.query(HelloCashVerknuepfung).filter_by(bereich="kunde", ziel_id=kunde_id).first():
+        raise HTTPException(409, "Der Kunde ist schon mit helloCash verknüpft.")
+    if not (k.firmenname or k.vorname or k.nachname):
+        raise HTTPException(422, "Der Kunde hat keinen Namen.")
+    try:
+        neu = hellocash.kunde_anlegen(token, hellocash_daten_aus_kunde(k))
+    except hellocash.HelloCashFehler as e:
+        raise HTTPException(502, str(e)) from e
+    nummer = str(neu.get("customer_number") or "")[:40] or None
+    v = HelloCashVerknuepfung(bereich="kunde", hellocash_id=str(neu["id"]), ziel_id=kunde_id, hellocash_nummer=nummer)
+    db.add(v)
+    db.commit()
+    return HelloCashKundeVerknuepfung(id=v.id, hellocash_id=v.hellocash_id, hellocash_nummer=v.hellocash_nummer)
+
+
 @router.get("/kunden/verknuepfungen", response_model=list[HelloCashKundeVerknuepfung])
 def kunden_verknuepfungen(kunde_id: int, db: Session = Depends(get_db)):
     """helloCash-Kunden, die mit diesem Kunden verknüpft sind (Dubletten in helloCash: mehrere)."""
