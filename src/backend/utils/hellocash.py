@@ -212,10 +212,18 @@ def kunden(token: str) -> list[dict]:
     return _alle_seiten(token, "/customers")
 
 
-def kunden_mit_zusatzfeldern(token: str) -> list[dict]:
-    """Kunden; hat die Firma eigene Kundenfelder, je Kunde mit Einzelabfrage, denn nur die liefert
-    custom_fields ({Bezeichnung: Wert}, leere fehlen)."""
-    liste = kunden(token)
+def kunden_mit_zusatzfeldern(token: str, liste: list[dict] | None = None) -> list[dict]:
+    """Kunden (oder die übergebene Auswahl); hat die Firma eigene Kundenfelder, je Kunde mit
+    Einzelabfrage, denn nur die liefert custom_fields ({Bezeichnung: Wert}, leere fehlen)."""
+    liste = kunden(token) if liste is None else liste
     if liste and _alle_seiten(token, "/custom-fields"):
         return _mit_details(token, "/customers", liste)
     return liste
+
+
+def kunde(token: str, kunden_id: int | str) -> dict:
+    """Ein Kunde mit Zusatzfeldern."""
+    daten = _daten(_anfrage(token, f"/customers/{kunden_id}"))
+    if not isinstance(daten, dict):
+        raise HelloCashFehler("helloCash hat den Kunden nicht geliefert.")
+    return daten

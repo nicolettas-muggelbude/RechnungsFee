@@ -206,6 +206,93 @@ def geparkten_beleg_uebernehmen(beleg_id: str, data: HelloCashGeparktAnfrage, db
     return HelloCashGeparktErgebnis(rechnung_id=rechnung_id, name=name, verworfen=True)
 
 
+# ── Laufender Abgleich neuer Kunden ───────────────────────────────────────────────────────────
+
+class HelloCashKundeVorschlag(BaseModel):
+    kunde_id: int
+    kundennummer: Optional[str] = None
+    name: str
+    anschrift: str = ""
+
+
+class HelloCashKundeFall(BaseModel):
+    hellocash_id: str
+    hellocash_nummer: Optional[str] = None
+    name: str
+    person: str = ""
+    anschrift: str = ""
+    email: Optional[str] = None
+    vorschlaege: list[HelloCashKundeVorschlag]
+
+
+class HelloCashKundeAngelegt(BaseModel):
+    kunde_id: int
+    kundennummer: Optional[str] = None
+    name: str
+
+
+class HelloCashKundenAbgleich(BaseModel):
+    angelegt: list[HelloCashKundeAngelegt]
+    offen: list[HelloCashKundeFall]
+    hinweise: list[str] = []
+
+
+class HelloCashKundeKlaerenAnfrage(BaseModel):
+    aktion: str  # zuordnen | anlegen | ignorieren
+    kunde_id: Optional[int] = None
+
+
+class HelloCashKundeKlaerenErgebnis(BaseModel):
+    aktion: str
+    kunde_id: Optional[int] = None
+    adresse_ergaenzt: bool = False
+    ergaenzt: list[str] = []
+
+
+@router.post("/kunden/abgleich", response_model=HelloCashKundenAbgleich)
+def kunden_abgleich(db: Session = Depends(get_db)):
+    """Neue Kunden aus helloCash: ohne möglichen Treffer anlegen, sonst als offenen Fall melden.
+    Läuft im Hintergrund (Intervall unter Kassensystem) und über „Aus helloCash“ in der Kundenliste.
+    Einzelabfragen nur für noch unbekannte Kunden."""
+    from utils.hellocash_uebernahme import bekannte_kunden_ids, kunden_abgleichen
+
+    token = hellocash_token(db)
+    try:
+        bekannt = bekannte_kunden_ids(db)
+        neue = [k for k in hellocash.kunden(token) if str(k.get("id")) not in bekannt]
+        neue = hellocash.kunden_mit_zusatzfeldern(token, neue)
+    except hellocash.HelloCashFehler as e:
+        raise HTTPException(502, str(e)) from e
+    try:
+        ergebnis = kunden_abgleichen(db, neue)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return HelloCashKundenAbgleich(**ergebnis)
+
+
+@router.post("/kunden/{hellocash_id}/klaeren", response_model=HelloCashKundeKlaerenErgebnis)
+def kunde_klaeren(hellocash_id: str, data: HelloCashKundeKlaerenAnfrage, db: Session = Depends(get_db)):
+    from utils import hellocash_uebernahme
+
+    token = hellocash_token(db)
+    try:
+        hc = hellocash.kunde(token, hellocash_id)
+    except hellocash.HelloCashFehler as e:
+        raise HTTPException(502, str(e)) from e
+    try:
+        ergebnis = hellocash_uebernahme.kunde_klaeren(db, hc, data.aktion, data.kunde_id)
+        db.commit()
+    except ValueError as e:
+        db.rollback()
+        raise HTTPException(409, str(e)) from e
+    except Exception:
+        db.rollback()
+        raise
+    return HelloCashKundeKlaerenErgebnis(**ergebnis)
+
+
 class HelloCashUebernahmeAnfrage(BaseModel):
     artikel: bool = True
     dienstleistungen: bool = True

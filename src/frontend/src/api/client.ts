@@ -415,6 +415,7 @@ export type Unternehmen = {
   thunderbird_aktiv?: boolean
   // Issue #647: helloCash-Kasse anbinden
   hellocash_aktiv?: boolean
+  hellocash_kunden_intervall?: number  // Migration 236: 0 = aus, 15/30/60 Minuten
   hellocash_token_gesetzt?: boolean
   hellocash_zuordnung?: string | null  // JSON {helloCash-Zahlungsart: konto_id}
   // Issue #451: Rechnungspostfach per IMAP
@@ -3066,6 +3067,37 @@ export type PostfachAbrufErgebnis = {
 export type HelloCashTestErgebnis = { zahlungsarten: { id: string; name: string }[]; kassensaldo: string | null }
 export const helloCashTesten = () =>
   request<HelloCashTestErgebnis>('/hellocash/test', { method: 'POST' })
+
+// Issue #647: neue Kunden aus helloCash laufend abgleichen (Hintergrund + Kundenliste)
+export type HelloCashKundeFall = {
+  hellocash_id: string
+  hellocash_nummer: string | null
+  name: string
+  person: string
+  anschrift: string
+  email: string | null
+  vorschlaege: { kunde_id: number; kundennummer: string | null; name: string; anschrift: string }[]
+}
+export type HelloCashKundenAbgleich = {
+  angelegt: { kunde_id: number; kundennummer: string | null; name: string }[]
+  offen: HelloCashKundeFall[]
+  hinweise: string[]
+}
+export type HelloCashKundeKlaerenErgebnis = {
+  aktion: string
+  kunde_id: number | null
+  adresse_ergaenzt: boolean
+  ergaenzt: string[]
+}
+// Query-Schlüssel des letzten Abgleichs (Hintergrund und Fenster teilen ihn → Zahl am Knopf)
+export const HELLOCASH_KUNDEN_KEY = ['hellocash-kunden-abgleich']
+export const helloCashKundenAbgleich = () =>
+  request<HelloCashKundenAbgleich>('/hellocash/kunden/abgleich', { method: 'POST' })
+export const helloCashKundeKlaeren = (hellocashId: string, aktion: 'zuordnen' | 'anlegen' | 'ignorieren', kundeId?: number) =>
+  request<HelloCashKundeKlaerenErgebnis>(`/hellocash/kunden/${encodeURIComponent(hellocashId)}/klaeren`, {
+    method: 'POST',
+    body: JSON.stringify({ aktion, kunde_id: kundeId ?? null }),
+  })
 
 // Issue #647: geparkte Belege aus helloCash als Rechnungs-Entwurf übernehmen
 export type HelloCashGeparkterBeleg = {

@@ -2116,6 +2116,7 @@ function HelloCashSektion({ data }: { data: Unternehmen }) {
   const [gespeichert, setGespeichert] = useState(false)
   const [fehler, setFehler] = useState<string | null>(null)
   const [zeigeUebernahme, setZeigeUebernahme] = useState(false)
+  const [kundenIntervall, setKundenIntervall] = useState(String(data.hellocash_kunden_intervall ?? 0))  // Migration 236
 
   const { data: konten = [] } = useQuery({ queryKey: ['konten-alle'], queryFn: getKontenAlle, enabled: aktiv })
   const zielkonten = konten.filter(k => k.aktiv !== false && k.kontotyp !== 'privat')
@@ -2129,6 +2130,7 @@ function HelloCashSektion({ data }: { data: Unternehmen }) {
       hellocash_token: token.trim() || null,
       hellocash_token_entfernen: tokenEntfernen && !token.trim(),
       hellocash_zuordnung: Object.keys(zuordnung).length ? JSON.stringify(zuordnung) : null,
+      hellocash_kunden_intervall: parseInt(kundenIntervall) || 0,
     }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['unternehmen'] })
@@ -2218,6 +2220,25 @@ function HelloCashSektion({ data }: { data: Unternehmen }) {
               ))}
             </div>
           )}
+
+          <div className="space-y-1">
+            <div className="flex items-center gap-3 flex-wrap">
+              <label htmlFor="hellocash-kunden-intervall" className="text-sm text-slate-600 dark:text-slate-300">
+                Neue Kunden aus helloCash abholen
+              </label>
+              <select id="hellocash-kunden-intervall" value={kundenIntervall} onChange={e => setKundenIntervall(e.target.value)}
+                className={inputCls + " w-auto"}>
+                <option value="0">nicht automatisch</option>
+                <option value="15">beim Start und alle 15 Minuten</option>
+                <option value="30">beim Start und alle 30 Minuten</option>
+                <option value="60">beim Start und alle 60 Minuten</option>
+              </select>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Eindeutig neue Kunden werden angelegt. Ähnelt ein Eintrag einem vorhandenen Kunden, entscheidest du unter
+              Kunden → „Aus helloCash“, dort auch jederzeit von Hand.
+            </p>
+          </div>
         </div>
       )}
 

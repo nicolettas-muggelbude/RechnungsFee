@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { getTagesabschlussFehltGestern, getUnternehmen, pruefZM, pruefKleinunternehmerUStVA, pruefenWiederkehrend, getFaelligeBuchungsvorlagen, getMahnwesenEinstellungen, getProfile, openUrl, isTauri, postfachAbrufen, type EntwurfErgebnis } from '../api/client'
+import { getTagesabschlussFehltGestern, getUnternehmen, pruefZM, pruefKleinunternehmerUStVA, pruefenWiederkehrend, getFaelligeBuchungsvorlagen, getMahnwesenEinstellungen, getProfile, openUrl, isTauri, postfachAbrufen, helloCashKundenAbgleich, HELLOCASH_KUNDEN_KEY, type EntwurfErgebnis } from '../api/client'
 import { TagesabschlussDialog } from '../pages/journal/TagesabschlussDialog'
 import { useUpdateCheck } from '../hooks/useUpdateCheck'
 import { useAnsicht } from '../hooks/useAnsicht'
@@ -33,6 +33,7 @@ import type { Unternehmen, ZMPruefung } from '../api/client'
 
 // Issue #451: Postfach-Abruf beim Start nur einmal pro App-Sitzung
 let postfachStartAbrufErledigt = false
+let hellocashStartAbrufErledigt = false  // Issue #647: Kundenabgleich einmal pro App-Sitzung beim Start
 
 type NavKontext = { unt: Unternehmen | undefined; zm: ZMPruefung | undefined; kuReverseCharge?: boolean }
 type ZeigenFn = (k: NavKontext) => boolean
@@ -362,6 +363,25 @@ export function AppLayout() {
     }, postfachIntervall * 60 * 1000)
     return () => window.clearInterval(id)
   }, [postfachIntervall]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Issue #647: neue Kunden aus helloCash beim Start und dann im eingestellten Takt abholen.
+  // Ergebnis (offene Fälle) teilt sich die Kundenliste über HELLOCASH_KUNDEN_KEY (Zahl am Knopf).
+  const hellocashIntervall = unt?.hellocash_aktiv ? (unt.hellocash_kunden_intervall ?? 0) : 0
+  useEffect(() => {
+    if (hellocashIntervall <= 0) return
+    const abholen = () => helloCashKundenAbgleich()
+      .then((erg) => {
+        qcPostfach.setQueryData(HELLOCASH_KUNDEN_KEY, erg)
+        if (erg.angelegt.length) qcPostfach.invalidateQueries({ queryKey: ['kunden'] })
+      })
+      .catch((e) => console.warn('[RechnungsFee] helloCash-Kunden im Hintergrund fehlgeschlagen:', e))
+    if (!hellocashStartAbrufErledigt) {
+      hellocashStartAbrufErledigt = true
+      abholen()
+    }
+    const id = window.setInterval(abholen, hellocashIntervall * 60 * 1000)
+    return () => window.clearInterval(id)
+  }, [hellocashIntervall]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Nur relevant/sichtbar sobald mehr als ein Profil existiert - bei genau einem Profil
   // (der Normalfall) wäre die Anzeige nur Rauschen, siehe Profile.md.

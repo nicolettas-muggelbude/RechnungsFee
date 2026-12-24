@@ -133,6 +133,7 @@ class UnternehmenBase(BaseModel):
     postfach_aktiv: bool = False
     hellocash_aktiv: bool = False      # Issue #647
     hellocash_zuordnung: Optional[str] = None  # JSON {helloCash-Zahlungsart: konto_id}
+    hellocash_kunden_intervall: int = 0  # Migration 236: 0 = aus, sonst 15/30/60 Minuten
     imap_host: Optional[str] = None
     imap_port: int = 993
     imap_ssl: bool = True
@@ -204,6 +205,13 @@ class UnternehmenBase(BaseModel):
     def check_angebot_erinnerung_tage(cls, v: int) -> int:
         if not 1 <= v <= 90:
             raise ValueError("Vorlauf für die Angebotserinnerung muss zwischen 1 und 90 Tagen liegen")
+        return v
+
+    @field_validator("hellocash_kunden_intervall")
+    @classmethod
+    def check_hellocash_kunden_intervall(cls, v: int) -> int:
+        if v not in (0, 15, 30, 60):
+            raise ValueError("Abrufintervall muss 0 (aus), 15, 30 oder 60 Minuten sein")
         return v
 
     @field_validator("imap_intervall_minuten")

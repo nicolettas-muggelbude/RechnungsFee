@@ -368,10 +368,8 @@ def _ergaenzt_text(ergaenzt: list[str]) -> str:
 
 
 def _kunden_uebernehmen(lauf: _Lauf, liste: list[dict]) -> list[dict]:
-    from api.kunden import zugferd_automatisch
-    from api.nummernkreise import naechste_nummer
-
     zeilen = []
+    ignoriert = {v.hellocash_id for v in lauf.db.query(HelloCashVerknuepfung).filter_by(bereich="kunde_ignoriert")}
     for hc in liste:
         hc_id = _text(hc.get("id"))
         hc_nr = _text(hc.get("customer_number"))
@@ -379,6 +377,9 @@ def _kunden_uebernehmen(lauf: _Lauf, liste: list[dict]) -> list[dict]:
         name = firma or " ".join(t for t in (vorname, nachname) if t)
         if not hc_id or not name:
             zeilen.append(_zeile(hc_id, name or "(ohne Namen)", "uebersprungen", "ohne ID oder Namen"))
+            continue
+        if hc_id in ignoriert:
+            zeilen.append(_zeile(hc_id, name, "uebersprungen", "beim Abgleich ignoriert"))
             continue
         ziel_id = lauf.verknuepfung("kunde", hc_id)
         if ziel_id:
@@ -397,32 +398,182 @@ def _kunden_uebernehmen(lauf: _Lauf, liste: list[dict]) -> list[dict]:
                     z["grund"] = "; ".join(t for t in (z["grund"], _ergaenzt_text(ergaenzt)) if t)
             zeilen.append(z)
             continue
-        # Kundennummer immer aus dem eigenen Nummernkreis: helloCash kann keine fremden Nummern
-        # setzen (Vorschlag 2 vom 2026-12-13), die helloCash-Nummer steht an der Verknüpfung.
-        ust_idnr = _text(hc.get("uid_number")) or None
-        k = Kunde(
-            firmenname=firma[:200] or None, vorname=vorname[:100] or None, nachname=nachname[:100] or None,
-            anrede=ANREDEN.get(_text(hc.get("salutation")).lower()),
-            strasse=_text(hc.get("street")) or None, hausnummer=_text(hc.get("house_number")) or None,
-            plz=_text(hc.get("postal_code")) or None, ort=_text(hc.get("city")) or None,
-            land=(_text(hc.get("country_code")) or "DE").upper()[:2],
-            email=email or None, ust_idnr=ust_idnr,
-            notizen=_text(hc.get("comment")) or None,
-            zugferd_aktiv=bool(zugferd_automatisch(firma or None, ust_idnr)),
-            kundennummer=naechste_nummer("kunde", lauf.db),
-        )
-        for _ in range(10):
-            kandidat = naechste_nummer("debitor", lauf.db)
-            if not kandidat or not lauf.db.query(Kunde).filter(Kunde.debitor_nr == kandidat).first():
-                k.debitor_nr = kandidat
-                break
-        _kunde_ergaenzen(lauf, k, hc)   # Mobil, Festnetz → Telefon, Zusatzfelder
-        lauf.db.add(k)
-        lauf.db.flush()
-        lauf.verknuepfen("kunde", hc_id, k.id)
-        lauf.nummer_merken("kunde", hc_id, hc_nr)
+        k = _kunde_anlegen(lauf, hc)
         zeilen.append(_zeile(hc_id, name, "neu", "", k))
     return zeilen
+
+
+def _kunde_anlegen(lauf: _Lauf, hc: dict) -> Kunde:
+    """Neuen Kunden aus einem helloCash-Kunden anlegen und verknüpfen. Kundennummer immer aus dem
+    eigenen Nummernkreis: helloCash kann keine fremden Nummern setzen (Vorschlag 2 vom 2026-12-13),
+    die helloCash-Nummer steht an der Verknüpfung."""
+    from api.kunden import zugferd_automatisch
+    from api.nummernkreise import naechste_nummer
+
+    hc_id = _text(hc.get("id"))
+    firma, vorname, nachname = (_text(hc.get(x)) for x in ("company_name", "first_name", "last_name"))
+    ust_idnr = _text(hc.get("uid_number")) or None
+    k = Kunde(
+        firmenname=firma[:200] or None, vorname=vorname[:100] or None, nachname=nachname[:100] or None,
+        anrede=ANREDEN.get(_text(hc.get("salutation")).lower()),
+        strasse=_text(hc.get("street")) or None, hausnummer=_text(hc.get("house_number")) or None,
+        plz=_text(hc.get("postal_code")) or None, ort=_text(hc.get("city")) or None,
+        land=(_text(hc.get("country_code")) or "DE").upper()[:2],
+        email=_text(hc.get("email")) or None, ust_idnr=ust_idnr,
+        notizen=_text(hc.get("comment")) or None,
+        zugferd_aktiv=bool(zugferd_automatisch(firma or None, ust_idnr)),
+        kundennummer=naechste_nummer("kunde", lauf.db),
+    )
+    for _ in range(10):
+        kandidat = naechste_nummer("debitor", lauf.db)
+        if not kandidat or not lauf.db.query(Kunde).filter(Kunde.debitor_nr == kandidat).first():
+            k.debitor_nr = kandidat
+            break
+    _kunde_ergaenzen(lauf, k, hc)   # Mobil, Festnetz → Telefon, Zusatzfelder
+    lauf.db.add(k)
+    lauf.db.flush()
+    lauf.verknuepfen("kunde", hc_id, k.id)
+    lauf.nummer_merken("kunde", hc_id, _text(hc.get("customer_number")))
+    return k
+
+
+# ── Laufender Abgleich neuer Kunden (Hintergrund + „Aus helloCash“ in der Kundenliste) ─────────
+# Anders als die einmalige Übernahme wird hier nie automatisch verknüpft: Gibt es einen möglichen
+# Treffer (gleiche E-Mail, Firma oder Name), entscheidet man selbst (Dubletten in helloCash, z. B.
+# dieselbe Person mit und ohne Firma oder mit zwei Anschriften). Ohne Treffer → neu anlegen.
+
+IGNORIERT = "kunde_ignoriert"
+
+
+def _kunden_name(firma: str, vorname: str, nachname: str) -> str:
+    return firma or " ".join(t for t in (vorname, nachname) if t)
+
+
+def _anschrift(strasse, hausnummer, plz, ort) -> str:
+    teile = [" ".join(t for t in (_text(strasse), _text(hausnummer)) if t),
+             " ".join(t for t in (_text(plz), _text(ort)) if t)]
+    return ", ".join(t for t in teile if t)
+
+
+def bekannte_kunden_ids(db: Session) -> set[str]:
+    """helloCash-Kunden, die schon verknüpft oder bewusst ignoriert sind."""
+    return {v.hellocash_id for v in db.query(HelloCashVerknuepfung)
+            .filter(HelloCashVerknuepfung.bereich.in_(["kunde", IGNORIERT]))}
+
+
+def _kandidaten(db: Session, hc: dict) -> list[Kunde]:
+    """Mögliche vorhandene Kunden: gleiche E-Mail, gleicher Firmenname oder gleicher Vor- und
+    Nachname (auch über Kreuz: Person mit Firma ↔ dieselbe Person privat)."""
+    email = _text(hc.get("email")).lower()
+    firma, vorname, nachname = (_text(hc.get(x)).lower() for x in ("company_name", "first_name", "last_name"))
+    q = db.query(Kunde).filter(Kunde.aktiv == True)  # noqa: E712
+    gefunden: dict[int, Kunde] = {}
+    if email:
+        for k in q.filter(func.lower(Kunde.email) == email):
+            gefunden[k.id] = k
+    if firma:
+        for k in q.filter(func.lower(Kunde.firmenname) == firma):
+            gefunden[k.id] = k
+    if vorname and nachname:
+        for k in q.filter(func.lower(Kunde.vorname) == vorname, func.lower(Kunde.nachname) == nachname):
+            gefunden[k.id] = k
+    return sorted(gefunden.values(), key=lambda k: k.id)
+
+
+def _fall(hc: dict, kandidaten: list[Kunde]) -> dict:
+    firma, vorname, nachname = (_text(hc.get(x)) for x in ("company_name", "first_name", "last_name"))
+    return {
+        "hellocash_id": _text(hc.get("id")),
+        "hellocash_nummer": _text(hc.get("customer_number")) or None,
+        "name": _kunden_name(firma, vorname, nachname) or "(ohne Namen)",
+        "person": " ".join(t for t in (vorname, nachname) if t) if firma else "",
+        "anschrift": _anschrift(hc.get("street"), hc.get("house_number"), hc.get("postal_code"), hc.get("city")),
+        "email": _text(hc.get("email")) or None,
+        "vorschlaege": [{
+            "kunde_id": k.id, "kundennummer": k.kundennummer,
+            "name": _kunden_name(k.firmenname or "", k.vorname or "", k.nachname or ""),
+            "anschrift": _anschrift(k.strasse, k.hausnummer, k.plz, k.ort),
+        } for k in kandidaten],
+    }
+
+
+def kunden_abgleichen(db: Session, neue: list[dict]) -> dict:
+    """Noch unbekannte helloCash-Kunden: ohne möglichen Treffer neu anlegen, sonst als offenen Fall
+    melden. Committet nicht."""
+    lauf = _Lauf(db, bestaende=False)
+    angelegt, offen = [], []
+    for hc in neue:
+        firma, vorname, nachname = (_text(hc.get(x)) for x in ("company_name", "first_name", "last_name"))
+        if not _text(hc.get("id")) or not _kunden_name(firma, vorname, nachname):
+            continue
+        kandidaten = _kandidaten(db, hc)
+        if kandidaten:
+            offen.append(_fall(hc, kandidaten))
+            continue
+        k = _kunde_anlegen(lauf, hc)
+        angelegt.append({"kunde_id": k.id, "kundennummer": k.kundennummer,
+                         "name": _kunden_name(firma, vorname, nachname)})
+    return {"angelegt": angelegt, "offen": offen, "hinweise": lauf.hinweise}
+
+
+def _adresse_ergaenzen(db: Session, kunde: Kunde, hc: dict) -> bool:
+    """Abweichende Anschrift des helloCash-Kunden als zusätzliche Adresse beim Kunden (wählbar als
+    Rechnungs- oder Lieferadresse), wenn es sie dort noch nicht gibt."""
+    from database.models import KundeLieferadresse
+
+    strasse, hausnummer = _text(hc.get("street")), _text(hc.get("house_number"))
+    plz, ort = _text(hc.get("postal_code")), _text(hc.get("city"))
+    if not (strasse and (plz or ort)):
+        return False
+
+    def gleich(s, h, p) -> bool:
+        return (_text(s).lower(), _text(h).lower(), _text(p)) == (strasse.lower(), hausnummer.lower(), plz)
+
+    if gleich(kunde.strasse, kunde.hausnummer, kunde.plz):
+        return False
+    if any(gleich(a.strasse, a.hausnummer, a.plz) for a in kunde.lieferadressen):
+        return False
+    firma, vorname, nachname = (_text(hc.get(x)) for x in ("company_name", "first_name", "last_name"))
+    name = _kunden_name(firma, vorname, nachname)
+    kunden_name = _kunden_name(kunde.firmenname or "", kunde.vorname or "", kunde.nachname or "")
+    email = _text(hc.get("email"))
+    db.add(KundeLieferadresse(
+        kunde_id=kunde.id, bezeichnung="aus helloCash",
+        name=name[:200] if name and name != kunden_name else None,
+        strasse=strasse[:200], hausnummer=hausnummer[:20] or None, plz=plz[:10] or None, ort=ort[:100] or None,
+        land=(_text(hc.get("country_code")) or "DE").upper()[:2],
+        email=email[:200] if email and email.lower() != (kunde.email or "").lower() else None,
+    ))
+    db.flush()
+    db.expire(kunde, ["lieferadressen"])
+    return True
+
+
+def kunde_klaeren(db: Session, hc: dict, aktion: str, kunde_id: int | None = None) -> dict:
+    """Offenen Fall entscheiden: zuordnen (zu vorhandenem Kunden, abweichende Anschrift als
+    zusätzliche Adresse), anlegen (eigener Kunde) oder ignorieren. Committet nicht."""
+    lauf = _Lauf(db, bestaende=False)
+    hc_id = _text(hc.get("id"))
+    if hc_id in bekannte_kunden_ids(db):
+        raise ValueError("Dieser helloCash-Kunde ist schon zugeordnet oder ignoriert.")
+    if aktion == "ignorieren":
+        db.add(HelloCashVerknuepfung(bereich=IGNORIERT, hellocash_id=hc_id, ziel_id=0))
+        db.flush()
+        return {"aktion": aktion, "kunde_id": None, "adresse_ergaenzt": False, "ergaenzt": []}
+    if aktion == "anlegen":
+        k = _kunde_anlegen(lauf, hc)
+        return {"aktion": aktion, "kunde_id": k.id, "adresse_ergaenzt": False, "ergaenzt": []}
+    if aktion == "zuordnen":
+        kunde = db.get(Kunde, kunde_id) if kunde_id else None
+        if kunde is None:
+            raise ValueError("Kunde nicht gefunden.")
+        # mehrere helloCash-Kunden dürfen auf denselben Kunden zeigen (Dubletten in helloCash)
+        lauf.verknuepfen("kunde", hc_id, kunde.id)
+        lauf.nummer_merken("kunde", hc_id, _text(hc.get("customer_number")))
+        ergaenzt = _kunde_ergaenzen(lauf, kunde, hc)
+        adresse = _adresse_ergaenzen(db, kunde, hc)
+        return {"aktion": aktion, "kunde_id": kunde.id, "adresse_ergaenzt": adresse, "ergaenzt": ergaenzt}
+    raise ValueError("Unbekannte Aktion.")
 
 
 def uebernehmen(db: Session, *, artikel: list[dict] | None, dienstleistungen: list[dict] | None,
