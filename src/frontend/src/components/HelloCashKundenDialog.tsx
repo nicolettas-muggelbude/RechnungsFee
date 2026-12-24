@@ -111,6 +111,7 @@ export function HelloCashKundenDialog({ onSchliessen }: { onSchliessen: () => vo
         setAngelegt(a => [...a, ...erg.angelegt.map(x => x.name)])
         qc.setQueryData(HELLOCASH_KUNDEN_KEY, erg)
         qc.invalidateQueries({ queryKey: ['kunden'] })
+        qc.invalidateQueries({ queryKey: ['hellocash-verknuepfungen'] })
       })
       .catch((e) => setFehler(e instanceof Error ? e.message : 'Unbekannter Fehler'))
   }, [qc])

@@ -293,6 +293,31 @@ def kunde_klaeren(hellocash_id: str, data: HelloCashKundeKlaerenAnfrage, db: Ses
     return HelloCashKundeKlaerenErgebnis(**ergebnis)
 
 
+class HelloCashKundeVerknuepfung(BaseModel):
+    id: int
+    hellocash_id: str
+    hellocash_nummer: Optional[str] = None
+
+
+@router.get("/kunden/verknuepfungen", response_model=list[HelloCashKundeVerknuepfung])
+def kunden_verknuepfungen(kunde_id: int, db: Session = Depends(get_db)):
+    """helloCash-Kunden, die mit diesem Kunden verknüpft sind (Dubletten in helloCash: mehrere)."""
+    return [HelloCashKundeVerknuepfung(id=v.id, hellocash_id=v.hellocash_id, hellocash_nummer=v.hellocash_nummer)
+            for v in db.query(HelloCashVerknuepfung).filter_by(bereich="kunde", ziel_id=kunde_id)
+            .order_by(HelloCashVerknuepfung.id)]
+
+
+@router.delete("/kunden/verknuepfungen/{verknuepfung_id}", status_code=204)
+def kunden_verknuepfung_loesen(verknuepfung_id: int, db: Session = Depends(get_db)):
+    """Zuordnung lösen (z. B. versehentlich falschem Kunden zugeordnet). Der helloCash-Kunde
+    erscheint danach wieder beim Abgleich. Kunde, zusätzliche Adresse und ergänzte Angaben bleiben."""
+    v = db.get(HelloCashVerknuepfung, verknuepfung_id)
+    if v is None or v.bereich != "kunde":
+        raise HTTPException(404, "Zuordnung nicht gefunden.")
+    db.delete(v)
+    db.commit()
+
+
 class HelloCashUebernahmeAnfrage(BaseModel):
     artikel: bool = True
     dienstleistungen: bool = True

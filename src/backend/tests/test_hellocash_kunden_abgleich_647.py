@@ -159,3 +159,21 @@ def test_migration_236(tmp_path: Path, monkeypatch):
     with eng.connect() as con:
         assert con.execute(text("SELECT hellocash_kunden_intervall FROM unternehmen")).scalar() == 0
         assert con.execute(text("PRAGMA user_version")).scalar() == main.SCHEMA_VERSION
+
+
+def test_zuordnung_loesen_fall_kommt_wieder(db, kasse):
+    hc_api.kunden_abgleich(db=db)
+    privat = _klaeren(db, 3, "anlegen")
+    _klaeren(db, 2, "zuordnen", privat.kunde_id)          # versehentlich zum privaten Kunden
+    verkn = hc_api.kunden_verknuepfungen(kunde_id=privat.kunde_id, db=db)
+    assert [v.hellocash_id for v in verkn] == ["3", "2"] and verkn[1].hellocash_nummer == "12"
+
+    hc_api.kunden_verknuepfung_loesen(verkn[1].id, db=db)
+    assert [v.hellocash_id for v in hc_api.kunden_verknuepfungen(kunde_id=privat.kunde_id, db=db)] == ["3"]
+    kanzlei = db.query(Kunde).filter_by(firmenname="Kanzlei Liese").one()
+    fall = next(f for f in hc_api.kunden_abgleich(db=db).offen if f.hellocash_id == "2")
+    assert kanzlei.id in [v.kunde_id for v in fall.vorschlaege]
+    assert _klaeren(db, 2, "zuordnen", kanzlei.id).adresse_ergaenzt is True
+    with pytest.raises(HTTPException) as e:
+        hc_api.kunden_verknuepfung_loesen(999, db=db)
+    assert e.value.status_code == 404

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { ImportDialog } from '../../components/ImportDialog'
 import { HelloCashKundenDialog } from '../../components/HelloCashKundenDialog'
+import { HelloCashNummern } from '../../components/HelloCashNummern'
 import { useAnsicht } from '../../hooks/useAnsicht'
 import { useSplitterBreite } from '../../hooks/useSplitterBreite'
 import { useDetailBreite } from '../../hooks/useDetailBreite'
@@ -1359,11 +1360,8 @@ export function KundenPage() {
                                   <span className="text-slate-700 dark:text-slate-200 font-mono">{k.kundennummer}</span>
                                 </div>
                               )}
-                              {k.hellocash_nr && (
-                                <div>
-                                  <span className="font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wide block mb-1">helloCash-Nr.</span>
-                                  <span className="text-slate-700 dark:text-slate-200 font-mono">{k.hellocash_nr}</span>
-                                </div>
+                              {k.hellocash_nr && k.id != null && (
+                                <HelloCashNummern kundeId={k.id} loesbar={!!unternehmen?.hellocash_aktiv} />
                               )}
                               {k.z_hd && (
                                 <div>

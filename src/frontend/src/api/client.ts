@@ -3089,6 +3089,11 @@ export type HelloCashKundeKlaerenErgebnis = {
   adresse_ergaenzt: boolean
   ergaenzt: string[]
 }
+export type HelloCashKundeVerknuepfung = { id: number; hellocash_id: string; hellocash_nummer: string | null }
+export const getHelloCashKundenVerknuepfungen = (kundeId: number) =>
+  request<HelloCashKundeVerknuepfung[]>(`/hellocash/kunden/verknuepfungen?kunde_id=${kundeId}`)
+export const helloCashKundenVerknuepfungLoesen = (id: number) =>
+  request<void>(`/hellocash/kunden/verknuepfungen/${id}`, { method: 'DELETE' })
 // Query-Schlüssel des letzten Abgleichs (Hintergrund und Fenster teilen ihn → Zahl am Knopf)
 export const HELLOCASH_KUNDEN_KEY = ['hellocash-kunden-abgleich']
 export const helloCashKundenAbgleich = () =>
