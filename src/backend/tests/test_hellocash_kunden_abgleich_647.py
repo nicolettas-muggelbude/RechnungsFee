@@ -241,9 +241,9 @@ def test_kunde_uebertragen_legt_an_und_verknuepft(db, monkeypatch):
     db.commit()
     v = hc_api.kunde_uebertragen(k.id, db=db)
     assert (v.hellocash_id, v.hellocash_nummer) == ("99", "42")
-    assert gesendet["phone_number"] == "0171 2" and gesendet["salutation"] == "Frau"
+    assert gesendet["phone_number"] == "+49 171 2" and gesendet["salutation"] == "Frau"
     assert gesendet["other_identification_number"] == "KD-0030"
-    assert gesendet["comment"] == "Festnetz: 030 1\nStammkundin" and gesendet["country_code"] == "DE"
+    assert gesendet["comment"] == "Festnetz: +49 30 1\nStammkundin" and gesendet["country_code"] == "de"
     # verknüpft → Abgleich kennt ihn, zweites Übertragen abgelehnt
     from utils.hellocash_uebernahme import bekannte_kunden_ids
     assert "99" in bekannte_kunden_ids(db)
@@ -264,3 +264,31 @@ def test_kunde_uebertragen_nur_bei_eingeschalteter_anbindung(db):
         with pytest.raises(HTTPException) as e:
             aufruf()
         assert e.value.status_code == 409
+
+
+def test_uebertragen_steuernummer_getrennt_und_zusatzfelder_im_kommentar(db):
+    from api.hellocash import hellocash_daten_aus_kunde, ist_ust_idnr, telefon_international
+    from database.models import Formularfeld
+    assert ist_ust_idnr("DE 123 456 789") and ist_ust_idnr("ATU12345678") and not ist_ust_idnr("12/345/67890")
+    assert telefon_international("0664 1234567", "at") == "+43 664 1234567"
+    assert telefon_international("0049 171 1", "de") == "+49 171 1"
+    assert telefon_international("+41 79 1", "de") == "+41 79 1"
+    db.add(Formularfeld(bereich="kunde", schluessel="geraete", bezeichnung="Geräte", typ="text"))
+    firma = Kunde(firmenname="Büro Meyer", ust_idnr="12/345/67890", land="AT", telefon="01 234",
+                  zusatzfelder={"geraete": "Lenovo T14\nHP LaserJet"})
+    eu = Kunde(firmenname="EU GmbH", ust_idnr="DE123456789", land="IT")
+    db.add_all([firma, eu])
+    db.commit()
+    d = hellocash_daten_aus_kunde(db, firma)
+    assert (d["uid_number"], d["tax_number"], d["country_code"]) == (None, "12/345/67890", "at")
+    assert d["phone_number"] == "+43 1 234"           # ohne Mobil: Telefon, kein Festnetz im Kommentar
+    assert d["comment"] == "Geräte: Lenovo T14\nHP LaserJet"
+    d = hellocash_daten_aus_kunde(db, eu)
+    # IT kennt helloCash nicht → Pflichtfeld Land fällt auf de zurück
+    assert (d["uid_number"], d["tax_number"], d["country_code"]) == ("DE123456789", None, "de")
+
+
+def test_uebernahme_steuernummer_ohne_ustidnr(db, kasse):
+    kasse["kunden"] = [{**NEU, "id": 8, "first_name": "Sara", "uid_number": None, "tax_number": "12/345/67890"}]
+    hc_api.kunden_abgleich(db=db)
+    assert db.query(Kunde).filter_by(vorname="Sara").one().ust_idnr == "12/345/67890"

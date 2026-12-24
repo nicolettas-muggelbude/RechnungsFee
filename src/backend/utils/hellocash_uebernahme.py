@@ -412,7 +412,8 @@ def _kunde_anlegen(lauf: _Lauf, hc: dict) -> Kunde:
 
     hc_id = _text(hc.get("id"))
     firma, vorname, nachname = (_text(hc.get(x)) for x in ("company_name", "first_name", "last_name"))
-    ust_idnr = _text(hc.get("uid_number")) or None
+    # RechnungsFee hat ein Feld für USt-IdNr. oder Steuernummer (#335): USt-IdNr. bevorzugt
+    ust_idnr = (_text(hc.get("uid_number")) or _text(hc.get("tax_number")))[:20] or None
     k = Kunde(
         firmenname=firma[:200] or None, vorname=vorname[:100] or None, nachname=nachname[:100] or None,
         anrede=ANREDEN.get(_text(hc.get("salutation")).lower()),

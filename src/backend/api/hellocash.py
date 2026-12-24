@@ -4,6 +4,7 @@ Issue #647: helloCash-Kasse anbinden.
 Stufe 1: Verbindungstest (Token prüfen, Zahlungsarten und Kassensaldo lesen). Der Abruf von
 Bons und Kassenbuch folgt in Stufe 2.
 """
+import re
 from datetime import date
 from decimal import Decimal
 from typing import Optional
@@ -302,25 +303,72 @@ class HelloCashKundeVerknuepfung(BaseModel):
 ANREDE_HELLOCASH = {"herr": "Herr", "frau": "Frau"}
 
 
-def hellocash_daten_aus_kunde(k) -> dict:
+# Länder, die helloCash kennt (country_code, Pflicht) und ihre Telefonvorwahl
+HELLOCASH_LAENDER = {"at": "43", "de": "49", "cz": "420", "ch": "41", "sk": "421", "hu": "36", "bg": "359",
+                     "pl": "48", "ro": "40", "fr": "33", "es": "34"}
+_UST_IDNR = re.compile(r"^[A-Z]{2}[0-9A-Z]{2,13}$")
+
+
+def ist_ust_idnr(wert: str) -> bool:
+    """USt-IdNr. (Ländercode + Ziffern, z. B. DE123456789, ATU12345678) statt Steuernummer
+    (z. B. 12/345/67890) – in RechnungsFee steht beides im selben Feld (#335)."""
+    return bool(_UST_IDNR.match(re.sub(r"[\s.\-]", "", wert or "").upper()))
+
+
+def telefon_international(nummer: str, land: str) -> str:
+    """helloCash erwartet die Ländervorwahl: 0171 1234567 → +49 171 1234567."""
+    nummer = (nummer or "").strip()
+    if not nummer or nummer.startswith("+"):
+        return nummer
+    if nummer.startswith("00"):
+        return "+" + nummer[2:].lstrip()
+    vorwahl = HELLOCASH_LAENDER.get(land)
+    if vorwahl and nummer.startswith("0"):
+        return f"+{vorwahl} {nummer[1:].lstrip()}"
+    return nummer
+
+
+def hellocash_daten_aus_kunde(db: Session, k) -> dict:
     """Kunde → helloCash (POST /customers). helloCash-Telefon ist das Handy (wie bei der Übernahme),
-    Festnetz in den Kommentar; RechnungsFee-Kundennummer als sonstige Identifikationsnummer, damit
-    man den Kunden an der Kasse darüber findet. Zusatzfelder nimmt die API beim Anlegen nicht an."""
+    mit Ländervorwahl. Zusatzfelder kann die API nicht schreiben: Festnetz, Zusatzfelder und Notizen
+    stehen im Kommentar. RechnungsFee-Kundennummer als sonstige Identifikationsnummer (an der Kasse
+    auffindbar). USt-IdNr. und Steuernummer getrennt (helloCash hat zwei Felder)."""
+    from utils.zusatzfelder import lesbare_werte
+
     def t(wert, laenge):
         wert = (wert or "").strip()
         return wert[:laenge] or None
 
-    kommentar = "\n".join(x for x in (f"Festnetz: {k.telefon}" if k.telefon and k.mobil else "", k.notizen or "") if x)
+    land = (k.land or "DE").lower()
+    if land not in HELLOCASH_LAENDER:
+        land = "de"   # Pflichtfeld, helloCash kennt nur seine Länder
+    uid, steuernr = None, None
+    for wert in (k.ust_idnr, k.steuernummer_ausland):
+        wert = (wert or "").strip()
+        if not wert:
+            continue
+        if ist_ust_idnr(wert) and not uid:
+            uid = wert
+        elif not steuernr:
+            steuernr = wert
+        elif not uid:
+            uid = wert
+    zeilen = []
+    if k.telefon and k.mobil:
+        zeilen.append(f"Festnetz: {telefon_international(k.telefon, land)}")
+    zeilen += [f"{b}: {w}" for b, w in lesbare_werte(db, "kunde", k.zusatzfelder).items()]
+    if k.notizen:
+        zeilen.append(k.notizen.strip())
     return {
-        "country_code": (k.land or "DE").upper()[:2],
+        "country_code": land,
         "salutation": ANREDE_HELLOCASH.get(k.anrede or ""),
         "first_name": t(k.vorname, 100), "last_name": t(k.nachname, 100), "company_name": t(k.firmenname, 100),
-        "email": t(k.email, 100), "phone_number": t(k.mobil or k.telefon, 50),
+        "email": t(k.email, 100), "phone_number": t(telefon_international(k.mobil or k.telefon or "", land), 50),
         "street": t(k.strasse, 100), "house_number": t(k.hausnummer, 20),
         "postal_code": t(k.plz, 20), "city": t(k.ort, 100),
-        "uid_number": t(k.ust_idnr, 50), "tax_number": t(k.steuernummer_ausland, 50),
+        "uid_number": t(uid, 50), "tax_number": t(steuernr, 50),
         "other_identification_number": t(k.kundennummer, 50),
-        "comment": t(kommentar, 2000),
+        "comment": t("\n".join(zeilen), 2000),
     }
 
 
@@ -339,7 +387,7 @@ def kunde_uebertragen(kunde_id: int, db: Session = Depends(get_db)):
     if not (k.firmenname or k.vorname or k.nachname):
         raise HTTPException(422, "Der Kunde hat keinen Namen.")
     try:
-        neu = hellocash.kunde_anlegen(token, hellocash_daten_aus_kunde(k))
+        neu = hellocash.kunde_anlegen(token, hellocash_daten_aus_kunde(db, k))
     except hellocash.HelloCashFehler as e:
         raise HTTPException(502, str(e)) from e
     nummer = str(neu.get("customer_number") or "")[:40] or None
