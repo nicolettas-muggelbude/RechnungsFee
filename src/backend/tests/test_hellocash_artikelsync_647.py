@@ -202,6 +202,27 @@ def test_aenderung_in_hellocash_wird_abweichung(db, kasse):
     assert _abgleich(db).abweichungen == []
 
 
+def test_abweichung_zeigt_wo_geaendert(db, kasse):
+    a = _artikel(db)
+    _abgleich(db)
+    hc_id = _hc_id(db, a)
+    kasse["artikel"][hc_id]["gross_selling_price"] = 13.0
+    kasse["artikel"][hc_id]["name"] = "Kabel HC"
+    kasse["artikel"][hc_id]["updated_at"] = "2026-12-25T10:00:00+01:00"
+    a.bezeichnung = "Kabel RF"
+    db.commit()
+    abw = _abgleich(db).abweichungen[0]
+    assert {f.feld: f.geaendert for f in abw.felder} == {"name": "beide", "preis": "hellocash"}
+    assert abw.zeit_hc == "2026-12-25T10:00:00+01:00" and abw.zeit_rf
+
+
+def test_abweichung_ohne_stand_ist_neu(db, kasse):
+    a, hc_id = _verknuepft_ohne_stand(db, kasse)
+    kasse["artikel"][hc_id]["name"] = "Anders"
+    abw = _abgleich(db).abweichungen[0]
+    assert {f.geaendert for f in abw.felder} == {"neu"}
+
+
 def test_abweichung_rechnungsfee_gilt(db, kasse):
     a = _artikel(db)
     _abgleich(db)

@@ -441,18 +441,21 @@ class _Abgleich:
         felder = [f for f, _ in FELDER[bereich] if f in hcv]
         neu = dict(alt or {})
         nach_hc, konflikt = [], []
+        geaendert: dict[str, str] = {}   # Feld → wo seit dem letzten Abgleich geändert
         for feld in felder:
             if alt is None or feld not in alt:
                 if rf[feld] == hcv[feld]:
                     neu[feld] = rf[feld]
                 else:
                     konflikt.append(feld)
+                    geaendert[feld] = "neu"
                 continue
             r_neu, h_neu = rf[feld] != alt[feld], hcv[feld] != alt[feld]
             if rf[feld] == hcv[feld]:
                 neu[feld] = rf[feld]
             elif h_neu:
                 konflikt.append(feld)   # RechnungsFee führt: Änderungen an der Kasse nie stillschweigend
+                geaendert[feld] = "beide" if r_neu else "hellocash"
             elif r_neu:
                 nach_hc.append(feld)
         if nach_hc:
@@ -466,12 +469,19 @@ class _Abgleich:
                 self.hinweise.append(f"{_name(a)}: Änderung an helloCash fehlgeschlagen ({e}). Neuer Versuch beim nächsten Abgleich.")
         stand["felder"] = neu
         stand_setzen(v, stand)
+        if "beide" in geaendert.values() and not hc.get("updated_at"):
+            # Zeitstempel gibt es nur in der Einzelabfrage – als Entscheidungshilfe nachholen
+            try:
+                hc = {**hc, **hellocash.stammdatum(self.token, bereich, v.hellocash_id)}
+            except hellocash.HelloCashFehler:
+                pass
         if konflikt:
             self.abweichungen.append({
                 "bereich": bereich, "hellocash_id": v.hellocash_id, "artikel_id": a.id,
                 "artikelnummer": a.artikelnummer, "name": a.bezeichnung,
                 "felder": [{"feld": f, "label": dict(FELDER[bereich])[f], "rechnungsfee": _anzeige(rf[f], f),
-                            "hellocash": _anzeige(hcv[f], f)} for f in konflikt],
+                            "hellocash": _anzeige(hcv[f], f), "geaendert": geaendert[f]} for f in konflikt],
+                "zeit_rf": _zeit_iso(a.aktualisiert_am), "zeit_hc": _zeit_iso(hc.get("updated_at")),
             })
         return hc
 
@@ -696,6 +706,16 @@ def _anzeige(wert: str, feld: str) -> str:
     if feld == "mindestbestand":
         return wert.replace(".", ",")
     return wert or "–"
+
+
+def _zeit_iso(wert: Any) -> str | None:
+    """Zeitstempel als ISO mit Zeitzone. RechnungsFee speichert UTC ohne Zone (SQLite now())."""
+    from datetime import datetime, timezone
+    if not wert:
+        return None
+    if isinstance(wert, datetime):
+        return (wert if wert.tzinfo else wert.replace(tzinfo=timezone.utc)).isoformat(timespec="seconds")
+    return str(wert)
 
 
 def artikel_abgleichen(db: Session, token: str, *, details: bool = False) -> dict:

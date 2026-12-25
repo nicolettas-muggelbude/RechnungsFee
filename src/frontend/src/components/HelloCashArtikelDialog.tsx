@@ -33,6 +33,28 @@ export function HelloCashArtikelDialog({ onSchliessen }: { onSchliessen: () => v
   // beim Öffnen vollständig (Einzelabfragen), nach einer Entscheidung nur der schnelle Lauf
   useEffect(() => { laden(true) }, [laden])
 
+  // Sammelknopf: Felder, die seit dem letzten Abgleich nur in helloCash geändert wurden, übernehmen
+  const nurHc = (ergebnis?.abweichungen ?? [])
+    .map(a => ({ a, felder: a.felder.filter(f => f.geaendert === 'hellocash').map(f => f.feld) }))
+    .filter(x => x.felder.length > 0)
+  const [sammelLaeuft, setSammelLaeuft] = useState(false)
+
+  async function alleAusHelloCash() {
+    setSammelLaeuft(true)
+    const neu: string[] = []
+    for (const { a, felder } of nurHc) {
+      try {
+        await helloCashArtikelAbweichungKlaeren(a.bereich, a.hellocash_id, Object.fromEntries(felder.map(f => [f, 'hc' as const])))
+        neu.push(`${a.name}: aus helloCash übernommen`)
+      } catch (e) {
+        neu.push(`${a.name}: Übernahme fehlgeschlagen (${e instanceof Error ? e.message : 'Unbekannter Fehler'})`)
+      }
+    }
+    setMeldungen(m => [...m, ...neu])
+    setSammelLaeuft(false)
+    laden()
+  }
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
@@ -64,10 +86,19 @@ export function HelloCashArtikelDialog({ onSchliessen }: { onSchliessen: () => v
                   Diese Einträge wurden in helloCash geändert oder weichen seit dem Verknüpfen ab. Wähle je Feld, welcher
                   Wert gilt. Er wird auf beiden Seiten eingetragen.
                 </p>
+                {nurHc.length > 0 && (
+                  <div className="flex justify-end">
+                    <button type="button" onClick={alleAusHelloCash} disabled={sammelLaeuft}
+                      className="px-3 py-1.5 text-sm rounded-lg border border-blue-600 text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-slate-700 font-medium disabled:opacity-50">
+                      {sammelLaeuft ? 'Übernehme…' : `Alle nur in helloCash geänderten übernehmen (${nurHc.length})`}
+                    </button>
+                  </div>
+                )}
                 <ul className="divide-y divide-slate-200 dark:divide-slate-700 border border-slate-200 dark:border-slate-700 rounded-lg">
                   {ergebnis.abweichungen.map(a => (
                     <Abweichung key={a.bereich + a.hellocash_id + ':' + a.felder.map(f => f.feld).join(',')}
                       abweichung={{ hellocash_id: a.bereich + a.hellocash_id, name: a.name, kundennummer: a.artikelnummer, felder: a.felder }}
+                      zeiten={{ rf: a.zeit_rf, hc: a.zeit_hc }}
                       klaeren={(auswahl) => helloCashArtikelAbweichungKlaeren(a.bereich, a.hellocash_id, auswahl)}
                       onErledigt={() => { setMeldungen(m => [...m, `${a.name}: Abweichung geklärt`]); laden() }} />
                   ))}

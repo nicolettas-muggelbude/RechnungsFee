@@ -116,10 +116,20 @@ function Fall({ fall, kunden, onErledigt }: {
 // Abweichende Felder: je Feld gilt RechnungsFee oder helloCash (Kunden und Artikel)
 export type AbweichungAnzeige = Pick<HelloCashAbweichung, 'hellocash_id' | 'name' | 'kundennummer' | 'felder'>
 
-export function Abweichung({ abweichung, onErledigt, klaeren }: {
+const GEAENDERT_TEXT = { hellocash: 'geändert in helloCash', beide: 'in beiden geändert', neu: 'noch nie abgeglichen' }
+
+function zeitText(iso: string | null | undefined) {
+  if (!iso) return '–'
+  const d = new Date(iso)
+  return isNaN(d.getTime()) ? iso : d.toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })
+}
+
+export function Abweichung({ abweichung, onErledigt, klaeren, zeiten }: {
   abweichung: AbweichungAnzeige
   onErledigt: () => void
   klaeren?: (auswahl: Record<string, 'rf' | 'hc'>) => Promise<void>
+  // zuletzt geändert je Seite (Artikel), gezeigt nur bei „in beiden geändert“
+  zeiten?: { rf: string | null; hc: string | null }
 }) {
   const [auswahl, setAuswahl] = useState<Record<string, 'rf' | 'hc'>>({})
   const [laeuft, setLaeuft] = useState(false)
@@ -155,7 +165,14 @@ export function Abweichung({ abweichung, onErledigt, klaeren }: {
         <tbody>
           {abweichung.felder.map(f => (
             <tr key={f.feld} className="align-top">
-              <td className="py-1 pr-2 text-slate-500 dark:text-slate-400">{f.label}</td>
+              <td className="py-1 pr-2 text-slate-500 dark:text-slate-400">
+                {f.label}
+                {f.geaendert && (
+                  <span className={`block text-[11px] ${f.geaendert === 'beide' ? 'text-amber-700 dark:text-amber-300' : 'text-slate-400'}`}>
+                    {GEAENDERT_TEXT[f.geaendert]}
+                  </span>
+                )}
+              </td>
               {(['rf', 'hc'] as const).map(seite => (
                 <td key={seite} className="py-1 pr-2">
                   <label className="flex items-start gap-1.5 cursor-pointer text-slate-700 dark:text-slate-200">
@@ -169,6 +186,11 @@ export function Abweichung({ abweichung, onErledigt, klaeren }: {
           ))}
         </tbody>
       </table>
+      {zeiten && abweichung.felder.some(f => f.geaendert === 'beide') && (
+        <p className="text-[11px] text-slate-400">
+          Zuletzt geändert (ganzer Artikel, auch Bestand): RechnungsFee {zeitText(zeiten.rf)} · helloCash {zeitText(zeiten.hc)}
+        </p>
+      )}
       <div className="flex justify-end">
         <button type="button" onClick={uebernehmen} disabled={laeuft || !vollstaendig}
           className="px-3 py-1.5 text-sm rounded-lg bg-blue-600 text-white hover:bg-blue-700 font-medium disabled:opacity-50">

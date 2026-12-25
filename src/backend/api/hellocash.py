@@ -244,6 +244,8 @@ class HelloCashAbweichungFeld(BaseModel):
     label: str
     rechnungsfee: str
     hellocash: str
+    # Artikelabgleich: seit dem letzten Abgleich geändert in "hellocash" | "beide" | "neu" (kein Stand)
+    geaendert: Optional[str] = None
 
 
 class HelloCashAbweichung(BaseModel):
@@ -502,6 +504,9 @@ class HelloCashArtikelAbweichung(BaseModel):
     artikelnummer: Optional[str] = None
     name: str
     felder: list[HelloCashAbweichungFeld]
+    # zuletzt geändert (ganzer Datensatz, auch Bestand) – nur Hilfe bei „beide“
+    zeit_rf: Optional[str] = None
+    zeit_hc: Optional[str] = None
 
 
 class HelloCashArtikelAbgleich(BaseModel):

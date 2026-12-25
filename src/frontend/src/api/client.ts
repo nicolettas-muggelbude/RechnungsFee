@@ -3086,7 +3086,12 @@ export type HelloCashAbweichung = {
   kunde_id: number
   kundennummer: string | null
   name: string
-  felder: { feld: string; label: string; rechnungsfee: string; hellocash: string }[]
+  felder: HelloCashAbweichungFeld[]
+}
+// geaendert (nur Artikelabgleich): wo seit dem letzten Abgleich geändert, "neu" = noch nie abgeglichen
+export type HelloCashAbweichungFeld = {
+  feld: string; label: string; rechnungsfee: string; hellocash: string
+  geaendert?: 'hellocash' | 'beide' | 'neu' | null
 }
 export type HelloCashKundenAbgleich = {
   angelegt: { kunde_id: number; kundennummer: string | null; name: string }[]
@@ -3126,7 +3131,9 @@ export type HelloCashArtikelAbweichung = {
   artikel_id: number
   artikelnummer: string | null
   name: string
-  felder: { feld: string; label: string; rechnungsfee: string; hellocash: string }[]
+  felder: HelloCashAbweichungFeld[]
+  zeit_rf: string | null   // zuletzt geändert, ganzer Datensatz (auch Bestand)
+  zeit_hc: string | null
 }
 export type HelloCashArtikelAbgleich = {
   angelegt: HelloCashArtikelEintrag[]
