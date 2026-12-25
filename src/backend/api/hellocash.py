@@ -283,21 +283,34 @@ class HelloCashKundeKlaerenErgebnis(BaseModel):
 
 
 @router.post("/kunden/abgleich", response_model=HelloCashKundenAbgleich)
-def kunden_abgleich(zusatzfelder: bool = False, db: Session = Depends(get_db)):
+def kunden_abgleich(hintergrund: bool = False, db: Session = Depends(get_db)):
     """Neue Kunden aus helloCash: ohne möglichen Treffer anlegen, sonst als offenen Fall melden.
     Danach geänderte Daten der verknüpften Kunden in beide Richtungen abgleichen
-    (`utils/hellocash_kundensync.py`). Läuft im Hintergrund (Intervall unter Kassensystem, beim Start
-    mit zusatzfelder=true) und über „Aus helloCash“ in der Kundenliste. Einzelabfragen für neue
-    Kunden immer, für verknüpfte nur mit zusatzfelder=true (eine Abfrage je Kunde)."""
+    (`utils/hellocash_kundensync.py`). Läuft im Hintergrund (Takt unter Kassensystem und App-Start,
+    hintergrund=true) und über „Aus helloCash“ in der Kundenliste (von Hand, schnell). Einzelabfragen
+    für neue Kunden immer; Zusatzfelder verknüpfter Kunden nur im Hintergrund, je Lauf eine Etappe
+    (ZF_ETAPPE), geholt vor der Sperre."""
+    from utils.hellocash_kundensync import zusatzfelder_vorholen
+
+    zf_vorab = None
+    if hintergrund and _KUNDEN_VORAB.acquire(blocking=False):
+        try:
+            zf_vorab = zusatzfelder_vorholen(db, hellocash_token(db))
+        except hellocash.HelloCashFehler:
+            zf_vorab = {}
+        finally:
+            _KUNDEN_VORAB.release()
     # nie parallel, sonst entstehen neue Kunden doppelt (wie beim Artikelabgleich)
-    return _nacheinander(_KUNDEN_SPERRE, _KUNDEN_LETZTER, zusatzfelder, db, lambda: _kunden_abgleich(zusatzfelder, db))
+    return _nacheinander(_KUNDEN_SPERRE, _KUNDEN_LETZTER, hintergrund, db,
+                         lambda: _kunden_abgleich(db, zf_vorab))
 
 
 _KUNDEN_SPERRE = threading.Lock()
+_KUNDEN_VORAB = threading.Lock()
 _KUNDEN_LETZTER: dict = {}
 
 
-def _kunden_abgleich(zusatzfelder: bool, db: Session) -> "HelloCashKundenAbgleich":
+def _kunden_abgleich(db: Session, zf_vorab: dict | None = None) -> "HelloCashKundenAbgleich":
     from utils.hellocash_kundensync import kunden_aenderungen_abgleichen
     from utils.hellocash_uebernahme import bekannte_kunden_ids, kunden_abgleichen
 
@@ -307,15 +320,13 @@ def _kunden_abgleich(zusatzfelder: bool, db: Session) -> "HelloCashKundenAbgleic
         alle = hellocash.kunden(token)
         neue = hellocash.kunden_mit_zusatzfeldern(token, [k for k in alle if str(k.get("id")) not in bekannt])
         verknuepft = [k for k in alle if str(k.get("id")) in bekannt]
-        if zusatzfelder:
-            verknuepft = hellocash.kunden_mit_zusatzfeldern(token, verknuepft)
         geloescht = hellocash.geloeschte_kunden_ids(token)
     except hellocash.HelloCashFehler as e:
         raise HTTPException(502, str(e)) from e
     try:
         ergebnis = kunden_abgleichen(db, neue)
         db.flush()
-        aenderungen = kunden_aenderungen_abgleichen(db, token, verknuepft + neue, geloescht)
+        aenderungen = kunden_aenderungen_abgleichen(db, token, verknuepft + neue, geloescht, zf_vorab)
         db.commit()
     except Exception:
         db.rollback()
@@ -565,20 +576,36 @@ def _nacheinander(sperre: threading.Lock, letzter: dict, gruendlich: bool, db: S
         sperre.release()
 
 
+_ARTIKEL_VORAB = threading.Lock()   # höchstens ein Hintergrund-Lauf holt gerade seine Etappe
+
+
 @router.post("/artikel/abgleich", response_model=HelloCashArtikelAbgleich)
-def artikel_abgleich(details: bool = False, db: Session = Depends(get_db)):
+def artikel_abgleich(hintergrund: bool = False, db: Session = Depends(get_db)):
     """Artikel/Dienstleistungen/Warengruppen nach helloCash, Bons → Lagerabgang, eigene
-    Bestandsänderungen → helloCash (`utils/hellocash_artikelsync.py`). details=true: Einzelabfrage
-    für jeden verknüpften Eintrag (App-Start, Fenster in der Artikelliste)."""
-    return _nacheinander(_ARTIKEL_SPERRE, _ARTIKEL_LETZTER, details, db, lambda: _artikel_abgleich(details, db))
+    Bestandsänderungen → helloCash (`utils/hellocash_artikelsync.py`). Von Hand (Fenster in der
+    Artikelliste) nur Listen und nötige Einzelabfragen, damit es schnell geht. hintergrund=true (Takt,
+    App-Start): zusätzlich eine Etappe Einzelabfragen, geholt vor der Sperre – ein Abgleich von Hand
+    wartet so nicht auf hunderte Abfragen."""
+    from utils.hellocash_artikelsync import details_vorholen
+
+    vorab = None
+    if hintergrund and _ARTIKEL_VORAB.acquire(blocking=False):
+        try:
+            vorab = details_vorholen(db, _artikel_abgleich_token(db))
+        except hellocash.HelloCashFehler:
+            vorab = {}
+        finally:
+            _ARTIKEL_VORAB.release()
+    return _nacheinander(_ARTIKEL_SPERRE, _ARTIKEL_LETZTER, hintergrund, db,
+                         lambda: _artikel_abgleich(hintergrund, db, vorab))
 
 
-def _artikel_abgleich(details: bool, db: Session) -> "HelloCashArtikelAbgleich":
+def _artikel_abgleich(hintergrund: bool, db: Session, vorab: dict | None = None) -> "HelloCashArtikelAbgleich":
     from utils.hellocash_artikelsync import artikel_abgleichen
 
     token = _artikel_abgleich_token(db)
     try:
-        ergebnis = artikel_abgleichen(db, token, details=details)
+        ergebnis = artikel_abgleichen(db, token, hintergrund=hintergrund, vorab=vorab)
         db.commit()
     except hellocash.HelloCashFehler as e:
         db.commit()   # bereits nach helloCash Geschriebenes (Anlegen, Bestand) muss gemerkt bleiben

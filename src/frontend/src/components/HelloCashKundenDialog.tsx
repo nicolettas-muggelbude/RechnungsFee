@@ -213,8 +213,9 @@ export function HelloCashKundenDialog({ onSchliessen }: { onSchliessen: () => vo
 
   // Abgleich laden; nach jeder Entscheidung erneut, damit die Vorschläge stimmen (ein gerade
   // angelegter Kunde ist sofort als Vorschlag für die übrigen Fälle da)
-  const laden = useCallback((zusatzfelder = false) => {
-    helloCashKundenAbgleich(zusatzfelder)
+  // von Hand immer der schnelle Lauf; Zusatzfelder verknüpfter Kunden holt der Hintergrund in Etappen
+  const laden = useCallback(() => {
+    helloCashKundenAbgleich()
       .then((erg) => {
         setErgebnis(erg)
         setAngelegt(a => [...a, ...erg.angelegt.map(x => x.name)])
@@ -233,7 +234,7 @@ export function HelloCashKundenDialog({ onSchliessen }: { onSchliessen: () => vo
   }, [qc])
 
   // beim Öffnen auch die Zusatzfelder abgleichen, nach Entscheidungen nur noch Stammdaten
-  useEffect(() => { laden(true) }, [laden])
+  useEffect(() => { laden() }, [laden])
 
   function fallErledigt(meldung: string | null) {
     if (meldung) setErledigt(m => [...m, meldung])

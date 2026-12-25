@@ -43,6 +43,11 @@ from database.models import Artikel, ArtikelGruppe, HelloCashVerknuepfung, Lager
 
 BEREICHE = ("artikel", "dienstleistung")
 GLEICHZEITIGE_ABFRAGEN = 5   # Einzelabfragen parallel; mehr bremst helloCash mit 429 aus
+# Einzelabfragen (Warengruppe, Kommentar, Lagereinstellungen, Startbestand) je Lauf. Bei tausenden
+# Artikeln wären alle auf einmal Minuten: der Hintergrund prüft je Lauf eine Etappe, die am längsten
+# nicht geprüften zuerst; von Hand nur wenige noch nie geprüfte, damit das Fenster schnell bleibt.
+ETAPPE_HINTERGRUND = 200
+ETAPPE_HAND = 30
 GRUPPEN_BEREICH = {"artikel": "warengruppe", "dienstleistung": "servicegruppe"}
 FELDER: dict[str, list[tuple[str, str]]] = {
     "artikel": [
@@ -378,8 +383,14 @@ def _nach_rf(db: Session, a: Artikel, feld: str, hc: dict, bereich: str) -> None
 # ── Abgleich ─────────────────────────────────────────────────────────────────────────────────
 
 class _Abgleich:
-    def __init__(self, db: Session, token: str, details: bool):
-        self.db, self.token, self.details = db, token, details
+    def __init__(self, db: Session, token: str, hintergrund: bool, vorab: dict | None = None):
+        # hintergrund: Takt/App-Start, darf dauern → Etappe von ETAPPE_HINTERGRUND Einzelabfragen.
+        # Von Hand (Fenster) nur Listen, RF-Änderungen und wenige noch nie geprüfte (ETAPPE_HAND).
+        # vorab: außerhalb der Sperre geholte Etappe (details_vorholen) – dann keine eigene Etappe.
+        self.db, self.token, self.hintergrund = db, token, hintergrund
+        self.vorab = vorab
+        self._budget = 0 if vorab is not None else (ETAPPE_HINTERGRUND if hintergrund else ETAPPE_HAND)
+        self.ausstehend: set[tuple[str, str]] = set()   # noch nie einzeln geprüft (erster Abgleich)
         self.unt = db.query(Unternehmen).first()
         self.lager = bool(self.unt and self.unt.lagerführung_aktiv)
         self.geaendert: list[dict] = []
@@ -424,28 +435,50 @@ class _Abgleich:
         self.db.flush()
         return hc_alle
 
-    def _braucht_detail(self, bereich: str, v: HelloCashVerknuepfung, a: Artikel, hc: dict) -> bool:
-        """Detailfelder ohne Einzelabfrage nur prüfen, wenn sie sich in RechnungsFee geändert haben."""
+    def _rf_detail_geaendert(self, bereich: str, v: HelloCashVerknuepfung, a: Artikel, hc: dict) -> bool:
+        """Detailfeld in RechnungsFee seit dem letzten Abgleich geändert → Einzelabfrage sofort nötig."""
         if ist_detail(hc):
             return False
         alt = stand_lesen(v).get("felder")
-        if self.details or alt is None:
-            return True
+        if alt is None:
+            return False
         rf = stand_rf(a, bereich)
         return any(rf.get(f) != alt.get(f) for f in DETAIL if f in rf)
 
+    def _noch_nie_geprueft(self, bereich: str, v: HelloCashVerknuepfung, a: Artikel) -> bool:
+        """Erster Abgleich: kein Stand oder (geführter Artikel) noch ohne Startbestand."""
+        stand = stand_lesen(v)
+        return stand.get("felder") is None or (bereich == "artikel" and self.lager and self._gefuehrt(a)
+                                               and "ab" not in stand)
+
     def _details_vorab(self, bereich: str, links: list[HelloCashVerknuepfung], hc_nach_id: dict[str, dict]) -> None:
-        """Einzelabfragen gleichzeitig statt nacheinander (bei vielen Artikeln sonst Minuten).
-        Fehlgeschlagene holt _vergleichen einzeln nach und meldet sie dort."""
+        """Einzelabfragen gleichzeitig statt nacheinander. Immer: in RechnungsFee geänderte Detailfelder.
+        Dazu im Rahmen der Etappe zuerst noch nie geprüfte, im Hintergrund danach die am längsten
+        nicht geprüften. Fehlgeschlagene (geänderte) holt _vergleichen einzeln nach und meldet sie."""
         from concurrent.futures import ThreadPoolExecutor
         from utils import hellocash
 
-        ids = []
+        sofort, erstmals, rest = [], [], []
         for v in links:
             a = self.db.get(Artikel, v.ziel_id)
             hc = hc_nach_id.get(v.hellocash_id)
-            if a is not None and hc is not None and self._braucht_detail(bereich, v, a, hc):
-                ids.append(v.hellocash_id)
+            if a is None or hc is None or ist_detail(hc):
+                continue
+            geholt = (self.vorab or {}).get((bereich, v.hellocash_id))
+            if geholt and geholt[0] == v.abgleich_stand:
+                # vorab geholt und der Stand ist seitdem unverändert (kein Lauf dazwischen) → verwenden
+                hc_nach_id[v.hellocash_id] = hc = {**hc, **geholt[1]}
+                continue
+            if self._rf_detail_geaendert(bereich, v, a, hc):
+                sofort.append(v.hellocash_id)
+            elif self._noch_nie_geprueft(bereich, v, a):
+                erstmals.append(v.hellocash_id)
+            elif self.hintergrund:
+                rest.append((stand_lesen(v).get("geprueft") or "", v.hellocash_id))
+        rest.sort()
+        auswahl = (erstmals + [i for _, i in rest])[:max(self._budget, 0)]
+        self._budget -= len(auswahl)
+        ids = sofort + auswahl
         if not ids:
             return
 
@@ -469,11 +502,17 @@ class _Abgleich:
         if alt is not None and "ean" not in alt:
             alt["ean"] = _ean(hc.get("ean_code"))   # Feld neu (Migration 239): helloCash-Wert war der gemeinsame Stand
         rf = stand_rf(a, bereich)
-        if self._braucht_detail(bereich, v, a, hc):   # vorab nicht geholt (Fehler) → einzeln nachholen
+        if self._rf_detail_geaendert(bereich, v, a, hc):   # vorab nicht geholt (Fehler) → einzeln nachholen
             try:
                 hc = {**hc, **hellocash.stammdatum(self.token, bereich, v.hellocash_id)}
             except hellocash.HelloCashFehler as e:
                 self.hinweise.append(f"{_name(a)}: Einzelabfrage in helloCash fehlgeschlagen ({e}).")
+        if alt is None and not ist_detail(hc):
+            # erster Abgleich ohne Einzelabfrage (nicht in dieser Etappe): später vollständig vergleichen
+            self.ausstehend.add((bereich, v.hellocash_id))
+            return hc
+        if ist_detail(hc):
+            stand["geprueft"] = self.jetzt
         hcv = stand_hc(self.db, hc, bereich)
         felder = [f for f, _ in FELDER[bereich] if f in hcv]
         neu = dict(alt or {})
@@ -584,11 +623,9 @@ class _Abgleich:
             if hc is None:
                 continue
             if "stocks" not in hc:
-                try:
-                    hc = {**hc, **hellocash.stammdatum(self.token, "artikel", v.hellocash_id)}
-                except hellocash.HelloCashFehler as e:
-                    self.hinweise.append(f"{_name(a)}: Bestand aus helloCash nicht lesbar ({e}).")
-                    continue
+                # Bestand nur aus der Einzelabfrage – kommt mit seiner Etappe (Verkäufe zählen ab dann)
+                self.ausstehend.add(("artikel", v.hellocash_id))
+                continue
             if str(hc.get("stock_status")) == "2":
                 continue
             neu = (_zahl(hc.get("stocks")) or Decimal("0")).quantize(Decimal("0.001"))
@@ -764,14 +801,54 @@ def _zeit_iso(wert: Any) -> str | None:
     return str(wert)
 
 
-def artikel_abgleichen(db: Session, token: str, *, details: bool = False) -> dict:
-    """Stammdaten und Bestand abgleichen. details=True: Einzelabfrage für jeden verknüpften Eintrag."""
+def details_vorholen(db: Session, token: str) -> dict:
+    """Etappe des Hintergrund-Laufs ohne Sperre holen (nur lesen): zuerst noch nie geprüfte, dann die am
+    längsten nicht geprüften, höchstens ETAPPE_HINTERGRUND. Ergebnis {(bereich, hc_id): (stand, detail)};
+    der Lauf verwendet ein Detail nur, wenn der Stand der Verknüpfung noch derselbe ist."""
+    from concurrent.futures import ThreadPoolExecutor
     from utils import hellocash
 
-    lauf = _Abgleich(db, token, details)
+    pruef = _Abgleich(db, token, True)
+    erstmals, rest = [], []
+    for bereich in BEREICHE:
+        for v in db.query(HelloCashVerknuepfung).filter_by(bereich=bereich).all():
+            a = db.get(Artikel, v.ziel_id)
+            if a is None:
+                continue
+            eintrag = (bereich, v.hellocash_id, v.abgleich_stand)
+            if pruef._noch_nie_geprueft(bereich, v, a):
+                erstmals.append(eintrag)
+            else:
+                rest.append((stand_lesen(v).get("geprueft") or "", eintrag))
+    rest.sort(key=lambda x: x[0])
+    auswahl = (erstmals + [e for _, e in rest])[:ETAPPE_HINTERGRUND]
+
+    def holen(e):
+        bereich, hc_id, stand = e
+        try:
+            return (bereich, hc_id), (stand, hellocash.stammdatum(token, bereich, hc_id))
+        except hellocash.HelloCashFehler:
+            return (bereich, hc_id), None
+
+    with ThreadPoolExecutor(max_workers=GLEICHZEITIGE_ABFRAGEN) as pool:
+        return {k: w for k, w in pool.map(holen, auswahl) if w is not None}
+
+
+def artikel_abgleichen(db: Session, token: str, *, hintergrund: bool = False, vorab: dict | None = None) -> dict:
+    """Stammdaten und Bestand abgleichen. hintergrund=True (Takt, App-Start): zusätzlich eine Etappe
+    Einzelabfragen (ETAPPE_HINTERGRUND, am besten vorab per details_vorholen außerhalb der Sperre);
+    von Hand nur das Nötigste, damit es schnell geht."""
+    from utils import hellocash
+
+    lauf = _Abgleich(db, token, hintergrund, vorab)
     listen = {b: hellocash.stammdaten_liste(token, b) for b in BEREICHE}
     hc = lauf.stammdaten(listen)
     lauf.bestand_abgleichen(hc["artikel"])
+    if lauf.ausstehend:
+        n = len(lauf.ausstehend)
+        lauf.hinweise.append(
+            f"Erster Abgleich: {n} verknüpfte {'Eintrag ist' if n == 1 else 'Einträge sind'} noch nicht vollständig "
+            "geprüft (Bestand, Warengruppe, Lagereinstellungen). Sie folgen schrittweise mit den nächsten Abgleichen.")
     return {"angelegt": lauf.angelegt, "geaendert": lauf.geaendert, "abweichungen": lauf.abweichungen,
             "bestand": lauf.bestand, "hinweise": lauf.hinweise}
 

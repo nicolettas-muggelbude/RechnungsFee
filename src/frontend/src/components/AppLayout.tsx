@@ -371,16 +371,17 @@ export function AppLayout() {
   const hellocashArtikel = !!(unt?.hellocash_aktiv && unt.hellocash_artikel_abgleich)
   useEffect(() => {
     if (hellocashIntervall <= 0) return
-    // beim Start auch die Zusatzfelder bzw. Artikeldetails (eine Abfrage je Eintrag), danach nur Listen
-    const abholen = (vollstaendig = false) => {
-      helloCashKundenAbgleich(vollstaendig)
+    // Hintergrund (Start und Takt): Listen plus je Lauf eine Etappe Einzelabfragen (Zusatzfelder,
+    // Artikeldetails) – bei tausenden Einträgen wären alle auf einmal Minuten
+    const abholen = () => {
+      helloCashKundenAbgleich(true)
         .then((erg) => {
           qcPostfach.setQueryData(HELLOCASH_KUNDEN_KEY, erg)
           if (erg.angelegt.length || erg.geaendert.length) qcPostfach.invalidateQueries({ queryKey: ['kunden'] })
         })
         .catch((e) => console.warn('[RechnungsFee] helloCash-Kunden im Hintergrund fehlgeschlagen:', e))
       if (hellocashArtikel) {
-        helloCashArtikelAbgleich(vollstaendig)
+        helloCashArtikelAbgleich(true)
           .then((erg) => {
             qcPostfach.setQueryData(HELLOCASH_ARTIKEL_KEY, erg)
             if (erg.angelegt.length || erg.bestand.length) qcPostfach.invalidateQueries({ queryKey: ['artikel'] })
@@ -390,7 +391,7 @@ export function AppLayout() {
     }
     if (!hellocashStartAbrufErledigt) {
       hellocashStartAbrufErledigt = true
-      abholen(true)
+      abholen()
     }
     const id = window.setInterval(() => abholen(), hellocashIntervall * 60 * 1000)
     return () => window.clearInterval(id)

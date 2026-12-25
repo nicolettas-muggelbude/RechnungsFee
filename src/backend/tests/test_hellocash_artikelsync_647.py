@@ -133,8 +133,8 @@ def _artikel(db, name="Kabel", bestand="6", preis="11.90", **kw):
     return a
 
 
-def _abgleich(db, details=False):
-    return hc_api.artikel_abgleich(details=details, db=db)
+def _abgleich(db, hintergrund=False):
+    return hc_api.artikel_abgleich(hintergrund=hintergrund, db=db)
 
 
 def _hc_id(db, a):
@@ -186,7 +186,7 @@ def test_einzelabfragen_laufen_gleichzeitig(db, kasse, monkeypatch):
         return original(token, bereich, hc_id)
 
     monkeypatch.setattr(hellocash, "stammdatum", langsam)
-    erg = _abgleich(db, details=True)
+    erg = _abgleich(db, hintergrund=True)
     assert max_aktiv[0] > 1 and erg.abweichungen == [] and erg.hinweise == []
 
 
@@ -264,7 +264,7 @@ def test_gruppe_umbenannt_benennt_kategorie_um(db, kasse):
     _abgleich(db)
     g.name = "Zubehör & Kabel"
     db.commit()
-    erg = _abgleich(db, details=True)
+    erg = _abgleich(db, hintergrund=True)
     kat_id = kasse["artikel"][_hc_id(db, a)]["category_id"]
     assert kasse["kat"]["artikel"][kat_id]["name"] == "Zubehör & Kabel"
     assert erg.abweichungen == []
@@ -280,6 +280,75 @@ def _verknuepft_ohne_stand(db, kasse, bestand_rf="2", bestand_hc=6):
     db.add(HelloCashVerknuepfung(bereich="artikel", hellocash_id=str(hc_id), ziel_id=a.id))
     db.commit()
     return a, hc_id
+
+
+def _einzelabfragen(kasse, monkeypatch):
+    """Zählt Einzelabfragen von Artikeln (GET /articles/<id>)."""
+    gezaehlt = []
+    original = hellocash.stammdatum
+
+    def zaehlen(token, bereich, hc_id):
+        gezaehlt.append(str(hc_id))
+        return original(token, bereich, hc_id)
+
+    monkeypatch.setattr(hellocash, "stammdatum", zaehlen)
+    return gezaehlt
+
+
+def test_von_hand_nur_wenige_erstpruefungen_rest_in_etappen(db, kasse, monkeypatch):
+    from utils import hellocash_artikelsync as sync
+    monkeypatch.setattr(sync, "ETAPPE_HAND", 2)
+    monkeypatch.setattr(sync, "ETAPPE_HINTERGRUND", 3)
+    ids = [_verknuepft_ohne_stand(db, kasse)[1] for _ in range(7)]
+    gezaehlt = _einzelabfragen(kasse, monkeypatch)
+    erg = _abgleich(db)                                   # von Hand: 2 Erstprüfungen
+    assert len(gezaehlt) == 2 and any("5 verknüpfte Einträge sind noch nicht" in h for h in erg.hinweise)
+    gezaehlt.clear()
+    erg = _abgleich(db, hintergrund=True)                 # Hintergrund: Etappe von 3
+    assert len(gezaehlt) == 3 and any("2 verknüpfte Einträge" in h for h in erg.hinweise)
+    gezaehlt.clear()
+    erg = _abgleich(db, hintergrund=True)                 # Rest, danach die am längsten nicht geprüften
+    assert not any("Erster Abgleich" in h for h in erg.hinweise)
+    assert set(gezaehlt[:2]) == {str(i) for i in ids[5:]} and len(gezaehlt) == 3
+    gezaehlt.clear()
+    _abgleich(db)                                         # von Hand danach ohne Einzelabfragen
+    assert gezaehlt == []
+    for i in ids:                                         # jeder hat seinen Startbestand
+        assert "ab" in stand_lesen(db.query(HelloCashVerknuepfung).filter_by(hellocash_id=str(i)).one())
+
+
+def test_hintergrund_prueft_am_laengsten_nicht_gepruefte(db, kasse, monkeypatch):
+    from utils import hellocash_artikelsync as sync
+    monkeypatch.setattr(sync, "ETAPPE_HINTERGRUND", 1)
+    a1, a2 = _artikel(db, name="A"), _artikel(db, name="B")
+    _abgleich(db)                                         # beide neu angelegt, Stand ohne „geprueft“
+    for a, zeit in ((a1, "2026-12-01T00:00:00+00:00"), (a2, "2026-11-01T00:00:00+00:00")):
+        v = db.query(HelloCashVerknuepfung).filter_by(bereich="artikel", ziel_id=a.id).one()
+        s = stand_lesen(v)
+        s["geprueft"] = zeit
+        stand_setzen(v, s)
+    db.commit()
+    gezaehlt = _einzelabfragen(kasse, monkeypatch)
+    _abgleich(db, hintergrund=True)
+    assert gezaehlt == [str(_hc_id(db, a2))]
+
+
+def test_vorab_geholtes_detail_nur_bei_unveraendertem_stand(db, kasse, monkeypatch):
+    from utils import hellocash_artikelsync as sync
+    a = _artikel(db)
+    _abgleich(db)
+    hc_id = _hc_id(db, a)
+    vorab = sync.details_vorholen(db, "tok")
+    kasse["artikel"][hc_id]["comment"] = "veraltet?"       # nach dem Vorabholen in helloCash geändert
+    # dazwischen ändert ein Lauf den Stand (z. B. Preis von Hand übertragen)
+    a.vk_brutto = Decimal("12.50")
+    db.commit()
+    _abgleich(db)
+    erg = sync.artikel_abgleichen(db, "tok", hintergrund=True, vorab=vorab)
+    # das vorab geholte (veraltete) Detail wird verworfen, der Lauf fragt selbst nicht nach (Etappe vorab)
+    assert erg["abweichungen"] == []
+    v = db.query(HelloCashVerknuepfung).filter_by(bereich="artikel", ziel_id=a.id).one()
+    assert (stand_lesen(v)["felder"].get("beschreibung") or "") == ""
 
 
 def test_verknuepft_ohne_startpunkt_uebernimmt_hellocash_bestand(db, kasse):

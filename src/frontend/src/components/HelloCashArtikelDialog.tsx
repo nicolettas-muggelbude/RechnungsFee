@@ -14,8 +14,9 @@ export function HelloCashArtikelDialog({ onSchliessen }: { onSchliessen: () => v
   const [fehler, setFehler] = useState<string | null>(null)
   const [meldungen, setMeldungen] = useState<string[]>([])
 
-  const laden = useCallback((details = false) => {
-    helloCashArtikelAbgleich(details)
+  // von Hand immer der schnelle Lauf; Einzelabfragen (Warengruppe, Lager, Kommentar) in Etappen im Hintergrund
+  const laden = useCallback(() => {
+    helloCashArtikelAbgleich()
       .then((erg) => {
         setErgebnis(erg)
         setMeldungen(m => [
@@ -30,8 +31,7 @@ export function HelloCashArtikelDialog({ onSchliessen }: { onSchliessen: () => v
       .catch((e) => setFehler(e instanceof Error ? e.message : 'Unbekannter Fehler'))
   }, [qc])
 
-  // beim Öffnen vollständig (Einzelabfragen), nach einer Entscheidung nur der schnelle Lauf
-  useEffect(() => { laden(true) }, [laden])
+  useEffect(() => { laden() }, [laden])
 
   // Sammelknopf: Felder, die seit dem letzten Abgleich nur in helloCash geändert wurden, übernehmen
   const nurHc = (ergebnis?.abweichungen ?? [])

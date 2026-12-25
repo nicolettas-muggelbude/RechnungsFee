@@ -227,13 +227,44 @@ def _name(k: Kunde) -> str:
     return k.firmenname or " ".join(t for t in (k.vorname, k.nachname) if t) or f"Kunde {k.id}"
 
 
+ZF_ETAPPE = 200   # Zusatzfelder (nur per Einzelabfrage) je Hintergrund-Lauf, älteste Prüfung zuerst
+
+
+def zusatzfelder_vorholen(db: Session, token: str) -> dict[str, tuple[str | None, dict]]:
+    """Zusatzfelder einer Etappe verknüpfter Kunden ohne Sperre holen (nur lesen). Bei rund tausend
+    Kunden wären alle auf einmal Minuten. {hc_id: (stand, custom_fields)}; verwendet wird ein Wert nur,
+    wenn der Stand der Verknüpfung beim Abgleich noch derselbe ist. Nur custom_fields, nie die übrigen
+    Felder – die kommen frisch aus der Liste (sonst könnte ein veralteter Wert RechnungsFee überschreiben)."""
+    from concurrent.futures import ThreadPoolExecutor
+    from utils import hellocash
+
+    if not hellocash.hat_kundenfelder(token):
+        return {}
+    primaer: dict[int, HelloCashVerknuepfung] = {}
+    for v in db.query(HelloCashVerknuepfung).filter_by(bereich="kunde").order_by(HelloCashVerknuepfung.id).all():
+        primaer.setdefault(v.ziel_id, v)
+    reihe = sorted(primaer.values(), key=lambda v: ((stand_lesen(v) or {}).get("zf_geprueft") or ""))[:ZF_ETAPPE]
+
+    def holen(v: HelloCashVerknuepfung):
+        try:
+            return v.hellocash_id, (v.abgleich_stand, hellocash.kunde(token, v.hellocash_id).get("custom_fields") or {})
+        except hellocash.HelloCashFehler:
+            return v.hellocash_id, None
+
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        return {i: w for i, w in pool.map(holen, reihe) if w is not None}
+
+
 def kunden_aenderungen_abgleichen(db: Session, token: str, kunden_hc: list[dict],
-                                  geloescht: set[str] | None = None) -> dict:
+                                  geloescht: set[str] | None = None, zf_vorab: dict | None = None) -> dict:
     """Alle verknüpften Kunden abgleichen. kunden_hc = aktuelle helloCash-Kunden (Liste, bei
-    Einzelabfrage mit custom_fields). Committet nicht; Schreibzugriffe auf helloCash passieren sofort."""
+    Einzelabfrage mit custom_fields). zf_vorab = zusatzfelder_vorholen(). Committet nicht;
+    Schreibzugriffe auf helloCash passieren sofort."""
+    from datetime import datetime, timezone
     from utils import hellocash
 
     hc_nach_id = {str(h.get("id")): h for h in kunden_hc}
+    jetzt = datetime.now(timezone.utc).isoformat(timespec="seconds")
     geaendert, abweichungen, hinweise = [], [], []
     primaer: dict[int, HelloCashVerknuepfung] = {}
     for v in db.query(HelloCashVerknuepfung).filter_by(bereich="kunde").order_by(HelloCashVerknuepfung.id).all():
@@ -250,6 +281,9 @@ def kunden_aenderungen_abgleichen(db: Session, token: str, kunden_hc: list[dict]
         k = db.get(Kunde, kunde_id)
         if hc is None or k is None:
             continue
+        geholt = (zf_vorab or {}).get(v.hellocash_id)
+        if geholt and geholt[0] == v.abgleich_stand and "custom_fields" not in hc:
+            hc = {**hc, "custom_fields": geholt[1]}
         alt = stand_lesen(v)
         rf, hcv = stand_rf(k), stand_hc(hc)
         neu = dict(alt or {})
@@ -285,6 +319,7 @@ def kunden_aenderungen_abgleichen(db: Session, token: str, kunden_hc: list[dict]
             neu[feld] = rf_nach[feld]
         if zf is not None:
             neu["zf"] = zf
+            neu["zf_geprueft"] = jetzt
         if alt is None and konflikt:
             neu = {f: w for f, w in neu.items() if f not in konflikt}
         stand_setzen(v, neu)

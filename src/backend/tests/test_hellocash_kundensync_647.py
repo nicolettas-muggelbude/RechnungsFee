@@ -67,8 +67,8 @@ def kasse(monkeypatch):
     return stand
 
 
-def _abgleich(db, zusatzfelder=False):
-    return hc_api.kunden_abgleich(zusatzfelder=zusatzfelder, db=db)
+def _abgleich(db, hintergrund=False):
+    return hc_api.kunden_abgleich(hintergrund=hintergrund, db=db)
 
 
 def _erika(db):
@@ -171,14 +171,14 @@ def test_zusatzfelder_nur_aus_hellocash_und_nur_mit_einzelabfrage(db, kasse):
     kasse["kunden"][0]["custom_fields"] = {"Geräte": "Lenovo T14, Dell XPS"}
     _abgleich(db)                                         # Hintergrund ohne Einzelabfrage: unverändert
     assert _erika(db).zusatzfelder[feld.schluessel] == "Lenovo T14"
-    erg = _abgleich(db, zusatzfelder=True)
+    erg = _abgleich(db, hintergrund=True)
     assert _erika(db).zusatzfelder[feld.schluessel] == "Lenovo T14, Dell XPS"
     assert "Geräte" in erg.geaendert[0].aus_hellocash
     # in RechnungsFee geändert, in helloCash nicht → RechnungsFee-Wert bleibt
     k = _erika(db)
     k.zusatzfelder = {feld.schluessel: "nur in RechnungsFee"}
     db.commit()
-    _abgleich(db, zusatzfelder=True)
+    _abgleich(db, hintergrund=True)
     assert _erika(db).zusatzfelder[feld.schluessel] == "nur in RechnungsFee"
 
 

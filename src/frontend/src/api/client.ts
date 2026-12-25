@@ -3115,9 +3115,9 @@ export const helloCashKundenVerknuepfungLoesen = (id: number) =>
   request<void>(`/hellocash/kunden/verknuepfungen/${id}`, { method: 'DELETE' })
 // Query-Schlüssel des letzten Abgleichs (Hintergrund und Fenster teilen ihn → Zahl am Knopf)
 export const HELLOCASH_KUNDEN_KEY = ['hellocash-kunden-abgleich']
-// zusatzfelder: auch Zusatzfelder der verknüpften Kunden abgleichen (eine Abfrage je Kunde)
-export const helloCashKundenAbgleich = (zusatzfelder = false) =>
-  request<HelloCashKundenAbgleich>(`/hellocash/kunden/abgleich${zusatzfelder ? '?zusatzfelder=true' : ''}`, { method: 'POST' })
+// hintergrund (Takt, App-Start): zusätzlich Zusatzfelder einer Etappe verknüpfter Kunden; von Hand schnell
+export const helloCashKundenAbgleich = (hintergrund = false) =>
+  request<HelloCashKundenAbgleich>(`/hellocash/kunden/abgleich${hintergrund ? '?hintergrund=true' : ''}`, { method: 'POST' })
 export const helloCashAbweichungKlaeren = (hellocashId: string, auswahl: Record<string, 'rf' | 'hc'>) =>
   request<void>(`/hellocash/kunden/${encodeURIComponent(hellocashId)}/abweichung`, {
     method: 'POST',
@@ -3143,9 +3143,10 @@ export type HelloCashArtikelAbgleich = {
   hinweise: string[]
 }
 export const HELLOCASH_ARTIKEL_KEY = ['hellocash-artikel-abgleich']
-// details: Einzelabfrage je verknüpftem Artikel (Kategorie, Lagereinstellungen, Kommentar)
-export const helloCashArtikelAbgleich = (details = false) =>
-  request<HelloCashArtikelAbgleich>(`/hellocash/artikel/abgleich${details ? '?details=true' : ''}`, { method: 'POST' })
+// hintergrund (Takt, App-Start): zusätzlich eine Etappe Einzelabfragen (Warengruppe, Lager, Kommentar);
+// von Hand (Fenster) nur Listen und nötige Einzelabfragen, damit es schnell geht
+export const helloCashArtikelAbgleich = (hintergrund = false) =>
+  request<HelloCashArtikelAbgleich>(`/hellocash/artikel/abgleich${hintergrund ? '?hintergrund=true' : ''}`, { method: 'POST' })
 export const helloCashArtikelAbweichungKlaeren = (bereich: string, hellocashId: string, auswahl: Record<string, 'rf' | 'hc'>) =>
   request<void>(`/hellocash/artikel/${bereich}/${encodeURIComponent(hellocashId)}/abweichung`, {
     method: 'POST',

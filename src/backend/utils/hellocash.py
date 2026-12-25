@@ -162,15 +162,18 @@ def _alle_seiten(token: str, pfad: str, parameter: dict[str, Any] | None = None)
 
 
 def _mit_details(token: str, pfad: str, liste: list[dict]) -> list[dict]:
-    """Einzelabfrage je Eintrag (Bestand/Kategorie/Kommentar fehlen in der Liste)."""
-    ergebnis = []
-    for eintrag in liste:
+    """Einzelabfrage je Eintrag (Bestand/Kategorie/Kommentar fehlen in der Liste), fünf gleichzeitig,
+    Reihenfolge bleibt. Ein Fehler bricht wie bisher das Ganze ab."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def holen(eintrag: dict) -> dict:
         if eintrag.get("id") is None:
-            ergebnis.append(eintrag)
-            continue
+            return eintrag
         detail = _daten(_anfrage(token, f"{pfad}/{eintrag['id']}"))
-        ergebnis.append({**eintrag, **detail} if isinstance(detail, dict) else eintrag)
-    return ergebnis
+        return {**eintrag, **detail} if isinstance(detail, dict) else eintrag
+
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        return list(pool.map(holen, liste))
 
 
 def zahlungsarten(token: str) -> list[dict[str, str]]:
@@ -237,9 +240,14 @@ def kunden_mit_zusatzfeldern(token: str, liste: list[dict] | None = None) -> lis
     """Kunden (oder die übergebene Auswahl); hat die Firma eigene Kundenfelder, je Kunde mit
     Einzelabfrage, denn nur die liefert custom_fields ({Bezeichnung: Wert}, leere fehlen)."""
     liste = kunden(token) if liste is None else liste
-    if liste and _alle_seiten(token, "/custom-fields"):
+    if liste and hat_kundenfelder(token):
         return _mit_details(token, "/customers", liste)
     return liste
+
+
+def hat_kundenfelder(token: str) -> bool:
+    """Hat die Firma in helloCash eigene Kundenfelder angelegt?"""
+    return bool(_alle_seiten(token, "/custom-fields"))
 
 
 def kunde_anlegen(token: str, daten: dict) -> dict:
