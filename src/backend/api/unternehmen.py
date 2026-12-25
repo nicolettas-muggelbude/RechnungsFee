@@ -82,6 +82,7 @@ def update_unternehmen(data: UnternehmenUpdate, db: Session = Depends(get_db)):
     if not unternehmen:
         raise HTTPException(status_code=404, detail="Unternehmensdaten noch nicht angelegt.")
     alter_kontenrahmen = unternehmen.kontenrahmen
+    war_kleinunternehmer = bool(unternehmen.ist_kleinunternehmer)
     # logo_pfad wird ausschließlich über POST/DELETE /logo verwaltet – nie überschreiben
     for key, value in data.model_dump(
         exclude_unset=True, exclude={"logo_pfad"} | GEHEIMNIS_EINGABE_FELDER,
@@ -90,6 +91,10 @@ def update_unternehmen(data: UnternehmenUpdate, db: Session = Depends(get_db)):
     _geheimnisse_uebernehmen(unternehmen, data)
     # DATEV-Nummern der Konten (automatisch aus dem Bankbereich vergeben) mitziehen
     finanzkonten_umstellen(db, alter_kontenrahmen, unternehmen.kontenrahmen)
+    if bool(unternehmen.ist_kleinunternehmer) != war_kleinunternehmer:
+        # Migration 240: bei § 19 ist der Nettopreis gleich dem Bruttopreis – beim Wechsel neu ableiten
+        from .artikel import preise_angleichen
+        preise_angleichen(db, bool(unternehmen.ist_kleinunternehmer))
     db.commit()
     if "mail_signatur" in data.model_fields_set:
         # Issue #653: hochgeladene Signaturbilder, auf die nichts mehr verweist, entfernen

@@ -113,6 +113,34 @@ def _berechne_preise(
     return vk_brutto, vk_netto, ek_brutto
 
 
+def preise_angleichen(db, ist_kleinunternehmer: bool) -> int:
+    """Migration 240: leitet bei allen Artikeln den nicht eingegebenen Preis (laut vk_eingabe) neu ab,
+    wo er nicht zu _berechne_preise passt – z. B. nach einem Wechsel des Kleinunternehmer-Status
+    (bei § 19 ist vk_netto = vk_brutto, danach blieb der Nettopreis gleich dem Bruttopreis) oder bei
+    Artikeln aus dem CSV-Import (Netto auf den Cent gerundet). Der eingegebene Preis bleibt.
+    Arbeitet per SQL, daher mit Session und roher Connection nutzbar. Gibt die Zahl der Artikel zurück."""
+    from sqlalchemy import text
+
+    def _d(x):
+        return Decimal(str(x)) if x is not None else None
+
+    geaendert = 0
+    for aid, netto, brutto, eingabe, ek, satz, diff in db.execute(text(
+        "SELECT id, vk_netto, vk_brutto, vk_eingabe, ek_netto, steuersatz, differenzbesteuerung FROM artikel"
+    )).fetchall():
+        if brutto is None and netto is None:
+            continue
+        b_alt, n_alt = _d(brutto) or Decimal("0"), _d(netto)
+        b_neu, n_neu, _ = _berechne_preise(b_alt, n_alt, eingabe or "brutto", _d(ek), _d(satz) or Decimal("0"),
+                                                   bool(diff), ist_kleinunternehmer)
+        if n_alt is not None and abs(b_neu - b_alt) < Decimal("0.00005") and abs(n_neu - n_alt) < Decimal("0.00005"):
+            continue
+        db.execute(text("UPDATE artikel SET vk_brutto = :b, vk_netto = :n WHERE id = :id"),
+                   {"b": float(b_neu), "n": float(n_neu), "id": aid})
+        geaendert += 1
+    return geaendert
+
+
 def _naechste_artikelnummer(db: Session) -> str:
     nk = db.query(Nummernkreis).filter(Nummernkreis.typ == "artikel").first()
     if not nk:

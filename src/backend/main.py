@@ -43,7 +43,7 @@ from database.seed import (
 )
 from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf, hellocash, formularfelder
 
-SCHEMA_VERSION = 239
+SCHEMA_VERSION = 240
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -5162,6 +5162,20 @@ def _run_migrations() -> None:
             conn.execute(text("PRAGMA user_version = 239"))
             conn.commit()
             print("[Migration] Schema auf Version 239 (EAN am Artikel, Issue #647)")
+    if version < 240:
+        with engine.connect() as conn:
+            # Issue #647-Nebenfund: Artikelpreise passend zum Kleinunternehmer-Status neu ableiten
+            # (Statuswechsel rechnete nicht nach, CSV-Import rundete Netto auf den Cent)
+            from api.artikel import preise_angleichen
+            _art = {r[1] for r in conn.execute(text("PRAGMA table_info(artikel)")).fetchall()}
+            _unt = {r[1] for r in conn.execute(text("PRAGMA table_info(unternehmen)")).fetchall()}
+            n240 = 0
+            if {"vk_netto", "vk_brutto", "vk_eingabe", "differenzbesteuerung"} <= _art and "ist_kleinunternehmer" in _unt:
+                _ku = conn.execute(text("SELECT ist_kleinunternehmer FROM unternehmen LIMIT 1")).scalar()
+                n240 = preise_angleichen(conn, bool(_ku))
+            conn.execute(text("PRAGMA user_version = 240"))
+            conn.commit()
+            print(f"[Migration] Schema auf Version 240 (Artikelpreise angeglichen: {n240}, Issue #647)")
 
 
 def _repariere_vorlagen_positionen_634(conn) -> int:

@@ -310,7 +310,12 @@ def _artikel_anlegen(db: Session, daten: dict, ueberschreiben_id: Optional[int] 
         steuersatz = Decimal(daten.get("steuersatz_prozent", "19").replace(",", "."))
     except InvalidOperation:
         steuersatz = Decimal("19")
-    vk_netto = (vk_brutto / (1 + steuersatz / 100)).quantize(Decimal("0.01"))
+    # wie die Artikelanlage: Netto auf 4 Stellen (#332), bei Kleinunternehmern = Brutto (Migration 240)
+    from api.artikel import _berechne_preise
+    from database.models import Unternehmen
+    _unt = db.query(Unternehmen).first()
+    _, vk_netto, _ = _berechne_preise(vk_brutto, None, "brutto", ek_netto, steuersatz, False,
+                                      bool(_unt and _unt.ist_kleinunternehmer))
 
     # Migration 239: ungültige oder schon vergebene EAN wird nicht übernommen (Artikel trotzdem)
     from api.schemas_artikel import ean_normalisieren
