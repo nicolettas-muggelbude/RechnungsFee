@@ -39,13 +39,16 @@ export function HelloCashArtikelDialog({ onSchliessen }: { onSchliessen: () => v
     .filter(x => x.felder.length > 0)
   const [sammelLaeuft, setSammelLaeuft] = useState(false)
 
-  async function alleAusHelloCash() {
+  // umgekehrt: bei allen Abweichungen gilt RechnungsFee (alle Felder, auch „in beiden geändert“)
+  const alleFelder = (ergebnis?.abweichungen ?? []).map(a => ({ a, felder: a.felder.map(f => f.feld) }))
+
+  async function sammeln(liste: typeof nurHc, seite: 'rf' | 'hc') {
     setSammelLaeuft(true)
     const neu: string[] = []
-    for (const { a, felder } of nurHc) {
+    for (const { a, felder } of liste) {
       try {
-        await helloCashArtikelAbweichungKlaeren(a.bereich, a.hellocash_id, Object.fromEntries(felder.map(f => [f, 'hc' as const])))
-        neu.push(`${a.name}: aus helloCash übernommen`)
+        await helloCashArtikelAbweichungKlaeren(a.bereich, a.hellocash_id, Object.fromEntries(felder.map(f => [f, seite])))
+        neu.push(`${a.name}: ${seite === 'hc' ? 'aus helloCash übernommen' : 'RechnungsFee-Werte an helloCash übertragen'}`)
       } catch (e) {
         neu.push(`${a.name}: Übernahme fehlgeschlagen (${e instanceof Error ? e.message : 'Unbekannter Fehler'})`)
       }
@@ -86,14 +89,18 @@ export function HelloCashArtikelDialog({ onSchliessen }: { onSchliessen: () => v
                   Diese Einträge wurden in helloCash geändert oder weichen seit dem Verknüpfen ab. Wähle je Feld, welcher
                   Wert gilt. Er wird auf beiden Seiten eingetragen.
                 </p>
-                {nurHc.length > 0 && (
-                  <div className="flex justify-end">
-                    <button type="button" onClick={alleAusHelloCash} disabled={sammelLaeuft}
+                <div className="flex flex-wrap justify-end gap-2">
+                  <button type="button" onClick={() => sammeln(alleFelder, 'rf')} disabled={sammelLaeuft}
+                    className="px-3 py-1.5 text-sm rounded-lg border border-blue-600 text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-slate-700 font-medium disabled:opacity-50">
+                    {sammelLaeuft ? 'Übertrage…' : `Alle RechnungsFee-Werte an helloCash (${alleFelder.length})`}
+                  </button>
+                  {nurHc.length > 0 && (
+                    <button type="button" onClick={() => sammeln(nurHc, 'hc')} disabled={sammelLaeuft}
                       className="px-3 py-1.5 text-sm rounded-lg border border-blue-600 text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-slate-700 font-medium disabled:opacity-50">
                       {sammelLaeuft ? 'Übernehme…' : `Alle nur in helloCash geänderten übernehmen (${nurHc.length})`}
                     </button>
-                  </div>
-                )}
+                  )}
+                </div>
                 <ul className="divide-y divide-slate-200 dark:divide-slate-700 border border-slate-200 dark:border-slate-700 rounded-lg">
                   {ergebnis.abweichungen.map(a => (
                     <Abweichung key={a.bereich + a.hellocash_id + ':' + a.felder.map(f => f.feld).join(',')}
