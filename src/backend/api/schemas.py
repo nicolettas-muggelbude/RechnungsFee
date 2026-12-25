@@ -134,6 +134,7 @@ class UnternehmenBase(BaseModel):
     hellocash_aktiv: bool = False      # Issue #647
     hellocash_zuordnung: Optional[str] = None  # JSON {helloCash-Zahlungsart: konto_id}
     hellocash_kunden_intervall: int = 0  # Migration 236: 0 = aus, sonst 15/30/60 Minuten
+    hellocash_artikel_abgleich: bool = False  # Migration 238: Artikel/Bestand mit helloCash abgleichen
     imap_host: Optional[str] = None
     imap_port: int = 993
     imap_ssl: bool = True

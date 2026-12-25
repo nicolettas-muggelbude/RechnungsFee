@@ -2117,6 +2117,7 @@ function HelloCashSektion({ data }: { data: Unternehmen }) {
   const [fehler, setFehler] = useState<string | null>(null)
   const [zeigeUebernahme, setZeigeUebernahme] = useState(false)
   const [kundenIntervall, setKundenIntervall] = useState(String(data.hellocash_kunden_intervall ?? 0))  // Migration 236
+  const [artikelAbgleich, setArtikelAbgleich] = useState(data.hellocash_artikel_abgleich ?? false)  // Migration 238
 
   const { data: konten = [] } = useQuery({ queryKey: ['konten-alle'], queryFn: getKontenAlle, enabled: aktiv })
   const zielkonten = konten.filter(k => k.aktiv !== false && k.kontotyp !== 'privat')
@@ -2131,6 +2132,7 @@ function HelloCashSektion({ data }: { data: Unternehmen }) {
       hellocash_token_entfernen: tokenEntfernen && !token.trim(),
       hellocash_zuordnung: Object.keys(zuordnung).length ? JSON.stringify(zuordnung) : null,
       hellocash_kunden_intervall: parseInt(kundenIntervall) || 0,
+      hellocash_artikel_abgleich: artikelAbgleich,
     }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['unternehmen'] })
@@ -2182,7 +2184,7 @@ function HelloCashSektion({ data }: { data: Unternehmen }) {
 
       {aktiv && (
         <div className="space-y-4">
-          <Field label={<>Token <span className="text-xs text-slate-400 font-normal">(helloCash: Kassensystem → Einstellungen → Allgemein → helloCash API, Leserechte: Zahlungsarten, Kassenbuch, Artikel, Dienstleistungen, Kunden, Rechnungen, Berichte, Mitarbeiter; schreiben: Geparkte Rechnungen, Kunden)</span></>}>
+          <Field label={<>Token <span className="text-xs text-slate-400 font-normal">(helloCash: Kassensystem → Einstellungen → Allgemein → helloCash API, Leserechte: Zahlungsarten, Kassenbuch, Artikel, Dienstleistungen, Kunden, Rechnungen, Berichte, Mitarbeiter; schreiben: Geparkte Rechnungen, Kunden, für den Artikelabgleich auch Artikel und Dienstleistungen)</span></>}>
             <input type="password" autoComplete="new-password" value={token}
               onChange={e => { setToken(e.target.value); setTokenEntfernen(false) }}
               placeholder={passwortPlatzhalter(data.hellocash_token_gesetzt, tokenEntfernen, '••••••••')} className={inputCls} />
@@ -2224,7 +2226,7 @@ function HelloCashSektion({ data }: { data: Unternehmen }) {
           <div className="space-y-1">
             <div className="flex items-center gap-3 flex-wrap">
               <label htmlFor="hellocash-kunden-intervall" className="text-sm text-slate-600 dark:text-slate-300">
-                Neue Kunden aus helloCash abholen
+                Mit helloCash abgleichen
               </label>
               <select id="hellocash-kunden-intervall" value={kundenIntervall} onChange={e => setKundenIntervall(e.target.value)}
                 className={inputCls + " w-auto"}>
@@ -2239,6 +2241,25 @@ function HelloCashSektion({ data }: { data: Unternehmen }) {
               Kunden → „Aus helloCash“, dort auch jederzeit von Hand.
             </p>
           </div>
+
+          <label className="flex items-start gap-3 cursor-pointer">
+            <input type="checkbox" checked={artikelAbgleich} onChange={e => setArtikelAbgleich(e.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600" />
+            <div>
+              <span className="text-sm font-medium text-slate-700 dark:text-slate-200">Artikel, Dienstleistungen und Bestand abgleichen</span>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Du pflegst Artikel, Dienstleistungen und Warengruppen in RechnungsFee, sie werden in helloCash angelegt und
+                geändert. Verkäufe an der Kasse mindern den Bestand in RechnungsFee, Wareneingang und Rechnungen den Bestand
+                in helloCash. Änderungen direkt in helloCash zeigt RechnungsFee unter Artikel → „helloCash“ zur Entscheidung.
+              </p>
+            </div>
+          </label>
+          {artikelAbgleich && !data.hellocash_artikel_abgleich && (
+            <p className="text-xs text-amber-700 dark:text-amber-300">
+              Beim ersten Abgleich legt RechnungsFee alle aktiven Artikel und Dienstleistungen, die noch nicht mit helloCash
+              verknüpft sind, dort an. Übernimm vorhandene helloCash-Artikel deshalb vorher mit „Stammdaten übernehmen“.
+            </p>
+          )}
         </div>
       )}
 

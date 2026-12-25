@@ -207,6 +207,10 @@ class Unternehmen(Base):
     hellocash_zuordnung: Mapped[str | None] = mapped_column(Text)
     # Migration 236: neue Kunden aus helloCash im Hintergrund abholen, Minuten (0 = aus)
     hellocash_kunden_intervall: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    # Migration 238: Artikel, Dienstleistungen, Warengruppen und Bestand mit helloCash abgleichen
+    # (Opt-in, schreibt nach helloCash); hellocash_bon_stand = Tag, bis zu dem Bons verarbeitet sind
+    hellocash_artikel_abgleich: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    hellocash_bon_stand: Mapped[date | None] = mapped_column(Date)
     imap_host: Mapped[str | None] = mapped_column(String(200))
     imap_port: Mapped[int] = mapped_column(Integer, default=993, server_default="993", nullable=False)
     imap_ssl: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1", nullable=False)   # SSL/TLS (993) statt STARTTLS (143)

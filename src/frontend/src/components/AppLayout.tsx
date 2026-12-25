@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { getTagesabschlussFehltGestern, getUnternehmen, pruefZM, pruefKleinunternehmerUStVA, pruefenWiederkehrend, getFaelligeBuchungsvorlagen, getMahnwesenEinstellungen, getProfile, openUrl, isTauri, postfachAbrufen, helloCashKundenAbgleich, HELLOCASH_KUNDEN_KEY, type EntwurfErgebnis } from '../api/client'
+import { getTagesabschlussFehltGestern, getUnternehmen, pruefZM, pruefKleinunternehmerUStVA, pruefenWiederkehrend, getFaelligeBuchungsvorlagen, getMahnwesenEinstellungen, getProfile, openUrl, isTauri, postfachAbrufen, helloCashKundenAbgleich, HELLOCASH_KUNDEN_KEY, helloCashArtikelAbgleich, HELLOCASH_ARTIKEL_KEY, type EntwurfErgebnis } from '../api/client'
 import { TagesabschlussDialog } from '../pages/journal/TagesabschlussDialog'
 import { useUpdateCheck } from '../hooks/useUpdateCheck'
 import { useAnsicht } from '../hooks/useAnsicht'
@@ -366,23 +366,35 @@ export function AppLayout() {
 
   // Issue #647: neue Kunden aus helloCash beim Start und dann im eingestellten Takt abholen.
   // Ergebnis (offene Fälle) teilt sich die Kundenliste über HELLOCASH_KUNDEN_KEY (Zahl am Knopf).
+  // Stufe 2 (Migration 238): im selben Takt Artikel, Dienstleistungen und Bestand abgleichen.
   const hellocashIntervall = unt?.hellocash_aktiv ? (unt.hellocash_kunden_intervall ?? 0) : 0
+  const hellocashArtikel = !!(unt?.hellocash_aktiv && unt.hellocash_artikel_abgleich)
   useEffect(() => {
     if (hellocashIntervall <= 0) return
-    // beim Start auch die Zusatzfelder (eine Abfrage je Kunde), danach nur Stammdaten
-    const abholen = (zusatzfelder = false) => helloCashKundenAbgleich(zusatzfelder)
-      .then((erg) => {
-        qcPostfach.setQueryData(HELLOCASH_KUNDEN_KEY, erg)
-        if (erg.angelegt.length || erg.geaendert.length) qcPostfach.invalidateQueries({ queryKey: ['kunden'] })
-      })
-      .catch((e) => console.warn('[RechnungsFee] helloCash-Kunden im Hintergrund fehlgeschlagen:', e))
+    // beim Start auch die Zusatzfelder bzw. Artikeldetails (eine Abfrage je Eintrag), danach nur Listen
+    const abholen = (vollstaendig = false) => {
+      helloCashKundenAbgleich(vollstaendig)
+        .then((erg) => {
+          qcPostfach.setQueryData(HELLOCASH_KUNDEN_KEY, erg)
+          if (erg.angelegt.length || erg.geaendert.length) qcPostfach.invalidateQueries({ queryKey: ['kunden'] })
+        })
+        .catch((e) => console.warn('[RechnungsFee] helloCash-Kunden im Hintergrund fehlgeschlagen:', e))
+      if (hellocashArtikel) {
+        helloCashArtikelAbgleich(vollstaendig)
+          .then((erg) => {
+            qcPostfach.setQueryData(HELLOCASH_ARTIKEL_KEY, erg)
+            if (erg.angelegt.length || erg.bestand.length) qcPostfach.invalidateQueries({ queryKey: ['artikel'] })
+          })
+          .catch((e) => console.warn('[RechnungsFee] helloCash-Artikel im Hintergrund fehlgeschlagen:', e))
+      }
+    }
     if (!hellocashStartAbrufErledigt) {
       hellocashStartAbrufErledigt = true
       abholen(true)
     }
     const id = window.setInterval(() => abholen(), hellocashIntervall * 60 * 1000)
     return () => window.clearInterval(id)
-  }, [hellocashIntervall]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [hellocashIntervall, hellocashArtikel]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Nur relevant/sichtbar sobald mehr als ein Profil existiert - bei genau einem Profil
   // (der Normalfall) wäre die Anzeige nur Rauschen, siehe Profile.md.

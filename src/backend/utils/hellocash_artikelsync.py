@@ -1,0 +1,700 @@
+"""
+Issue #647 Stufe 2: Artikel, Dienstleistungen, Warengruppen und Lagerbestand mit helloCash abgleichen.
+
+Opt-in (unternehmen.hellocash_artikel_abgleich), läuft mit dem Kundenabgleich im eingestellten Takt.
+
+Stammdaten – RechnungsFee führt:
+- Aktive Artikel/Dienstleistungen ohne Verknüpfung legt RechnungsFee in helloCash an (Fremdleistungen
+  nicht). Warengruppen/Servicegruppen werden zu Artikel-/Dienstleistungskategorien (Verknüpfung
+  bereich warengruppe/servicegruppe → artikel_gruppen.id, gleichnamige vorhandene Kategorie wird
+  übernommen); eine umbenannte Gruppe benennt die Kategorie mit um.
+- Geänderte Felder erkennt der Abgleich wie bei den Kunden am Vergleich beider Seiten mit dem zuletzt
+  abgeglichenen Stand (abgleich_stand, JSON): nur RechnungsFee geändert → nach helloCash schreiben;
+  nur helloCash geändert oder beide → Abweichung, du entscheidest (`abweichung_klaeren`). Ohne Stand
+  (z. B. vorhandenen Artikel verknüpft) werden Unterschiede als Abweichung gemeldet.
+- Bestand, Kategorie, Kommentar und Lagereinstellungen liefert helloCash nur in der Einzelabfrage. Der
+  schnelle Lauf vergleicht sie nur, wenn sie sich in RechnungsFee geändert haben (dann Einzelabfrage
+  für diesen Artikel); der vollständige Lauf (App-Start, Fenster „helloCash“) fragt alle einzeln ab.
+
+Bestand – beide Seiten buchen ihre Bewegungen, ausgetauscht werden nur Mengenänderungen, nie Bestände:
+- Startpunkt je Artikel (stand["ab"]): ab dann zählen Bons. Neu in helloCash angelegt → RechnungsFee
+  bucht dort seinen Bestand dazu. Verknüpfter Artikel ohne Startpunkt → RechnungsFee übernimmt einmal den
+  helloCash-Bestand als Korrektur (bis dahin hat helloCash den Bestand geführt).
+- helloCash → RechnungsFee: jeder abgeschlossene Bon ab dem Startpunkt wird einmal verarbeitet
+  (Verknüpfung bereich bon, ziel_id 0, Positionen im Stand); Position mit verknüpftem Artikel →
+  Lagerbewegung „kasse“. Ein stornierter Bon bucht genau diese Bewegungen zurück („kasse_storno“).
+- RechnungsFee → helloCash: stand["bestand"] ist der Bestand in RechnungsFee beim letzten Abgleich
+  (Bon-Bewegungen sind darin schon enthalten). Alles darüber hinaus (Wareneingang, Korrektur, Rechnung,
+  Lieferschein, Storno …) geht als Mengenänderung an helloCash. Bucht helloCash weniger (kein
+  Minusbestand erlaubt), gibt es einen Hinweis.
+
+Committet nicht; Schreibzugriffe auf helloCash passieren sofort.
+"""
+from __future__ import annotations
+
+import json
+from datetime import date, datetime, timezone
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from typing import Any, Callable
+
+from sqlalchemy.orm import Session
+
+from database.models import Artikel, ArtikelGruppe, HelloCashVerknuepfung, Lagerbewegung, Unternehmen, UstSatz
+
+BEREICHE = ("artikel", "dienstleistung")
+GRUPPEN_BEREICH = {"artikel": "warengruppe", "dienstleistung": "servicegruppe"}
+FELDER: dict[str, list[tuple[str, str]]] = {
+    "artikel": [
+        ("name", "Bezeichnung"), ("code", "Artikelcode"), ("preis", "Preis brutto"), ("steuersatz", "Steuersatz"),
+        ("einheit", "Einheit"), ("ek", "Einkaufspreis"), ("aktiv", "Aktiv"), ("gruppe", "Warengruppe"),
+        ("beschreibung", "Beschreibung"), ("lager", "Bestand führen"), ("mindestbestand", "Mindestbestand"),
+        ("minusbestand", "Minusbestand erlaubt"),
+    ],
+    "dienstleistung": [
+        ("name", "Bezeichnung"), ("code", "Code (EAN)"), ("preis", "Preis brutto"), ("steuersatz", "Steuersatz"),
+        ("aktiv", "Aktiv"), ("gruppe", "Servicegruppe"), ("beschreibung", "Beschreibung"),
+    ],
+}
+DETAIL = {"gruppe", "beschreibung", "lager", "mindestbestand", "minusbestand"}
+BESTAND_BESCHREIBUNG = "RechnungsFee"
+
+
+def _t(wert: Any) -> str:
+    return str(wert).strip() if wert is not None else ""
+
+
+def _zahl(wert: Any) -> Decimal | None:
+    s = _t(wert).replace(",", ".")
+    if not s:
+        return None
+    try:
+        return Decimal(s)
+    except InvalidOperation:
+        return None
+
+
+def _geld(wert: Any) -> str:
+    d = _zahl(wert)
+    return format(d.quantize(Decimal("0.01"), ROUND_HALF_UP), "f") if d is not None else ""
+
+
+def _ek(wert: Any) -> str:
+    d = _zahl(wert)
+    return "" if not d else _geld(d)   # helloCash: 0 = kein Einkaufspreis
+
+
+def _menge(wert: Any) -> str:
+    d = _zahl(wert)
+    if d is None:
+        return "0"
+    d = d.quantize(Decimal("0.001"), ROUND_HALF_UP)
+    return "0" if d == 0 else format(d.normalize(), "f")
+
+
+def _ja(wert: Any) -> str:
+    return "1" if str(wert).lower() in ("true", "1") else "0"
+
+
+def _einheit(wert: Any) -> str:
+    from utils.hellocash_uebernahme import _einheit as einheit
+    return einheit(wert)
+
+
+def jetzt_iso() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _zeit(wert: Any) -> datetime | None:
+    try:
+        z = datetime.fromisoformat(_t(wert).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return z if z.tzinfo else z.replace(tzinfo=timezone.utc)
+
+
+def stand_lesen(v: HelloCashVerknuepfung) -> dict:
+    try:
+        stand = json.loads(v.abgleich_stand) if v.abgleich_stand else {}
+    except ValueError:
+        stand = {}
+    return stand if isinstance(stand, dict) else {}
+
+
+def stand_setzen(v: HelloCashVerknuepfung, stand: dict) -> None:
+    v.abgleich_stand = json.dumps(stand, ensure_ascii=False, sort_keys=True)
+
+
+def _name(a: Artikel) -> str:
+    return f"{a.artikelnummer} {a.bezeichnung}"
+
+
+# ── vergleichbare Werte ──────────────────────────────────────────────────────────────────────
+
+def stand_rf(a: Artikel, bereich: str) -> dict:
+    s = {
+        "name": _t(a.bezeichnung)[:150], "code": _t(a.artikelcode)[:20 if bereich == "artikel" else 40],
+        "preis": _geld(a.vk_brutto), "steuersatz": _geld(a.steuersatz), "aktiv": "1" if a.aktiv else "0",
+        "gruppe": _t(a.gruppe_obj.name) if a.gruppe_obj else "", "beschreibung": _t(a.beschreibung),
+    }
+    if bereich == "artikel":
+        s.update(einheit=_t(a.einheit) or "Stück", ek=_ek(a.ek_netto), lager="1" if a.lager_aktiv else "0",
+                 mindestbestand=_menge(a.mindestbestand), minusbestand="1" if a.minusbestand_erlaubt else "0")
+    return s
+
+
+def ist_detail(hc: dict) -> bool:
+    return "category_id" in hc or "category" in hc
+
+
+def _hc_gruppe(db: Session, hc: dict, bereich: str) -> str:
+    """Name der Kategorie in helloCash; ist sie mit einer RechnungsFee-Gruppe verknüpft, deren
+    aktueller Name (eine umbenannte Gruppe benennt die Kategorie im selben Lauf mit um)."""
+    kat = hc.get("category") if isinstance(hc.get("category"), dict) else None
+    kat_id = hc.get("category_id") if hc.get("category_id") is not None else (kat or {}).get("id")
+    if kat_id in (None, 0, "0"):
+        return ""
+    v = db.query(HelloCashVerknuepfung).filter_by(bereich=GRUPPEN_BEREICH[bereich], hellocash_id=str(kat_id)).first()
+    g = db.get(ArtikelGruppe, v.ziel_id) if v else None
+    return _t(g.name) if g else _t((kat or {}).get("name"))
+
+
+def stand_hc(db: Session, hc: dict, bereich: str) -> dict:
+    s = {
+        "name": _t(hc.get("name")),
+        "code": (_t(hc.get("code")) or _t(hc.get("ean_code"))) if bereich == "artikel" else _t(hc.get("ean_code")),
+        "preis": _geld(hc.get("gross_selling_price")), "steuersatz": _geld(hc.get("tax_rate")),
+        "aktiv": "1" if hc.get("status", "active") == "active" else "0",
+    }
+    if bereich == "artikel":
+        s.update(einheit=_einheit(hc.get("unit")), ek=_ek(hc.get("purchase_price")))
+    if ist_detail(hc):
+        s.update(gruppe=_hc_gruppe(db, hc, bereich), beschreibung=_t(hc.get("comment")))
+        if bereich == "artikel":
+            s.update(lager="0" if str(hc.get("stock_status")) == "2" else "1",
+                     mindestbestand=_menge(hc.get("min_stocks")), minusbestand=_ja(hc.get("negative_stock")))
+    return s
+
+
+# ── Kategorien ───────────────────────────────────────────────────────────────────────────────
+
+class _Kategorien:
+    """Warengruppe/Servicegruppe ↔ Kategorie in helloCash (anlegen, umbenennen)."""
+
+    def __init__(self, db: Session, token: str, hinweise: list[str]):
+        self.db, self.token, self.hinweise = db, token, hinweise
+        self._liste: dict[str, list[dict]] = {}
+
+    def liste(self, bereich: str) -> list[dict]:
+        from utils import hellocash
+        if bereich not in self._liste:
+            self._liste[bereich] = hellocash.kategorien(self.token, bereich)
+        return self._liste[bereich]
+
+    def id_fuer(self, bereich: str, gruppe: ArtikelGruppe | None) -> int | None:
+        from utils import hellocash
+        if gruppe is None:
+            return None
+        gb = GRUPPEN_BEREICH[bereich]
+        v = self.db.query(HelloCashVerknuepfung).filter_by(bereich=gb, ziel_id=gruppe.id).first()
+        if v:
+            return int(v.hellocash_id)
+        name = _t(gruppe.name)
+        treffer = [k for k in self.liste(bereich) if _t(k.get("name")).lower() == name.lower()]
+        if treffer:
+            hc_id = str(treffer[0]["id"])
+        else:
+            neu = hellocash.kategorie_anlegen(self.token, bereich, name)
+            self.liste(bereich).append(neu)
+            hc_id = str(neu["id"])
+        if not self.db.query(HelloCashVerknuepfung).filter_by(bereich=gb, hellocash_id=hc_id).first():
+            self.db.add(HelloCashVerknuepfung(bereich=gb, hellocash_id=hc_id, ziel_id=gruppe.id))
+            self.db.flush()
+        return int(hc_id)
+
+    def namen_abgleichen(self) -> None:
+        """Umbenannte Gruppen: Kategorie in helloCash mit umbenennen. Gelöschte Gruppen: Verknüpfung lösen."""
+        from utils import hellocash
+        for bereich, gb in GRUPPEN_BEREICH.items():
+            links = self.db.query(HelloCashVerknuepfung).filter_by(bereich=gb).all()
+            if not links:
+                continue
+            nach_id = {str(k.get("id")): k for k in self.liste(bereich)}
+            for v in links:
+                g = self.db.get(ArtikelGruppe, v.ziel_id)
+                kat = nach_id.get(v.hellocash_id)
+                if g is None or kat is None:
+                    self.db.delete(v)
+                    continue
+                if _t(kat.get("name")) != _t(g.name):
+                    try:
+                        hellocash.kategorie_aendern(self.token, bereich, v.hellocash_id, {"name": _t(g.name)[:100]})
+                        kat["name"] = g.name
+                    except hellocash.HelloCashFehler as e:
+                        self.hinweise.append(f"Kategorie „{g.name}“: Umbenennen in helloCash fehlgeschlagen ({e}).")
+            self.db.flush()
+
+
+# ── nach helloCash schreiben ─────────────────────────────────────────────────────────────────
+
+def _lagermodus(a: Artikel) -> int:
+    """helloCash stock_status: 0 = führen mit Warnung beim Mindestbestand, 1 = ohne Warnung, 2 = nicht führen."""
+    if not a.lager_aktiv:
+        return 2
+    return 0 if (a.mindestbestand or 0) > 0 else 1
+
+
+def _hc_daten(a: Artikel, bereich: str, felder: list[str], hc: dict | None, kategorie_id: Callable[[], int | None]) -> dict:
+    """Teildatensatz für POST/PUT mit den Werten aus RechnungsFee."""
+    daten: dict[str, Any] = {}
+    for feld in felder:
+        if feld == "name":
+            daten["name"] = _t(a.bezeichnung)[:150]
+        elif feld == "code":
+            code = _t(a.artikelcode)
+            if bereich == "dienstleistung" or (hc and not _t(hc.get("code")) and _t(hc.get("ean_code"))):
+                daten["ean_code"] = code[:40] or None
+            else:
+                daten["code"] = code[:20] or None
+        elif feld in ("preis", "steuersatz"):
+            daten["gross_selling_price"] = float(Decimal(a.vk_brutto).quantize(Decimal("0.01"), ROUND_HALF_UP))
+            daten["tax_rate"] = float(a.steuersatz)
+        elif feld == "einheit":
+            daten["unit"] = (_t(a.einheit) or "Stück")[:25]
+        elif feld == "ek":
+            daten["purchase_price"] = float(a.ek_netto) if a.ek_netto else 0
+        elif feld == "aktiv":
+            daten["status"] = "active" if a.aktiv else "inactive"
+        elif feld == "gruppe":
+            daten["category_id"] = kategorie_id()
+        elif feld == "beschreibung":
+            daten["comment"] = _t(a.beschreibung) or None
+        elif feld in ("lager", "mindestbestand", "minusbestand"):
+            daten["stock_status"] = _lagermodus(a)
+            daten["min_stocks"] = float(a.mindestbestand or 0)
+            daten["negative_stock"] = bool(a.minusbestand_erlaubt)
+    return daten
+
+
+# ── in RechnungsFee übernehmen ───────────────────────────────────────────────────────────────
+
+def _preise_neu(db: Session, a: Artikel) -> None:
+    from api.artikel import _berechne_preise
+    unt = db.query(Unternehmen).first()
+    a.vk_brutto, a.vk_netto, a.ek_brutto = _berechne_preise(
+        Decimal(a.vk_brutto), Decimal(a.vk_netto) if a.vk_netto is not None else None, a.vk_eingabe or "brutto",
+        a.ek_netto, Decimal(a.steuersatz), bool(a.differenzbesteuerung), bool(unt and unt.ist_kleinunternehmer))
+
+
+def _nach_rf(db: Session, a: Artikel, feld: str, hc: dict, bereich: str) -> None:
+    """Wert aus helloCash übernehmen. ValueError, wenn er in RechnungsFee nicht geht."""
+    if feld == "name":
+        a.bezeichnung = _t(hc.get("name"))[:200] or a.bezeichnung
+    elif feld == "code":
+        wert = (_t(hc.get("code")) or _t(hc.get("ean_code"))) if bereich == "artikel" else _t(hc.get("ean_code"))
+        a.artikelcode = wert[:100] or None
+    elif feld == "preis":
+        preis = _zahl(hc.get("gross_selling_price"))
+        if preis is None:
+            raise ValueError("helloCash liefert keinen Preis.")
+        a.vk_brutto, a.vk_eingabe = preis, "brutto"
+        _preise_neu(db, a)
+    elif feld == "steuersatz":
+        satz = (_zahl(hc.get("tax_rate")) or Decimal("0")).quantize(Decimal("0.01"))
+        saetze = {Decimal(s.satz) for s in db.query(UstSatz).filter(UstSatz.ist_aktiv == True).all()}  # noqa: E712
+        if satz not in saetze:
+            raise ValueError(f"Steuersatz {_geld(satz).replace('.', ',')} % ist unter MwSt.-Sätze nicht eingerichtet.")
+        a.steuersatz = satz
+        _preise_neu(db, a)
+    elif feld == "einheit":
+        a.einheit = _einheit(hc.get("unit"))
+    elif feld == "ek":
+        ek = _zahl(hc.get("purchase_price"))
+        a.ek_netto = ek.quantize(Decimal("0.01")) if ek else None
+        _preise_neu(db, a)
+    elif feld == "aktiv":
+        a.aktiv = hc.get("status", "active") == "active"
+    elif feld == "gruppe":
+        name = _hc_gruppe(db, hc, bereich)
+        if not name:
+            a.gruppe_id = None
+        else:
+            from utils.hellocash_uebernahme import _Lauf
+            a.gruppe_id = _Lauf(db, bestaende=False).gruppe(bereich, name)
+    elif feld == "beschreibung":
+        a.beschreibung = _t(hc.get("comment")) or None
+    elif feld == "lager":
+        an = str(hc.get("stock_status")) != "2"
+        unt = db.query(Unternehmen).first()
+        if an and not (unt and unt.lagerführung_aktiv):
+            raise ValueError("Die Lagerführung ist unter Funktionen ausgeschaltet.")
+        a.lager_aktiv = an
+    elif feld == "mindestbestand":
+        a.mindestbestand = _zahl(hc.get("min_stocks")) or Decimal("0")
+    elif feld == "minusbestand":
+        a.minusbestand_erlaubt = _ja(hc.get("negative_stock")) == "1"
+    db.flush()
+
+
+# ── Abgleich ─────────────────────────────────────────────────────────────────────────────────
+
+class _Abgleich:
+    def __init__(self, db: Session, token: str, details: bool):
+        self.db, self.token, self.details = db, token, details
+        self.unt = db.query(Unternehmen).first()
+        self.lager = bool(self.unt and self.unt.lagerführung_aktiv)
+        self.geaendert: list[dict] = []
+        self.angelegt: list[dict] = []
+        self.abweichungen: list[dict] = []
+        self.hinweise: list[str] = []
+        self.bestand: list[dict] = []
+        self.kategorien = _Kategorien(db, token, self.hinweise)
+        self.jetzt = jetzt_iso()
+        self._neu_ids: set[str] = set()
+
+    # -- Stammdaten -----------------------------------------------------------------------------
+    def stammdaten(self, listen: dict[str, list[dict]]) -> dict[str, dict[str, dict]]:
+        """Liefert je Bereich die (ggf. per Einzelabfrage ergänzten) helloCash-Einträge nach ID."""
+        self.kategorien.namen_abgleichen()
+        hc_alle: dict[str, dict[str, dict]] = {}
+        for bereich in BEREICHE:
+            hc_nach_id = {str(h.get("id")): h for h in listen.get(bereich, [])}
+            hc_alle[bereich] = hc_nach_id
+            verknuepft: set[str] = set()
+            for v in self.db.query(HelloCashVerknuepfung).filter_by(bereich=bereich).order_by(HelloCashVerknuepfung.id).all():
+                a = self.db.get(Artikel, v.ziel_id)
+                if a is None:
+                    self.db.delete(v)
+                    continue
+                verknuepft.add(v.hellocash_id)
+                hc = hc_nach_id.get(v.hellocash_id)
+                if hc is None:
+                    continue   # in helloCash gelöscht: nichts tun, Bestand bleibt unverändert
+                hc = self._vergleichen(bereich, v, a, hc)
+                hc_nach_id[v.hellocash_id] = hc
+            self._neue_anlegen(bereich, hc_nach_id)
+            ohne = [h for i, h in hc_nach_id.items() if i not in verknuepft and i not in self._neu_ids
+                    and h.get("status", "active") == "active"]
+            if ohne:
+                art = "Artikel" if bereich == "artikel" else "Dienstleistungen"
+                self.hinweise.append(
+                    f"{len(ohne)} {art} in helloCash {'ist' if len(ohne) == 1 else 'sind'} mit nichts in RechnungsFee "
+                    "verknüpft. Übernehmen kannst du sie unter Einstellungen → Kassensystem → „Stammdaten übernehmen“.")
+        self.db.flush()
+        return hc_alle
+
+    def _vergleichen(self, bereich: str, v: HelloCashVerknuepfung, a: Artikel, hc: dict) -> dict:
+        from utils import hellocash
+
+        stand = stand_lesen(v)
+        alt = stand.get("felder")
+        rf = stand_rf(a, bereich)
+        # Detailfelder ohne Einzelabfrage nur prüfen, wenn sie sich in RechnungsFee geändert haben
+        if not ist_detail(hc) and (self.details or alt is None
+                                   or any(rf.get(f) != alt.get(f) for f in DETAIL if f in rf)):
+            try:
+                hc = {**hc, **hellocash.stammdatum(self.token, bereich, v.hellocash_id)}
+            except hellocash.HelloCashFehler as e:
+                self.hinweise.append(f"{_name(a)}: Einzelabfrage in helloCash fehlgeschlagen ({e}).")
+        hcv = stand_hc(self.db, hc, bereich)
+        felder = [f for f, _ in FELDER[bereich] if f in hcv]
+        neu = dict(alt or {})
+        nach_hc, konflikt = [], []
+        for feld in felder:
+            if alt is None or feld not in alt:
+                if rf[feld] == hcv[feld]:
+                    neu[feld] = rf[feld]
+                else:
+                    konflikt.append(feld)
+                continue
+            r_neu, h_neu = rf[feld] != alt[feld], hcv[feld] != alt[feld]
+            if rf[feld] == hcv[feld]:
+                neu[feld] = rf[feld]
+            elif h_neu:
+                konflikt.append(feld)   # RechnungsFee führt: Änderungen an der Kasse nie stillschweigend
+            elif r_neu:
+                nach_hc.append(feld)
+        if nach_hc:
+            try:
+                daten = _hc_daten(a, bereich, nach_hc, hc, lambda: self.kategorien.id_fuer(bereich, a.gruppe_obj))
+                hellocash.stammdatum_aendern(self.token, bereich, v.hellocash_id, daten)
+                for feld in nach_hc:
+                    neu[feld] = rf[feld]
+                self.geaendert.append({"artikel_id": a.id, "name": _name(a), "nach_hellocash": [dict(FELDER[bereich])[f] for f in nach_hc]})
+            except hellocash.HelloCashFehler as e:
+                self.hinweise.append(f"{_name(a)}: Änderung an helloCash fehlgeschlagen ({e}). Neuer Versuch beim nächsten Abgleich.")
+        stand["felder"] = neu
+        stand_setzen(v, stand)
+        if konflikt:
+            self.abweichungen.append({
+                "bereich": bereich, "hellocash_id": v.hellocash_id, "artikel_id": a.id,
+                "artikelnummer": a.artikelnummer, "name": a.bezeichnung,
+                "felder": [{"feld": f, "label": dict(FELDER[bereich])[f], "rechnungsfee": _anzeige(rf[f], f),
+                            "hellocash": _anzeige(hcv[f], f)} for f in konflikt],
+            })
+        return hc
+
+    def _neue_anlegen(self, bereich: str, hc_nach_id: dict[str, dict]) -> None:
+        from utils import hellocash
+
+        vergeben = {v.ziel_id for v in self.db.query(HelloCashVerknuepfung).filter(
+            HelloCashVerknuepfung.bereich.in_(BEREICHE)).all()}
+        neue = (self.db.query(Artikel).filter(Artikel.aktiv == True, Artikel.typ == bereich)  # noqa: E712
+                .order_by(Artikel.id).all())
+        for a in neue:
+            if a.id in vergeben:
+                continue
+            felder = [f for f, _ in FELDER[bereich]]
+            try:
+                daten = _hc_daten(a, bereich, felder, None, lambda a=a: self.kategorien.id_fuer(bereich, a.gruppe_obj))
+                daten["net_selling_price"] = float(Decimal(a.vk_netto).quantize(Decimal("0.01"), ROUND_HALF_UP))
+                if bereich == "artikel" and not (self.lager and a.lager_aktiv):
+                    daten["stock_status"] = 2
+                neu = hellocash.stammdatum_anlegen(self.token, bereich, daten)
+            except hellocash.HelloCashFehler as e:
+                self.hinweise.append(f"{_name(a)}: Anlegen in helloCash fehlgeschlagen ({e}). Neuer Versuch beim nächsten Abgleich.")
+                continue
+            hc_id = str(neu["id"])
+            v = HelloCashVerknuepfung(bereich=bereich, hellocash_id=hc_id, ziel_id=a.id)
+            stand: dict[str, Any] = {"felder": stand_rf(a, bereich)}
+            if bereich == "artikel" and self.lager and a.lager_aktiv:
+                bestand = Decimal(a.bestand_aktuell or 0)
+                gebucht = Decimal("0")
+                if bestand:
+                    try:
+                        gebucht = hellocash.bestand_aendern(self.token, hc_id, bestand, BESTAND_BESCHREIBUNG)
+                    except hellocash.HelloCashFehler as e:
+                        self.hinweise.append(f"{_name(a)}: Bestand in helloCash nicht gebucht ({e}).")
+                        gebucht = None
+                if gebucht is not None:
+                    stand.update(bestand=str(bestand), ab=self.jetzt)
+                    if gebucht != bestand:
+                        self.hinweise.append(f"{_name(a)}: helloCash hat nur {_menge(gebucht)} statt {_menge(bestand)} gebucht.")
+            stand_setzen(v, stand)
+            self.db.add(v)
+            self.db.flush()
+            self._neu_ids.add(hc_id)
+            hc_nach_id[hc_id] = {**neu, "stocks": a.bestand_aktuell}
+            self.angelegt.append({"artikel_id": a.id, "name": _name(a), "bereich": bereich})
+
+    # -- Bestand --------------------------------------------------------------------------------
+    def _gefuehrt(self, a: Artikel | None) -> bool:
+        return bool(self.lager and a is not None and a.lager_aktiv)
+
+    def bestand_abgleichen(self, hc_artikel: dict[str, dict]) -> None:
+        from utils import hellocash
+
+        if not self.lager:
+            return
+        links = self.db.query(HelloCashVerknuepfung).filter_by(bereich="artikel").order_by(HelloCashVerknuepfung.id).all()
+        # 1. Startpunkt: verknüpfte Artikel ohne Startpunkt übernehmen einmal den helloCash-Bestand
+        for v in links:
+            a = self.db.get(Artikel, v.ziel_id)
+            stand = stand_lesen(v)
+            if not self._gefuehrt(a) or "ab" in stand:
+                continue
+            hc = hc_artikel.get(v.hellocash_id)
+            if hc is None:
+                continue
+            if "stocks" not in hc:
+                try:
+                    hc = {**hc, **hellocash.stammdatum(self.token, "artikel", v.hellocash_id)}
+                except hellocash.HelloCashFehler as e:
+                    self.hinweise.append(f"{_name(a)}: Bestand aus helloCash nicht lesbar ({e}).")
+                    continue
+            if str(hc.get("stock_status")) == "2":
+                continue
+            neu = (_zahl(hc.get("stocks")) or Decimal("0")).quantize(Decimal("0.001"))
+            alt = Decimal(a.bestand_aktuell or 0)
+            if neu != alt:
+                a.bestand_aktuell = neu
+                self.db.add(Lagerbewegung(artikel_id=a.id, rechnung_id=None, menge=neu - alt, art="korrektur",
+                                          kommentar="Bestand aus helloCash übernommen"))
+                self.bestand.append({"artikel_id": a.id, "name": _name(a), "text": f"Bestand aus helloCash übernommen: {_menge(neu)}"})
+            stand.update(bestand=str(neu), ab=self.jetzt)
+            stand_setzen(v, stand)
+        self.db.flush()
+
+        # 2. Bons aus helloCash
+        self._bons(links)
+
+        # 3. eigene Bewegungen nach helloCash
+        for v in links:
+            a = self.db.get(Artikel, v.ziel_id)
+            stand = stand_lesen(v)
+            if not self._gefuehrt(a) or "ab" not in stand:
+                continue
+            alt = Decimal(stand.get("bestand") or "0")
+            delta = Decimal(a.bestand_aktuell or 0) - alt
+            if not delta:
+                continue
+            try:
+                gebucht = hellocash.bestand_aendern(self.token, v.hellocash_id, delta, BESTAND_BESCHREIBUNG)
+            except hellocash.HelloCashFehler as e:
+                self.hinweise.append(f"{_name(a)}: Bestandsänderung an helloCash fehlgeschlagen ({e}). Neuer Versuch beim nächsten Abgleich.")
+                continue
+            stand["bestand"] = str(Decimal(a.bestand_aktuell or 0))
+            stand_setzen(v, stand)
+            self.bestand.append({"artikel_id": a.id, "name": _name(a), "text": f"nach helloCash: {'+' if delta > 0 else ''}{_menge(delta)}"})
+            if gebucht != delta:
+                self.hinweise.append(
+                    f"{_name(a)}: helloCash hat nur {_menge(gebucht)} statt {_menge(delta)} gebucht, weil dort kein "
+                    "Minusbestand erlaubt ist. Die Bestände weichen jetzt voneinander ab.")
+        self.db.flush()
+
+    def _bons(self, links: list[HelloCashVerknuepfung]) -> None:
+        from utils import hellocash
+
+        starts = {}
+        for v in links:
+            stand = stand_lesen(v)
+            a = self.db.get(Artikel, v.ziel_id)
+            z = _zeit(stand.get("ab"))
+            if self._gefuehrt(a) and z:
+                starts[v.hellocash_id] = (v, z)
+        if not starts:
+            return
+        heute = date.today()
+        frueh = min(z for _, z in starts.values()).astimezone().date()
+        von = self.unt.hellocash_bon_stand or frueh
+        verarbeitet = {v.hellocash_id: v for v in self.db.query(HelloCashVerknuepfung).filter_by(bereich="bon").all()}
+        try:
+            abgeschlossen = hellocash.bons(self.token, von.isoformat(), heute.isoformat(), "completed")
+            storniert = hellocash.bons(self.token, frueh.isoformat(), heute.isoformat(), "cancelled")
+        except hellocash.HelloCashFehler as e:
+            self.hinweise.append(f"Bons aus helloCash nicht lesbar ({e}). Neuer Versuch beim nächsten Abgleich.")
+            return
+        fehler = False
+        storno_ids = {str(b.get("id")) for b in storniert}
+        for b in abgeschlossen:
+            bid = str(b.get("id"))
+            if bid in verarbeitet or bid in storno_ids:
+                continue
+            try:
+                detail = hellocash.bon(self.token, bid)
+            except hellocash.HelloCashFehler as e:
+                self.hinweise.append(f"Bon {b.get('invoice_number') or bid} nicht lesbar ({e}).")
+                fehler = True
+                continue
+            verarbeitet[bid] = self._bon_buchen(detail, starts)
+        for b in storniert:
+            bid = str(b.get("id"))
+            v = verarbeitet.get(bid)
+            if v is None:
+                # vor dem ersten Lesen schon storniert: in helloCash ist nichts abgebucht
+                v = HelloCashVerknuepfung(bereich="bon", hellocash_id=bid, ziel_id=0,
+                                          hellocash_nummer=_t(b.get("invoice_number"))[:40] or None)
+                stand_setzen(v, {"pos": [], "storno": True})
+                self.db.add(v)
+                verarbeitet[bid] = v
+                continue
+            stand = stand_lesen(v)
+            if stand.get("storno"):
+                continue
+            self._bon_zurueck(v, stand)
+        if not fehler:
+            self.unt.hellocash_bon_stand = heute
+        self.db.flush()
+
+    def _bon_buchen(self, bon: dict, starts: dict) -> HelloCashVerknuepfung:
+        nummer = _t(bon.get("invoice_number"))
+        zeit = _zeit(bon.get("created_at"))
+        pos = []
+        for p in bon.get("items") or []:
+            if p.get("article_id") is None:
+                continue
+            start = starts.get(str(p["article_id"]))
+            if start is None or zeit is None or zeit < start[1]:
+                continue
+            v_art, _ = start
+            a = self.db.get(Artikel, v_art.ziel_id)
+            menge = (_zahl(p.get("quantity")) or Decimal("0")).quantize(Decimal("0.001"))
+            if not menge or a is None:
+                continue
+            a.bestand_aktuell = Decimal(a.bestand_aktuell or 0) - menge
+            self.db.add(Lagerbewegung(artikel_id=a.id, rechnung_id=None, menge=-menge, art="kasse",
+                                      kommentar=f"helloCash-Bon {nummer}".strip()))
+            s = stand_lesen(v_art)
+            s["bestand"] = str(Decimal(s.get("bestand") or "0") - menge)
+            stand_setzen(v_art, s)
+            pos.append([a.id, str(menge)])
+            self.bestand.append({"artikel_id": a.id, "name": _name(a), "text": f"Bon {nummer}: −{_menge(menge)}"})
+        v = HelloCashVerknuepfung(bereich="bon", hellocash_id=str(bon.get("id")), ziel_id=0, hellocash_nummer=nummer[:40] or None)
+        stand_setzen(v, {"pos": pos, "storno": False})
+        self.db.add(v)
+        self.db.flush()
+        return v
+
+    def _bon_zurueck(self, v: HelloCashVerknuepfung, stand: dict) -> None:
+        for artikel_id, menge_text in stand.get("pos") or []:
+            a = self.db.get(Artikel, artikel_id)
+            if a is None:
+                continue
+            menge = Decimal(menge_text)
+            a.bestand_aktuell = Decimal(a.bestand_aktuell or 0) + menge
+            self.db.add(Lagerbewegung(artikel_id=a.id, rechnung_id=None, menge=menge, art="kasse_storno",
+                                      kommentar=f"helloCash-Bon {v.hellocash_nummer or v.hellocash_id} storniert"))
+            v_art = self.db.query(HelloCashVerknuepfung).filter_by(bereich="artikel", ziel_id=a.id).first()
+            if v_art is not None:
+                s = stand_lesen(v_art)
+                if "bestand" in s:
+                    s["bestand"] = str(Decimal(s["bestand"]) + menge)
+                    stand_setzen(v_art, s)
+            self.bestand.append({"artikel_id": a.id, "name": _name(a),
+                                 "text": f"Bon {v.hellocash_nummer or v.hellocash_id} storniert: +{_menge(menge)}"})
+        stand["storno"] = True
+        stand_setzen(v, stand)
+
+
+def _anzeige(wert: str, feld: str) -> str:
+    if feld in ("aktiv", "lager", "minusbestand"):
+        return "ja" if wert == "1" else "nein"
+    if feld in ("preis", "ek") and wert:
+        return wert.replace(".", ",") + " €"
+    if feld == "steuersatz" and wert:
+        return wert.replace(".", ",") + " %"
+    if feld == "mindestbestand":
+        return wert.replace(".", ",")
+    return wert or "–"
+
+
+def artikel_abgleichen(db: Session, token: str, *, details: bool = False) -> dict:
+    """Stammdaten und Bestand abgleichen. details=True: Einzelabfrage für jeden verknüpften Eintrag."""
+    from utils import hellocash
+
+    lauf = _Abgleich(db, token, details)
+    listen = {b: hellocash.stammdaten_liste(token, b) for b in BEREICHE}
+    hc = lauf.stammdaten(listen)
+    lauf.bestand_abgleichen(hc["artikel"])
+    return {"angelegt": lauf.angelegt, "geaendert": lauf.geaendert, "abweichungen": lauf.abweichungen,
+            "bestand": lauf.bestand, "hinweise": lauf.hinweise}
+
+
+def abweichung_klaeren(db: Session, token: str, bereich: str, hellocash_id: str, auswahl: dict[str, str]) -> None:
+    """Je Feld "rf" (RechnungsFee gilt → nach helloCash) oder "hc" (helloCash gilt → nach RechnungsFee)."""
+    from utils import hellocash
+
+    if bereich not in BEREICHE:
+        raise ValueError("Unbekannter Bereich.")
+    v = db.query(HelloCashVerknuepfung).filter_by(bereich=bereich, hellocash_id=hellocash_id).first()
+    a = db.get(Artikel, v.ziel_id) if v else None
+    if a is None:
+        raise ValueError("Dieser helloCash-Eintrag ist nicht verknüpft.")
+    labels = dict(FELDER[bereich])
+    if set(auswahl) - set(labels) or any(w not in ("rf", "hc") for w in auswahl.values()):
+        raise ValueError("Ungültige Auswahl.")
+    hc = hellocash.stammdatum(token, bereich, hellocash_id)
+    for feld, seite in auswahl.items():
+        if seite == "hc":
+            _nach_rf(db, a, feld, hc, bereich)
+    nach_hc = [f for f, seite in auswahl.items() if seite == "rf"]
+    if nach_hc:
+        hellocash.stammdatum_aendern(token, bereich, hellocash_id, _hc_daten(
+            a, bereich, nach_hc, hc, lambda: _Kategorien(db, token, []).id_fuer(bereich, a.gruppe_obj)))
+    stand = stand_lesen(v)
+    felder = stand.get("felder") or {}
+    rf = stand_rf(a, bereich)
+    for feld in auswahl:
+        felder[feld] = rf[feld]
+    stand["felder"] = felder
+    stand_setzen(v, stand)
+    db.flush()

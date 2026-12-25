@@ -485,6 +485,79 @@ def kunden_verknuepfung_loesen(verknuepfung_id: int, db: Session = Depends(get_d
     db.commit()
 
 
+# ── Artikel, Dienstleistungen, Warengruppen und Bestand (Stufe 2) ────────────────────────────
+
+class HelloCashArtikelEintrag(BaseModel):
+    artikel_id: int
+    name: str
+    bereich: Optional[str] = None
+    nach_hellocash: list[str] = []
+    text: Optional[str] = None
+
+
+class HelloCashArtikelAbweichung(BaseModel):
+    bereich: str
+    hellocash_id: str
+    artikel_id: int
+    artikelnummer: Optional[str] = None
+    name: str
+    felder: list[HelloCashAbweichungFeld]
+
+
+class HelloCashArtikelAbgleich(BaseModel):
+    angelegt: list[HelloCashArtikelEintrag] = []
+    geaendert: list[HelloCashArtikelEintrag] = []
+    abweichungen: list[HelloCashArtikelAbweichung] = []
+    bestand: list[HelloCashArtikelEintrag] = []
+    hinweise: list[str] = []
+
+
+def _artikel_abgleich_token(db: Session) -> str:
+    token = hellocash_token(db)
+    u = db.query(Unternehmen).first()
+    if not u.hellocash_artikel_abgleich:
+        raise HTTPException(409, "Der Artikelabgleich mit helloCash ist nicht eingeschaltet.")
+    return token
+
+
+@router.post("/artikel/abgleich", response_model=HelloCashArtikelAbgleich)
+def artikel_abgleich(details: bool = False, db: Session = Depends(get_db)):
+    """Artikel/Dienstleistungen/Warengruppen nach helloCash, Bons → Lagerabgang, eigene
+    Bestandsänderungen → helloCash (`utils/hellocash_artikelsync.py`). details=true: Einzelabfrage
+    für jeden verknüpften Eintrag (App-Start, Fenster in der Artikelliste)."""
+    from utils.hellocash_artikelsync import artikel_abgleichen
+
+    token = _artikel_abgleich_token(db)
+    try:
+        ergebnis = artikel_abgleichen(db, token, details=details)
+        db.commit()
+    except hellocash.HelloCashFehler as e:
+        db.commit()   # bereits nach helloCash Geschriebenes (Anlegen, Bestand) muss gemerkt bleiben
+        raise HTTPException(502, str(e)) from e
+    except Exception:
+        db.rollback()
+        raise
+    return HelloCashArtikelAbgleich(**ergebnis)
+
+
+@router.post("/artikel/{bereich}/{hellocash_id}/abweichung", status_code=204)
+def artikel_abweichung_klaeren(bereich: str, hellocash_id: str, data: HelloCashAbweichungAnfrage,
+                               db: Session = Depends(get_db)):
+    """Abweichende Artikeldaten entscheiden: je Feld gilt RechnungsFee ("rf") oder helloCash ("hc")."""
+    from utils.hellocash_artikelsync import abweichung_klaeren
+
+    token = _artikel_abgleich_token(db)
+    try:
+        abweichung_klaeren(db, token, bereich, hellocash_id, data.auswahl)
+        db.commit()
+    except hellocash.HelloCashFehler as e:
+        db.rollback()
+        raise HTTPException(502, str(e)) from e
+    except ValueError as e:
+        db.rollback()
+        raise HTTPException(409, str(e)) from e
+
+
 class HelloCashUebernahmeAnfrage(BaseModel):
     artikel: bool = True
     dienstleistungen: bool = True

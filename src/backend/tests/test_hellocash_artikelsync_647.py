@@ -1,0 +1,336 @@
+"""Issue #647 Stufe 2: Artikel, Dienstleistungen, Warengruppen und Bestand mit helloCash abgleichen.
+RechnungsFee führt die Stammdaten; Bestände werden nie überschrieben, nur Mengenänderungen ausgetauscht."""
+import copy
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+
+import pytest
+from fastapi import HTTPException
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+from api import hellocash as hc_api
+from database.connection import Base
+from database.models import Artikel, ArtikelGruppe, HelloCashVerknuepfung, Lagerbewegung, Unternehmen, UstSatz
+from database.seed import seed_nummernkreise
+from utils import geheimnisse, hellocash
+from utils.hellocash_artikelsync import stand_lesen, stand_setzen
+
+
+def _iso(delta_min=0):
+    return (datetime.now(timezone.utc) + timedelta(minutes=delta_min)).isoformat(timespec="seconds")
+
+
+@pytest.fixture
+def db():
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    s = sessionmaker(bind=engine)()
+    u = Unternehmen(firmenname="Laden", strasse="Weg", hausnummer="1", plz="12345", ort="Ort")
+    s.add(u)
+    for satz in ("0", "7", "19"):
+        s.add(UstSatz(satz=Decimal(satz), bezeichnung=f"{satz} %", ist_aktiv=True))
+    s.commit()
+    seed_nummernkreise(s)
+    u.hellocash_aktiv = True
+    u.hellocash_artikel_abgleich = True
+    u.lagerführung_aktiv = True
+    geheimnisse.passwort_setzen(u, "hellocash_token", "geheim")
+    s.commit()
+    yield s
+    s.close()
+
+
+@pytest.fixture
+def kasse(monkeypatch):
+    k = {"artikel": {}, "dienstleistung": {}, "kat": {"artikel": {}, "dienstleistung": {}},
+         "bons": {}, "puts": [], "stock": [], "naechste": 100}
+
+    def neue_id():
+        k["naechste"] += 1
+        return k["naechste"]
+
+    LISTE = ["id", "name", "short_name", "code", "ean_code", "unit", "tax_rate", "net_selling_price",
+             "gross_selling_price", "purchase_price", "status"]
+
+    def fake(token, pfad, parameter=None, **kw):
+        seite = {"has_more": False}
+        methode = kw.get("methode", "GET")
+        daten = kw.get("daten")
+        for bereich, basis in (("artikel", "/articles"), ("dienstleistung", "/services")):
+            if pfad == basis:
+                if methode == "POST":
+                    neu = {"id": neue_id(), "status": "active", "stocks": 0, "stock_status": 1,
+                           "negative_stock": False, "min_stocks": 0, "comment": None, "category_id": None,
+                           "code": None, "ean_code": None, "unit": None, "purchase_price": 0, **daten}
+                    k[bereich][neu["id"]] = neu
+                    return {"data": copy.deepcopy(neu)}
+                return {"data": [{f: a.get(f) for f in LISTE} for a in k[bereich].values()], "pagination": seite}
+            if pfad.startswith(basis + "/") and pfad.endswith("/change-stock"):
+                aid = int(pfad.split("/")[2])
+                a = k["artikel"][aid]
+                delta = Decimal(str(daten["stock_change"]))
+                alt = Decimal(str(a["stocks"]))
+                neu = alt + delta
+                if neu < 0 and not a.get("negative_stock"):
+                    neu = Decimal("0")
+                a["stocks"] = float(neu)
+                k["stock"].append((aid, delta))
+                return {"data": {"change": float(neu - alt)}}
+            if pfad.startswith(basis + "/"):
+                aid = int(pfad.rsplit("/", 1)[1])
+                a = k[bereich][aid]
+                if methode == "PUT":
+                    k["puts"].append((bereich, aid, daten))
+                    a.update(daten)
+                    return None
+                d = copy.deepcopy(a)
+                kat = k["kat"][bereich].get(a.get("category_id"))
+                d["category"] = {"id": kat["id"], "name": kat["name"]} if kat else None
+                return {"data": d}
+        for bereich, basis in (("artikel", "/article-categories"), ("dienstleistung", "/service-categories")):
+            if pfad == basis:
+                if methode == "POST":
+                    neu = {"id": neue_id(), "name": daten["name"], "status": "active"}
+                    k["kat"][bereich][neu["id"]] = neu
+                    return {"data": dict(neu)}
+                return {"data": list(k["kat"][bereich].values()), "pagination": seite}
+            if pfad.startswith(basis + "/"):
+                kid = int(pfad.rsplit("/", 1)[1])
+                k["kat"][bereich][kid].update(daten)
+                return None
+        if pfad == "/invoices":
+            status = parameter["status"]
+            return {"data": [{"id": b["id"], "invoice_number": b["invoice_number"], "created_at": b["created_at"]}
+                             for b in k["bons"].values() if b["status"] == status], "pagination": seite}
+        if pfad.startswith("/invoices/"):
+            return {"data": copy.deepcopy(k["bons"][int(pfad.rsplit("/", 1)[1])])}
+        raise AssertionError(pfad)
+
+    monkeypatch.setattr(hellocash, "_anfrage", fake)
+
+    def bon(artikel_id, menge, zeit=None, status="completed"):
+        b = {"id": neue_id(), "invoice_number": str(len(k["bons"]) + 1), "status": status,
+             "created_at": zeit or _iso(1), "items": [{"article_id": artikel_id, "service_id": None, "quantity": menge}]}
+        k["bons"][b["id"]] = b
+        if status == "completed":
+            a = k["artikel"][artikel_id]
+            a["stocks"] = float(Decimal(str(a["stocks"])) - Decimal(str(menge)))
+        return b
+
+    k["bon"] = bon
+    return k
+
+
+def _artikel(db, name="Kabel", bestand="6", preis="11.90", **kw):
+    from api.artikel import _naechste_artikelnummer
+    a = Artikel(artikelnummer=_naechste_artikelnummer(db), typ=kw.pop("typ", "artikel"), bezeichnung=name,
+                einheit="Stück", steuersatz=Decimal("19"), vk_brutto=Decimal(preis),
+                vk_netto=(Decimal(preis) / Decimal("1.19")).quantize(Decimal("0.0001")), vk_eingabe="brutto",
+                lager_aktiv=True, bestand_aktuell=Decimal(bestand), aktiv=True, **kw)
+    db.add(a)
+    db.commit()
+    return a
+
+
+def _abgleich(db, details=False):
+    return hc_api.artikel_abgleich(details=details, db=db)
+
+
+def _hc_id(db, a):
+    return int(db.query(HelloCashVerknuepfung).filter_by(bereich="artikel", ziel_id=a.id).one().hellocash_id)
+
+
+def test_neuer_artikel_wird_mit_gruppe_und_bestand_angelegt(db, kasse):
+    g = ArtikelGruppe(typ="artikel", name="Zubehör", aktiv=True)
+    db.add(g)
+    db.commit()
+    a = _artikel(db, gruppe_id=g.id)
+    erg = _abgleich(db)
+    assert [e.name for e in erg.angelegt] == [f"{a.artikelnummer} Kabel"]
+    hc = kasse["artikel"][_hc_id(db, a)]
+    assert hc["name"] == "Kabel" and hc["gross_selling_price"] == 11.9 and hc["tax_rate"] == 19
+    assert kasse["kat"]["artikel"][hc["category_id"]]["name"] == "Zubehör"
+    assert hc["stocks"] == 6
+    # zweiter Lauf: nichts mehr zu tun
+    erg = _abgleich(db)
+    assert erg.angelegt == [] and erg.geaendert == [] and erg.abweichungen == [] and kasse["stock"] == [(_hc_id(db, a), Decimal("6"))]
+
+
+def test_fremdleistung_und_inaktive_werden_nicht_angelegt(db, kasse):
+    _artikel(db, name="Fremd", typ="fremdleistung")
+    a = _artikel(db, name="Alt")
+    a.aktiv = False
+    db.commit()
+    assert _abgleich(db).angelegt == []
+
+
+def test_aenderung_in_rechnungsfee_geht_nach_hellocash(db, kasse):
+    a = _artikel(db)
+    _abgleich(db)
+    a.vk_brutto = Decimal("12.50")
+    a.bezeichnung = "Kabel 2 m"
+    db.commit()
+    erg = _abgleich(db)
+    hc = kasse["artikel"][_hc_id(db, a)]
+    assert (hc["name"], hc["gross_selling_price"]) == ("Kabel 2 m", 12.5)
+    assert erg.geaendert[0].nach_hellocash == ["Bezeichnung", "Preis brutto"] and erg.abweichungen == []
+
+
+def test_aenderung_in_hellocash_wird_abweichung(db, kasse):
+    a = _artikel(db)
+    _abgleich(db)
+    hc_id = _hc_id(db, a)
+    kasse["artikel"][hc_id]["gross_selling_price"] = 13.0
+    erg = _abgleich(db)
+    assert [f.feld for f in erg.abweichungen[0].felder] == ["preis"]
+    assert erg.abweichungen[0].felder[0].hellocash == "13,00 €"
+    assert Decimal(db.get(Artikel, a.id).vk_brutto) == Decimal("11.90")
+    hc_api.artikel_abweichung_klaeren("artikel", str(hc_id), hc_api.HelloCashAbweichungAnfrage(auswahl={"preis": "hc"}), db=db)
+    a = db.get(Artikel, a.id)
+    assert Decimal(a.vk_brutto) == Decimal("13.00") and Decimal(a.vk_netto) == Decimal("10.9244")
+    assert _abgleich(db).abweichungen == []
+
+
+def test_abweichung_rechnungsfee_gilt(db, kasse):
+    a = _artikel(db)
+    _abgleich(db)
+    hc_id = _hc_id(db, a)
+    kasse["artikel"][hc_id]["name"] = "Kabelchen"
+    hc_api.artikel_abweichung_klaeren("artikel", str(hc_id), hc_api.HelloCashAbweichungAnfrage(auswahl={"name": "rf"}), db=db)
+    assert kasse["artikel"][hc_id]["name"] == "Kabel"
+    assert _abgleich(db).abweichungen == []
+
+
+def test_gruppe_umbenannt_benennt_kategorie_um(db, kasse):
+    g = ArtikelGruppe(typ="artikel", name="Zubehör", aktiv=True)
+    db.add(g)
+    db.commit()
+    a = _artikel(db, gruppe_id=g.id)
+    _abgleich(db)
+    g.name = "Zubehör & Kabel"
+    db.commit()
+    erg = _abgleich(db, details=True)
+    kat_id = kasse["artikel"][_hc_id(db, a)]["category_id"]
+    assert kasse["kat"]["artikel"][kat_id]["name"] == "Zubehör & Kabel"
+    assert erg.abweichungen == []
+
+
+def _verknuepft_ohne_stand(db, kasse, bestand_rf="2", bestand_hc=6):
+    a = _artikel(db, bestand=bestand_rf)
+    hc_id = 900 + a.id
+    kasse["artikel"][hc_id] = {"id": hc_id, "name": "Kabel", "code": None, "ean_code": None, "unit": "Stück",
+                               "tax_rate": 19, "gross_selling_price": 11.9, "net_selling_price": 10.0,
+                               "purchase_price": 0, "status": "active", "stocks": bestand_hc, "stock_status": 1,
+                               "negative_stock": False, "min_stocks": 0, "comment": None, "category_id": None}
+    db.add(HelloCashVerknuepfung(bereich="artikel", hellocash_id=str(hc_id), ziel_id=a.id))
+    db.commit()
+    return a, hc_id
+
+
+def test_verknuepft_ohne_startpunkt_uebernimmt_hellocash_bestand(db, kasse):
+    a, hc_id = _verknuepft_ohne_stand(db, kasse)
+    erg = _abgleich(db)
+    a = db.get(Artikel, a.id)
+    assert a.bestand_aktuell == Decimal("6")
+    bew = db.query(Lagerbewegung).filter_by(artikel_id=a.id).one()
+    assert (bew.art, bew.menge, bew.kommentar) == ("korrektur", Decimal("4"), "Bestand aus helloCash übernommen")
+    assert kasse["stock"] == [] and erg.abweichungen == []
+
+
+def test_beispiel_rechnung_und_bon_ergeben_drei(db, kasse):
+    """6 auf Lager, 2× per Rechnung in RechnungsFee, 1× per Bon an der Kasse → beide Seiten 3."""
+    a, hc_id = _verknuepft_ohne_stand(db, kasse, bestand_rf="6", bestand_hc=6)
+    _abgleich(db)
+    a = db.get(Artikel, a.id)
+    a.bestand_aktuell = Decimal("4")          # Rechnung über 2 Stück
+    db.add(Lagerbewegung(artikel_id=a.id, menge=Decimal("-2"), art="abgang"))
+    db.commit()
+    kasse["bon"](hc_id, 1)                    # helloCash: 5
+    erg = _abgleich(db)
+    assert db.get(Artikel, a.id).bestand_aktuell == Decimal("3")
+    assert kasse["artikel"][hc_id]["stocks"] == 3
+    assert kasse["stock"] == [(hc_id, Decimal("-2"))]
+    kasse_bew = db.query(Lagerbewegung).filter_by(artikel_id=a.id, art="kasse").one()
+    assert kasse_bew.menge == Decimal("-1") and kasse_bew.kommentar.startswith("helloCash-Bon")
+    assert erg.hinweise == []
+    # erneuter Lauf: nichts doppelt
+    _abgleich(db)
+    assert db.get(Artikel, a.id).bestand_aktuell == Decimal("3") and kasse["artikel"][hc_id]["stocks"] == 3
+
+
+def test_bon_vor_startpunkt_zaehlt_nicht(db, kasse):
+    a, hc_id = _verknuepft_ohne_stand(db, kasse, bestand_rf="6", bestand_hc=6)
+    _abgleich(db)
+    b = kasse["bon"](hc_id, 1, zeit=_iso(-60))
+    kasse["artikel"][hc_id]["stocks"] = 6     # Bon vor dem Startpunkt steckt schon im übernommenen Bestand
+    _abgleich(db)
+    assert db.get(Artikel, a.id).bestand_aktuell == Decimal("6")
+    assert db.query(HelloCashVerknuepfung).filter_by(bereich="bon", hellocash_id=str(b["id"])).count() == 1
+
+
+def test_stornierter_bon_bucht_zurueck(db, kasse):
+    a, hc_id = _verknuepft_ohne_stand(db, kasse, bestand_rf="6", bestand_hc=6)
+    _abgleich(db)
+    b = kasse["bon"](hc_id, 2)
+    _abgleich(db)
+    assert db.get(Artikel, a.id).bestand_aktuell == Decimal("4")
+    b["status"] = "cancelled"
+    kasse["artikel"][hc_id]["stocks"] = 6
+    _abgleich(db)
+    _abgleich(db)
+    assert db.get(Artikel, a.id).bestand_aktuell == Decimal("6")
+    assert db.query(Lagerbewegung).filter_by(artikel_id=a.id, art="kasse_storno").one().menge == Decimal("2")
+    assert kasse["stock"] == []
+
+
+def test_vor_dem_lesen_stornierter_bon_bucht_nichts(db, kasse):
+    a, hc_id = _verknuepft_ohne_stand(db, kasse, bestand_rf="6", bestand_hc=6)
+    _abgleich(db)
+    kasse["bon"](hc_id, 2, status="cancelled")
+    _abgleich(db)
+    assert db.get(Artikel, a.id).bestand_aktuell == Decimal("6")
+    assert db.query(Lagerbewegung).filter(Lagerbewegung.art.in_(["kasse", "kasse_storno"])).count() == 0
+
+
+def test_hellocash_schneidet_bei_null_ab_gibt_hinweis(db, kasse):
+    a, hc_id = _verknuepft_ohne_stand(db, kasse, bestand_rf="1", bestand_hc=1)
+    _abgleich(db)
+    a = db.get(Artikel, a.id)
+    a.bestand_aktuell = Decimal("-2")         # Minusbestand in RechnungsFee erlaubt, in helloCash nicht
+    db.commit()
+    erg = _abgleich(db)
+    assert any("nur -1 statt -3" in h for h in erg.hinweise)
+    assert kasse["artikel"][hc_id]["stocks"] == 0
+
+
+def test_ohne_schalter_409(db, kasse):
+    db.query(Unternehmen).first().hellocash_artikel_abgleich = False
+    db.commit()
+    with pytest.raises(HTTPException) as e:
+        _abgleich(db)
+    assert e.value.status_code == 409
+
+
+def test_unverknuepfte_hellocash_artikel_als_hinweis(db, kasse):
+    kasse["artikel"][500] = {"id": 500, "name": "Nur Kasse", "status": "active", "tax_rate": 19,
+                             "gross_selling_price": 1, "net_selling_price": 1}
+    erg = _abgleich(db)
+    assert any("1 Artikel in helloCash ist mit nichts" in h for h in erg.hinweise)
+
+
+def test_dienstleistung_ohne_lager(db, kasse):
+    d = _artikel(db, name="Einrichtung", bestand="0", typ="dienstleistung", preis="59.50")
+    erg = _abgleich(db)
+    assert len(erg.angelegt) == 1
+    v = db.query(HelloCashVerknuepfung).filter_by(bereich="dienstleistung", ziel_id=d.id).one()
+    hc = kasse["dienstleistung"][int(v.hellocash_id)]
+    assert hc["gross_selling_price"] == 59.5 and hc["name"] == "Einrichtung"
+    assert "ab" not in stand_lesen(v)
+    assert _abgleich(db).abweichungen == []
+
+
+def test_stand_setzen_hilfsfunktion():
+    v = HelloCashVerknuepfung(bereich="artikel", hellocash_id="1", ziel_id=1)
+    stand_setzen(v, {"a": 1})
+    assert stand_lesen(v) == {"a": 1}

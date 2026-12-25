@@ -42,6 +42,8 @@ ART_LABELS = {
     "storno": "Verkauf storniert",
     "abzug_manuell": "Manueller Abzug",
     "korrektur": "Bestandskorrektur",
+    "kasse": "Verkauf Kasse",              # Issue #647: Bon aus helloCash
+    "kasse_storno": "Kassenbon storniert",
 }
 
 
@@ -450,9 +452,9 @@ def get_artikel_verlauf(
         if arten is not None and b.art not in arten:
             continue
         ist_storniert = _ist_storniert(b, storno_herkuenfte)
-        if b.art in ("abgang", "abzug_manuell") and not ist_storniert:
+        if b.art in ("abgang", "abzug_manuell", "kasse") and not ist_storniert:
             abgang += b.menge
-        elif b.art == "storno":
+        elif b.art in ("storno", "kasse_storno"):
             storno_abgang += abs(b.menge)
         elif b.art == "korrektur":
             korrektur += b.menge

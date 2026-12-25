@@ -113,7 +113,14 @@ function Fall({ fall, kunden, onErledigt }: {
   )
 }
 
-function Abweichung({ abweichung, onErledigt }: { abweichung: HelloCashAbweichung; onErledigt: () => void }) {
+// Abweichende Felder: je Feld gilt RechnungsFee oder helloCash (Kunden und Artikel)
+export type AbweichungAnzeige = Pick<HelloCashAbweichung, 'hellocash_id' | 'name' | 'kundennummer' | 'felder'>
+
+export function Abweichung({ abweichung, onErledigt, klaeren }: {
+  abweichung: AbweichungAnzeige
+  onErledigt: () => void
+  klaeren?: (auswahl: Record<string, 'rf' | 'hc'>) => Promise<void>
+}) {
   const [auswahl, setAuswahl] = useState<Record<string, 'rf' | 'hc'>>({})
   const [laeuft, setLaeuft] = useState(false)
   const [fehler, setFehler] = useState<string | null>(null)
@@ -123,7 +130,7 @@ function Abweichung({ abweichung, onErledigt }: { abweichung: HelloCashAbweichun
     setLaeuft(true)
     setFehler(null)
     try {
-      await helloCashAbweichungKlaeren(abweichung.hellocash_id, auswahl)
+      await (klaeren ? klaeren(auswahl) : helloCashAbweichungKlaeren(abweichung.hellocash_id, auswahl))
       onErledigt()
     } catch (e) {
       setFehler(e instanceof Error ? e.message : 'Unbekannter Fehler')

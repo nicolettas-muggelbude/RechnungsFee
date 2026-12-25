@@ -1,8 +1,9 @@
 """
 Issue #647: Zugriff auf die helloCash-API v2 (https://myhellocash.com/api/v2).
 
-v1 (api.hellocash.business/api/v1) ist seit v2 (Ende Oktober 2026) abgekündigt. Nur lesend, einzige Ausnahme: geparkte Belege nach der
-Übernahme verwerfen (parked_invoices:write).
+v1 (api.hellocash.business/api/v1) ist seit v2 (Ende Oktober 2026) abgekündigt. Schreibend nur:
+geparkte Belege nach der Übernahme verwerfen (parked_invoices:write), Kunden (customers:write),
+Artikel/Dienstleistungen/Kategorien und Bestand beim Artikelabgleich (articles:write, services:write).
 Anmeldung per Bearer-Token (JWT). Benötigte Berechtigungen (Scopes): payment_methods:read,
 cashbook:read, articles:read, services:read, customers:read. Doku: OpenAPI-Spezifikation
 `hellocash-v2-openapi.json` (liegt nicht im Repo, Quelle https://myhellocash.com/docs/api).
@@ -98,7 +99,7 @@ def _anfrage(token: str, pfad: str, parameter: dict[str, Any] | None = None, *,
                     "helloCash verweigert den Zugriff. Das Token braucht die Berechtigungen für Zahlungsarten, "
                     "Kassenbuch, Artikel, Dienstleistungen, Kunden, Rechnungen, Berichte und Mitarbeiter (jeweils "
                     "lesen), für geparkte Belege zusätzlich schreiben, zum Übertragen von Kunden „Kunden "
-                    "schreiben“, und die API muss für deinen helloCash-Tarif freigeschaltet sein."
+                    "schreiben“, für den Artikelabgleich „Artikel schreiben“ und „Dienstleistungen schreiben“, und die API muss für deinen helloCash-Tarif freigeschaltet sein."
                 ) from e
             if e.code == 404:
                 raise HelloCashFehler(f"helloCash kennt die Abfrage nicht ({pfad}).") from e
@@ -244,4 +245,82 @@ def kunde(token: str, kunden_id: int | str) -> dict:
     daten = _daten(_anfrage(token, f"/customers/{kunden_id}"))
     if not isinstance(daten, dict):
         raise HelloCashFehler("helloCash hat den Kunden nicht geliefert.")
+    return daten
+
+
+# ── Artikel/Dienstleistungen/Kategorien schreiben, Bestand, Bons (Stufe 2, Scope articles:write,
+#    services:write, invoices:read) ─────────────────────────────────────────────────────────────
+
+PFAD = {"artikel": "/articles", "dienstleistung": "/services"}
+KATEGORIE_PFAD = {"artikel": "/article-categories", "dienstleistung": "/service-categories"}
+
+
+def stammdaten_liste(token: str, bereich: str) -> list[dict]:
+    """Artikel bzw. Dienstleistungen inkl. inaktiver, ohne Einzelabfrage (kein Bestand, keine Kategorie)."""
+    return _alle_seiten(token, PFAD[bereich], {"status": "all"})
+
+
+def stammdatum(token: str, bereich: str, hc_id: int | str) -> dict:
+    """Ein Artikel bzw. eine Dienstleistung mit Bestand, Kategorie und Kommentar."""
+    daten = _daten(_anfrage(token, f"{PFAD[bereich]}/{hc_id}"))
+    if not isinstance(daten, dict):
+        raise HelloCashFehler("helloCash hat den Artikel nicht geliefert.")
+    return daten
+
+
+def stammdatum_anlegen(token: str, bereich: str, daten: dict) -> dict:
+    neu = _daten(_anfrage(token, PFAD[bereich], methode="POST", daten=daten))
+    if not isinstance(neu, dict) or neu.get("id") is None:
+        raise HelloCashFehler("helloCash hat den Artikel nicht angelegt.")
+    return neu
+
+
+def stammdatum_aendern(token: str, bereich: str, hc_id: int | str, daten: dict) -> None:
+    """Teiländerung: PUT nimmt nur die gesendeten Felder."""
+    _anfrage(token, f"{PFAD[bereich]}/{hc_id}", methode="PUT", daten=daten)
+
+
+def kategorien(token: str, bereich: str) -> list[dict]:
+    return _alle_seiten(token, KATEGORIE_PFAD[bereich], {"status": "all"})
+
+
+def kategorie_anlegen(token: str, bereich: str, name: str) -> dict:
+    neu = _daten(_anfrage(token, KATEGORIE_PFAD[bereich], methode="POST", daten={"name": name}))
+    if not isinstance(neu, dict) or neu.get("id") is None:
+        raise HelloCashFehler("helloCash hat die Kategorie nicht angelegt.")
+    return neu
+
+
+def kategorie_aendern(token: str, bereich: str, hc_id: int | str, daten: dict) -> None:
+    _anfrage(token, f"{KATEGORIE_PFAD[bereich]}/{hc_id}", methode="PUT", daten=daten)
+
+
+def bestand_aendern(token: str, artikel_id: int | str, delta: Decimal, beschreibung: str,
+                    belegnummer: str | None = None) -> Decimal:
+    """Bestand um delta ändern (kein Zielwert). Liefert die tatsächlich gebuchte Änderung: ohne
+    erlaubten Minusbestand bucht helloCash einen Abgang höchstens bis 0."""
+    daten: dict[str, Any] = {"stock_change": float(delta), "description": beschreibung[:255]}
+    if belegnummer:
+        daten["invoice_number"] = belegnummer[:30]
+    try:
+        antwort = _daten(_anfrage(token, f"/articles/{artikel_id}/change-stock", methode="POST", daten=daten))
+    except HelloCashFehler as e:
+        if "stock_change_zero" in str(e):
+            return Decimal("0")   # Bestand schon 0 und kein Minusbestand erlaubt: nichts gebucht
+        raise
+    if isinstance(antwort, dict) and antwort.get("change") is not None:
+        return Decimal(str(antwort["change"])).quantize(Decimal("0.001"))
+    return delta
+
+
+def bons(token: str, von: str, bis: str, status: str) -> list[dict]:
+    """Bons (ohne Positionen) von–bis (ganze Tage, ISO-Datum); status completed | cancelled."""
+    return _alle_seiten(token, "/invoices", {"from": von, "to": bis, "status": status})
+
+
+def bon(token: str, bon_id: int | str) -> dict:
+    """Ein Bon mit Positionen (items: article_id, service_id, quantity …)."""
+    daten = _daten(_anfrage(token, f"/invoices/{bon_id}"))
+    if not isinstance(daten, dict):
+        raise HelloCashFehler("helloCash hat den Bon nicht geliefert.")
     return daten

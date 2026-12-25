@@ -416,6 +416,7 @@ export type Unternehmen = {
   // Issue #647: helloCash-Kasse anbinden
   hellocash_aktiv?: boolean
   hellocash_kunden_intervall?: number  // Migration 236: 0 = aus, 15/30/60 Minuten
+  hellocash_artikel_abgleich?: boolean  // Migration 238: Artikel/Bestand mit helloCash abgleichen
   hellocash_token_gesetzt?: boolean
   hellocash_zuordnung?: string | null  // JSON {helloCash-Zahlungsart: konto_id}
   // Issue #451: Rechnungspostfach per IMAP
@@ -3112,6 +3113,32 @@ export const helloCashKundenAbgleich = (zusatzfelder = false) =>
   request<HelloCashKundenAbgleich>(`/hellocash/kunden/abgleich${zusatzfelder ? '?zusatzfelder=true' : ''}`, { method: 'POST' })
 export const helloCashAbweichungKlaeren = (hellocashId: string, auswahl: Record<string, 'rf' | 'hc'>) =>
   request<void>(`/hellocash/kunden/${encodeURIComponent(hellocashId)}/abweichung`, {
+    method: 'POST',
+    body: JSON.stringify({ auswahl }),
+  })
+// Issue #647 Stufe 2: Artikel, Dienstleistungen, Warengruppen und Bestand abgleichen
+export type HelloCashArtikelEintrag = { artikel_id: number; name: string; bereich?: string | null; nach_hellocash: string[]; text: string | null }
+export type HelloCashArtikelAbweichung = {
+  bereich: 'artikel' | 'dienstleistung'
+  hellocash_id: string
+  artikel_id: number
+  artikelnummer: string | null
+  name: string
+  felder: { feld: string; label: string; rechnungsfee: string; hellocash: string }[]
+}
+export type HelloCashArtikelAbgleich = {
+  angelegt: HelloCashArtikelEintrag[]
+  geaendert: HelloCashArtikelEintrag[]
+  abweichungen: HelloCashArtikelAbweichung[]
+  bestand: HelloCashArtikelEintrag[]
+  hinweise: string[]
+}
+export const HELLOCASH_ARTIKEL_KEY = ['hellocash-artikel-abgleich']
+// details: Einzelabfrage je verknüpftem Artikel (Kategorie, Lagereinstellungen, Kommentar)
+export const helloCashArtikelAbgleich = (details = false) =>
+  request<HelloCashArtikelAbgleich>(`/hellocash/artikel/abgleich${details ? '?details=true' : ''}`, { method: 'POST' })
+export const helloCashArtikelAbweichungKlaeren = (bereich: string, hellocashId: string, auswahl: Record<string, 'rf' | 'hc'>) =>
+  request<void>(`/hellocash/artikel/${bereich}/${encodeURIComponent(hellocashId)}/abweichung`, {
     method: 'POST',
     body: JSON.stringify({ auswahl }),
   })

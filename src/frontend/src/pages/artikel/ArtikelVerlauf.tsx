@@ -8,6 +8,7 @@ const ARTEN = [
   { wert: 'abgang', label: 'Verkauf' },
   { wert: 'storno', label: 'Verkauf storniert' },
   { wert: 'korrektur', label: 'Bestandskorrektur' },
+  { wert: 'kasse,kasse_storno', label: 'Kasse (helloCash)' },
 ]
 
 function zahl(wert: string | number | null | undefined): number {
