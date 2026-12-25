@@ -2381,6 +2381,7 @@ export type Artikel = {
   lieferanten_artikelnr: string | null
   hersteller: string | null
   artikelcode: string | null
+  ean?: string | null  // Migration 239
   beschreibung: string | null
   gruppe_id: number | null
   gruppe_obj: { id: number; name: string } | null
@@ -2441,6 +2442,7 @@ export type ArtikelCreate = {
   lieferanten_artikelnr?: string | null
   hersteller?: string | null
   artikelcode?: string | null
+  ean?: string | null  // Migration 239; null = leeren
   beschreibung?: string | null
   gruppe_id?: number | null
   erloes_kategorie_id?: number | null  // Issue #678; null = automatisch

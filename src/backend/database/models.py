@@ -788,6 +788,8 @@ class Artikel(Base):
     lieferanten_artikelnr: Mapped[str | None] = mapped_column(String(100))
     hersteller: Mapped[str | None] = mapped_column(String(100))
     artikelcode: Mapped[str | None] = mapped_column(String(100))
+    # Migration 239: EAN/GTIN (nur Ziffern, höchstens 14, je Artikel eindeutig – wie in helloCash)
+    ean: Mapped[str | None] = mapped_column(String(40))
     beschreibung: Mapped[str | None] = mapped_column(Text)
     gruppe_id: Mapped[int | None] = mapped_column(ForeignKey("artikel_gruppen.id"))
     # Migration 231 (Issue #678): Erlös-Kategorie, mit der eine Rechnungsposition dieses Artikels

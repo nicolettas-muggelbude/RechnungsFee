@@ -234,6 +234,8 @@ const schema = z.object({
   lieferanten_artikelnr: z.string().optional(),
   hersteller: z.string().optional(),
   artikelcode: z.string().optional(),
+  ean: z.string().optional().refine(v => !v || /^\d{1,14}$/.test(v.replace(/\s/g, '')),
+    'Nur Ziffern, höchstens 14 Stellen'),
   beschreibung: z.string().optional(),
   gruppe_id: z.string().optional(),
   erloes_kategorie_id: z.string().optional(),
@@ -293,6 +295,7 @@ export function ArtikelFormModal({
       lieferanten_artikelnr: initial.lieferanten_artikelnr ?? '',
       hersteller: initial.hersteller ?? '',
       artikelcode: initial.artikelcode ?? '',
+      ean: initial.ean ?? '',
       beschreibung: initial.beschreibung ?? '',
       gruppe_id: initial.gruppe_id ? String(initial.gruppe_id) : '',
       erloes_kategorie_id: initial.erloes_kategorie_id ? String(initial.erloes_kategorie_id) : '',
@@ -429,6 +432,7 @@ export function ArtikelFormModal({
         lieferanten_artikelnr: hatLieferant(v.typ) ? v.lieferanten_artikelnr || null : undefined,
         hersteller: hatHersteller(v.typ) ? v.hersteller || null : undefined,
         artikelcode: v.artikelcode?.trim() || null,  // Issue #562: eigene Artikelnummer für alle Typen
+        ean: v.ean?.replace(/\s/g, '') || null,       // Migration 239
         beschreibung: v.beschreibung || null,
         gruppe_id: v.gruppe_id ? Number(v.gruppe_id) : null,
         // Issue #678: bei §25a legt RechnungsFee die Kategorie fest
@@ -678,6 +682,11 @@ export function ArtikelFormModal({
               <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
                 Eigene Artikelnummer (optional) – erscheint statt der automatischen Nummer in Listen, in der Artikelauswahl und auf Dokumenten.
               </p>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1" htmlFor="artikel-ean">EAN</label>
+              <input id="artikel-ean" inputMode="numeric" {...register('ean')} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm font-mono dark:bg-slate-700 dark:text-slate-100" />
+              {errors.ean && <p className="text-xs text-red-600 dark:text-red-400 mt-1">{errors.ean.message}</p>}
             </div>
           </div>
 
@@ -993,6 +1002,12 @@ function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => vo
                 <p className="text-sm text-slate-700 dark:text-slate-200 font-mono">{artikel.artikelcode}</p>
               </div>
             )}
+            {artikel.ean && (
+              <div>
+                <p className="text-xs text-slate-400 dark:text-slate-500">EAN</p>
+                <p className="text-sm text-slate-700 dark:text-slate-200 font-mono">{artikel.ean}</p>
+              </div>
+            )}
             <ZusatzfelderAnzeige bereich={bereichFuerArtikel(artikel.typ)} werte={artikel.zusatzfelder} />
           </div>
         </div>
@@ -1226,6 +1241,7 @@ export function ArtikelPage() {
       a.artikelnummer.toLowerCase().includes(s) ||
       // Issue #471: eigener Artikelcode und Lieferanten-Artikelnummer durchsuchbar
       (a.artikelcode?.toLowerCase().includes(s) ?? false) ||
+      (a.ean?.includes(s) ?? false) ||
       (a.lieferanten_artikelnr?.toLowerCase().includes(s) ?? false) ||
       (a.lieferant?.firmenname.toLowerCase().includes(s) ?? false) ||
       (a.gruppe_obj?.name.toLowerCase().includes(s) ?? false)
@@ -1293,7 +1309,7 @@ export function ArtikelPage() {
             data-search-input
             value={suche}
             onChange={e => setSuche(e.target.value)}
-            placeholder="Suche nach Bezeichnung, Artikelnummer, Artikelcode, Gruppe …"
+            placeholder="Suche nach Bezeichnung, Artikelnummer, Artikelcode, EAN, Gruppe …"
             className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm mb-3 dark:bg-slate-700 dark:text-slate-100 dark:placeholder-slate-400"
           />
           <div className="flex gap-2 flex-wrap">

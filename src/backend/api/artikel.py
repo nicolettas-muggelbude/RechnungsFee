@@ -141,6 +141,7 @@ def suche_artikel(
             (
                 Artikel.artikelnummer.ilike(qlike)
                 | Artikel.artikelcode.ilike(qlike)
+                | Artikel.ean.ilike(qlike)
                 | Artikel.lieferanten_artikelnr.ilike(qlike)
                 | Artikel.bezeichnung.ilike(qlike)
                 | Lieferant.firmenname.ilike(qlike)
@@ -200,6 +201,18 @@ def _prüfe_erloes_kategorie(kategorie_id: Optional[int], db: Session) -> None:
         )
 
 
+def _prüfe_ean(ean: Optional[str], db: Session, artikel_id: Optional[int] = None) -> None:
+    """Migration 239: eine EAN gehört zu genau einem Artikel (helloCash verlangt das ebenfalls)."""
+    if not ean:
+        return
+    q = db.query(Artikel).filter(Artikel.ean == ean)
+    if artikel_id is not None:
+        q = q.filter(Artikel.id != artikel_id)
+    anderer = q.first()
+    if anderer:
+        raise HTTPException(409, f"Die EAN {ean} ist schon beim Artikel {anderer.artikelnummer} {anderer.bezeichnung} eingetragen.")
+
+
 def _prüfe_steuersatz(satz: Decimal, db: Session) -> None:
     erlaubt = {row.satz for row in db.query(UstSatz).filter(UstSatz.ist_aktiv == True).all()}
     if satz not in erlaubt:
@@ -214,6 +227,7 @@ def create_artikel(data: ArtikelCreate, db: Session = Depends(get_db)):
     if not data.differenzbesteuerung:
         _prüfe_steuersatz(data.steuersatz, db)
     _prüfe_erloes_kategorie(data.erloes_kategorie_id, db)
+    _prüfe_ean(data.ean, db)
     unternehmen = db.query(Unternehmen).first()
     _prüfe_lagerfuehrung(data.lager_aktiv, unternehmen)
     vk_brutto, vk_netto, ek_brutto = _berechne_preise(
@@ -237,6 +251,7 @@ def create_artikel(data: ArtikelCreate, db: Session = Depends(get_db)):
         lieferanten_artikelnr=data.lieferanten_artikelnr if data.typ != "dienstleistung" else None,
         hersteller=data.hersteller,
         artikelcode=data.artikelcode,
+        ean=data.ean,
         beschreibung=data.beschreibung,
         gruppe_id=data.gruppe_id,
         erloes_kategorie_id=data.erloes_kategorie_id,
@@ -290,6 +305,8 @@ def update_artikel(artikel_id: int, data: ArtikelUpdate, db: Session = Depends(g
         _prüfe_steuersatz(update["steuersatz"], db)
     if "erloes_kategorie_id" in update:
         _prüfe_erloes_kategorie(update["erloes_kategorie_id"], db)
+    if "ean" in update:
+        _prüfe_ean(update["ean"], db, artikel.id)
 
     # Preise neu berechnen wenn vk_brutto, vk_netto, steuersatz oder differenzbesteuerung geändert wurde
     vk_brutto_in = update.get("vk_brutto", artikel.vk_brutto)

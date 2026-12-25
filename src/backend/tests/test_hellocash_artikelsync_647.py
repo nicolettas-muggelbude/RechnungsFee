@@ -334,3 +334,78 @@ def test_stand_setzen_hilfsfunktion():
     v = HelloCashVerknuepfung(bereich="artikel", hellocash_id="1", ziel_id=1)
     stand_setzen(v, {"a": 1})
     assert stand_lesen(v) == {"a": 1}
+
+
+# ── Migration 239: EAN-Feld ──────────────────────────────────────────────────────────────────
+
+def test_ean_geht_getrennt_vom_artikelcode_nach_hellocash(db, kasse):
+    a = _artikel(db, artikelcode="KAB-2", ean="4006381333931")
+    _abgleich(db)
+    hc = kasse["artikel"][_hc_id(db, a)]
+    assert (hc["code"], hc["ean_code"]) == ("KAB-2", "4006381333931")
+    a.ean = "4006381333948"
+    db.commit()
+    erg = _abgleich(db)
+    assert kasse["artikel"][_hc_id(db, a)]["ean_code"] == "4006381333948"
+    assert erg.geaendert[0].nach_hellocash == ["EAN"]
+
+
+def test_altbestand_ean_im_artikelcode_wird_umgezogen(db, kasse):
+    """Vor Migration 239 kam die EAN bei der Übernahme in den Artikelcode."""
+    a, hc_id = _verknuepft_ohne_stand(db, kasse, bestand_rf="6", bestand_hc=6)
+    kasse["artikel"][hc_id]["ean_code"] = "4006381333931"
+    a = db.get(Artikel, a.id)
+    a.artikelcode = "4006381333931"
+    v = db.query(HelloCashVerknuepfung).filter_by(bereich="artikel", ziel_id=a.id).one()
+    stand_setzen(v, {"felder": {"name": "Kabel", "code": "4006381333931", "preis": "11.90", "steuersatz": "19.00",
+                                "einheit": "Stück", "ek": "", "aktiv": "1"}})
+    db.commit()
+    erg = _abgleich(db)
+    a = db.get(Artikel, a.id)
+    assert (a.artikelcode, a.ean) == (None, "4006381333931")
+    assert erg.abweichungen == [] and kasse["puts"] == []
+    # danach normale Änderungen in RechnungsFee
+    a.ean = "4006381333948"
+    db.commit()
+    _abgleich(db)
+    assert kasse["artikel"][hc_id]["ean_code"] == "4006381333948"
+
+
+def test_neue_ean_in_rechnungsfee_nach_update_ist_keine_abweichung(db, kasse):
+    a = _artikel(db)
+    _abgleich(db)
+    v = db.query(HelloCashVerknuepfung).filter_by(bereich="artikel", ziel_id=a.id).one()
+    s = stand_lesen(v)
+    del s["felder"]["ean"]                 # Stand von vor Migration 239
+    stand_setzen(v, s)
+    a.ean = "12345670"
+    db.commit()
+    erg = _abgleich(db)
+    assert erg.abweichungen == [] and kasse["artikel"][_hc_id(db, a)]["ean_code"] == "12345670"
+
+
+def test_ean_doppelt_oder_ungueltig(db):
+    from pydantic import ValidationError
+
+    from api import artikel as artikel_api
+    from api.schemas_artikel import ArtikelCreate, ArtikelUpdate
+    neu = dict(typ="artikel", bezeichnung="A", vk_brutto=Decimal("1"), ean=" 4006381 333931 ")
+    a = artikel_api.create_artikel(ArtikelCreate(**neu), db=db)
+    assert a.ean == "4006381333931"
+    with pytest.raises(HTTPException) as e:
+        artikel_api.create_artikel(ArtikelCreate(**{**neu, "bezeichnung": "B"}), db=db)
+    assert e.value.status_code == 409
+    with pytest.raises(ValidationError):
+        ArtikelCreate(**{**neu, "ean": "ABC123"})
+    b = artikel_api.create_artikel(ArtikelCreate(**{**neu, "bezeichnung": "B", "ean": None}), db=db)
+    assert artikel_api.update_artikel(a.id, ArtikelUpdate(ean=""), db=db).ean is None
+    assert artikel_api.update_artikel(b.id, ArtikelUpdate(ean="4006381333931"), db=db).ean == "4006381333931"
+
+
+def test_uebernahme_trennt_code_und_ean(db, kasse):
+    from utils.hellocash_uebernahme import uebernehmen
+    hc = {"id": 77, "name": "Maus", "code": "M-1", "ean_code": "4006381333931", "tax_rate": 19,
+          "gross_selling_price": 20, "purchase_price": 0, "unit": "piece", "stock_status": 2}
+    uebernehmen(db, artikel=[hc], dienstleistungen=[], kunden=None, bestaende=False)
+    a = db.query(Artikel).filter_by(bezeichnung="Maus").one()
+    assert (a.artikelcode, a.ean) == ("M-1", "4006381333931")

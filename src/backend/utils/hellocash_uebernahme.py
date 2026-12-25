@@ -167,8 +167,22 @@ def _treffer_auswerten(lauf: _Lauf, bereich: str, hc_id: str, name: str, treffer
     return _zeile(hc_id, name, "verknuepfen", grund, ziel)
 
 
-def _artikel_treffer(lauf: _Lauf, typ: str, codes: list[str], name: str):
+def _ean(wert: Any) -> str:
+    """EAN aus helloCash für das EAN-Feld (Migration 239); helloCash entfernt führende Nullen nicht
+    immer gleich, verglichen wird deshalb ohne sie."""
+    from api.schemas_artikel import ean_normalisieren
+    try:
+        return ean_normalisieren(_text(wert)) or ""
+    except ValueError:
+        return ""
+
+
+def _artikel_treffer(lauf: _Lauf, typ: str, codes: list[str], name: str, ean: str = ""):
     q = lauf.db.query(Artikel).filter(Artikel.aktiv == True, Artikel.typ == typ)  # noqa: E712
+    if ean:
+        kandidaten = q.filter(func.ltrim(Artikel.ean, "0") == ean.lstrip("0")).all()
+        if kandidaten:
+            return lauf.eindeutig(typ, kandidaten, f"EAN {ean}")
     for code in codes:
         if not code:
             continue
@@ -184,13 +198,14 @@ def _artikel_treffer(lauf: _Lauf, typ: str, codes: list[str], name: str):
 
 
 def _neuer_artikel(lauf: _Lauf, typ: str, *, name: str, satz: Decimal, brutto: Decimal, ek_netto,
-                   code: str, beschreibung: str, einheit: str, gruppe_id) -> Artikel:
+                   code: str, beschreibung: str, einheit: str, gruppe_id, ean: str = "") -> Artikel:
     from api.artikel import _berechne_preise, _naechste_artikelnummer
     vk_brutto, vk_netto, ek_brutto = _berechne_preise(brutto, None, "brutto", ek_netto, satz, False,
                                                       lauf.kleinunternehmer)
     a = Artikel(artikelnummer=_naechste_artikelnummer(lauf.db), typ=typ, bezeichnung=name[:200],
                 einheit=einheit, steuersatz=satz, vk_brutto=vk_brutto, vk_netto=vk_netto, vk_eingabe="brutto",
                 ek_netto=ek_netto, ek_brutto=ek_brutto, artikelcode=code[:100] or None,
+                ean=(ean if ean and not lauf.db.query(Artikel).filter(Artikel.ean == ean).first() else None),
                 beschreibung=beschreibung or None, gruppe_id=gruppe_id, aktiv=True)
     lauf.db.add(a)
     lauf.db.flush()
@@ -219,8 +234,9 @@ def _artikel_uebernehmen(lauf: _Lauf, liste: list[dict]) -> list[dict]:
         if ziel_id:
             zeilen.append(_zeile(hc_id, name, "verknuepft", "", lauf.db.get(Artikel, ziel_id)))
             continue
-        code, ean = _text(hc.get("code")), _text(hc.get("ean_code"))
-        z = _treffer_auswerten(lauf, "artikel", hc_id, name, _artikel_treffer(lauf, "artikel", [code, ean], name))
+        code, ean = _text(hc.get("code")), _ean(hc.get("ean_code"))
+        z = _treffer_auswerten(lauf, "artikel", hc_id, name,
+                               _artikel_treffer(lauf, "artikel", [code, _text(hc.get("ean_code"))], name, ean))
         if z:
             if z["aktion"] == "verknuepfen":
                 lauf.anfangsbestand(lauf.db.get(Artikel, z["ziel_id"]), hc, z)
@@ -233,7 +249,7 @@ def _artikel_uebernehmen(lauf: _Lauf, liste: list[dict]) -> list[dict]:
         ek = _zahl(hc.get("purchase_price"))  # 0 = kein Einkaufspreis hinterlegt
         a = _neuer_artikel(
             lauf, "artikel", name=name, satz=satz, brutto=_zahl(hc.get("gross_selling_price")) or Decimal("0"),
-            ek_netto=ek.quantize(Decimal("0.01")) if ek else None, code=code or ean,
+            ek_netto=ek.quantize(Decimal("0.01")) if ek else None, code=code, ean=ean,
             beschreibung=_text(hc.get("comment")), einheit=_einheit(hc.get("unit")),
             gruppe_id=lauf.gruppe("artikel", _kategorie_name(hc)),
         )
@@ -262,9 +278,9 @@ def _dienstleistungen_uebernehmen(lauf: _Lauf, liste: list[dict]) -> list[dict]:
         if ziel_id:
             zeilen.append(_zeile(hc_id, name, "verknuepft", "", lauf.db.get(Artikel, ziel_id)))
             continue
-        ean = _text(hc.get("ean_code"))
+        ean = _ean(hc.get("ean_code"))
         z = _treffer_auswerten(lauf, "dienstleistung", hc_id, name,
-                               _artikel_treffer(lauf, "dienstleistung", [ean], name))
+                               _artikel_treffer(lauf, "dienstleistung", [_text(hc.get("ean_code"))], name, ean))
         if z:
             zeilen.append(z)
             continue
@@ -274,7 +290,7 @@ def _dienstleistungen_uebernehmen(lauf: _Lauf, liste: list[dict]) -> list[dict]:
             continue
         a = _neuer_artikel(
             lauf, "dienstleistung", name=name, satz=satz,
-            brutto=_zahl(hc.get("gross_selling_price")) or Decimal("0"), ek_netto=None, code=ean,
+            brutto=_zahl(hc.get("gross_selling_price")) or Decimal("0"), ek_netto=None, code="", ean=ean,
             beschreibung=_text(hc.get("comment")), einheit="Stück", gruppe_id=None,
         )
         lauf.verknuepfen("dienstleistung", hc_id, a.id)

@@ -45,13 +45,13 @@ BEREICHE = ("artikel", "dienstleistung")
 GRUPPEN_BEREICH = {"artikel": "warengruppe", "dienstleistung": "servicegruppe"}
 FELDER: dict[str, list[tuple[str, str]]] = {
     "artikel": [
-        ("name", "Bezeichnung"), ("code", "Artikelcode"), ("preis", "Preis brutto"), ("steuersatz", "Steuersatz"),
-        ("einheit", "Einheit"), ("ek", "Einkaufspreis"), ("aktiv", "Aktiv"), ("gruppe", "Warengruppe"),
+        ("name", "Bezeichnung"), ("code", "Artikelcode"), ("ean", "EAN"), ("preis", "Preis brutto"),
+        ("steuersatz", "Steuersatz"), ("einheit", "Einheit"), ("ek", "Einkaufspreis"), ("aktiv", "Aktiv"), ("gruppe", "Warengruppe"),
         ("beschreibung", "Beschreibung"), ("lager", "Bestand führen"), ("mindestbestand", "Mindestbestand"),
         ("minusbestand", "Minusbestand erlaubt"),
     ],
     "dienstleistung": [
-        ("name", "Bezeichnung"), ("code", "Code (EAN)"), ("preis", "Preis brutto"), ("steuersatz", "Steuersatz"),
+        ("name", "Bezeichnung"), ("ean", "EAN"), ("preis", "Preis brutto"), ("steuersatz", "Steuersatz"),
         ("aktiv", "Aktiv"), ("gruppe", "Servicegruppe"), ("beschreibung", "Beschreibung"),
     ],
 }
@@ -130,14 +130,20 @@ def _name(a: Artikel) -> str:
 
 # ── vergleichbare Werte ──────────────────────────────────────────────────────────────────────
 
+def _ean(wert: Any) -> str:
+    """Vergleichswert der EAN: helloCash entfernt führende Nullen beim Speichern."""
+    return _t(wert).lstrip("0")
+
+
 def stand_rf(a: Artikel, bereich: str) -> dict:
     s = {
-        "name": _t(a.bezeichnung)[:150], "code": _t(a.artikelcode)[:20 if bereich == "artikel" else 40],
+        "name": _t(a.bezeichnung)[:150], "ean": _ean(a.ean),
         "preis": _geld(a.vk_brutto), "steuersatz": _geld(a.steuersatz), "aktiv": "1" if a.aktiv else "0",
         "gruppe": _t(a.gruppe_obj.name) if a.gruppe_obj else "", "beschreibung": _t(a.beschreibung),
     }
     if bereich == "artikel":
-        s.update(einheit=_t(a.einheit) or "Stück", ek=_ek(a.ek_netto), lager="1" if a.lager_aktiv else "0",
+        s.update(code=_t(a.artikelcode)[:20], einheit=_t(a.einheit) or "Stück", ek=_ek(a.ek_netto),
+                 lager="1" if a.lager_aktiv else "0",
                  mindestbestand=_menge(a.mindestbestand), minusbestand="1" if a.minusbestand_erlaubt else "0")
     return s
 
@@ -160,13 +166,12 @@ def _hc_gruppe(db: Session, hc: dict, bereich: str) -> str:
 
 def stand_hc(db: Session, hc: dict, bereich: str) -> dict:
     s = {
-        "name": _t(hc.get("name")),
-        "code": (_t(hc.get("code")) or _t(hc.get("ean_code"))) if bereich == "artikel" else _t(hc.get("ean_code")),
+        "name": _t(hc.get("name")), "ean": _ean(hc.get("ean_code")),
         "preis": _geld(hc.get("gross_selling_price")), "steuersatz": _geld(hc.get("tax_rate")),
         "aktiv": "1" if hc.get("status", "active") == "active" else "0",
     }
     if bereich == "artikel":
-        s.update(einheit=_einheit(hc.get("unit")), ek=_ek(hc.get("purchase_price")))
+        s.update(code=_t(hc.get("code")), einheit=_einheit(hc.get("unit")), ek=_ek(hc.get("purchase_price")))
     if ist_detail(hc):
         s.update(gruppe=_hc_gruppe(db, hc, bereich), beschreibung=_t(hc.get("comment")))
         if bereich == "artikel":
@@ -250,11 +255,9 @@ def _hc_daten(a: Artikel, bereich: str, felder: list[str], hc: dict | None, kate
         if feld == "name":
             daten["name"] = _t(a.bezeichnung)[:150]
         elif feld == "code":
-            code = _t(a.artikelcode)
-            if bereich == "dienstleistung" or (hc and not _t(hc.get("code")) and _t(hc.get("ean_code"))):
-                daten["ean_code"] = code[:40] or None
-            else:
-                daten["code"] = code[:20] or None
+            daten["code"] = _t(a.artikelcode)[:20] or None
+        elif feld == "ean":
+            daten["ean_code"] = _t(a.ean) or None
         elif feld in ("preis", "steuersatz"):
             daten["gross_selling_price"] = float(Decimal(a.vk_brutto).quantize(Decimal("0.01"), ROUND_HALF_UP))
             daten["tax_rate"] = float(a.steuersatz)
@@ -285,13 +288,44 @@ def _preise_neu(db: Session, a: Artikel) -> None:
         a.ek_netto, Decimal(a.steuersatz), bool(a.differenzbesteuerung), bool(unt and unt.ist_kleinunternehmer))
 
 
+def _ean_pruefen(db: Session, a: Artikel, wert: Any) -> str | None:
+    """EAN aus helloCash für RechnungsFee: gültig und bei keinem anderen Artikel eingetragen."""
+    from api.schemas_artikel import ean_normalisieren
+    ean = ean_normalisieren(_t(wert))   # ValueError bei ungültiger EAN
+    if ean:
+        anderer = db.query(Artikel).filter(Artikel.ean == ean, Artikel.id != a.id).first()
+        if anderer:
+            raise ValueError(f"Die EAN {ean} ist schon beim Artikel {anderer.artikelnummer} eingetragen.")
+    return ean
+
+
+def ean_nachtragen(db: Session, a: Artikel, hc: dict, bereich: str, alt: dict | None) -> None:
+    """Migration 239: Bis dahin stand die EAN im Artikelcode (Übernahme: Code, sonst EAN). Ist das
+    EAN-Feld noch nie abgeglichen worden, übernimmt RechnungsFee die EAN aus helloCash einmal und
+    leert den Artikelcode, wenn er nur die EAN enthielt."""
+    if a.ean or (alt is not None and "ean" in alt):
+        return
+    hc_ean = _ean(hc.get("ean_code"))
+    if not hc_ean:
+        return
+    try:
+        ean = _ean_pruefen(db, a, hc.get("ean_code"))
+    except ValueError:
+        return
+    if _ean(a.artikelcode) == hc_ean and (bereich == "dienstleistung" or not _t(hc.get("code"))):
+        a.artikelcode = None
+    a.ean = ean
+    db.flush()
+
+
 def _nach_rf(db: Session, a: Artikel, feld: str, hc: dict, bereich: str) -> None:
     """Wert aus helloCash übernehmen. ValueError, wenn er in RechnungsFee nicht geht."""
     if feld == "name":
         a.bezeichnung = _t(hc.get("name"))[:200] or a.bezeichnung
     elif feld == "code":
-        wert = (_t(hc.get("code")) or _t(hc.get("ean_code"))) if bereich == "artikel" else _t(hc.get("ean_code"))
-        a.artikelcode = wert[:100] or None
+        a.artikelcode = _t(hc.get("code"))[:100] or None
+    elif feld == "ean":
+        a.ean = _ean_pruefen(db, a, hc.get("ean_code"))
     elif feld == "preis":
         preis = _zahl(hc.get("gross_selling_price"))
         if preis is None:
@@ -387,6 +421,9 @@ class _Abgleich:
 
         stand = stand_lesen(v)
         alt = stand.get("felder")
+        ean_nachtragen(self.db, a, hc, bereich, alt)
+        if alt is not None and "ean" not in alt:
+            alt["ean"] = _ean(hc.get("ean_code"))   # Feld neu (Migration 239): helloCash-Wert war der gemeinsame Stand
         rf = stand_rf(a, bereich)
         # Detailfelder ohne Einzelabfrage nur prüfen, wenn sie sich in RechnungsFee geändert haben
         if not ist_detail(hc) and (self.details or alt is None
