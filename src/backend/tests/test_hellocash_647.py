@@ -210,6 +210,38 @@ def test_anfrage_v2_adresse_und_wiederholung_bei_429(monkeypatch):
     assert len(urls) == 2 and pausen == [2]
 
 
+def test_verbindungsfehler_get_wird_wiederholt_post_nicht(monkeypatch):
+    import socket
+    import urllib.error
+    import urllib.request
+    monkeypatch.setattr(hellocash, "_schlafen", lambda s: None)
+    aufrufe = []
+    antworten = [urllib.error.URLError(socket.timeout("timed out")), ConnectionResetError(104, "reset"),
+                 _Antwort(b'{"data": []}')]
+
+    def urlopen(req, timeout=None):
+        aufrufe.append(req.get_method())
+        a = antworten.pop(0)
+        if isinstance(a, Exception):
+            raise a
+        return a
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    assert hellocash._anfrage("tok", "/articles") == {"data": []}
+    assert aufrufe == ["GET"] * 3
+
+    aufrufe.clear()
+    antworten[:] = [urllib.error.URLError(socket.timeout("timed out"))]
+    with pytest.raises(hellocash.HelloCashFehler) as e:
+        hellocash._anfrage("tok", "/articles", methode="POST", daten={"name": "x"})
+    assert aufrufe == ["POST"] and "nicht rechtzeitig (POST /articles)" in str(e.value)
+
+    antworten[:] = [urllib.error.URLError(socket.gaierror(-2, "Name or service not known"))]
+    with pytest.raises(hellocash.HelloCashFehler) as e:
+        hellocash._anfrage("tok", "/articles", methode="POST", daten={})
+    assert "Internetverbindung" in str(e.value)
+
+
 def test_token_mit_fremden_zeichen_verstaendlicher_fehler(monkeypatch):
     import urllib.request
     gesendet = []

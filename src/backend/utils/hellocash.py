@@ -114,8 +114,21 @@ def _anfrage(token: str, pfad: str, parameter: dict[str, Any] | None = None, *,
             raise HelloCashFehler(
                 f"helloCash antwortet mit Fehler {e.code}{f' ({code})' if code else ''}. Bitte später noch einmal versuchen."
             ) from e
-        except (urllib.error.URLError, socket.timeout, TimeoutError) as e:
-            raise HelloCashFehler("helloCash ist nicht erreichbar. Besteht eine Internetverbindung?") from e
+        except (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError) as e:
+            # Einzelne Abfrage hängt oder Verbindung bricht ab (bei vielen Einzelabfragen im Abgleich
+            # kommt das vor): lesende und PUT-Anfragen wiederholen, POST nicht (Anlegen und
+            # Bestandsänderung würden sonst doppelt gebucht, wenn helloCash sie schon erhalten hat)
+            if methode in ("GET", "PUT") and versuch < MAX_VERSUCHE:
+                _schlafen(versuch)
+                continue
+            grund = getattr(e, "reason", e)
+            if isinstance(grund, (socket.timeout, TimeoutError)) or isinstance(e, (socket.timeout, TimeoutError)):
+                raise HelloCashFehler(
+                    f"helloCash antwortet nicht rechtzeitig ({methode} {pfad}). Bitte später noch einmal versuchen."
+                ) from e
+            if isinstance(grund, socket.gaierror):
+                raise HelloCashFehler("helloCash ist nicht erreichbar. Besteht eine Internetverbindung?") from e
+            raise HelloCashFehler(f"Verbindung zu helloCash abgebrochen ({methode} {pfad}: {grund}).") from e
         except json.JSONDecodeError as e:
             raise HelloCashFehler("helloCash hat keine lesbare Antwort geliefert.") from e
     raise HelloCashFehler("helloCash antwortet nicht.")  # pragma: no cover
