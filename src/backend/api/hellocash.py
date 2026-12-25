@@ -4,6 +4,7 @@ Issue #647: helloCash-Kasse anbinden.
 Stufe 1: Verbindungstest (Token prüfen, Zahlungsarten und Kassensaldo lesen). Der Abruf von
 Bons und Kassenbuch folgt in Stufe 2.
 """
+import itertools
 import re
 import threading
 from datetime import date
@@ -288,12 +289,12 @@ def kunden_abgleich(zusatzfelder: bool = False, db: Session = Depends(get_db)):
     (`utils/hellocash_kundensync.py`). Läuft im Hintergrund (Intervall unter Kassensystem, beim Start
     mit zusatzfelder=true) und über „Aus helloCash“ in der Kundenliste. Einzelabfragen für neue
     Kunden immer, für verknüpfte nur mit zusatzfelder=true (eine Abfrage je Kunde)."""
-    with _KUNDEN_SPERRE:   # nie parallel, sonst entstehen neue Kunden doppelt (wie beim Artikelabgleich)
-        db.expire_all()
-        return _kunden_abgleich(zusatzfelder, db)
+    # nie parallel, sonst entstehen neue Kunden doppelt (wie beim Artikelabgleich)
+    return _nacheinander(_KUNDEN_SPERRE, _KUNDEN_LETZTER, zusatzfelder, db, lambda: _kunden_abgleich(zusatzfelder, db))
 
 
 _KUNDEN_SPERRE = threading.Lock()
+_KUNDEN_LETZTER: dict = {}
 
 
 def _kunden_abgleich(zusatzfelder: bool, db: Session) -> "HelloCashKundenAbgleich":
@@ -539,6 +540,29 @@ def _artikel_abgleich_token(db: Session) -> str:
 # buchten denselben Bon doppelt bzw. legten Artikel doppelt in helloCash an (UNIQUE-Fehler auf
 # hellocash_verknuepfungen). Der zweite Lauf wartet und sieht danach den Stand des ersten.
 _ARTIKEL_SPERRE = threading.Lock()
+_ARTIKEL_LETZTER: dict = {}
+_LAUF_NR = itertools.count(1)   # fortlaufend über alle Läufe, auch nach clear()
+
+
+def _nacheinander(sperre: threading.Lock, letzter: dict, gruendlich: bool, db: Session, lauf):
+    """Läuft gerade ein Abgleich, wird nicht noch einmal abgeglichen: der Aufruf wartet und bekommt
+    dessen Ergebnis, sofern der mindestens so gründlich war (details/zusatzfelder). Sonst ein eigener
+    Lauf danach. So bleibt es bei einem Lauf, wenn Takt und Fenster gleichzeitig anfragen."""
+    nr_vorher = letzter.get("nr", 0)
+    sperre.acquire()
+    try:
+        # nur ein Ergebnis, das nach Beginn des Wartens fertig wurde (Klären leert `letzter`)
+        if letzter.get("nr", 0) > nr_vorher and (letzter["gruendlich"] or not gruendlich):
+            return letzter["erg"]
+        db.expire_all()   # vor dem Warten Geladenes könnte veraltet sein
+        erg = lauf()
+        letzter.update(erg=erg, gruendlich=gruendlich, nr=next(_LAUF_NR))
+        return erg
+    except Exception:
+        letzter.clear()
+        raise
+    finally:
+        sperre.release()
 
 
 @router.post("/artikel/abgleich", response_model=HelloCashArtikelAbgleich)
@@ -546,9 +570,7 @@ def artikel_abgleich(details: bool = False, db: Session = Depends(get_db)):
     """Artikel/Dienstleistungen/Warengruppen nach helloCash, Bons → Lagerabgang, eigene
     Bestandsänderungen → helloCash (`utils/hellocash_artikelsync.py`). details=true: Einzelabfrage
     für jeden verknüpften Eintrag (App-Start, Fenster in der Artikelliste)."""
-    with _ARTIKEL_SPERRE:
-        db.expire_all()   # vor dem Warten Geladenes könnte veraltet sein
-        return _artikel_abgleich(details, db)
+    return _nacheinander(_ARTIKEL_SPERRE, _ARTIKEL_LETZTER, details, db, lambda: _artikel_abgleich(details, db))
 
 
 def _artikel_abgleich(details: bool, db: Session) -> "HelloCashArtikelAbgleich":
@@ -576,6 +598,7 @@ def artikel_abweichung_klaeren(bereich: str, hellocash_id: str, data: HelloCashA
     token = _artikel_abgleich_token(db)
     try:
         with _ARTIKEL_SPERRE:
+            _ARTIKEL_LETZTER.clear()   # wartende Abgleiche gleichen danach neu ab
             db.expire_all()
             abweichung_klaeren(db, token, bereich, hellocash_id, data.auswahl)
             db.commit()
