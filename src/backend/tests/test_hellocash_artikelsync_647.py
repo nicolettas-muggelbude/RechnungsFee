@@ -167,6 +167,29 @@ def test_nettopreis_wird_aus_brutto_abgeleitet(db, kasse):
     assert kasse["artikel"][_hc_id(db, a)]["net_selling_price"] == 16.8067
 
 
+def test_einzelabfragen_laufen_gleichzeitig(db, kasse, monkeypatch):
+    import threading
+    import time
+    for i in range(6):
+        _artikel(db, name=f"Kabel {i}")
+    _abgleich(db)
+    aktiv, max_aktiv, sperre = [0], [0], threading.Lock()
+    original = hellocash.stammdatum
+
+    def langsam(token, bereich, hc_id):
+        with sperre:
+            aktiv[0] += 1
+            max_aktiv[0] = max(max_aktiv[0], aktiv[0])
+        time.sleep(0.05)
+        with sperre:
+            aktiv[0] -= 1
+        return original(token, bereich, hc_id)
+
+    monkeypatch.setattr(hellocash, "stammdatum", langsam)
+    erg = _abgleich(db, details=True)
+    assert max_aktiv[0] > 1 and erg.abweichungen == [] and erg.hinweise == []
+
+
 def test_fremdleistung_und_inaktive_werden_nicht_angelegt(db, kasse):
     _artikel(db, name="Fremd", typ="fremdleistung")
     a = _artikel(db, name="Alt")

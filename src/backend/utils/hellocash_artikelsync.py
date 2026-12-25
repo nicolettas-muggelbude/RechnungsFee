@@ -42,6 +42,7 @@ from sqlalchemy.orm import Session
 from database.models import Artikel, ArtikelGruppe, HelloCashVerknuepfung, Lagerbewegung, Unternehmen, UstSatz
 
 BEREICHE = ("artikel", "dienstleistung")
+GLEICHZEITIGE_ABFRAGEN = 5   # Einzelabfragen parallel; mehr bremst helloCash mit 429 aus
 GRUPPEN_BEREICH = {"artikel": "warengruppe", "dienstleistung": "servicegruppe"}
 FELDER: dict[str, list[tuple[str, str]]] = {
     "artikel": [
@@ -399,7 +400,9 @@ class _Abgleich:
             hc_nach_id = {str(h.get("id")): h for h in listen.get(bereich, [])}
             hc_alle[bereich] = hc_nach_id
             verknuepft: set[str] = set()
-            for v in self.db.query(HelloCashVerknuepfung).filter_by(bereich=bereich).order_by(HelloCashVerknuepfung.id).all():
+            links = self.db.query(HelloCashVerknuepfung).filter_by(bereich=bereich).order_by(HelloCashVerknuepfung.id).all()
+            self._details_vorab(bereich, links, hc_nach_id)
+            for v in links:
                 a = self.db.get(Artikel, v.ziel_id)
                 if a is None:
                     self.db.delete(v)
@@ -421,6 +424,42 @@ class _Abgleich:
         self.db.flush()
         return hc_alle
 
+    def _braucht_detail(self, bereich: str, v: HelloCashVerknuepfung, a: Artikel, hc: dict) -> bool:
+        """Detailfelder ohne Einzelabfrage nur prüfen, wenn sie sich in RechnungsFee geändert haben."""
+        if ist_detail(hc):
+            return False
+        alt = stand_lesen(v).get("felder")
+        if self.details or alt is None:
+            return True
+        rf = stand_rf(a, bereich)
+        return any(rf.get(f) != alt.get(f) for f in DETAIL if f in rf)
+
+    def _details_vorab(self, bereich: str, links: list[HelloCashVerknuepfung], hc_nach_id: dict[str, dict]) -> None:
+        """Einzelabfragen gleichzeitig statt nacheinander (bei vielen Artikeln sonst Minuten).
+        Fehlgeschlagene holt _vergleichen einzeln nach und meldet sie dort."""
+        from concurrent.futures import ThreadPoolExecutor
+        from utils import hellocash
+
+        ids = []
+        for v in links:
+            a = self.db.get(Artikel, v.ziel_id)
+            hc = hc_nach_id.get(v.hellocash_id)
+            if a is not None and hc is not None and self._braucht_detail(bereich, v, a, hc):
+                ids.append(v.hellocash_id)
+        if not ids:
+            return
+
+        def holen(hc_id: str):
+            try:
+                return hc_id, hellocash.stammdatum(self.token, bereich, hc_id)
+            except hellocash.HelloCashFehler:
+                return hc_id, None
+
+        with ThreadPoolExecutor(max_workers=GLEICHZEITIGE_ABFRAGEN) as pool:
+            for hc_id, detail in pool.map(holen, ids):
+                if detail is not None:
+                    hc_nach_id[hc_id] = {**hc_nach_id[hc_id], **detail}
+
     def _vergleichen(self, bereich: str, v: HelloCashVerknuepfung, a: Artikel, hc: dict) -> dict:
         from utils import hellocash
 
@@ -430,9 +469,7 @@ class _Abgleich:
         if alt is not None and "ean" not in alt:
             alt["ean"] = _ean(hc.get("ean_code"))   # Feld neu (Migration 239): helloCash-Wert war der gemeinsame Stand
         rf = stand_rf(a, bereich)
-        # Detailfelder ohne Einzelabfrage nur prüfen, wenn sie sich in RechnungsFee geändert haben
-        if not ist_detail(hc) and (self.details or alt is None
-                                   or any(rf.get(f) != alt.get(f) for f in DETAIL if f in rf)):
+        if self._braucht_detail(bereich, v, a, hc):   # vorab nicht geholt (Fehler) → einzeln nachholen
             try:
                 hc = {**hc, **hellocash.stammdatum(self.token, bereich, v.hellocash_id)}
             except hellocash.HelloCashFehler as e:
@@ -616,13 +653,22 @@ class _Abgleich:
             return
         fehler = False
         storno_ids = {str(b.get("id")) for b in storniert}
-        for b in abgeschlossen:
-            bid = str(b.get("id"))
-            if bid in verarbeitet or bid in storno_ids:
-                continue
+        neue = list({str(b.get("id")): b for b in abgeschlossen
+                     if str(b.get("id")) not in verarbeitet and str(b.get("id")) not in storno_ids}.values())
+
+        def holen(b: dict):
             try:
-                detail = hellocash.bon(self.token, bid)
+                return b, hellocash.bon(self.token, str(b.get("id"))), None
             except hellocash.HelloCashFehler as e:
+                return b, None, e
+
+        # Positionen gleichzeitig holen, gebucht wird danach der Reihe nach
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=GLEICHZEITIGE_ABFRAGEN) as pool:
+            geholt = list(pool.map(holen, neue))
+        for b, detail, e in geholt:
+            bid = str(b.get("id"))
+            if detail is None:
                 self.hinweise.append(f"Bon {b.get('invoice_number') or bid} nicht lesbar ({e}).")
                 fehler = True
                 continue

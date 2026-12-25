@@ -17,6 +17,7 @@ Bewusst ohne zusätzliche Abhängigkeit (urllib aus der Standardbibliothek).
 from __future__ import annotations
 
 import json
+import logging
 import socket
 import time
 import urllib.error
@@ -30,6 +31,7 @@ TIMEOUT_SEKUNDEN = 20
 SEITENGROESSE = 250       # Maximum der API für alle Listen
 MAX_WARTEN_SEKUNDEN = 30  # höchstens so lange auf Retry-After (429) warten
 MAX_VERSUCHE = 4
+LANGSAM_SEKUNDEN = 3      # langsamere Antworten landen im Protokoll (backend.log)
 
 # Pause zwischen den Wiederholungen; im Test austauschbar
 _schlafen = time.sleep
@@ -79,8 +81,12 @@ def _anfrage(token: str, pfad: str, parameter: dict[str, Any] | None = None, *,
     req = urllib.request.Request(url, data=inhalt, headers=kopf, method=methode)
     for versuch in range(1, MAX_VERSUCHE + 1):
         try:
+            beginn = time.monotonic()
             with urllib.request.urlopen(req, timeout=TIMEOUT_SEKUNDEN) as antwort:
                 roh = antwort.read().decode("utf-8")
+                dauer = time.monotonic() - beginn
+                if dauer > LANGSAM_SEKUNDEN:
+                    logging.getLogger(__name__).warning("helloCash langsam: %s %s %.1f s", methode, pfad, dauer)
                 return json.loads(roh) if roh.strip() else None  # 204 ohne Inhalt
         except urllib.error.HTTPError as e:
             if e.code == 429 and versuch < MAX_VERSUCHE:
@@ -118,8 +124,9 @@ def _anfrage(token: str, pfad: str, parameter: dict[str, Any] | None = None, *,
             # Einzelne Abfrage hängt oder Verbindung bricht ab (bei vielen Einzelabfragen im Abgleich
             # kommt das vor): lesende und PUT-Anfragen wiederholen, POST nicht (Anlegen und
             # Bestandsänderung würden sonst doppelt gebucht, wenn helloCash sie schon erhalten hat)
-            if methode in ("GET", "PUT") and versuch < MAX_VERSUCHE:
-                _schlafen(versuch)
+            # nur einmal: eine hängende Abfrage kostet je Versuch TIMEOUT_SEKUNDEN
+            if methode in ("GET", "PUT") and versuch < 2:
+                _schlafen(1)
                 continue
             grund = getattr(e, "reason", e)
             if isinstance(grund, (socket.timeout, TimeoutError)) or isinstance(e, (socket.timeout, TimeoutError)):

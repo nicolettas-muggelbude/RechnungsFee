@@ -216,8 +216,7 @@ def test_verbindungsfehler_get_wird_wiederholt_post_nicht(monkeypatch):
     import urllib.request
     monkeypatch.setattr(hellocash, "_schlafen", lambda s: None)
     aufrufe = []
-    antworten = [urllib.error.URLError(socket.timeout("timed out")), ConnectionResetError(104, "reset"),
-                 _Antwort(b'{"data": []}')]
+    antworten = [ConnectionResetError(104, "reset"), _Antwort(b'{"data": []}')]
 
     def urlopen(req, timeout=None):
         aufrufe.append(req.get_method())
@@ -228,7 +227,14 @@ def test_verbindungsfehler_get_wird_wiederholt_post_nicht(monkeypatch):
 
     monkeypatch.setattr(urllib.request, "urlopen", urlopen)
     assert hellocash._anfrage("tok", "/articles") == {"data": []}
-    assert aufrufe == ["GET"] * 3
+    assert aufrufe == ["GET"] * 2
+
+    # höchstens eine Wiederholung (eine hängende Abfrage kostet je Versuch 20 s)
+    aufrufe.clear()
+    antworten[:] = [urllib.error.URLError(socket.timeout("timed out"))] * 2
+    with pytest.raises(hellocash.HelloCashFehler) as e:
+        hellocash._anfrage("tok", "/articles/5")
+    assert aufrufe == ["GET"] * 2 and "nicht rechtzeitig (GET /articles/5)" in str(e.value)
 
     aufrufe.clear()
     antworten[:] = [urllib.error.URLError(socket.timeout("timed out"))]
