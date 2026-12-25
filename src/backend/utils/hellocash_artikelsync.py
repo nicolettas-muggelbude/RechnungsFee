@@ -259,8 +259,13 @@ def _hc_daten(a: Artikel, bereich: str, felder: list[str], hc: dict | None, kate
         elif feld == "ean":
             daten["ean_code"] = _t(a.ean) or None
         elif feld in ("preis", "steuersatz"):
-            daten["gross_selling_price"] = float(Decimal(a.vk_brutto).quantize(Decimal("0.01"), ROUND_HALF_UP))
+            brutto = Decimal(a.vk_brutto).quantize(Decimal("0.01"), ROUND_HALF_UP)
+            daten["gross_selling_price"] = float(brutto)
             daten["tax_rate"] = float(a.steuersatz)
+            # helloCash leitet den Nettopreis selbst aus Brutto und Steuersatz ab und lehnt
+            # Abweichungen über 1 Cent ab – daher genauso ableiten statt vk_netto zu senden
+            daten["net_selling_price"] = float(
+                (brutto / (1 + Decimal(a.steuersatz) / 100)).quantize(Decimal("0.0001"), ROUND_HALF_UP))
         elif feld == "einheit":
             daten["unit"] = (_t(a.einheit) or "Stück")[:25]
         elif feld == "ek":
@@ -483,7 +488,6 @@ class _Abgleich:
             felder = [f for f, _ in FELDER[bereich]]
             try:
                 daten = _hc_daten(a, bereich, felder, None, lambda a=a: self.kategorien.id_fuer(bereich, a.gruppe_obj))
-                daten["net_selling_price"] = float(Decimal(a.vk_netto).quantize(Decimal("0.01"), ROUND_HALF_UP))
                 if bereich == "artikel" and not (self.lager and a.lager_aktiv):
                     daten["stock_status"] = 2
                 neu = hellocash.stammdatum_anlegen(self.token, bereich, daten)

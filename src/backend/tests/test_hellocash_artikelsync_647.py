@@ -157,6 +157,16 @@ def test_neuer_artikel_wird_mit_gruppe_und_bestand_angelegt(db, kasse):
     assert erg.angelegt == [] and erg.geaendert == [] and erg.abweichungen == [] and kasse["stock"] == [(_hc_id(db, a), Decimal("6"))]
 
 
+def test_nettopreis_wird_aus_brutto_abgeleitet(db, kasse):
+    # Altbestand mit unpassendem vk_netto (20 € netto bei 20 € brutto, 19 %) – helloCash lehnt
+    # einen Nettopreis ab, der mehr als 1 Cent vom aus Brutto abgeleiteten abweicht
+    a = _artikel(db, preis="20.00")
+    a.vk_netto = Decimal("20")
+    db.commit()
+    assert len(_abgleich(db).angelegt) == 1
+    assert kasse["artikel"][_hc_id(db, a)]["net_selling_price"] == 16.8067
+
+
 def test_fremdleistung_und_inaktive_werden_nicht_angelegt(db, kasse):
     _artikel(db, name="Fremd", typ="fremdleistung")
     a = _artikel(db, name="Alt")
