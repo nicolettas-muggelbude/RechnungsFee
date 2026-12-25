@@ -5,7 +5,8 @@ Opt-in (unternehmen.hellocash_artikel_abgleich), läuft mit dem Kundenabgleich i
 
 Stammdaten – RechnungsFee führt:
 - Aktive Artikel/Dienstleistungen ohne Verknüpfung legt RechnungsFee in helloCash an (Fremdleistungen
-  nicht). Warengruppen/Servicegruppen werden zu Artikel-/Dienstleistungskategorien (Verknüpfung
+  als Dienstleistung, Fremdleistungsgruppe → Dienstleistungskategorie, ohne Gruppe Kategorie
+  „Fremdleistung“). Warengruppen/Servicegruppen werden zu Artikel-/Dienstleistungskategorien (Verknüpfung
   bereich warengruppe/servicegruppe → artikel_gruppen.id, gleichnamige vorhandene Kategorie wird
   übernommen); eine umbenannte Gruppe benennt die Kategorie mit um.
 - Geänderte Felder erkennt der Abgleich wie bei den Kunden am Vergleich beider Seiten mit dem zuletzt
@@ -48,7 +49,11 @@ GLEICHZEITIGE_ABFRAGEN = 5   # Einzelabfragen parallel; mehr bremst helloCash mi
 # nicht geprüften zuerst; von Hand nur wenige noch nie geprüfte, damit das Fenster schnell bleibt.
 ETAPPE_HINTERGRUND = 200
 ETAPPE_HAND = 30
+# Fremdleistungen kennt helloCash nicht: sie gehen als Dienstleistung, ihre Fremdleistungsgruppe wird eine
+# Dienstleistungskategorie (Verknüpfung wie Servicegruppen unter „servicegruppe“), ohne Gruppe FREMD_KATEGORIE
 GRUPPEN_BEREICH = {"artikel": "warengruppe", "dienstleistung": "servicegruppe"}
+TYPEN = {"artikel": ("artikel",), "dienstleistung": ("dienstleistung", "fremdleistung")}
+FREMD_KATEGORIE = "Fremdleistung"
 FELDER: dict[str, list[tuple[str, str]]] = {
     "artikel": [
         ("name", "Bezeichnung"), ("code", "Artikelcode"), ("ean", "EAN"), ("preis", "Preis brutto"),
@@ -145,7 +150,8 @@ def stand_rf(a: Artikel, bereich: str) -> dict:
     s = {
         "name": _t(a.bezeichnung)[:150], "ean": _ean(a.ean),
         "preis": _geld(a.vk_brutto), "steuersatz": _geld(a.steuersatz), "aktiv": "1" if a.aktiv else "0",
-        "gruppe": _t(a.gruppe_obj.name) if a.gruppe_obj else "", "beschreibung": _t(a.beschreibung),
+        "gruppe": _t(a.gruppe_obj.name) if a.gruppe_obj else (FREMD_KATEGORIE if a.typ == "fremdleistung" else ""),
+        "beschreibung": _t(a.beschreibung),
     }
     if bereich == "artikel":
         s.update(code=_t(a.artikelcode)[:20], einheit=_t(a.einheit) or "Stück", ek=_ek(a.ek_netto),
@@ -201,10 +207,22 @@ class _Kategorien:
             self._liste[bereich] = hellocash.kategorien(self.token, bereich)
         return self._liste[bereich]
 
-    def id_fuer(self, bereich: str, gruppe: ArtikelGruppe | None) -> int | None:
+    def fuer_artikel(self, bereich: str, a: Artikel) -> int | None:
+        """Kategorie eines Artikels; Fremdleistung ohne Gruppe → Kategorie „Fremdleistung“."""
+        return self.id_fuer(bereich, a.gruppe_obj, fremd=a.typ == "fremdleistung")
+
+    def id_fuer(self, bereich: str, gruppe: ArtikelGruppe | None, fremd: bool = False) -> int | None:
         from utils import hellocash
         if gruppe is None:
-            return None
+            if not fremd:
+                return None
+            # gemeinsame Kategorie ohne Verknüpfung (gehört keiner Gruppe), per Name gefunden oder angelegt
+            treffer = [k for k in self.liste(bereich) if _t(k.get("name")).lower() == FREMD_KATEGORIE.lower()]
+            if treffer:
+                return int(treffer[0]["id"])
+            neu = hellocash.kategorie_anlegen(self.token, bereich, FREMD_KATEGORIE)
+            self.liste(bereich).append(neu)
+            return int(neu["id"])
         gb = GRUPPEN_BEREICH[bereich]
         v = self.db.query(HelloCashVerknuepfung).filter_by(bereich=gb, ziel_id=gruppe.id).first()
         if v:
@@ -360,11 +378,13 @@ def _nach_rf(db: Session, a: Artikel, feld: str, hc: dict, bereich: str) -> None
         a.aktiv = hc.get("status", "active") == "active"
     elif feld == "gruppe":
         name = _hc_gruppe(db, hc, bereich)
-        if not name:
-            a.gruppe_id = None
+        typ = a.typ if a.typ in TYPEN.get(bereich, ()) else bereich
+        if not name or (typ == "fremdleistung" and name == FREMD_KATEGORIE
+                        and not db.query(ArtikelGruppe).filter_by(typ=typ, name=name).first()):
+            a.gruppe_id = None   # Kategorie „Fremdleistung“ = Fremdleistung ohne Gruppe
         else:
             from utils.hellocash_uebernahme import _Lauf
-            a.gruppe_id = _Lauf(db, bestaende=False).gruppe(bereich, name)
+            a.gruppe_id = _Lauf(db, bestaende=False).gruppe(typ, name)
     elif feld == "beschreibung":
         a.beschreibung = _t(hc.get("comment")) or None
     elif feld == "lager":
@@ -536,7 +556,7 @@ class _Abgleich:
                 nach_hc.append(feld)
         if nach_hc:
             try:
-                daten = _hc_daten(a, bereich, nach_hc, hc, lambda: self.kategorien.id_fuer(bereich, a.gruppe_obj))
+                daten = _hc_daten(a, bereich, nach_hc, hc, lambda: self.kategorien.fuer_artikel(bereich, a))
                 hellocash.stammdatum_aendern(self.token, bereich, v.hellocash_id, daten)
                 for feld in nach_hc:
                     neu[feld] = rf[feld]
@@ -566,14 +586,14 @@ class _Abgleich:
 
         vergeben = {v.ziel_id for v in self.db.query(HelloCashVerknuepfung).filter(
             HelloCashVerknuepfung.bereich.in_(BEREICHE)).all()}
-        neue = (self.db.query(Artikel).filter(Artikel.aktiv == True, Artikel.typ == bereich)  # noqa: E712
+        neue = (self.db.query(Artikel).filter(Artikel.aktiv == True, Artikel.typ.in_(TYPEN[bereich]))  # noqa: E712
                 .order_by(Artikel.id).all())
         for a in neue:
             if a.id in vergeben:
                 continue
             felder = [f for f, _ in FELDER[bereich]]
             try:
-                daten = _hc_daten(a, bereich, felder, None, lambda a=a: self.kategorien.id_fuer(bereich, a.gruppe_obj))
+                daten = _hc_daten(a, bereich, felder, None, lambda a=a: self.kategorien.fuer_artikel(bereich, a))
                 if bereich == "artikel" and not (self.lager and a.lager_aktiv):
                     daten["stock_status"] = 2
                 neu = hellocash.stammdatum_anlegen(self.token, bereich, daten)
@@ -873,7 +893,7 @@ def abweichung_klaeren(db: Session, token: str, bereich: str, hellocash_id: str,
     nach_hc = [f for f, seite in auswahl.items() if seite == "rf"]
     if nach_hc:
         hellocash.stammdatum_aendern(token, bereich, hellocash_id, _hc_daten(
-            a, bereich, nach_hc, hc, lambda: _Kategorien(db, token, []).id_fuer(bereich, a.gruppe_obj)))
+            a, bereich, nach_hc, hc, lambda: _Kategorien(db, token, []).fuer_artikel(bereich, a)))
     stand = stand_lesen(v)
     felder = stand.get("felder") or {}
     rf = stand_rf(a, bereich)

@@ -190,12 +190,49 @@ def test_einzelabfragen_laufen_gleichzeitig(db, kasse, monkeypatch):
     assert max_aktiv[0] > 1 and erg.abweichungen == [] and erg.hinweise == []
 
 
-def test_fremdleistung_und_inaktive_werden_nicht_angelegt(db, kasse):
-    _artikel(db, name="Fremd", typ="fremdleistung")
+def test_inaktive_werden_nicht_angelegt(db, kasse):
     a = _artikel(db, name="Alt")
     a.aktiv = False
     db.commit()
     assert _abgleich(db).angelegt == []
+
+
+def _dl_hc_id(db, a):
+    return int(db.query(HelloCashVerknuepfung).filter_by(bereich="dienstleistung", ziel_id=a.id).one().hellocash_id)
+
+
+def test_fremdleistung_als_dienstleistung_mit_gruppe_als_kategorie(db, kasse):
+    g = ArtikelGruppe(typ="fremdleistung", name="Subunternehmer", aktiv=True)
+    db.add(g)
+    db.commit()
+    mit = _artikel(db, name="Montage extern", typ="fremdleistung", gruppe_id=g.id)
+    ohne = _artikel(db, name="Kurier", typ="fremdleistung")
+    erg = _abgleich(db)
+    assert len(erg.angelegt) == 2 and erg.hinweise == []
+    kat = {k["name"]: k["id"] for k in kasse["kat"]["dienstleistung"].values()}
+    assert set(kat) == {"Subunternehmer", "Fremdleistung"}
+    assert kasse["dienstleistung"][_dl_hc_id(db, mit)]["category_id"] == kat["Subunternehmer"]
+    assert kasse["dienstleistung"][_dl_hc_id(db, ohne)]["category_id"] == kat["Fremdleistung"]
+    # vollständig geprüft: keine Abweichung, Gruppe bleibt (ohne Gruppe = Kategorie „Fremdleistung“)
+    erg = _abgleich(db, hintergrund=True)
+    assert erg.abweichungen == [] and erg.geaendert == []
+    assert db.get(Artikel, ohne.id).gruppe_id is None
+
+
+def test_fremdleistung_kategorie_in_hellocash_geaendert(db, kasse):
+    g = ArtikelGruppe(typ="fremdleistung", name="Subunternehmer", aktiv=True)
+    db.add(g)
+    db.commit()
+    a = _artikel(db, name="Kurier", typ="fremdleistung")
+    _abgleich(db)
+    hc_id = _dl_hc_id(db, a)
+    sub = next(k["id"] for k in kasse["kat"]["dienstleistung"].values() if k["name"] == "Fremdleistung")
+    kasse["dienstleistung"][hc_id]["category_id"] = sub + 1000   # unbekannt → erst einmal anlegen
+    kasse["kat"]["dienstleistung"][sub + 1000] = {"id": sub + 1000, "name": "Subunternehmer", "status": "active"}
+    erg = _abgleich(db, hintergrund=True)
+    assert [f.feld for f in erg.abweichungen[0].felder] == ["gruppe"]
+    hc_api.artikel_abweichung_klaeren("dienstleistung", str(hc_id), hc_api.HelloCashAbweichungAnfrage(auswahl={"gruppe": "hc"}), db=db)
+    assert db.get(Artikel, a.id).gruppe_id == g.id         # Fremdleistungsgruppe, keine Servicegruppe
 
 
 def test_aenderung_in_rechnungsfee_geht_nach_hellocash(db, kasse):
