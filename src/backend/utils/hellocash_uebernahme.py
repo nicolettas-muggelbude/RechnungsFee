@@ -435,6 +435,12 @@ def _kunde_anlegen(lauf: _Lauf, hc: dict) -> Kunde:
     lauf.db.flush()
     lauf.verknuepfen("kunde", hc_id, k.id)
     lauf.nummer_merken("kunde", hc_id, _text(hc.get("customer_number")))
+    # Stand für den laufenden Abgleich geänderter Daten: beide Seiten sind gerade gleich
+    from utils.hellocash_kundensync import stand_nach_anlage, stand_setzen
+    v = lauf.db.query(HelloCashVerknuepfung).filter_by(bereich="kunde", hellocash_id=hc_id).first()
+    if v is not None:
+        stand_setzen(v, stand_nach_anlage(hc))
+        lauf.db.flush()
     return k
 
 

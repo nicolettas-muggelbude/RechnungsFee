@@ -232,10 +232,38 @@ class HelloCashKundeAngelegt(BaseModel):
     name: str
 
 
+class HelloCashKundeGeaendert(BaseModel):
+    kunde_id: int
+    name: str
+    aus_hellocash: list[str] = []
+    nach_hellocash: list[str] = []
+
+
+class HelloCashAbweichungFeld(BaseModel):
+    feld: str
+    label: str
+    rechnungsfee: str
+    hellocash: str
+
+
+class HelloCashAbweichung(BaseModel):
+    hellocash_id: str
+    kunde_id: int
+    kundennummer: Optional[str] = None
+    name: str
+    felder: list[HelloCashAbweichungFeld]
+
+
 class HelloCashKundenAbgleich(BaseModel):
     angelegt: list[HelloCashKundeAngelegt]
     offen: list[HelloCashKundeFall]
+    geaendert: list[HelloCashKundeGeaendert] = []
+    abweichungen: list[HelloCashAbweichung] = []
     hinweise: list[str] = []
+
+
+class HelloCashAbweichungAnfrage(BaseModel):
+    auswahl: dict[str, str]   # feld → "rf" (RechnungsFee gilt) | "hc" (helloCash gilt)
 
 
 class HelloCashKundeKlaerenAnfrage(BaseModel):
@@ -251,26 +279,57 @@ class HelloCashKundeKlaerenErgebnis(BaseModel):
 
 
 @router.post("/kunden/abgleich", response_model=HelloCashKundenAbgleich)
-def kunden_abgleich(db: Session = Depends(get_db)):
+def kunden_abgleich(zusatzfelder: bool = False, db: Session = Depends(get_db)):
     """Neue Kunden aus helloCash: ohne möglichen Treffer anlegen, sonst als offenen Fall melden.
-    Läuft im Hintergrund (Intervall unter Kassensystem) und über „Aus helloCash“ in der Kundenliste.
-    Einzelabfragen nur für noch unbekannte Kunden."""
+    Danach geänderte Daten der verknüpften Kunden in beide Richtungen abgleichen
+    (`utils/hellocash_kundensync.py`). Läuft im Hintergrund (Intervall unter Kassensystem, beim Start
+    mit zusatzfelder=true) und über „Aus helloCash“ in der Kundenliste. Einzelabfragen für neue
+    Kunden immer, für verknüpfte nur mit zusatzfelder=true (eine Abfrage je Kunde)."""
+    from utils.hellocash_kundensync import kunden_aenderungen_abgleichen
     from utils.hellocash_uebernahme import bekannte_kunden_ids, kunden_abgleichen
 
     token = hellocash_token(db)
     try:
         bekannt = bekannte_kunden_ids(db)
-        neue = [k for k in hellocash.kunden(token) if str(k.get("id")) not in bekannt]
-        neue = hellocash.kunden_mit_zusatzfeldern(token, neue)
+        alle = hellocash.kunden(token)
+        neue = hellocash.kunden_mit_zusatzfeldern(token, [k for k in alle if str(k.get("id")) not in bekannt])
+        verknuepft = [k for k in alle if str(k.get("id")) in bekannt]
+        if zusatzfelder:
+            verknuepft = hellocash.kunden_mit_zusatzfeldern(token, verknuepft)
+        geloescht = hellocash.geloeschte_kunden_ids(token)
     except hellocash.HelloCashFehler as e:
         raise HTTPException(502, str(e)) from e
     try:
         ergebnis = kunden_abgleichen(db, neue)
+        db.flush()
+        aenderungen = kunden_aenderungen_abgleichen(db, token, verknuepft + neue, geloescht)
         db.commit()
     except Exception:
         db.rollback()
         raise
-    return HelloCashKundenAbgleich(**ergebnis)
+    return HelloCashKundenAbgleich(
+        angelegt=ergebnis["angelegt"], offen=ergebnis["offen"],
+        geaendert=aenderungen["geaendert"], abweichungen=aenderungen["abweichungen"],
+        hinweise=ergebnis["hinweise"] + aenderungen["hinweise"],
+    )
+
+
+@router.post("/kunden/{hellocash_id}/abweichung", status_code=204)
+def kunde_abweichung_klaeren(hellocash_id: str, data: HelloCashAbweichungAnfrage, db: Session = Depends(get_db)):
+    """Abweichende Kundendaten entscheiden: je Feld gilt RechnungsFee ("rf") oder helloCash ("hc")."""
+    from utils.hellocash_kundensync import abweichung_klaeren
+
+    token = hellocash_token(db)
+    try:
+        hc = hellocash.kunde(token, hellocash_id)
+        abweichung_klaeren(db, token, hc, data.auswahl)
+        db.commit()
+    except hellocash.HelloCashFehler as e:
+        db.rollback()
+        raise HTTPException(502, str(e)) from e
+    except ValueError as e:
+        db.rollback()
+        raise HTTPException(409, str(e)) from e
 
 
 @router.post("/kunden/{hellocash_id}/klaeren", response_model=HelloCashKundeKlaerenErgebnis)
@@ -400,6 +459,8 @@ def kunde_uebertragen(kunde_id: int, db: Session = Depends(get_db)):
         raise HTTPException(502, str(e)) from e
     nummer = str(neu.get("customer_number") or "")[:40] or None
     v = HelloCashVerknuepfung(bereich="kunde", hellocash_id=str(neu["id"]), ziel_id=kunde_id, hellocash_nummer=nummer)
+    from utils.hellocash_kundensync import stand_rf, stand_setzen
+    stand_setzen(v, stand_rf(k))   # gerade übertragen: beide Seiten gleich
     db.add(v)
     db.commit()
     return HelloCashKundeVerknuepfung(id=v.id, hellocash_id=v.hellocash_id, hellocash_nummer=v.hellocash_nummer)

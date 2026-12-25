@@ -862,6 +862,9 @@ class HelloCashVerknuepfung(Base):
     # Sichtbare Nummer in helloCash (Kunde: user_number). Die eigentliche Kundennummer vergibt
     # RechnungsFee, helloCash kann keine fremden Nummern übernehmen (Vorschlag 2, 2026-12-13).
     hellocash_nummer: Mapped[str | None] = mapped_column(String(40))
+    # Migration 237: zuletzt abgeglichener Stand (JSON, nur Kunden). helloCash meldet keine
+    # Änderungszeit – geänderte Felder erkennt der Abgleich am Vergleich beider Seiten mit diesem Stand
+    abgleich_stand: Mapped[str | None] = mapped_column(Text)
     erstellt_am: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
     __table_args__ = (

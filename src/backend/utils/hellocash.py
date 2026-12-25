@@ -229,6 +229,16 @@ def kunde_anlegen(token: str, daten: dict) -> dict:
     return neu
 
 
+def kunde_aendern(token: str, kunden_id: int | str, daten: dict) -> None:
+    """Kunden in helloCash ändern (Scope customers:write). Immer der vollständige Datensatz."""
+    _anfrage(token, f"/customers/{kunden_id}", methode="PUT", daten=daten)
+
+
+def geloeschte_kunden_ids(token: str) -> set[str]:
+    """IDs der in helloCash gelöschten Kunden."""
+    return {str(k.get("id")) for k in _alle_seiten(token, "/customers", {"only_trashed": "true"})}
+
+
 def kunde(token: str, kunden_id: int | str) -> dict:
     """Ein Kunde mit Zusatzfeldern."""
     daten = _daten(_anfrage(token, f"/customers/{kunden_id}"))

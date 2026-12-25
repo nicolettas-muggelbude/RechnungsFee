@@ -43,7 +43,7 @@ from database.seed import (
 )
 from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf, hellocash, formularfelder
 
-SCHEMA_VERSION = 236
+SCHEMA_VERSION = 237
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -5125,6 +5125,22 @@ def _run_migrations() -> None:
             conn.execute(text("PRAGMA user_version = 236"))
             conn.commit()
             print("[Migration] Schema auf Version 236 (helloCash-Kunden im Hintergrund, Issue #647)")
+
+    if version < 237:
+        with engine.connect() as conn:
+            # Issue #647: zuletzt abgeglichener Stand je Kundenverknüpfung (JSON) – helloCash meldet
+            # keine Änderungszeit, Änderungen erkennt RechnungsFee am Vergleich mit diesem Stand
+            conn.execute(text(
+                "CREATE TABLE IF NOT EXISTS hellocash_verknuepfungen (id INTEGER PRIMARY KEY, "
+                "bereich VARCHAR(20) NOT NULL, hellocash_id VARCHAR(40) NOT NULL, ziel_id INTEGER NOT NULL, "
+                "hellocash_nummer VARCHAR(40), erstellt_am DATETIME DEFAULT CURRENT_TIMESTAMP, "
+                "CONSTRAINT uq_hellocash_verknuepfung UNIQUE (bereich, hellocash_id))"))
+            _spalten = {r[1] for r in conn.execute(text("PRAGMA table_info(hellocash_verknuepfungen)")).fetchall()}
+            if _spalten and "abgleich_stand" not in _spalten:
+                conn.execute(text("ALTER TABLE hellocash_verknuepfungen ADD COLUMN abgleich_stand TEXT"))
+            conn.execute(text("PRAGMA user_version = 237"))
+            conn.commit()
+            print("[Migration] Schema auf Version 237 (helloCash-Kundendaten abgleichen, Issue #647)")
 
 
 def _repariere_vorlagen_positionen_634(conn) -> int:

@@ -3078,9 +3078,18 @@ export type HelloCashKundeFall = {
   email: string | null
   vorschlaege: { kunde_id: number; kundennummer: string | null; name: string; anschrift: string }[]
 }
+export type HelloCashAbweichung = {
+  hellocash_id: string
+  kunde_id: number
+  kundennummer: string | null
+  name: string
+  felder: { feld: string; label: string; rechnungsfee: string; hellocash: string }[]
+}
 export type HelloCashKundenAbgleich = {
   angelegt: { kunde_id: number; kundennummer: string | null; name: string }[]
   offen: HelloCashKundeFall[]
+  geaendert: { kunde_id: number; name: string; aus_hellocash: string[]; nach_hellocash: string[] }[]
+  abweichungen: HelloCashAbweichung[]
   hinweise: string[]
 }
 export type HelloCashKundeKlaerenErgebnis = {
@@ -3098,8 +3107,14 @@ export const helloCashKundenVerknuepfungLoesen = (id: number) =>
   request<void>(`/hellocash/kunden/verknuepfungen/${id}`, { method: 'DELETE' })
 // Query-Schlüssel des letzten Abgleichs (Hintergrund und Fenster teilen ihn → Zahl am Knopf)
 export const HELLOCASH_KUNDEN_KEY = ['hellocash-kunden-abgleich']
-export const helloCashKundenAbgleich = () =>
-  request<HelloCashKundenAbgleich>('/hellocash/kunden/abgleich', { method: 'POST' })
+// zusatzfelder: auch Zusatzfelder der verknüpften Kunden abgleichen (eine Abfrage je Kunde)
+export const helloCashKundenAbgleich = (zusatzfelder = false) =>
+  request<HelloCashKundenAbgleich>(`/hellocash/kunden/abgleich${zusatzfelder ? '?zusatzfelder=true' : ''}`, { method: 'POST' })
+export const helloCashAbweichungKlaeren = (hellocashId: string, auswahl: Record<string, 'rf' | 'hc'>) =>
+  request<void>(`/hellocash/kunden/${encodeURIComponent(hellocashId)}/abweichung`, {
+    method: 'POST',
+    body: JSON.stringify({ auswahl }),
+  })
 export const helloCashKundeKlaeren = (hellocashId: string, aktion: 'zuordnen' | 'anlegen' | 'ignorieren', kundeId?: number) =>
   request<HelloCashKundeKlaerenErgebnis>(`/hellocash/kunden/${encodeURIComponent(hellocashId)}/klaeren`, {
     method: 'POST',

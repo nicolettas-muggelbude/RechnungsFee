@@ -369,17 +369,18 @@ export function AppLayout() {
   const hellocashIntervall = unt?.hellocash_aktiv ? (unt.hellocash_kunden_intervall ?? 0) : 0
   useEffect(() => {
     if (hellocashIntervall <= 0) return
-    const abholen = () => helloCashKundenAbgleich()
+    // beim Start auch die Zusatzfelder (eine Abfrage je Kunde), danach nur Stammdaten
+    const abholen = (zusatzfelder = false) => helloCashKundenAbgleich(zusatzfelder)
       .then((erg) => {
         qcPostfach.setQueryData(HELLOCASH_KUNDEN_KEY, erg)
-        if (erg.angelegt.length) qcPostfach.invalidateQueries({ queryKey: ['kunden'] })
+        if (erg.angelegt.length || erg.geaendert.length) qcPostfach.invalidateQueries({ queryKey: ['kunden'] })
       })
       .catch((e) => console.warn('[RechnungsFee] helloCash-Kunden im Hintergrund fehlgeschlagen:', e))
     if (!hellocashStartAbrufErledigt) {
       hellocashStartAbrufErledigt = true
-      abholen()
+      abholen(true)
     }
-    const id = window.setInterval(abholen, hellocashIntervall * 60 * 1000)
+    const id = window.setInterval(() => abholen(), hellocashIntervall * 60 * 1000)
     return () => window.clearInterval(id)
   }, [hellocashIntervall]) // eslint-disable-line react-hooks/exhaustive-deps
 

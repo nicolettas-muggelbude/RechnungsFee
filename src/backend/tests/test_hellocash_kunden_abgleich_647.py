@@ -53,8 +53,20 @@ def kasse(monkeypatch):
     def fake(token, pfad, parameter=None, **kw):
         aufrufe.append(pfad)
         seite = {"has_more": False}
+        if pfad == "/customers" and kw.get("methode", "GET") == "POST":
+            neu = {**kw["daten"], "id": 500 + len(stand["kunden"]), "customer_number": 900}
+            stand["kunden"].append(neu)
+            return {"data": neu}
         if pfad == "/customers":
+            if (parameter or {}).get("only_trashed"):
+                return {"data": stand.get("geloescht", []), "pagination": seite}
             return {"data": stand["kunden"], "pagination": seite}
+        if pfad.startswith("/customers/") and kw.get("methode") == "PUT":
+            kid = int(pfad.rsplit("/", 1)[1])
+            k = next(k for k in stand["kunden"] if k["id"] == kid)
+            k.update(kw["daten"])
+            stand.setdefault("puts", []).append((kid, kw["daten"]))
+            return None
         if pfad == "/custom-fields":
             return {"data": [], "pagination": seite}
         if pfad.startswith("/customers/"):

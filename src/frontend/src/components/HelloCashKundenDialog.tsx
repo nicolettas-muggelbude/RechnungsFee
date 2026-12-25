@@ -4,8 +4,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  getKunden, HELLOCASH_KUNDEN_KEY, helloCashKundenAbgleich, helloCashKundeKlaeren,
-  type HelloCashKundeFall, type HelloCashKundenAbgleich, type Kunde,
+  getKunden, HELLOCASH_KUNDEN_KEY, helloCashAbweichungKlaeren, helloCashKundenAbgleich, helloCashKundeKlaeren,
+  type HelloCashAbweichung, type HelloCashKundeFall, type HelloCashKundenAbgleich, type Kunde,
 } from '../api/client'
 
 const kundenName = (k: Kunde) => k.firmenname || [k.vorname, k.nachname].filter(Boolean).join(' ') || `Kunde ${k.id}`
@@ -113,21 +113,89 @@ function Fall({ fall, kunden, onErledigt }: {
   )
 }
 
+function Abweichung({ abweichung, onErledigt }: { abweichung: HelloCashAbweichung; onErledigt: () => void }) {
+  const [auswahl, setAuswahl] = useState<Record<string, 'rf' | 'hc'>>({})
+  const [laeuft, setLaeuft] = useState(false)
+  const [fehler, setFehler] = useState<string | null>(null)
+  const vollstaendig = abweichung.felder.every(f => auswahl[f.feld])
+
+  async function uebernehmen() {
+    setLaeuft(true)
+    setFehler(null)
+    try {
+      await helloCashAbweichungKlaeren(abweichung.hellocash_id, auswahl)
+      onErledigt()
+    } catch (e) {
+      setFehler(e instanceof Error ? e.message : 'Unbekannter Fehler')
+      setLaeuft(false)
+    }
+  }
+
+  return (
+    <li className="px-3 py-3 space-y-2">
+      <p className="text-sm font-medium text-slate-800 dark:text-slate-100">
+        {abweichung.name}
+        {abweichung.kundennummer && <span className="text-xs font-normal text-slate-400"> · {abweichung.kundennummer}</span>}
+      </p>
+      <table className="w-full text-xs">
+        <thead>
+          <tr className="text-left text-slate-400">
+            <th className="font-normal py-1 pr-2">Feld</th>
+            <th className="font-normal py-1 pr-2">RechnungsFee</th>
+            <th className="font-normal py-1">helloCash</th>
+          </tr>
+        </thead>
+        <tbody>
+          {abweichung.felder.map(f => (
+            <tr key={f.feld} className="align-top">
+              <td className="py-1 pr-2 text-slate-500 dark:text-slate-400">{f.label}</td>
+              {(['rf', 'hc'] as const).map(seite => (
+                <td key={seite} className="py-1 pr-2">
+                  <label className="flex items-start gap-1.5 cursor-pointer text-slate-700 dark:text-slate-200">
+                    <input type="radio" name={`${abweichung.hellocash_id}-${f.feld}`} checked={auswahl[f.feld] === seite}
+                      onChange={() => setAuswahl(a => ({ ...a, [f.feld]: seite }))} disabled={laeuft} className="mt-0.5" />
+                    <span className="break-all">{seite === 'rf' ? f.rechnungsfee : f.hellocash}</span>
+                  </label>
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="flex justify-end">
+        <button type="button" onClick={uebernehmen} disabled={laeuft || !vollstaendig}
+          className="px-3 py-1.5 text-sm rounded-lg bg-blue-600 text-white hover:bg-blue-700 font-medium disabled:opacity-50">
+          {laeuft ? 'Übernehme…' : 'Übernehmen'}
+        </button>
+      </div>
+      {fehler && <p className="text-xs text-red-600 dark:text-red-400">{fehler}</p>}
+    </li>
+  )
+}
+
 export function HelloCashKundenDialog({ onSchliessen }: { onSchliessen: () => void }) {
   const qc = useQueryClient()
   const [ergebnis, setErgebnis] = useState<HelloCashKundenAbgleich | null>(null)
   const [fehler, setFehler] = useState<string | null>(null)
   const [erledigt, setErledigt] = useState<string[]>([])
   const [angelegt, setAngelegt] = useState<string[]>([])
+  const [geaendert, setGeaendert] = useState<string[]>([])
   const { data: kunden = [] } = useQuery({ queryKey: ['kunden'], queryFn: getKunden })
 
   // Abgleich laden; nach jeder Entscheidung erneut, damit die Vorschläge stimmen (ein gerade
   // angelegter Kunde ist sofort als Vorschlag für die übrigen Fälle da)
-  const laden = useCallback(() => {
-    helloCashKundenAbgleich()
+  const laden = useCallback((zusatzfelder = false) => {
+    helloCashKundenAbgleich(zusatzfelder)
       .then((erg) => {
         setErgebnis(erg)
         setAngelegt(a => [...a, ...erg.angelegt.map(x => x.name)])
+        setGeaendert(g => [...g, ...erg.geaendert.map(x => {
+          const teile = [
+            x.aus_hellocash.length ? `aus helloCash: ${x.aus_hellocash.join(', ')}` : '',
+            x.nach_hellocash.length ? `an helloCash: ${x.nach_hellocash.join(', ')}` : '',
+          ].filter(Boolean)
+          return `${x.name} – ${teile.join('; ')}`
+        })])
         qc.setQueryData(HELLOCASH_KUNDEN_KEY, erg)
         qc.invalidateQueries({ queryKey: ['kunden'] })
         qc.invalidateQueries({ queryKey: ['hellocash-verknuepfungen'] })
@@ -135,7 +203,8 @@ export function HelloCashKundenDialog({ onSchliessen }: { onSchliessen: () => vo
       .catch((e) => setFehler(e instanceof Error ? e.message : 'Unbekannter Fehler'))
   }, [qc])
 
-  useEffect(() => { laden() }, [laden])
+  // beim Öffnen auch die Zusatzfelder abgleichen, nach Entscheidungen nur noch Stammdaten
+  useEffect(() => { laden(true) }, [laden])
 
   function fallErledigt(meldung: string | null) {
     if (meldung) setErledigt(m => [...m, meldung])
@@ -163,7 +232,31 @@ export function HelloCashKundenDialog({ onSchliessen }: { onSchliessen: () => vo
                 ? 'Keine neuen Kunden zum Anlegen.'
                 : `${angelegt.length} neue${angelegt.length === 1 ? 'r Kunde' : ' Kunden'} angelegt: ${angelegt.join(', ')}.`}
             </p>
+            {geaendert.length > 0 && (
+              <div className="text-sm text-slate-700 dark:text-slate-200">
+                <p>Geänderte Kundendaten abgeglichen:</p>
+                <ul className="mt-1 text-xs text-slate-500 dark:text-slate-400 space-y-0.5">
+                  {geaendert.map(g => <li key={g}>{g}</li>)}
+                </ul>
+              </div>
+            )}
             {ergebnis.hinweise.map(h => <p key={h} className="text-xs text-amber-700 dark:text-amber-300">{h}</p>)}
+
+            {ergebnis.abweichungen.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-sm text-slate-600 dark:text-slate-300">
+                  Bei diesen Kunden wurde dasselbe Feld in RechnungsFee und in helloCash unterschiedlich geändert (oder sie
+                  wurden mit abweichenden Daten zugeordnet). Wähle je Feld, welcher Wert gilt. Er wird auf beiden Seiten
+                  eingetragen.
+                </p>
+                <ul className="divide-y divide-slate-200 dark:divide-slate-700 border border-slate-200 dark:border-slate-700 rounded-lg">
+                  {ergebnis.abweichungen.map(a => (
+                    <Abweichung key={a.hellocash_id + ':' + a.felder.map(f => f.feld).join(',')} abweichung={a}
+                      onErledigt={() => fallErledigt(`${a.name}: Abweichung geklärt`)} />
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {ergebnis.offen.length > 0 && (
               <div className="space-y-2">
