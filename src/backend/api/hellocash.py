@@ -5,6 +5,7 @@ Stufe 1: Verbindungstest (Token prüfen, Zahlungsarten und Kassensaldo lesen). D
 Bons und Kassenbuch folgt in Stufe 2.
 """
 import re
+import threading
 from datetime import date
 from decimal import Decimal
 from typing import Optional
@@ -287,6 +288,15 @@ def kunden_abgleich(zusatzfelder: bool = False, db: Session = Depends(get_db)):
     (`utils/hellocash_kundensync.py`). Läuft im Hintergrund (Intervall unter Kassensystem, beim Start
     mit zusatzfelder=true) und über „Aus helloCash“ in der Kundenliste. Einzelabfragen für neue
     Kunden immer, für verknüpfte nur mit zusatzfelder=true (eine Abfrage je Kunde)."""
+    with _KUNDEN_SPERRE:   # nie parallel, sonst entstehen neue Kunden doppelt (wie beim Artikelabgleich)
+        db.expire_all()
+        return _kunden_abgleich(zusatzfelder, db)
+
+
+_KUNDEN_SPERRE = threading.Lock()
+
+
+def _kunden_abgleich(zusatzfelder: bool, db: Session) -> "HelloCashKundenAbgleich":
     from utils.hellocash_kundensync import kunden_aenderungen_abgleichen
     from utils.hellocash_uebernahme import bekannte_kunden_ids, kunden_abgleichen
 
@@ -525,11 +535,23 @@ def _artikel_abgleich_token(db: Session) -> str:
     return token
 
 
+# Artikelabgleich nie parallel: zwei gleichzeitige Läufe (Takt in AppLayout + Fenster, React-StrictMode)
+# buchten denselben Bon doppelt bzw. legten Artikel doppelt in helloCash an (UNIQUE-Fehler auf
+# hellocash_verknuepfungen). Der zweite Lauf wartet und sieht danach den Stand des ersten.
+_ARTIKEL_SPERRE = threading.Lock()
+
+
 @router.post("/artikel/abgleich", response_model=HelloCashArtikelAbgleich)
 def artikel_abgleich(details: bool = False, db: Session = Depends(get_db)):
     """Artikel/Dienstleistungen/Warengruppen nach helloCash, Bons → Lagerabgang, eigene
     Bestandsänderungen → helloCash (`utils/hellocash_artikelsync.py`). details=true: Einzelabfrage
     für jeden verknüpften Eintrag (App-Start, Fenster in der Artikelliste)."""
+    with _ARTIKEL_SPERRE:
+        db.expire_all()   # vor dem Warten Geladenes könnte veraltet sein
+        return _artikel_abgleich(details, db)
+
+
+def _artikel_abgleich(details: bool, db: Session) -> "HelloCashArtikelAbgleich":
     from utils.hellocash_artikelsync import artikel_abgleichen
 
     token = _artikel_abgleich_token(db)
@@ -553,8 +575,10 @@ def artikel_abweichung_klaeren(bereich: str, hellocash_id: str, data: HelloCashA
 
     token = _artikel_abgleich_token(db)
     try:
-        abweichung_klaeren(db, token, bereich, hellocash_id, data.auswahl)
-        db.commit()
+        with _ARTIKEL_SPERRE:
+            db.expire_all()
+            abweichung_klaeren(db, token, bereich, hellocash_id, data.auswahl)
+            db.commit()
     except hellocash.HelloCashFehler as e:
         db.rollback()
         raise HTTPException(502, str(e)) from e
