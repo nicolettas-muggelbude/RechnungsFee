@@ -346,7 +346,8 @@ def test_von_hand_nur_wenige_erstpruefungen_rest_in_etappen(db, kasse, monkeypat
     gezaehlt.clear()
     erg = _abgleich(db, hintergrund=True)                 # Rest, danach die am längsten nicht geprüften
     assert not any("Erster Abgleich" in h for h in erg.hinweise)
-    assert set(gezaehlt[:2]) == {str(i) for i in ids[5:]} and len(gezaehlt) == 3
+    # Einzelabfragen laufen gleichzeitig – die Reihenfolge, in der sie mitgezählt werden, ist zufällig
+    assert {str(i) for i in ids[5:]} <= set(gezaehlt) and len(gezaehlt) == 3
     gezaehlt.clear()
     _abgleich(db)                                         # von Hand danach ohne Einzelabfragen
     assert gezaehlt == []
