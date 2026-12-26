@@ -10,8 +10,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@hookform/resolvers": "^7.0.22",
-    "@tanstack/react-query": "^5.108.7",
+    "@hookform/resolvers": "^7.0.29",
+    "@tanstack/react-query": "^5.108.10",
     "@tauri-apps/api": "^2.12.5",
     "@tauri-apps/plugin-dialog": "^2.8.4",
     "@tauri-apps/plugin-process": "^2.4.0",
@@ -21,7 +21,7 @@
     "qrcode.react": "^4.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-hook-form": "^7.93.0",
+    "react-hook-form": "^7.94.0",
     "react-router-dom": "^7.18.8",
     "recharts": "^3.11.3",
     "zod": "^4.6.7"
@@ -32,14 +32,14 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-react": "^6.4.0",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
-    "globals": "^17.15.0",
+    "globals": "^17.15.1",
     "tailwindcss": "^4.3.5",
     "typescript": "~5.9.3",
-    "typescript-eslint": "^8.76.0",
-    "vite": "^8.4.4"
+    "typescript-eslint": "^8.77.0",
+    "vite": "^8.4.6"
   }
 }
