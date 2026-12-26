@@ -167,3 +167,15 @@ def test_migration_242(tmp_path, monkeypatch):
         assert {"mollie_aktiv", "mollie_token", "mollie_konto_id", "mollie_ab"} <= spalten
         assert conn.execute(text("SELECT count(*) FROM zahlungsdienstleister_abrechnungen")).scalar() == 0
         assert conn.execute(text("PRAGMA user_version")).scalar() >= 242
+
+
+def test_abzuege_wie_im_dashboard_getrennt():
+    # Dashboard: Umsatz 771,84, Abzüge 6,88, Gebühren 0,00, ausgezahlt 764,96
+    s = _abrechnung("y", "y", "2026-11-25", 771.84, 0.0, auszahlung=764.96)
+    s["periods"]["2026"]["11"]["revenue"].append(
+        {"description": "Rückerstattungen", "method": "refund", "count": 1,
+         "amountNet": _geld(-6.88), "amountVat": None, "amountGross": _geld(-6.88)})
+    s["periods"]["2026"]["11"]["costs"] = []
+    z = mollie_abrechnung.summen(s)
+    assert (z["umsatz"], z["abzuege"], z["gebuehren"], z["auszahlung"]) == (
+        D("771.84"), D("6.88"), D("0.00"), D("764.96"))

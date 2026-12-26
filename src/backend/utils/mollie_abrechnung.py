@@ -59,15 +59,21 @@ def _euro(b: Decimal) -> str:
 
 def summen(abrechnung: dict) -> dict:
     """Umsatz, Gebühren (brutto), davon ausgewiesene USt und Auszahlung einer Abrechnung."""
-    umsatz = gebuehren = ust = Decimal("0")
+    umsatz = abzuege = gebuehren = ust = Decimal("0")
     for monate in (abrechnung.get("periods") or {}).values():
         for periode in (monate or {}).values():
             for r in (periode or {}).get("revenue") or []:
-                umsatz += _betrag(r.get("amountGross"))
+                # Rückerstattungen/Rückbuchungen stehen als Minusbeträge im Umsatz – im Dashboard „Abzüge“
+                b = _betrag(r.get("amountGross"))
+                if b < 0:
+                    abzuege -= b
+                else:
+                    umsatz += b
             for c in (periode or {}).get("costs") or []:
                 gebuehren += _betrag(c.get("amountGross"))
                 ust += _betrag(c.get("amountVat"))
-    return {"umsatz": umsatz.quantize(CENT, ROUND_HALF_UP), "gebuehren": gebuehren.quantize(CENT, ROUND_HALF_UP),
+    return {"umsatz": umsatz.quantize(CENT, ROUND_HALF_UP), "abzuege": abzuege.quantize(CENT, ROUND_HALF_UP),
+            "gebuehren": gebuehren.quantize(CENT, ROUND_HALF_UP),
             "ust": ust.quantize(CENT, ROUND_HALF_UP), "auszahlung": _betrag(abrechnung.get("amount")).quantize(CENT)}
 
 
@@ -105,8 +111,9 @@ def abrechnung_buchen(db: Session, konto: Konto, s: dict) -> tuple[list[Journale
     if (s.get("amount") or {}).get("currency", "EUR") != "EUR":
         raise Offen("Abrechnung nicht in Euro – bitte von Hand buchen.")
     z = summen(s)
-    if abs(z["umsatz"] - z["gebuehren"] - z["auszahlung"]) > TOLERANZ:
-        raise Offen(f"Die Abrechnung passt nicht zusammen (Umsatz {_euro(z['umsatz'])}, Gebühren "
+    if abs(z["umsatz"] - z["abzuege"] - z["gebuehren"] - z["auszahlung"]) > TOLERANZ:
+        raise Offen(f"Die Abrechnung passt nicht zusammen (Umsatz {_euro(z['umsatz'])}, Abzüge "
+                    f"{_euro(z['abzuege'])}, Gebühren "
                     f"{_euro(z['gebuehren'])}, Auszahlung {_euro(z['auszahlung'])}). Bitte von Hand buchen.")
     if z["auszahlung"] < 0 or z["gebuehren"] < 0:
         raise Offen("Negative Auszahlung oder Gebühren (z. B. Rückbuchungen) – bitte von Hand buchen.")
@@ -164,7 +171,7 @@ def abrechnungen_buchen(db: Session, token: str) -> dict:
         except mollie.MollieFehler as e:
             erg["offen"].append({**eintrag, "grund": f"Mollie nicht lesbar ({e}). Neuer Versuch beim nächsten Abruf."})
             continue
-        erg["gebucht"].append({**eintrag, "datum": z["datum"].isoformat(), "umsatz": str(z["umsatz"]),
+        erg["gebucht"].append({**eintrag, "datum": z["datum"].isoformat(), "umsatz": str(z["umsatz"]), "abzuege": str(z["abzuege"]),
                                "gebuehren": str(z["gebuehren"]), "betrag": str(z["auszahlung"]),
                                "buchungen": len(buchungen), "hinweise": hinweise})
     return erg

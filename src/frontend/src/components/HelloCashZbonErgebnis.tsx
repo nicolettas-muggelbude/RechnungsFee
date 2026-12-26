@@ -41,7 +41,7 @@ export function MollieErgebnis({ erg }: { erg: MollieAbgleich }) {
       {erg.gebucht.map(g => (
         <div key={`g${g.referenz}`}>
           <p className="text-green-700 dark:text-green-400">
-            ✓ Abrechnung {g.referenz} vom {tag(g.datum)}: Umsatz {euro(g.umsatz)}, Gebühren {euro(g.gebuehren)},
+            ✓ Abrechnung {g.referenz} vom {tag(g.datum)}: Umsatz {euro(g.umsatz)}, Abzüge {euro(g.abzuege)}, Gebühren {euro(g.gebuehren)},
             Auszahlung {euro(g.betrag)}
           </p>
           {g.hinweise.map(h => <p key={h} className="text-xs text-amber-700 dark:text-amber-300 ml-4">{h}</p>)}

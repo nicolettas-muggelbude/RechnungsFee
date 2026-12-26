@@ -3167,7 +3167,7 @@ export interface HelloCashZbonAbgleich { gebucht: HelloCashZbonGebucht[]; offen:
 export const HELLOCASH_ZBON_KEY = ['hellocash-zbon-abgleich']
 
 // Migration 242: Mollie-Abrechnungen (Gebühren + Auszahlung als Geldtransit)
-export interface MollieGebucht { referenz: string; datum: string; umsatz: string; gebuehren: string; betrag: string; buchungen: number; hinweise: string[] }
+export interface MollieGebucht { referenz: string; datum: string; umsatz: string; abzuege: string; gebuehren: string; betrag: string; buchungen: number; hinweise: string[] }
 export interface MollieOffen { referenz: string; datum: string; betrag: string; grund: string }
 export interface MollieAbgleich { gebucht: MollieGebucht[]; offen: MollieOffen[]; hinweise: string[] }
 export const MOLLIE_KEY = ['mollie-abgleich']

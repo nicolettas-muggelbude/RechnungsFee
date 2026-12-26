@@ -55,6 +55,7 @@ class MollieGebucht(BaseModel):
     referenz: str
     datum: date
     umsatz: Decimal
+    abzuege: Decimal = Decimal("0")
     gebuehren: Decimal
     betrag: Decimal
     buchungen: int
