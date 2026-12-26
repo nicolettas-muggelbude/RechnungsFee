@@ -2109,7 +2109,7 @@ def _parse_ubl_xml(xml_bytes: bytes) -> AnalyseErgebnis:
     felder: dict = {}
     positionen: list[AnalysePosition] = []
 
-    nr = _x(root, "//cbc:ID", ns)
+    nr = _x(root, "/*/cbc:ID", ns)   # nur Kopf (BT-1), nicht eine Referenz-ID
     if nr:
         felder["externe_belegnr"] = nr
 
@@ -2294,14 +2294,16 @@ def _analysiere_xml(xml_bytes: bytes) -> AnalyseErgebnis:
 
 def _pflichtangaben_pruefen(ergebnis: AnalyseErgebnis, xml_bytes: bytes) -> None:
     """Issue #663: Pflichtangaben für den Vorsteuerabzug prüfen (nicht bei Gutschriften, die
-    werden ohnehin nicht als Rechnung übernommen). Fehler der Prüfung brechen den Import nie ab."""
-    if ergebnis.ist_gutschrift:
-        return
+    werden ohnehin nicht als Rechnung übernommen – dort nur das Vorzeichen der Beträge). Fehler der
+    Prüfung brechen den Import nie ab."""
     try:
         from lxml import etree
-        from utils.erechnung_pflichtangaben import daten_aus_xml, pruefe_pflichtangaben
+        from utils.erechnung_pflichtangaben import daten_aus_xml, gutschrift_vorzeichen, pruefe_pflichtangaben
         daten = daten_aus_xml(etree.fromstring(xml_bytes, parser=_xml_parser()))
         if not daten:
+            return
+        if ergebnis.ist_gutschrift:
+            ergebnis.warnungen += gutschrift_vorzeichen(daten)
             return
         ergebnis.empfaenger_name = daten.get("empfaenger_name")
         hinweise = pruefe_pflichtangaben(daten)
