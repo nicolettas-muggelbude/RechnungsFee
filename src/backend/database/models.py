@@ -215,6 +215,8 @@ class Unternehmen(Base):
     hellocash_zbon_ab: Mapped[date | None] = mapped_column(Date)
     hellocash_zbon_abruf: Mapped[str] = mapped_column(String(10), default="start", server_default="start", nullable=False)
     hellocash_zbon_uhrzeit: Mapped[str] = mapped_column(String(5), default="23:30", server_default="23:30", nullable=False)
+    # Migration 244: Gutscheinverkauf (im Z-Bon zu 0 %) als Einzweckgutschein mit diesem Satz buchen, NULL = nicht
+    hellocash_gutschein_satz: Mapped[int | None] = mapped_column(Integer)
     # Migration 242: Mollie-Abrechnungen (Settlements) abrufen und buchen – Opt-in, Token nur Marker
     # (Schlüsselbund, utils/geheimnisse.py), Konto des Zahlungsdienstleisters, buchen ab Datum
     mollie_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)

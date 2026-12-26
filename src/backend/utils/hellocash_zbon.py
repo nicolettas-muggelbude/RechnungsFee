@@ -176,6 +176,7 @@ class _Lauf:
         self.unt = db.query(Unternehmen).first()
         self.zuordnung = zuordnung_lesen(self.unt)
         self.ku = bool(self.unt.ist_kleinunternehmer)
+        self.gutschein_satz = getattr(self.unt, "hellocash_gutschein_satz", None)
 
     def _kategorie(self, satz: Decimal) -> Kategorie:
         name = ERLOES_KU if self.ku else ERLOES.get(satz)
@@ -245,7 +246,7 @@ class _Lauf:
             zellen = aufteilen(zahlungen, saetze, self._gewichte(z) if mehrfach else None)
         hinweise: list[str] = []
         ergebnis = []
-        ohne, null = Decimal("0.00"), Decimal("0.00")
+        ohne, null, gutschein = Decimal("0.00"), Decimal("0.00"), Decimal("0.00")
         for (m, s), b in sorted(zellen.items(), key=lambda x: (x[0][0], -x[0][1])):
             if b == 0:
                 continue
@@ -253,14 +254,25 @@ class _Lauf:
                 ohne += b
                 continue
             if not self.ku and s == 0:
-                null += b
+                # Migration 244: Gutscheinverkauf über die Gutscheinfunktion der Kasse steht im Z-Bon zu 0 %
+                # (durchlaufend). Einzweckgutschein (§ 3 Abs. 14 UStG): Einnahme mit festem Satz beim Verkauf,
+                # die Einlösung (Zahlungsart „Gutschein“) bucht dann nichts mehr
+                if self.gutschein_satz:
+                    gs = Decimal(self.gutschein_satz)
+                    self._kategorie(gs)
+                    ergebnis.append((m, gs, b, konten[m], "Gutscheinverkauf "))
+                    gutschein += b
+                else:
+                    null += b
                 continue
             self._kategorie(s)
-            ergebnis.append((m, s, b, konten[m]))
+            ergebnis.append((m, s, b, konten[m], ""))
         if ohne:
             hinweise.append(f"{_euro(ohne)} auf Zahlungsarten ohne Buchung (z. B. Rechnung, Gutschein) nicht gebucht.")
         if null:
             hinweise.append(f"{_euro(null)} zu 0 % (z. B. Gutscheinverkauf) nicht gebucht – bitte prüfen.")
+        if gutschein:
+            hinweise.append(f"{_euro(gutschein)} zu 0 % als Gutscheinverkauf mit {self.gutschein_satz} % gebucht.")
         if trinkgeld:
             hinweise.append(f"Trinkgeld {_euro(trinkgeld)} nicht gebucht.")
         return ergebnis, hinweise
@@ -273,9 +285,10 @@ class _Lauf:
         zellen, hinweise = self.buchungen(z)
         nummer = _t(z.get("number"))
         eintraege = []
-        for m, s, b, konto in zellen:
+        for m, s, b, konto, zusatz in zellen:
             daten = JournalEintragCreate.model_construct(
-                datum=datum, beschreibung=f"helloCash Z-Bon {nummer}: {m}" + ("" if self.ku else f" {_satz_text(s)} %"),
+                datum=datum,
+                beschreibung=f"helloCash Z-Bon {nummer}: {zusatz}{m}" + ("" if self.ku else f" {_satz_text(s)} %"),
                 kategorie_id=self._kategorie(s).id, kunde_id=None, lieferant_id=None,
                 zahlungsart=ZAHLUNGSART[konto.kontoart], konto_id=konto.id, art="Einnahme", brutto_betrag=b,
                 ust_satz=s, vorsteuerabzug=False, externe_belegnr=f"Z-Bon {nummer}"[:50], km_anzahl=None,

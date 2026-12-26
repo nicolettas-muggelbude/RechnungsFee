@@ -2125,6 +2125,7 @@ function HelloCashSektion({ data }: { data: Unternehmen }) {
   const [zbonAb, setZbonAb] = useState(data.hellocash_zbon_ab ?? '')  // Migration 241
   const [zbonAbruf, setZbonAbruf] = useState(data.hellocash_zbon_abruf ?? 'start')
   const [zbonUhrzeit, setZbonUhrzeit] = useState(data.hellocash_zbon_uhrzeit ?? '23:30')
+  const [gutscheinSatz, setGutscheinSatz] = useState(data.hellocash_gutschein_satz ? String(data.hellocash_gutschein_satz) : '')  // Migration 244
   const [zbonLaeuft, setZbonLaeuft] = useState(false)
   const [zbonFehler, setZbonFehler] = useState<string | null>(null)
   const { data: zbonErgebnis } = useQuery<HelloCashZbonAbgleich | null>({
@@ -2148,6 +2149,7 @@ function HelloCashSektion({ data }: { data: Unternehmen }) {
       hellocash_zbon_ab: zbonAb || null,
       hellocash_zbon_abruf: zbonAbruf,
       hellocash_zbon_uhrzeit: zbonUhrzeit,
+      hellocash_gutschein_satz: gutscheinSatz ? parseInt(gutscheinSatz) : null,
     }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['unternehmen'] })
@@ -2274,10 +2276,24 @@ function HelloCashSektion({ data }: { data: Unternehmen }) {
                 </>
               )}
             </div>
+            {zbonAb && (
+              <div className="flex items-center gap-3 flex-wrap">
+                <label htmlFor="hellocash-gutschein" className="text-sm text-slate-600 dark:text-slate-300">
+                  Gutscheinverkauf (im Z-Bon zu 0 %)
+                </label>
+                <select id="hellocash-gutschein" value={gutscheinSatz} onChange={e => setGutscheinSatz(e.target.value)}
+                  className={inputCls + " w-auto"}>
+                  <option value="">nicht buchen, nur Hinweis</option>
+                  <option value="19">als Einzweckgutschein mit 19 % buchen</option>
+                  <option value="7">als Einzweckgutschein mit 7 % buchen</option>
+                </select>
+              </div>
+            )}
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Je Z-Bon eine Einnahme je Zahlungsart und Steuersatz, auf das zugeordnete Konto. Leer = aus. Ältere Z-Bons
               werden nie gebucht. Passt etwas nicht (z. B. Zahlungsart ohne Konto), bleibt der Z-Bon offen und wird beim
-              nächsten Abruf erneut versucht.
+              nächsten Abruf erneut versucht. Einzweckgutschein (z. B. nur für Dienstleistungen zu 19 %): Einnahme beim
+              Verkauf, die Zahlungsart „Gutschein“ bei der Einlösung dann auf „nicht buchen“ stellen.
             </p>
             {data.hellocash_aktiv && data.hellocash_token_gesetzt && data.hellocash_zbon_ab && (
               <button type="button" onClick={handleZbons} disabled={zbonLaeuft}

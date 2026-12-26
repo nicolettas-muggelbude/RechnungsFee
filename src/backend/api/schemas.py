@@ -138,6 +138,7 @@ class UnternehmenBase(BaseModel):
     hellocash_zbon_ab: Optional[date] = None  # Migration 241: Z-Bons buchen ab (None = aus)
     hellocash_zbon_abruf: str = "start"       # start | 15 | 30 | 60 | uhrzeit
     hellocash_zbon_uhrzeit: str = "23:30"     # HH:MM, nur bei abruf=uhrzeit
+    hellocash_gutschein_satz: Optional[int] = None  # Migration 244: Gutscheinverkauf (0 % im Z-Bon) mit 7/19 % buchen
     mollie_aktiv: bool = False                # Migration 242: Mollie-Abrechnungen buchen
     mollie_konto_id: Optional[int] = None     # Konto des Zahlungsdienstleisters
     mollie_ab: Optional[date] = None          # Abrechnungen buchen ab (None = aus)
@@ -216,6 +217,13 @@ class UnternehmenBase(BaseModel):
     def check_hellocash_zbon_abruf(cls, v: str) -> str:
         if v not in ("start", "15", "30", "60", "uhrzeit"):
             raise ValueError("Z-Bon-Abruf muss start, 15, 30, 60 oder uhrzeit sein")
+        return v
+
+    @field_validator("hellocash_gutschein_satz")
+    @classmethod
+    def check_hellocash_gutschein_satz(cls, v: Optional[int]) -> Optional[int]:
+        if v not in (None, 7, 19):
+            raise ValueError("Gutscheinverkauf: nicht buchen, 7 oder 19 %")
         return v
 
     @field_validator("hellocash_zbon_uhrzeit")

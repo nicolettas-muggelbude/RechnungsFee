@@ -420,6 +420,7 @@ export type Unternehmen = {
   hellocash_zbon_ab?: string | null      // Migration 241: Z-Bons buchen ab (ISO-Datum, leer = aus)
   hellocash_zbon_abruf?: string          // start | 15 | 30 | 60 | uhrzeit
   hellocash_zbon_uhrzeit?: string        // HH:MM
+  hellocash_gutschein_satz?: number | null  // Migration 244: Gutscheinverkauf (0 % im Z-Bon) mit 7/19 % buchen
   hellocash_token_gesetzt?: boolean
   hellocash_zuordnung?: string | null  // JSON {helloCash-Zahlungsart: konto_id}
   // Migration 242: Mollie-Abrechnungen buchen

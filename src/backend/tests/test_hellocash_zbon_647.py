@@ -262,3 +262,26 @@ def test_migration_241_fuegt_spalten_hinzu(tmp_path, monkeypatch):
         spalten = {r[1] for r in conn.execute(text("PRAGMA table_info(unternehmen)"))}
         assert {"hellocash_zbon_ab", "hellocash_zbon_abruf", "hellocash_zbon_uhrzeit"} <= spalten
         assert conn.execute(text("PRAGMA user_version")).scalar() >= 241
+
+
+def test_gutscheinverkauf_als_einzweckgutschein(db, kasse):
+    db.query(Unternehmen).first().hellocash_gutschein_satz = 19
+    db.commit()
+    # Verkauf 50 € Dienstleistung + Gutschein 40 € (0 %, Gutscheinfunktion), bar und mit Karte
+    _zbon(kasse, 520, 30, "2027-01-20", {"Bar": 70.0, "SumUp": 20.0}, {19: 50.0, 0: 40.0})
+    _bon(kasse, 11, "2027-01-20T10:00:00+01:00", {"Bar": 50.0}, {19: 50.0})
+    _bon(kasse, 12, "2027-01-20T11:00:00+01:00", {"Bar": 20.0, "SumUp": 20.0}, {0: 40.0})
+    erg = _abgleich(db)
+    texte = {e.beschreibung: (e.zahlungsart, e.ust_satz, e.brutto_betrag) for e in _buchungen(db)}
+    assert texte["helloCash Z-Bon 30: Gutscheinverkauf Bar 19 %"] == ("Kasse", D("19"), D("20.00"))
+    assert texte["helloCash Z-Bon 30: Gutscheinverkauf SumUp 19 %"] == ("PayPal", D("19"), D("20.00"))
+    assert texte["helloCash Z-Bon 30: Bar 19 %"] == ("Kasse", D("19"), D("50.00"))
+    assert "40,00 € zu 0 % als Gutscheinverkauf mit 19 % gebucht" in erg.gebucht[0].hinweise[0]
+    assert sum(v[2] for v in texte.values()) == D("90.00")
+
+
+def test_gutschein_satz_nur_7_oder_19():
+    from api.schemas import UnternehmenUpdate
+    assert UnternehmenUpdate(hellocash_gutschein_satz=19).hellocash_gutschein_satz == 19
+    with pytest.raises(ValueError):
+        UnternehmenUpdate(hellocash_gutschein_satz=16)
