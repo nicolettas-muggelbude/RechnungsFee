@@ -32,6 +32,15 @@ _EINHEIT_CODE: dict[str, str] = {
 }
 
 
+def gtin_gueltig(ean: str | None) -> bool:
+    """GTIN-8/12/13/14 mit korrekter Prüfziffer (Modulo 10, Gewichte 3/1 von rechts). Nur dann
+    darf die EAN als GlobalID mit Schema 0160 in die E-Rechnung (eigene Hausnummern nicht)."""
+    if not ean or not ean.isdigit() or len(ean) not in (8, 12, 13, 14):
+        return False
+    summe = sum(int(z) * (3 if i % 2 == 0 else 1) for i, z in enumerate(reversed(ean[:-1])))
+    return (10 - summe % 10) % 10 == int(ean[-1])
+
+
 def _einheit_code(einheit: str) -> str:
     return _EINHEIT_CODE.get(einheit, "C62")
 
@@ -491,6 +500,10 @@ def generate_zugferd_xml(rechnung, unternehmen: dict) -> bytes:
         _angaben = positionszeile(pos, rechnung)
         if _angaben:
             li.product.description = _angaben
+        # Migration 239: EAN des Artikels als Artikelkennung BT-157 (Schema 0160 = GTIN), nur gültige GTIN
+        _ean = getattr(getattr(pos, "artikel", None), "ean", None)
+        if gtin_gueltig(_ean):
+            li.product.global_id = ("0160", _ean)
 
         netto_gesamt = _d(pos.brutto or 0) - _d(pos.ust_betrag or 0)
 

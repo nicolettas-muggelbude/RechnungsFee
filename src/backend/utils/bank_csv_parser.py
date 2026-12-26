@@ -727,6 +727,28 @@ def _bunq_zeilen_reparieren(text: str) -> str:
     return "\n".join(zeilen)
 
 
+def _kontist_vorgemerkte_entfernen(text: str, delimiter: str) -> str:
+    """Issue #705: Kontist exportiert auch vorgemerkte (noch nicht endgültig gebuchte) Umsätze,
+    Spalte "Buchungsstatus" = "Vorgemerkt". Sie kommen später gebucht ein zweites Mal - beim
+    Import auslassen, sonst entstehen Dubletten mit abweichendem Datum/Betrag."""
+    zeilen = list(csv.reader(io.StringIO(text), delimiter=delimiter, quotechar='"'))
+    spalte = next(
+        ((i, z.index("Buchungsstatus")) for i, z in enumerate(zeilen) if "Buchungsstatus" in z), None,
+    )
+    if spalte is None:
+        return text
+    kopf, idx = spalte
+    behalten = zeilen[:kopf + 1] + [
+        z for z in zeilen[kopf + 1:]
+        if not (len(z) > idx and z[idx].strip().lower() == "vorgemerkt")
+    ]
+    if len(behalten) == len(zeilen):
+        return text
+    aus = io.StringIO()
+    csv.writer(aus, delimiter=delimiter, quotechar='"', lineterminator="\n").writerows(behalten)
+    return aus.getvalue()
+
+
 def parse_csv_mit_template(raw: bytes, template) -> tuple[list[dict], str]:
     """
     Parst raw-Bytes mit einem BankTemplate-Objekt.
@@ -740,6 +762,11 @@ def parse_csv_mit_template(raw: bytes, template) -> tuple[list[dict], str]:
     effective_encoding = "UTF-8" if ist_excel else (template.encoding or enc)
     if getattr(template, "id", None) == "bunq":
         raw = _bunq_zeilen_reparieren(decode_csv_text(raw, effective_encoding)).encode("utf-8")
+        effective_encoding = "UTF-8"
+    elif getattr(template, "id", None) == "kontist":
+        raw = _kontist_vorgemerkte_entfernen(
+            decode_csv_text(raw, effective_encoding), template.delimiter,
+        ).encode("utf-8")
         effective_encoding = "UTF-8"
 
     # skip_rows ist am Template fest hinterlegt, manche Banken (z.B. DKB) stellen der

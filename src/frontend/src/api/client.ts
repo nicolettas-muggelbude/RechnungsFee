@@ -415,8 +415,25 @@ export type Unternehmen = {
   thunderbird_aktiv?: boolean
   // Issue #647: helloCash-Kasse anbinden
   hellocash_aktiv?: boolean
+  hellocash_kunden_intervall?: number  // Migration 236: 0 = aus, 15/30/60 Minuten
+  hellocash_artikel_abgleich?: boolean  // Migration 238: Artikel/Bestand mit helloCash abgleichen
+  hellocash_zbon_ab?: string | null      // Migration 241: Z-Bons buchen ab (ISO-Datum, leer = aus)
+  hellocash_zbon_abruf?: string          // start | 15 | 30 | 60 | uhrzeit
+  hellocash_zbon_uhrzeit?: string        // HH:MM
+  hellocash_gutschein_satz?: number | null  // Migration 244: Gutscheinverkauf (0 % im Z-Bon) mit 7/19 % buchen
   hellocash_token_gesetzt?: boolean
   hellocash_zuordnung?: string | null  // JSON {helloCash-Zahlungsart: konto_id}
+  // Migration 242: Mollie-Abrechnungen buchen
+  mollie_aktiv?: boolean
+  mollie_konto_id?: number | null
+  mollie_ab?: string | null
+  mollie_token_gesetzt?: boolean
+  // Migration 243: SumUp-Auszahlungen
+  sumup_aktiv?: boolean
+  sumup_konto_id?: number | null
+  sumup_ab?: string | null
+  sumup_token_gesetzt?: boolean
+  sumup_haendler?: string | null
   // Issue #451: Rechnungspostfach per IMAP
   postfach_aktiv?: boolean
   imap_host?: string | null
@@ -496,11 +513,15 @@ export interface UnternehmenGeheimnisEingabe {
   backup_extern_passwort?: string | null
   backup_smb_passwort?: string | null
   hellocash_token?: string | null
+  mollie_token?: string | null
+  sumup_token?: string | null
   smtp_passwort_entfernen?: boolean
   imap_passwort_entfernen?: boolean
   backup_extern_passwort_entfernen?: boolean
   backup_smb_passwort_entfernen?: boolean
   hellocash_token_entfernen?: boolean
+  mollie_token_entfernen?: boolean
+  sumup_token_entfernen?: boolean
 }
 export type UnternehmenEingabe = Partial<Unternehmen> & UnternehmenGeheimnisEingabe
 
@@ -701,6 +722,11 @@ export async function downloadKategorienPdf(): Promise<void> {
 }
 
 // --- Journal ---
+/** Zahlungsart zur Anzeige: Kassensystem und Zahlungsdienstleister heißen intern „Kasse“ bzw. „PayPal“,
+ *  angezeigt wird der Name des Kontos (z. B. „SumUp“, „Ladenkasse“). Issue #647 */
+export const zahlungsartAnzeige = (e: Pick<JournalEintrag, 'zahlungsart' | 'konto_name'>) =>
+  ['PayPal', 'Kasse'].includes(e.zahlungsart as string) && e.konto_name ? e.konto_name : e.zahlungsart
+
 export type JournalEintrag = {
   id: number
   datum: string
@@ -715,8 +741,9 @@ export type JournalEintrag = {
   kunde_zugferd_aktiv: boolean
   lieferant_id?: number | null    // Issue #566
   lieferant_name?: string | null
-  zahlungsart: 'Bar' | 'Karte' | 'Bank' | 'PayPal' | 'Keine' | 'Privat'  // Privat: Issue #470
+  zahlungsart: 'Bar' | 'Karte' | 'Bank' | 'PayPal' | 'Keine' | 'Privat'  // Privat: Issue #470 (dazu „Kasse“ aus helloCash, #647)
   konto_id?: number | null  // Issue #670
+  konto_name?: string | null  // Issue #647: Anzeige statt „PayPal“/„Kasse“ (z. B. SumUp, Ladenkasse)
   art: 'Einnahme' | 'Ausgabe'
   netto_betrag: string
   ust_satz: string
@@ -1744,6 +1771,7 @@ export type Rechnungsposition = {
   brutto: string
   differenzbesteuerung: boolean
   rabatt_prozent?: string
+  rabatt_betrag?: string | null  // Issue #713: € auf die ganze Position
   artikelcode: string | null
   abschlag_rechnung_id?: number | null
   leistungsdatum?: string | null  // Issue #594
@@ -1759,6 +1787,7 @@ export type RechnungspositionCreate = {
   kategorie_id?: number
   differenzbesteuerung?: boolean
   rabatt_prozent?: number
+  rabatt_betrag?: number  // Issue #713
   abschlag_rechnung_id?: number
   leistungsdatum?: string  // Issue #594: Leistungsdatum der Position (JJJJ-MM-TT)
 }
@@ -2377,6 +2406,7 @@ export type Artikel = {
   lieferanten_artikelnr: string | null
   hersteller: string | null
   artikelcode: string | null
+  ean?: string | null  // Migration 239
   beschreibung: string | null
   gruppe_id: number | null
   gruppe_obj: { id: number; name: string } | null
@@ -2437,6 +2467,7 @@ export type ArtikelCreate = {
   lieferanten_artikelnr?: string | null
   hersteller?: string | null
   artikelcode?: string | null
+  ean?: string | null  // Migration 239; null = leeren
   beschreibung?: string | null
   gruppe_id?: number | null
   erloes_kategorie_id?: number | null  // Issue #678; null = automatisch
@@ -2881,6 +2912,8 @@ export type EUERErgebnis = {
   steuerfrei_taetigkeiten: SteuerfreieTaetigkeit[]
   anlage_zugaenge: string
   aveur_afa: string
+  aveur_restbuchwert?: string  // Restbuchwert verkaufter Anlagegüter (Zeile 38, 2026: 39)
+  zeile_restbuchwert?: number
   bewirtung_nicht_abziehbar?: string  // Issue #617: Zeile 63, Kz 165 – nicht in der Summe
   zeile_bewirtung?: number
   offene_anschaffungen?: OffeneAnschaffung[]  // Issue #607
@@ -3063,6 +3096,138 @@ export type HelloCashTestErgebnis = { zahlungsarten: { id: string; name: string 
 export const helloCashTesten = () =>
   request<HelloCashTestErgebnis>('/hellocash/test', { method: 'POST' })
 
+// Issue #647: neue Kunden aus helloCash laufend abgleichen (Hintergrund + Kundenliste)
+export type HelloCashKundeFall = {
+  hellocash_id: string
+  hellocash_nummer: string | null
+  name: string
+  person: string
+  anschrift: string
+  email: string | null
+  vorschlaege: { kunde_id: number; kundennummer: string | null; name: string; anschrift: string }[]
+}
+export type HelloCashAbweichung = {
+  hellocash_id: string
+  kunde_id: number
+  kundennummer: string | null
+  name: string
+  felder: HelloCashAbweichungFeld[]
+}
+// geaendert (nur Artikelabgleich): wo seit dem letzten Abgleich geändert, "neu" = noch nie abgeglichen
+export type HelloCashAbweichungFeld = {
+  feld: string; label: string; rechnungsfee: string; hellocash: string
+  geaendert?: 'hellocash' | 'beide' | 'neu' | null
+}
+export type HelloCashKundenAbgleich = {
+  angelegt: { kunde_id: number; kundennummer: string | null; name: string }[]
+  offen: HelloCashKundeFall[]
+  geaendert: { kunde_id: number; name: string; aus_hellocash: string[]; nach_hellocash: string[] }[]
+  abweichungen: HelloCashAbweichung[]
+  hinweise: string[]
+}
+export type HelloCashKundeKlaerenErgebnis = {
+  aktion: string
+  kunde_id: number | null
+  adresse_ergaenzt: boolean
+  ergaenzt: string[]
+}
+export type HelloCashKundeVerknuepfung = { id: number; hellocash_id: string; hellocash_nummer: string | null }
+export const getHelloCashKundenVerknuepfungen = (kundeId: number) =>
+  request<HelloCashKundeVerknuepfung[]>(`/hellocash/kunden/verknuepfungen?kunde_id=${kundeId}`)
+export const helloCashKundeUebertragen = (kundeId: number) =>
+  request<HelloCashKundeVerknuepfung>(`/hellocash/kunden/uebertragen/${kundeId}`, { method: 'POST' })
+export const helloCashKundenVerknuepfungLoesen = (id: number) =>
+  request<void>(`/hellocash/kunden/verknuepfungen/${id}`, { method: 'DELETE' })
+// Query-Schlüssel des letzten Abgleichs (Hintergrund und Fenster teilen ihn → Zahl am Knopf)
+export const HELLOCASH_KUNDEN_KEY = ['hellocash-kunden-abgleich']
+// hintergrund (Takt, App-Start): zusätzlich Zusatzfelder einer Etappe verknüpfter Kunden; von Hand schnell
+export const helloCashKundenAbgleich = (hintergrund = false) =>
+  request<HelloCashKundenAbgleich>(`/hellocash/kunden/abgleich${hintergrund ? '?hintergrund=true' : ''}`, { method: 'POST' })
+export const helloCashAbweichungKlaeren = (hellocashId: string, auswahl: Record<string, 'rf' | 'hc'>) =>
+  request<void>(`/hellocash/kunden/${encodeURIComponent(hellocashId)}/abweichung`, {
+    method: 'POST',
+    body: JSON.stringify({ auswahl }),
+  })
+// Issue #647 Stufe 2: Artikel, Dienstleistungen, Warengruppen und Bestand abgleichen
+export type HelloCashArtikelEintrag = { artikel_id: number; name: string; bereich?: string | null; nach_hellocash: string[]; text: string | null }
+export type HelloCashArtikelAbweichung = {
+  bereich: 'artikel' | 'dienstleistung'
+  hellocash_id: string
+  artikel_id: number
+  artikelnummer: string | null
+  name: string
+  felder: HelloCashAbweichungFeld[]
+  zeit_rf: string | null   // zuletzt geändert, ganzer Datensatz (auch Bestand)
+  zeit_hc: string | null
+}
+export type HelloCashArtikelAbgleich = {
+  angelegt: HelloCashArtikelEintrag[]
+  geaendert: HelloCashArtikelEintrag[]
+  abweichungen: HelloCashArtikelAbweichung[]
+  bestand: HelloCashArtikelEintrag[]
+  hinweise: string[]
+}
+export const HELLOCASH_ARTIKEL_KEY = ['hellocash-artikel-abgleich']
+
+// Migration 241: Z-Bons als Tagesumsatz je Zahlungsart und Steuersatz buchen
+export interface HelloCashZbonGebucht { nummer: string; datum: string; betrag: string; buchungen: number; hinweise: string[] }
+export interface HelloCashZbonOffen { nummer: string; datum: string; betrag: string; grund: string }
+export interface HelloCashZbonAbgleich { gebucht: HelloCashZbonGebucht[]; offen: HelloCashZbonOffen[]; hinweise: string[] }
+export const HELLOCASH_ZBON_KEY = ['hellocash-zbon-abgleich']
+
+// Migration 242: Mollie-Abrechnungen (Gebühren + Auszahlung als Geldtransit)
+export interface MollieGebucht { referenz: string; datum: string; umsatz: string; abzuege: string; gebuehren: string; betrag: string; buchungen: number; hinweise: string[] }
+export interface MollieOffen { referenz: string; datum: string; betrag: string; grund: string }
+export interface MollieAbgleich { gebucht: MollieGebucht[]; offen: MollieOffen[]; hinweise: string[] }
+export const MOLLIE_KEY = ['mollie-abgleich']
+export const mollieTesten = () =>
+  request<{ abrechnungen: number; letzte: string | null }>('/mollie/test', { method: 'POST' })
+export const mollieAbgleich = () => request<MollieAbgleich>('/mollie/abgleich', { method: 'POST' })
+
+// Migration 243: SumUp-Auszahlungen (Stufe 1: Verbindungstest)
+export const sumupTesten = () =>
+  request<{ haendler: string; auszahlungen: number; letzte: string | null }>('/sumup/test', { method: 'POST' })
+export const SUMUP_KEY = ['sumup-abgleich']
+export const sumupAbgleich = () => request<MollieAbgleich>('/sumup/abgleich', { method: 'POST' })
+export const helloCashZbonAbgleich = () =>
+  request<HelloCashZbonAbgleich>('/hellocash/zbons/abgleich', { method: 'POST' })
+// hintergrund (Takt, App-Start): zusätzlich eine Etappe Einzelabfragen (Warengruppe, Lager, Kommentar);
+// von Hand (Fenster) nur Listen und nötige Einzelabfragen, damit es schnell geht
+export const helloCashArtikelAbgleich = (hintergrund = false) =>
+  request<HelloCashArtikelAbgleich>(`/hellocash/artikel/abgleich${hintergrund ? '?hintergrund=true' : ''}`, { method: 'POST' })
+export const helloCashArtikelAbweichungKlaeren = (bereich: string, hellocashId: string, auswahl: Record<string, 'rf' | 'hc'>) =>
+  request<void>(`/hellocash/artikel/${bereich}/${encodeURIComponent(hellocashId)}/abweichung`, {
+    method: 'POST',
+    body: JSON.stringify({ auswahl }),
+  })
+export const helloCashKundeKlaeren = (hellocashId: string, aktion: 'zuordnen' | 'anlegen' | 'ignorieren', kundeId?: number) =>
+  request<HelloCashKundeKlaerenErgebnis>(`/hellocash/kunden/${encodeURIComponent(hellocashId)}/klaeren`, {
+    method: 'POST',
+    body: JSON.stringify({ aktion, kunde_id: kundeId ?? null }),
+  })
+
+// Issue #647: geparkte Belege aus helloCash als Rechnungs-Entwurf übernehmen
+export type HelloCashGeparkterBeleg = {
+  id: string
+  name: string
+  positionen: number
+  brutto: string
+  geaendert_am: string | null
+  rechnung_id: number | null
+}
+export type HelloCashGeparktListe = {
+  belege: HelloCashGeparkterBeleg[]
+  mitarbeiter: { id: string; name: string }[]
+  mitarbeiter_fehler: string | null
+}
+export type HelloCashGeparktErgebnis = { rechnung_id: number; name: string; verworfen: boolean; hinweis: string | null }
+export const getHelloCashGeparkt = () => request<HelloCashGeparktListe>('/hellocash/geparkt')
+export const helloCashGeparktUebernehmen = (belegId: string, mitarbeiterId: number) =>
+  request<HelloCashGeparktErgebnis>(`/hellocash/geparkt/${encodeURIComponent(belegId)}/uebernehmen`, {
+    method: 'POST',
+    body: JSON.stringify({ mitarbeiter_id: mitarbeiterId }),
+  })
+
 // Issue #647: Stammdaten aus helloCash übernehmen (vorschau = gleicher Lauf ohne Speichern)
 export type HelloCashUebernahmeAuswahl = { artikel: boolean; dienstleistungen: boolean; kunden: boolean; bestaende: boolean }
 export type HelloCashUebernahmeZeile = {
@@ -3153,6 +3318,8 @@ export type Rechnungsvorlage = {
   zahlungsziel_tage: number | null
   notizen: string | null
   positionen: VorlagePosition[]
+  /** Issue #710: Bedeutung von positionen[].netto – Einzelpreis ohne (netto) oder mit USt (brutto) */
+  eingabemodus: 'netto' | 'brutto'
   letzte_erstellung: string | null
   erstellte_rechnungen: number
   erstellt_am: string
@@ -4151,6 +4318,7 @@ export type MahnungHistorieItem = Mahnung & {
 export type MahnwesenRechnungMini = {
   rechnung_id: number
   rechnungsnummer: string | null
+  dokument_typ?: string | null
   faellig_am: string | null
   offener_betrag: string
   mahnstufe_aktuell: number

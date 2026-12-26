@@ -237,38 +237,50 @@ def _zusammenfassen(einstellungen: MahnwesenEinstellungen, stufe_nr: int) -> boo
 
 
 def _weitere_offene(db: Session, kunde_id: int, ausser: set[int]) -> list[dict]:
-    """Issue #635: weitere offene Rechnungen des Kunden, die schon gemahnt wurden (versendete
-    Mahnung), ohne die Rechnungen der neuen Mahnung - je mit der zuletzt verschickten Stufe."""
-    zeilen = (
-        db.query(Rechnung, Mahnung)
-        .join(MahnungRechnung, MahnungRechnung.rechnung_id == Rechnung.id)
-        .join(Mahnung, Mahnung.id == MahnungRechnung.mahnung_id)
+    """Issue #635/#714: weitere überfällige offene Rechnungen des Kunden, ohne die Rechnungen der
+    neuen Mahnung. Schon gemahnte (versendete Mahnung) mit der zuletzt verschickten Stufe, noch
+    nie gemahnte mit ihrer Fälligkeit (#714: zwei Abschlagsrechnungen mit je eigener
+    Zahlungserinnerung verwiesen sonst nicht aufeinander)."""
+    heute = date.today()
+    rechnungen = (
+        db.query(Rechnung)
         .filter(
             Rechnung.kunde_id == kunde_id,
             Rechnung.typ == "ausgang",
+            Rechnung.dokument_typ.in_(["Rechnung", "Abschlagsrechnung"]),
+            Rechnung.ist_entwurf == False,  # noqa: E712
             Rechnung.storniert == False,  # noqa: E712
             Rechnung.zahlungsstatus.in_(["offen", "teilweise"]),
             Rechnung.verrechnet_in_rechnung_id.is_(None),
-            Mahnung.status == "versendet",
+            Rechnung.faellig_am.isnot(None),
         )
         .all()
     )
-    letzte: dict[int, tuple[Rechnung, Mahnung]] = {}
-    for r, m in zeilen:
-        if r.id in ausser:
-            continue
-        bisher = letzte.get(r.id)
-        if bisher is None or (m.versendet_am or m.erstellt_am) > (bisher[1].versendet_am or bisher[1].erstellt_am):
-            letzte[r.id] = (r, m)
-    return [
-        {
+    rechnungen = [r for r in rechnungen if r.id not in ausser and (r.faellig_am < heute or r.mahnstufe_aktuell > 0)]
+    if not rechnungen:
+        return []
+    zeilen = (
+        db.query(MahnungRechnung.rechnung_id, Mahnung)
+        .join(Mahnung, Mahnung.id == MahnungRechnung.mahnung_id)
+        .filter(MahnungRechnung.rechnung_id.in_([r.id for r in rechnungen]), Mahnung.status == "versendet")
+        .all()
+    )
+    letzte: dict[int, Mahnung] = {}
+    for rid, m in zeilen:
+        bisher = letzte.get(rid)
+        if bisher is None or (m.versendet_am or m.erstellt_am) > (bisher.versendet_am or bisher.erstellt_am):
+            letzte[rid] = m
+    ergebnis = []
+    for r in sorted(rechnungen, key=lambda r: (r.faellig_am, r.id)):
+        m = letzte.get(r.id)
+        ergebnis.append({
             "rechnungsnummer": r.rechnungsnummer,
             "offener_betrag": str((r.brutto_gesamt - r.bezahlt_betrag).quantize(Q, ROUND_HALF_UP)),
-            "bezeichnung": m.bezeichnung,
-            "gemahnt_am": (m.versendet_am or m.erstellt_am).date().isoformat(),
-        }
-        for r, m in sorted(letzte.values(), key=lambda rm: (rm[0].faellig_am or date.min, rm[0].id))
-    ]
+            "bezeichnung": m.bezeichnung if m else None,
+            "gemahnt_am": (m.versendet_am or m.erstellt_am).date().isoformat() if m else None,
+            "faellig_am": r.faellig_am.isoformat(),
+        })
+    return ergebnis
 
 
 def _naechste_aktive_stufe(db: Session, aktuelle_stufe: int) -> Optional[Mahnstufe]:
@@ -440,6 +452,7 @@ def kunden_uebersicht(db: Session = Depends(get_db)):
             rechnungen_mini.append(MahnwesenRechnungMini(
                 rechnung_id=r.id,
                 rechnungsnummer=r.rechnungsnummer,
+                dokument_typ=r.dokument_typ,
                 faellig_am=r.faellig_am,
                 offener_betrag=(r.brutto_gesamt - r.bezahlt_betrag).quantize(Q, ROUND_HALF_UP),
                 mahnstufe_aktuell=r.mahnstufe_aktuell,

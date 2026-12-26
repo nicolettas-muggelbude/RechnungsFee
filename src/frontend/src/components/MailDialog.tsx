@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { sendeMailMitAnhang, type Rechnung, type Unternehmen, type MailSendenRequest } from '../api/client'
+import { sendeMailMitAnhang, signaturAlsText, type Rechnung, type Unternehmen, type MailSendenRequest } from '../api/client'
 import { abschlagMailVorlage } from '../utils/abschlagMailVorlage'
 
 type DokumentTyp = 'Rechnung' | 'Angebot' | 'Proforma' | 'Auftrag' | 'Lieferschein'
@@ -17,7 +17,8 @@ function platzhalterErsetzen(vorlage: string, dok: Rechnung, unternehmen: Untern
   const gueltig = (dok as any).gueltig_bis ? (dok as any).gueltig_bis.split('-').reverse().join('.') : '—'
   const brutto = (parseFloat(dok.brutto_gesamt as any) || 0).toFixed(2).replace('.', ',')
   const kunde = dok.kunde_name ?? dok.partner_freitext ?? ''
-  const firma = unternehmen?.firmenname ?? ''
+  // Ohne Firmenname (Einzelunternehmen) wie bisher beim Thunderbird-/Mailprogramm-Weg der Name
+  const firma = unternehmen?.firmenname || [unternehmen?.vorname, unternehmen?.nachname].filter(Boolean).join(' ')
 
   return vorlage
     .replace(/\{rechnungsnummer\}/g, dok.rechnungsnummer ?? '—')
@@ -63,6 +64,27 @@ function getVorlage(typ: DokumentTyp, u: Unternehmen | null | undefined): { betr
                           u.mail_text_auftrag
   ) ?? DEFAULT_TEXT[typ]
   return { betreff, text }
+}
+
+/** Issue #706: Mailvorlage aus den Einstellungen mit eingesetzten Platzhaltern - auch für den
+ *  Versand über Thunderbird und das Standard-Mailprogramm (ohne Signatur, die hängt der Aufrufer an). */
+export function dokumentMailVorlage(
+  typ: DokumentTyp, dokument: Rechnung, unternehmen: Unternehmen | null | undefined,
+): { betreff: string; text: string } {
+  const vorlage = getVorlage(typ, unternehmen)
+  return {
+    betreff: platzhalterErsetzen(vorlage.betreff, dokument, unternehmen),
+    text: platzhalterErsetzen(vorlage.text, dokument, unternehmen),
+  }
+}
+
+/** Für Thunderbird/Mailprogramm: ggf. Hinweis auf den Anhang (mailto kann keine Anhänge) und die
+ *  Signatur anhängen - beim SMTP-Versand setzt das Backend die Signatur selbst. */
+export function mailTextErgaenzen(text: string, mitAnhangHinweis: boolean, signatur: string | null | undefined): string {
+  let ergebnis = text
+  if (mitAnhangHinweis) ergebnis += '\n\nBitte die heruntergeladene PDF-Datei als Anhang hinzufügen.'
+  if (signatur) ergebnis += `\n\n${signaturAlsText(signatur)}`
+  return ergebnis
 }
 
 export function MailDialog({ dokument, dokumentTyp, unternehmen, onClose }: Props) {

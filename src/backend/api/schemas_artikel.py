@@ -9,6 +9,18 @@ from pydantic import BaseModel, field_validator, model_validator
 GUELTIGE_TYPEN = {"artikel", "dienstleistung", "fremdleistung"}
 
 
+def ean_normalisieren(v: Optional[str]) -> Optional[str]:
+    """Migration 239: EAN/GTIN ohne Leerzeichen, nur Ziffern, höchstens 14 Stellen; leer = None."""
+    if v is None:
+        return None
+    v = "".join(str(v).split())
+    if not v:
+        return None
+    if not v.isdigit() or len(v) > 14:
+        raise ValueError("Die EAN darf nur aus Ziffern bestehen und höchstens 14 Stellen haben.")
+    return v
+
+
 class ArtikelCreate(BaseModel):
     typ: str
     bezeichnung: str
@@ -22,6 +34,7 @@ class ArtikelCreate(BaseModel):
     lieferanten_artikelnr: Optional[str] = None
     hersteller: Optional[str] = None
     artikelcode: Optional[str] = None
+    ean: Optional[str] = None  # Migration 239
     beschreibung: Optional[str] = None
     gruppe_id: Optional[int] = None
     erloes_kategorie_id: Optional[int] = None  # Issue #678, geprüft in artikel.py
@@ -40,6 +53,11 @@ class ArtikelCreate(BaseModel):
         if v not in GUELTIGE_TYPEN:
             raise ValueError(f"typ muss einer von {sorted(GUELTIGE_TYPEN)} sein")
         return v
+
+    @field_validator("ean")
+    @classmethod
+    def check_ean(cls, v: Optional[str]) -> Optional[str]:
+        return ean_normalisieren(v)
 
     @field_validator("vk_brutto")
     @classmethod
@@ -75,6 +93,7 @@ class ArtikelUpdate(BaseModel):
     lieferanten_artikelnr: Optional[str] = None
     hersteller: Optional[str] = None
     artikelcode: Optional[str] = None
+    ean: Optional[str] = None  # Migration 239; gesendet als None/"" = leeren
     beschreibung: Optional[str] = None
     gruppe_id: Optional[int] = None
     erloes_kategorie_id: Optional[int] = None  # Issue #678; gesendet als None = automatisch
@@ -94,6 +113,11 @@ class ArtikelUpdate(BaseModel):
         if v is not None and v not in GUELTIGE_TYPEN:
             raise ValueError(f"typ muss einer von {sorted(GUELTIGE_TYPEN)} sein")
         return v
+
+    @field_validator("ean")
+    @classmethod
+    def check_ean(cls, v: Optional[str]) -> Optional[str]:
+        return ean_normalisieren(v)
 
     @field_validator("vk_eingabe")
     @classmethod
@@ -133,6 +157,7 @@ class ArtikelResponse(BaseModel):
     lieferanten_artikelnr: Optional[str] = None
     hersteller: Optional[str] = None
     artikelcode: Optional[str] = None
+    ean: Optional[str] = None  # Migration 239
     beschreibung: Optional[str] = None
     gruppe_id: Optional[int] = None
     gruppe_obj: Optional[ArtikelGruppeKurz] = None

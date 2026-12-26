@@ -37,13 +37,13 @@ logging.root.addHandler(_log_handler)
 from database.seed import (
     run_all_seeds, DURCHLAUFENDE_POSTEN_BESCHREIBUNG, GELDTRANSIT_NAME, GELDTRANSIT_BESCHREIBUNG,
     VERRECHNUNGSKONTO_NAME, VERRECHNUNGSKONTO_BESCHREIBUNG, RC_INLAND_KATEGORIE,
-    FAHRTKOSTEN_PKW_NAME, FAHRTKOSTEN_PKW_ALTNAMEN, FAHRTKOSTEN_PKW_ALTBESCHREIBUNG,
+    ANLAGENVERKAUF_KATEGORIE, FAHRTKOSTEN_PKW_NAME, FAHRTKOSTEN_PKW_ALTNAMEN, FAHRTKOSTEN_PKW_ALTBESCHREIBUNG,
     FAHRTKOSTEN_PKW_BESCHREIBUNG,
     PAUSCHALEN_NAMEN, PAUSCHALE_HOMEOFFICE, PAUSCHALE_VERPFLEGUNG, PAUSCHALE_KM,
 )
-from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf, hellocash, formularfelder
+from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf, hellocash, mollie, sumup, formularfelder
 
-SCHEMA_VERSION = 233
+SCHEMA_VERSION = 244
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -146,6 +146,8 @@ app.include_router(mahnwesen.router)
 app.include_router(rechnungen_import.router)
 app.include_router(verlauf.router)
 app.include_router(hellocash.router)
+app.include_router(mollie.router)
+app.include_router(sumup.router)
 app.include_router(formularfelder.router)
 
 
@@ -5092,6 +5094,144 @@ def _run_migrations() -> None:
             conn.commit()
             print("[Migration] Schema auf Version 233 (Erinnerung an Angebote, Issue #701)")
 
+    if version < 234:
+        with engine.connect() as conn:
+            # Issue #710: Eingabemodus (netto/brutto) an der Vorlage für wiederkehrende Rechnungen,
+            # wie bei Rechnungen (#332). Bestehende Vorlagen speichern Nettopreise → 'netto'.
+            _spalten = {r[1] for r in conn.execute(text("PRAGMA table_info(rechnungsvorlagen)")).fetchall()}
+            if _spalten and "eingabemodus" not in _spalten:
+                conn.execute(text(
+                    "ALTER TABLE rechnungsvorlagen ADD COLUMN eingabemodus VARCHAR(10) NOT NULL DEFAULT 'netto'"
+                ))
+            conn.execute(text("PRAGMA user_version = 234"))
+            conn.commit()
+            print("[Migration] Schema auf Version 234 (Eingabemodus wiederkehrender Rechnungen, Issue #710)")
+
+    if version < 235:
+        with engine.connect() as conn:
+            # Issue #713: Positionsrabatt in € (auf die ganze Position, Eingaberichtung des Dokuments)
+            _spalten = {r[1] for r in conn.execute(text("PRAGMA table_info(rechnungspositionen)")).fetchall()}
+            if _spalten and "rabatt_betrag" not in _spalten:
+                conn.execute(text("ALTER TABLE rechnungspositionen ADD COLUMN rabatt_betrag NUMERIC(12,2)"))
+            conn.execute(text("PRAGMA user_version = 235"))
+            conn.commit()
+            print("[Migration] Schema auf Version 235 (Positionsrabatt in Euro, Issue #713)")
+
+    if version < 236:
+        with engine.connect() as conn:
+            # Issue #647: neue Kunden aus helloCash im Hintergrund abholen (0 = aus, 15/30/60 Minuten)
+            _spalten = {r[1] for r in conn.execute(text("PRAGMA table_info(unternehmen)")).fetchall()}
+            if _spalten and "hellocash_kunden_intervall" not in _spalten:
+                conn.execute(text(
+                    "ALTER TABLE unternehmen ADD COLUMN hellocash_kunden_intervall INTEGER NOT NULL DEFAULT 0"))
+            conn.execute(text("PRAGMA user_version = 236"))
+            conn.commit()
+            print("[Migration] Schema auf Version 236 (helloCash-Kunden im Hintergrund, Issue #647)")
+
+    if version < 237:
+        with engine.connect() as conn:
+            # Issue #647: zuletzt abgeglichener Stand je Kundenverknüpfung (JSON) – helloCash meldet
+            # keine Änderungszeit, Änderungen erkennt RechnungsFee am Vergleich mit diesem Stand
+            conn.execute(text(
+                "CREATE TABLE IF NOT EXISTS hellocash_verknuepfungen (id INTEGER PRIMARY KEY, "
+                "bereich VARCHAR(20) NOT NULL, hellocash_id VARCHAR(40) NOT NULL, ziel_id INTEGER NOT NULL, "
+                "hellocash_nummer VARCHAR(40), erstellt_am DATETIME DEFAULT CURRENT_TIMESTAMP, "
+                "CONSTRAINT uq_hellocash_verknuepfung UNIQUE (bereich, hellocash_id))"))
+            _spalten = {r[1] for r in conn.execute(text("PRAGMA table_info(hellocash_verknuepfungen)")).fetchall()}
+            if _spalten and "abgleich_stand" not in _spalten:
+                conn.execute(text("ALTER TABLE hellocash_verknuepfungen ADD COLUMN abgleich_stand TEXT"))
+            conn.execute(text("PRAGMA user_version = 237"))
+            conn.commit()
+            print("[Migration] Schema auf Version 237 (helloCash-Kundendaten abgleichen, Issue #647)")
+    if version < 238:
+        with engine.connect() as conn:
+            # Issue #647 Stufe 2: Artikel/Dienstleistungen/Warengruppen und Bestand mit helloCash
+            # abgleichen (Opt-in) + Tag, bis zu dem die Bons verarbeitet sind
+            _spalten = {r[1] for r in conn.execute(text("PRAGMA table_info(unternehmen)")).fetchall()}
+            for name, typ in [("hellocash_artikel_abgleich", "BOOLEAN NOT NULL DEFAULT 0"),
+                              ("hellocash_bon_stand", "DATE")]:
+                if _spalten and name not in _spalten:
+                    conn.execute(text(f"ALTER TABLE unternehmen ADD COLUMN {name} {typ}"))
+            conn.execute(text("PRAGMA user_version = 238"))
+            conn.commit()
+            print("[Migration] Schema auf Version 238 (helloCash-Artikelabgleich, Issue #647)")
+    if version < 239:
+        with engine.connect() as conn:
+            # Issue #647: eigenes EAN-Feld am Artikel (bisher stand die EAN im Artikelcode)
+            _spalten = {r[1] for r in conn.execute(text("PRAGMA table_info(artikel)")).fetchall()}
+            if _spalten and "ean" not in _spalten:
+                conn.execute(text("ALTER TABLE artikel ADD COLUMN ean VARCHAR(40)"))
+            conn.execute(text("PRAGMA user_version = 239"))
+            conn.commit()
+            print("[Migration] Schema auf Version 239 (EAN am Artikel, Issue #647)")
+    if version < 240:
+        with engine.connect() as conn:
+            # Issue #647-Nebenfund: Artikelpreise passend zum Kleinunternehmer-Status neu ableiten
+            # (Statuswechsel rechnete nicht nach, CSV-Import rundete Netto auf den Cent)
+            from api.artikel import preise_angleichen
+            _art = {r[1] for r in conn.execute(text("PRAGMA table_info(artikel)")).fetchall()}
+            _unt = {r[1] for r in conn.execute(text("PRAGMA table_info(unternehmen)")).fetchall()}
+            n240 = 0
+            if {"vk_netto", "vk_brutto", "vk_eingabe", "differenzbesteuerung"} <= _art and "ist_kleinunternehmer" in _unt:
+                _ku = conn.execute(text("SELECT ist_kleinunternehmer FROM unternehmen LIMIT 1")).scalar()
+                n240 = preise_angleichen(conn, bool(_ku))
+            conn.execute(text("PRAGMA user_version = 240"))
+            conn.commit()
+            print(f"[Migration] Schema auf Version 240 (Artikelpreise angeglichen: {n240}, Issue #647)")
+    if version < 241:
+        with engine.connect() as conn:
+            # Issue #647 Stufe 2: Z-Bons aus helloCash automatisch als Tagesumsatz buchen
+            # (ab Datum, NULL = aus) + Zeitpunkt des Abrufs (start | 15 | 30 | 60 | uhrzeit)
+            _spalten = {r[1] for r in conn.execute(text("PRAGMA table_info(unternehmen)")).fetchall()}
+            for name, typ in [("hellocash_zbon_ab", "DATE"),
+                              ("hellocash_zbon_abruf", "VARCHAR(10) NOT NULL DEFAULT 'start'"),
+                              ("hellocash_zbon_uhrzeit", "VARCHAR(5) NOT NULL DEFAULT '23:30'")]:
+                if _spalten and name not in _spalten:
+                    conn.execute(text(f"ALTER TABLE unternehmen ADD COLUMN {name} {typ}"))
+            conn.execute(text("PRAGMA user_version = 241"))
+            conn.commit()
+            print("[Migration] Schema auf Version 241 (helloCash-Z-Bons buchen, Issue #647)")
+    if version < 242:
+        with engine.connect() as conn:
+            # Issue #647 Stufe 2: Abrechnungen von Mollie (Settlements) abrufen und buchen –
+            # Gebühren als Ausgabe, Auszahlung als Geldtransit vom Konto des Zahlungsdienstleisters
+            _spalten = {r[1] for r in conn.execute(text("PRAGMA table_info(unternehmen)")).fetchall()}
+            for name, typ in [("mollie_aktiv", "BOOLEAN NOT NULL DEFAULT 0"), ("mollie_token", "TEXT"),
+                              ("mollie_konto_id", "INTEGER"), ("mollie_ab", "DATE")]:
+                if _spalten and name not in _spalten:
+                    conn.execute(text(f"ALTER TABLE unternehmen ADD COLUMN {name} {typ}"))
+            conn.execute(text(
+                "CREATE TABLE IF NOT EXISTS zahlungsdienstleister_abrechnungen ("
+                "id INTEGER PRIMARY KEY, anbieter VARCHAR(20) NOT NULL, abrechnung_id VARCHAR(60) NOT NULL, "
+                "referenz VARCHAR(60), datum DATE NOT NULL, betrag NUMERIC(12,2) NOT NULL, "
+                "gebuehren NUMERIC(12,2) NOT NULL, journal_ids TEXT, hinweise TEXT, "
+                "erstellt_am DATETIME DEFAULT CURRENT_TIMESTAMP, "
+                "CONSTRAINT uq_zdl_abrechnung UNIQUE (anbieter, abrechnung_id))"))
+            conn.execute(text("PRAGMA user_version = 242"))
+            conn.commit()
+            print("[Migration] Schema auf Version 242 (Mollie-Abrechnungen buchen, Issue #647)")
+    if version < 243:
+        with engine.connect() as conn:
+            # Issue #647 Stufe 2: SumUp-Auszahlungen (Gebühren + Auszahlung als Geldtransit)
+            _spalten = {r[1] for r in conn.execute(text("PRAGMA table_info(unternehmen)")).fetchall()}
+            for name, typ in [("sumup_aktiv", "BOOLEAN NOT NULL DEFAULT 0"), ("sumup_token", "TEXT"),
+                              ("sumup_konto_id", "INTEGER"), ("sumup_ab", "DATE"), ("sumup_haendler", "VARCHAR(20)")]:
+                if _spalten and name not in _spalten:
+                    conn.execute(text(f"ALTER TABLE unternehmen ADD COLUMN {name} {typ}"))
+            conn.execute(text("PRAGMA user_version = 243"))
+            conn.commit()
+            print("[Migration] Schema auf Version 243 (SumUp-Auszahlungen, Issue #647)")
+    if version < 244:
+        with engine.connect() as conn:
+            # Issue #647: Gutscheinverkauf aus dem Z-Bon (0 %, Gutscheinfunktion der Kasse) als
+            # Einzweckgutschein mit festem Satz buchen (NULL = nicht buchen, nur Hinweis)
+            _spalten = {r[1] for r in conn.execute(text("PRAGMA table_info(unternehmen)")).fetchall()}
+            if _spalten and "hellocash_gutschein_satz" not in _spalten:
+                conn.execute(text("ALTER TABLE unternehmen ADD COLUMN hellocash_gutschein_satz INTEGER"))
+            conn.execute(text("PRAGMA user_version = 244"))
+            conn.commit()
+            print("[Migration] Schema auf Version 244 (Gutscheinverkauf aus dem Z-Bon, Issue #647)")
+
 
 def _repariere_vorlagen_positionen_634(conn) -> int:
     """Issue #634: Der Generator für wiederkehrende Rechnungen speicherte ust_betrag/brutto der
@@ -5475,6 +5615,8 @@ def _migrate_kategorien() -> None:
             {"name": "Eigenverbrauch von Waren (7%)",        "kontenart": "Erlös",   "konto_skr03": "8915", "konto_skr04": "4610", "eks_kategorie": "A2",    "euer_zeile": 21,   "vorsteuer_prozent": 0,   "ust_satz_standard": 7},
             {"name": "USt auf Eigenverbrauch",               "kontenart": "Aufwand", "konto_skr03": "1776", "konto_skr04": "3806", "eks_kategorie": "A5_2",  "euer_zeile": None, "vorsteuer_prozent": 0,   "ust_satz_standard": 0},
             {"name": "Sonstige Einnahmen",                   "kontenart": "Erlös",   "konto_skr03": "8603", "konto_skr04": "4830", "eks_kategorie": "A3",    "euer_zeile": 16,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0},
+            # Verkauf eines Anlageguts (EÜR-Zeile 19), Restbuchwert kommt aus dem Anlagenverzeichnis
+            dict(ANLAGENVERKAUF_KATEGORIE),
             # Mahnwesen (docs/plan-mahnwesen.md): Mahngebühren = Schadensersatz (§288 BGB),
             # Verzugszinsen = Zinsertrag - beides nicht umsatzsteuerbar. eks_kategorie A3
             # (Sonstige Einnahmen): echter Geldzufluss, keine der engen SGB-II-Ausnahmen

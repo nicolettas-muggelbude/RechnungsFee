@@ -225,6 +225,23 @@ def _afa_fuer_jahr(gut: Anlagegut, jahr: int) -> Decimal:
     return ZERO
 
 
+def restbuchwert_bei_verkauf(gut: Anlagegut, jahr: int) -> Decimal:
+    """Restbuchwert eines im Jahr verkauften Anlageguts (EÜR-Zeile 38, Kz 135): Anschaffungskosten
+    minus AfA bis einschließlich Verkaufsmonat, als voller Buchwert (ohne Abzug eines
+    Privatanteils, der betrifft nur die AfA). Kein Verkauf im Jahr → 0."""
+    verkauf = getattr(gut, "verkauft_am", None)
+    if not verkauf or verkauf.year != jahr or verkauf < gut.kaufdatum:
+        return ZERO
+    plan = _afa_jahresplan(gut, bis_jahr=jahr)
+    if not plan:
+        return Decimal(str(gut.kaufpreis_netto)).quantize(ONE_CENT, ROUND_HALF_UP)
+    for zeile in plan:
+        if zeile["jahr"] == jahr:
+            return Decimal(str(zeile["restbuchwert_ende"])).quantize(ONE_CENT, ROUND_HALF_UP)
+    # Verkauf nach Ende der Nutzungsdauer: Buchwert am Ende des letzten Planjahres (meist 0)
+    return max(Decimal(str(plan[-1]["restbuchwert_ende"])), ZERO).quantize(ONE_CENT, ROUND_HALF_UP)
+
+
 def afa_je_monat(gut: Anlagegut, jahr: int) -> dict[int, Decimal]:
     """Issue #607: abziehbare AfA eines Jahres auf Monate verteilt (für das Cockpit, das
     monatsweise rechnet). Summe = _afa_fuer_jahr(), damit Cockpit-Jahr und EÜR übereinstimmen.

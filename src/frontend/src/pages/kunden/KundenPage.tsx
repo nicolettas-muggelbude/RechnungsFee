@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react'
 import { ImportDialog } from '../../components/ImportDialog'
+import { HelloCashKundenDialog } from '../../components/HelloCashKundenDialog'
+import { HelloCashNummern } from '../../components/HelloCashNummern'
 import { useAnsicht } from '../../hooks/useAnsicht'
 import { useSplitterBreite } from '../../hooks/useSplitterBreite'
 import { useDetailBreite } from '../../hooks/useDetailBreite'
@@ -31,7 +33,7 @@ import {
   getKundeBelege, uploadKundeBeleg, deleteKundeBeleg, updateKundeBeleg, getKundeBelegDownloadUrl,
   getKontokorrentKunde, downloadKontokorrentPdf, sendeKontokorrentMail, getNaechsteDebitorNr,
   getMahnwesenEinstellungen, getKundeMahnungen, getMahnungPdfUrl, openUrl, getMahnwesenKundenUebersicht,
-  kundensperrungAufheben, getKundenguthaben, forderungVerrechnen,
+  kundensperrungAufheben, getKundenguthaben, forderungVerrechnen, HELLOCASH_KUNDEN_KEY, type HelloCashKundenAbgleich,
   type Kunde, type AnonymisierungResult, type Rechnung, type KundeLieferadresse, type KundeBeleg, type KontokorrentBewegung,
   kontokorrentTooltip,
 } from '../../api/client'
@@ -944,6 +946,12 @@ export function KundenPage() {
   const [editKunde, setEditKunde] = useState<Kunde | null>(null)
   const [showForm, setShowForm] = useState(false)
   const [importOffen, setImportOffen] = useState(false)
+  const [helloCashOffen, setHelloCashOffen] = useState(false)  // Issue #647
+  const { data: unternehmen } = useQuery({ queryKey: ['unternehmen'], queryFn: getUnternehmen, staleTime: 1000 * 60 * 5 })
+  // letzter Abgleich (Hintergrund oder Fenster) – nur lesen, nie selbst abrufen
+  const { data: hellocashAbgleich } = useQuery<HelloCashKundenAbgleich | null>({
+    queryKey: HELLOCASH_KUNDEN_KEY, queryFn: () => null, enabled: false, staleTime: Infinity,
+  })
 
   const [deleteFehlgeschlagen, setDeleteFehlgeschlagen] = useState(false)
   const [showDsgvoBestaetigung, setShowDsgvoBestaetigung] = useState(false)
@@ -1134,6 +1142,20 @@ export function KundenPage() {
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100">Kunden</h2>
             <div className="flex items-center gap-2">
+              {unternehmen?.hellocash_aktiv && (
+                <button
+                  onClick={() => setHelloCashOffen(true)}
+                  title="Neue Kunden aus helloCash abholen"
+                  className="px-3 py-2 text-sm font-medium border border-blue-300 dark:border-blue-700 text-blue-700 dark:text-blue-300 rounded-xl hover:bg-blue-50 dark:hover:bg-blue-950"
+                >
+                  Aus helloCash
+                  {((hellocashAbgleich?.offen.length ?? 0) + (hellocashAbgleich?.abweichungen?.length ?? 0)) > 0 && (
+                    <span className="ml-1.5 inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1 text-xs font-semibold bg-blue-600 text-white rounded-full">
+                      {(hellocashAbgleich?.offen.length ?? 0) + (hellocashAbgleich?.abweichungen?.length ?? 0)}
+                    </span>
+                  )}
+                </button>
+              )}
               <button
                 onClick={() => setImportOffen(true)}
                 title="CSV importieren"
@@ -1247,7 +1269,7 @@ export function KundenPage() {
                                   )}
                                   {mw.anzahl_entwurf > 0 && (
                                     <span className="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300">
-                                      {mw.anzahl_entwurf} Entwurf
+                                      {mw.anzahl_entwurf} nicht versendet
                                     </span>
                                   )}
                                   {mw.anzahl_versendet > 0 && (
@@ -1338,11 +1360,8 @@ export function KundenPage() {
                                   <span className="text-slate-700 dark:text-slate-200 font-mono">{k.kundennummer}</span>
                                 </div>
                               )}
-                              {k.hellocash_nr && (
-                                <div>
-                                  <span className="font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wide block mb-1">helloCash-Nr.</span>
-                                  <span className="text-slate-700 dark:text-slate-200 font-mono">{k.hellocash_nr}</span>
-                                </div>
+                              {(k.hellocash_nr || unternehmen?.hellocash_aktiv) && k.id != null && (
+                                <HelloCashNummern kundeId={k.id} aktiv={!!unternehmen?.hellocash_aktiv} />
                               )}
                               {k.z_hd && (
                                 <div>
@@ -1750,6 +1769,7 @@ export function KundenPage() {
         </div>
       )}
       {importOffen && <ImportDialog typ="kunden" onClose={() => setImportOffen(false)} />}
+      {helloCashOffen && <HelloCashKundenDialog onSchliessen={() => setHelloCashOffen(false)} />}
     </div>
   )
 }

@@ -38,6 +38,17 @@ RC_INLAND_KATEGORIE = {
                     "(§ 13b UStG) – wird bei Rechnungen mit dem Haken „§ 13b im Inland“ automatisch verwendet.",
 }
 
+# Verkauf eines Anlageguts: Erlös in EÜR-Zeile 19 (Kz 102), Konto „Erlöse aus Verkäufen
+# Sachanlagevermögen 19 % USt (bei Buchgewinn)“ (DATEV-Kontenrahmen 2026). Den Restbuchwert
+# (Zeile 38) setzt die EÜR selbst aus dem Anlagenverzeichnis ein, er wird nicht gebucht.
+ANLAGENVERKAUF_KATEGORIE = {
+    "name": "Erlöse aus Anlagenverkauf", "kontenart": "Erlös",
+    "konto_skr03": "8820", "konto_skr04": "4845", "eks_kategorie": "A3", "euer_zeile": 19,
+    "vorsteuer_prozent": 0, "ust_satz_standard": 19,
+    "beschreibung": "Verkaufspreis eines Anlageguts (z. B. Kamera, Laptop, Fahrzeug). Verkaufsdatum im "
+                    "Anlagenverzeichnis eintragen – den Restbuchwert rechnet die EÜR dann selbst ein.",
+}
+
 VERRECHNUNGSKONTO_NAME = "Verrechnungskonto Guthaben"
 VERRECHNUNGSKONTO_KONTEN = {"SKR03": "1371", "SKR04": "1486"}
 VERRECHNUNGSKONTO_BESCHREIBUNG = (
@@ -87,6 +98,7 @@ STANDARD_KATEGORIEN = [
     {"name": "Eigenverbrauch von Waren (7%)",  "kontenart": "Erlös",   "konto_skr03": "8915", "konto_skr04": "4610", "eks_kategorie": "A2",    "euer_zeile": 21,   "vorsteuer_prozent": 0,   "ust_satz_standard": 7},
     {"name": "USt auf Eigenverbrauch",         "kontenart": "Aufwand", "konto_skr03": "1776", "konto_skr04": "3806", "eks_kategorie": "A5_2",  "euer_zeile": None, "vorsteuer_prozent": 0,   "ust_satz_standard": 0},
     {"name": "Sonstige Einnahmen",             "kontenart": "Erlös",   "konto_skr03": "8603", "konto_skr04": "4830", "eks_kategorie": "A3",    "euer_zeile": 16,   "vorsteuer_prozent": 0,   "ust_satz_standard": 0},
+    ANLAGENVERKAUF_KATEGORIE,
     # Mahnwesen (docs/plan-mahnwesen.md): Mahngebühren gelten steuerlich als Schadensersatz
     # (§288 BGB), Verzugszinsen als Zinsertrag - beides nicht umsatzsteuerbar, daher getrennt
     # von den umsatzsteuerpflichtigen Betriebseinnahmen. euer_zeile noch offen (TODO im Plan).
@@ -737,6 +749,35 @@ SYSTEM_BANK_TEMPLATES = [
             "Betrag":                 "betrag",
         },
         "erkennungs_spalten": ["Buchungsdatum", "Auftraggeber/Empfänger", "Verwendungszweck", "Betrag"],
+    },
+    {
+        # Kontist (Solaris) - Issue #705: tabulatorgetrennt, alle Felder in Anführungszeichen,
+        # Datum ISO, Dezimalkomma. "Kategorie" (Kontist-eigene Steuerkategorie), "Buchungsstatus"
+        # und "Persönliche Notiz" bleiben bewusst ungemappt. Zeilen mit Buchungsstatus
+        # "Vorgemerkt" lässt utils/bank_csv_parser.py beim Import aus.
+        "id": "kontist",
+        "name": "Kontist",
+        "bank": "Kontist",
+        "format": "Standard",
+        "delimiter": "\t",
+        "encoding": "UTF-8",
+        "decimal_separator": ",",
+        "date_format": "%Y-%m-%d",
+        "skip_rows": 0,
+        "column_mapping": {
+            "Buchungsdatum":      "datum",
+            "Wertstellungsdatum": "valuta",
+            "Transaktionstyp":    "buchungstext",
+            "Empfänger":          "partner_name",
+            "Betrag":             "betrag",
+            "IBAN":               "partner_iban",
+            "Verwendungszweck":   "verwendungszweck",
+            "end_to_end_id":      "referenz",
+        },
+        "erkennungs_spalten": [
+            "Buchungsdatum", "Wertstellungsdatum", "Transaktionstyp", "Empfänger", "Betrag",
+            "end_to_end_id", "Buchungsstatus",
+        ],
     },
 ]
 

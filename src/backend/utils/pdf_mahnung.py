@@ -304,20 +304,24 @@ def erstelle_mahnung_pdf(
         pdf.cell(0, 5, f"Zahlungseingänge bis zum {_fmt_datum(zahlungen_bis)} sind berücksichtigt.",
                  new_x="LMARGIN", new_y="NEXT")
 
-    # Issue #635: Hinweis auf weitere, bereits angemahnte offene Rechnungen (nicht in der Summe)
+    # Issue #635/#714: Hinweis auf weitere überfällige offene Rechnungen (nicht in der Summe);
+    # gemahnte mit Stufe und Datum, noch nie gemahnte mit ihrer Fälligkeit
     if weitere_offene:
         pdf.ln(3)
         pdf.set_font("DejaVu", "", 9)
         teile = [
             f"{w.get('rechnungsnummer') or ''} über {_fmt_euro(w.get('offener_betrag'))} "
-            f"({w.get('bezeichnung') or 'Mahnung'} vom {_fmt_datum(w.get('gemahnt_am'))})"
+            + (f"({w.get('bezeichnung') or 'Mahnung'} vom {_fmt_datum(w.get('gemahnt_am'))})"
+               if w.get("gemahnt_am") else f"(fällig seit {_fmt_datum(w.get('faellig_am'))})")
             for w in weitere_offene
         ]
-        pdf.multi_cell(
-            0, 5,
-            "Außerdem sind noch folgende bereits angemahnte Rechnungen offen: " + "; ".join(teile) + ".",
-            new_x="LMARGIN", new_y="NEXT", align="L",
+        # Mahnungen vor #714 enthalten nur gemahnte Rechnungen → bisheriger Satz bleibt
+        einleitung = (
+            "Außerdem sind noch folgende bereits angemahnte Rechnungen offen: "
+            if all(w.get("gemahnt_am") for w in weitere_offene)
+            else "Außerdem sind noch folgende Rechnungen offen: "
         )
+        pdf.multi_cell(0, 5, einleitung + "; ".join(teile) + ".", new_x="LMARGIN", new_y="NEXT", align="L")
 
     # Bankdaten + Giro-Code (Betrag = Gesamtforderung). Verwendungszweck bewusst die
     # Rechnungsnummer(n) statt der internen Mahnnummer - das ist die Referenz, die der

@@ -13,10 +13,9 @@ import {
   getApiBase, openUrl, isTauri, openInPdfWindow, oeffnePaketVorschau, meldeVerlauf,
   type Rechnung, type ArtikelSuche,
   dokumentPdfUrl,
-  signaturAlsText,
 } from '../../api/client'
 import { ArtikelAutocomplete } from '../../components/ArtikelAutocomplete'
-import { MailDialog } from '../../components/MailDialog'
+import { MailDialog, dokumentMailVorlage, mailTextErgaenzen } from '../../components/MailDialog'
 import { StammdatenCombobox } from '../../components/StammdatenCombobox'
 import { LieferadresseAuswahl, RechnungsadresseAuswahl } from '../../components/EmpfaengerAuswahl'
 import { KundeErstellenModal } from '../../components/KundeErstellenModal'
@@ -28,6 +27,9 @@ import { ThunderbirdInstallHinweis } from '../../components/ThunderbirdInstallHi
 import { PaketMailtoWarnung } from '../../components/PaketMailtoWarnung'
 import { AbschlagErstellenKnopf, AbschlagListe } from '../../components/AbschlagAusDokument'
 import MarkdownTextfeld from '../../components/MarkdownTextfeld'
+import DuplizierenKnopf from '../../components/DuplizierenKnopf'
+import { RabattZelle } from '../../components/PositionsRabatt'
+import { rabattAusPosition, rabattPayload, rabattHinweis } from '../../utils/positionsRabatt'
 
 // ---------------------------------------------------------------------------
 // Hilfsfunktionen
@@ -76,6 +78,7 @@ interface Pos {
   einzelpreis: string
   ust_satz: string
   rabatt_prozent?: string
+  rabatt_betrag?: string  // Issue #713
   artikel_id?: number
   leistungsdatum?: string  // Issue #594
   art_lager_aktiv?: boolean
@@ -154,7 +157,7 @@ function PositionenTabelle({
             <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium w-24" title={eingabeModus === 'netto' ? 'ohne MwSt' : 'mit MwSt'}>
               {eingabeModus === 'netto' ? 'Netto (€)' : 'Brutto (€)'}
             </th>
-            <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium w-16">Rabatt %</th>
+            <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium w-24">Rabatt</th>
             <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium w-16">USt %</th>
             <th className="px-3 py-2 w-8" />
           </tr>
@@ -202,8 +205,8 @@ function PositionenTabelle({
                   type="text" placeholder="0,00" className={`${cellInput} text-right`} />
               </td>
               <td className="px-2 py-1.5">
-                <input value={pos.rabatt_prozent ?? ''} onChange={e => update(i, 'rabatt_prozent', e.target.value)}
-                  type="text" placeholder="0" className={`${cellInput} text-right`} />
+                <RabattZelle pos={pos} inputClassName={cellInput}
+                  onChange={f => onChange(positionen.map((p, idx) => idx === i ? { ...p, ...f } : p))} />
               </td>
               <td className="px-2 py-1.5">
                 {istKleinunternehmer ? (
@@ -338,7 +341,7 @@ function AuftragFormular({
         einheit: p.einheit,
         einzelpreis: String(p.netto),
         ust_satz: String(p.ust_satz),
-        rabatt_prozent: p.rabatt_prozent && parseFloat(p.rabatt_prozent) > 0 ? String(parseFloat(p.rabatt_prozent)) : '',
+        ...rabattAusPosition(p),
         leistungsdatum: p.leistungsdatum ?? '',
       }))
     }
@@ -366,7 +369,7 @@ function AuftragFormular({
             netto: p.einzelpreis.replace(',', '.'),
             ust_satz: unternehmen?.ist_kleinunternehmer ? '0' : String(parseFloat(p.ust_satz) || 0),
             artikel_id: p.artikel_id,
-            rabatt_prozent: parseFloat((p.rabatt_prozent ?? '').replace(',', '.')) || undefined,
+            ...rabattPayload(p),
           })),
         rabatt_prozent: rabattNum > 0 && rabattModus === 'prozent' ? rabattNum : undefined,
         rabatt_betrag: rabattNum > 0 && rabattModus === 'betrag' ? rabattNum : undefined,
@@ -409,7 +412,6 @@ function AuftragFormular({
     setFehler(null)
     try {
       const posPayload = positionen.map((p) => {
-        const rabatt = parseFloat((p.rabatt_prozent ?? '').replace(',', '.')) || 0
         return {
           beschreibung: p.beschreibung.trim(),
           menge: String(parseMenge(p.menge)),
@@ -417,7 +419,7 @@ function AuftragFormular({
           netto: p.einzelpreis.replace(',', '.') || '0',
           ust_satz: unternehmen?.ist_kleinunternehmer ? '0' : String(parseFloat(p.ust_satz) || 0),
           artikel_id: p.artikel_id,
-          rabatt_prozent: rabatt > 0 ? rabatt : undefined,
+          ...rabattPayload(p),
           leistungsdatum: p.leistungsdatum || undefined,
         }
       })
@@ -456,6 +458,11 @@ function AuftragFormular({
         result = await auftragErstellen(payload)
       }
       qc.invalidateQueries({ queryKey: ['auftraege'] })
+      if (initial?.lieferschein_zu_auftrag_id) {
+        // Issue #712: Lieferschein-Entwurf wurde mit angepasst
+        qc.invalidateQueries({ queryKey: ['rechnungen'] })
+        qc.invalidateQueries({ queryKey: ['rechnung', initial.lieferschein_zu_auftrag_id] })
+      }
       onSpeichern(result.id)
     } catch (e: any) {
       setFehler(e?.message ?? 'Fehler beim Speichern.')
@@ -700,11 +707,13 @@ function AuftragDetail({
   onEdit,
   onClose,
   onDelete,
+  onDupliziert,
 }: {
   auftrag: Rechnung
   onEdit: () => void
   onClose: () => void
   onDelete: () => void
+  onDupliziert: (neu: Rechnung) => void
 }) {
   const qc = useQueryClient()
   const navigate = useNavigate()
@@ -766,15 +775,10 @@ function AuftragDetail({
     } finally { setPdfLaedt(false) }
   }
 
+  // Issue #706: Mailvorlage aus den Einstellungen statt fest eingebautem Text
   function mailBetreffUndText(mitAnhangHinweis: boolean): { betreff: string; text: string } {
-    const datumDe = auftrag.datum.split('-').reverse().join('.')
-    const kundeName = auftrag.kunde_name ?? auftrag.partner_freitext ?? ''
-    const firmenname = unternehmen?.firmenname ?? [unternehmen?.vorname, unternehmen?.nachname].filter(Boolean).join(' ') ?? 'RechnungsFee'
-    const brutto = (parseFloat(auftrag.brutto_gesamt as any) || 0).toFixed(2).replace('.', ',')
-    return {
-      betreff: `Auftragsbestätigung ${auftrag.rechnungsnummer ?? ''} – ${firmenname}`,
-      text: `Guten Tag ${kundeName},\n\nvielen Dank für Ihren Auftrag. Anbei finden Sie die Auftragsbestätigung ${auftrag.rechnungsnummer ?? ''} vom ${datumDe}.\n\nAuftragswert: ${brutto} €\n\n${mitAnhangHinweis ? 'Bitte fügen Sie die heruntergeladene PDF-Datei als Anhang hinzu.\n\n' : ''}Mit freundlichen Grüßen\n${firmenname}${unternehmen?.mail_signatur ? '\n\n' + signaturAlsText(unternehmen.mail_signatur) : ''}`,
-    }
+    const { betreff, text } = dokumentMailVorlage('Auftrag', auftrag, unternehmen)
+    return { betreff, text: mailTextErgaenzen(text, mitAnhangHinweis, unternehmen?.mail_signatur) }
   }
 
   async function handleMail() {
@@ -871,6 +875,17 @@ function AuftragDetail({
 
   const brutto = parseFloat(auftrag.brutto_gesamt as any) || 0
   const hatBezug = !!(auftrag.rechnung_zu_auftrag_id || auftrag.lieferschein_zu_auftrag_id || auftrag.proforma_zu_auftrag_id)
+  // Issue #712: auch „In Bearbeitung“/„Laufend“ bearbeitbar; ein Lieferschein-Entwurf wird mit
+  // angepasst, ein finalisierter Lieferschein sperrt (prüft auch das Backend)
+  const lsId = auftrag.lieferschein_zu_auftrag_id
+  const { data: lieferschein } = useQuery({
+    queryKey: ['rechnung', lsId], queryFn: () => getRechnung(lsId!), enabled: !!lsId,
+  })
+  const bearbeitenGesperrt =
+    auftrag.rechnung_zu_auftrag_id || auftrag.proforma_zu_auftrag_id ? 'Bereits eine Rechnung oder Proforma vorhanden'
+    : ['rechnung_gestellt', 'abgeschlossen', 'storniert'].includes(auftrag.auftrag_status ?? '') ? 'Abgerechnete, abgeschlossene oder stornierte Aufträge können nicht bearbeitet werden'
+    : lieferschein && !lieferschein.ist_entwurf ? 'Der Lieferschein ist bereits finalisiert'
+    : null
 
   const btnBase = 'flex items-center gap-1.5 px-3 py-1.5 text-sm border rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
   const btnNeutral = `${btnBase} border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300`
@@ -958,10 +973,11 @@ function AuftragDetail({
           </button>
           <button
             onClick={onEdit}
-            disabled={hatBezug || auftrag.auftrag_status === 'in_bearbeitung' || auftrag.auftrag_status === 'laufend' || auftrag.auftrag_status === 'rechnung_gestellt' || auftrag.auftrag_status === 'abgeschlossen' || auftrag.auftrag_status === 'storniert'}
-            title={hatBezug ? 'Bereits ein Folgedokument vorhanden' : auftrag.auftrag_status !== 'offen' ? 'Nur offene Aufträge können bearbeitet werden' : undefined}
+            disabled={!!bearbeitenGesperrt}
+            title={bearbeitenGesperrt || (auftrag.lieferschein_zu_auftrag_id ? 'Der Lieferschein-Entwurf wird mit angepasst' : undefined)}
             className={btnNeutral}
           >✏️ Bearbeiten</button>
+          <DuplizierenKnopf dokument={auftrag} className={btnNeutral} onDupliziert={onDupliziert} onFehler={setFehler} />
 
           {/* → Rechnung */}
           {!auftrag.rechnung_zu_auftrag_id ? (
@@ -1133,7 +1149,7 @@ function AuftragDetail({
                 </thead>
                 <tbody>
                   {auftrag.positionen.map((pos, i) => {
-                    const posRabatt = parseFloat(pos.rabatt_prozent ?? '0') || 0
+                    const posRabatt = rabattHinweis(pos)
                     // pos.netto ist der eingegebene Einzelpreis, pos.brutto/pos.ust_betrag sind
                     // bereits fertige Positionssummen (inkl. Menge, nach Positionsrabatt) - die
                     // Netto-Spalte hier muss daraus abgeleitet werden, sonst steht bei Menge 0
@@ -1146,8 +1162,8 @@ function AuftragDetail({
                     <tr key={i} className="border-t border-slate-100 dark:border-slate-700">
                       <td className="px-3 py-2 text-slate-700 dark:text-slate-200 whitespace-pre-wrap">
                         {pos.beschreibung}
-                        {posRabatt > 0 && (
-                          <span className="text-slate-400 dark:text-slate-500 text-xs ml-1">(− {posRabatt} %)</span>
+                        {posRabatt && (
+                          <span className="text-slate-400 dark:text-slate-500 text-xs ml-1">({posRabatt})</span>
                         )}
                       </td>
                       <td className="px-3 py-2 text-right text-slate-500 dark:text-slate-400">
@@ -1519,6 +1535,11 @@ export function AuftraegePage() {
             onEdit={() => handleEdit(selAuftrag)}
             onClose={() => setSelId(null)}
             onDelete={() => handleDelete(selAuftrag.id)}
+            onDupliziert={(neu) => {
+              qc.invalidateQueries({ queryKey: ['auftraege'] })
+              setSelId(neu.id)
+              handleEdit(neu)
+            }}
           />
         </div>
       )}

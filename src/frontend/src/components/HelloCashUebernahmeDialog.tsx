@@ -35,7 +35,8 @@ function zeilenText(z: HelloCashUebernahmeZeile): string {
 
 function Bereich({ label, zeilen, vorschau }: { label: string; zeilen: HelloCashUebernahmeZeile[]; vorschau: boolean }) {
   const anzahl = (a: HelloCashUebernahmeZeile['aktion']) => zeilen.filter(z => z.aktion === a).length
-  const relevant = zeilen.filter(z => z.aktion !== 'verknuepft')
+  // schon verknüpfte nur zeigen, wenn etwas ergänzt wurde (Telefon, Zusatzfelder)
+  const relevant = zeilen.filter(z => z.aktion !== 'verknuepft' || z.grund)
   const teile = [
     `${anzahl('neu')} ${vorschau ? 'neu' : 'angelegt'}`,
     `${anzahl('verknuepfen')} verknüpft`,
@@ -137,6 +138,8 @@ export function HelloCashUebernahmeDialog({ lagerfuehrung, onSchliessen }: {
             <p className="text-xs text-slate-500 dark:text-slate-400 ml-6">
               Die Kundennummer vergibt RechnungsFee aus deinem Nummernkreis. helloCash kann keine eigenen Nummern
               übernehmen, die Nummer der Kasse steht deshalb zusätzlich als „helloCash-Nr.“ beim Kunden.
+              Die Telefonnummer aus helloCash kommt unter Mobil, ein Zusatzfeld „Festnetz“ unter Telefon. Weitere
+              Zusatzfelder werden zu Kundenfeldern. Ausgefülltes in RechnungsFee bleibt unverändert.
             </p>
           )}
           {checkbox('bestaende', 'Lagerbestände als Anfangsbestand übernehmen', !lagerfuehrung || !auswahl.artikel)}

@@ -4,12 +4,15 @@ import { useSearchParams, Link } from 'react-router-dom'
 import {
   getUnternehmen, updateUnternehmen, uploadLogo, deleteLogo, getLogoUrl, sendeTestMail, postfachTesten, getProfile, isTauri,
   getKontenAlle, helloCashTesten, STEUERBEFREIUNGEN_4, type Unternehmen, type HelloCashTestErgebnis,
+  helloCashZbonAbgleich, HELLOCASH_ZBON_KEY, type HelloCashZbonAbgleich,
+  mollieTesten, mollieAbgleich, MOLLIE_KEY, type MollieAbgleich, sumupTesten, sumupAbgleich, SUMUP_KEY,
   uploadSignaturBild, getSignaturBildUrl, getMahnwesenEinstellungen,
 } from '../../api/client'
 import { InfoTooltip } from '../../components/InfoTooltip'
 import { AdressvorschlaegeDatenschutzDialog } from '../../components/AdressvorschlaegeDatenschutzDialog'
 import { KontostaendeEinrichtenDialog } from '../../components/KontostaendeEinrichtenDialog'
 import { HelloCashUebernahmeDialog } from '../../components/HelloCashUebernahmeDialog'
+import { ZbonErgebnis, MollieErgebnis } from '../../components/HelloCashZbonErgebnis'
 import { GespeichertesPasswort } from '../../components/GespeichertesPasswort'
 import { passwortPlatzhalter } from '../../utils/passwortPlatzhalter'
 import { DateInput } from '../../components/DateInput'
@@ -47,12 +50,13 @@ const ZAHLUNGSHINWEIS_STANDARD ="Bitte überweisen Sie {betrag} bis {faellig_am}
 // Tab-Navigation
 // ---------------------------------------------------------------------------
 
-type TabId = 'firma' | 'steuer' | 'rechnungen' | 'artikel' | 'felder' | 'email' | 'unterschrift'
+type TabId = 'firma' | 'steuer' | 'rechnungen' | 'pos' | 'artikel' | 'felder' | 'email' | 'unterschrift'
 
 const TABS: { id: TabId; label: string }[] = [
   { id: 'firma',        label: 'Firma' },
   { id: 'steuer',       label: 'Steuer & Recht' },
   { id: 'rechnungen',   label: 'Funktionen' },
+  { id: 'pos',          label: 'POS' },   // Kassensystem (helloCash), Mollie, SumUp
   { id: 'artikel',      label: 'Artikel' },
   { id: 'felder',       label: 'Branche & Felder' },  // Migration 222
   { id: 'email',        label: 'E-Mail' },
@@ -61,7 +65,9 @@ const TABS: { id: TabId; label: string }[] = [
 
 function TabNav({ active, onChange }: { active: TabId; onChange: (t: TabId) => void }) {
   return (
-    <div className="flex gap-0 border-b border-slate-200 dark:border-slate-700 overflow-x-auto">
+    // Issue #699: umbrechen statt overflow-x-auto - ein eigener Scrollbereich innerhalb der
+    // scrollenden Seite ließ WebKitGTK (Linux) die ganze Seite bei jedem Scrollschritt neu zeichnen
+    <div className="flex flex-wrap gap-0 border-b border-slate-200 dark:border-slate-700">
       {TABS.map(t => (
         <button
           key={t.id}
@@ -2114,6 +2120,17 @@ function HelloCashSektion({ data }: { data: Unternehmen }) {
   const [gespeichert, setGespeichert] = useState(false)
   const [fehler, setFehler] = useState<string | null>(null)
   const [zeigeUebernahme, setZeigeUebernahme] = useState(false)
+  const [kundenIntervall, setKundenIntervall] = useState(String(data.hellocash_kunden_intervall ?? 0))  // Migration 236
+  const [artikelAbgleich, setArtikelAbgleich] = useState(data.hellocash_artikel_abgleich ?? false)  // Migration 238
+  const [zbonAb, setZbonAb] = useState(data.hellocash_zbon_ab ?? '')  // Migration 241
+  const [zbonAbruf, setZbonAbruf] = useState(data.hellocash_zbon_abruf ?? 'start')
+  const [zbonUhrzeit, setZbonUhrzeit] = useState(data.hellocash_zbon_uhrzeit ?? '23:30')
+  const [gutscheinSatz, setGutscheinSatz] = useState(data.hellocash_gutschein_satz ? String(data.hellocash_gutschein_satz) : '')  // Migration 244
+  const [zbonLaeuft, setZbonLaeuft] = useState(false)
+  const [zbonFehler, setZbonFehler] = useState<string | null>(null)
+  const { data: zbonErgebnis } = useQuery<HelloCashZbonAbgleich | null>({
+    queryKey: HELLOCASH_ZBON_KEY, queryFn: () => null, enabled: false, staleTime: Infinity,
+  })
 
   const { data: konten = [] } = useQuery({ queryKey: ['konten-alle'], queryFn: getKontenAlle, enabled: aktiv })
   const zielkonten = konten.filter(k => k.aktiv !== false && k.kontotyp !== 'privat')
@@ -2127,6 +2144,12 @@ function HelloCashSektion({ data }: { data: Unternehmen }) {
       hellocash_token: token.trim() || null,
       hellocash_token_entfernen: tokenEntfernen && !token.trim(),
       hellocash_zuordnung: Object.keys(zuordnung).length ? JSON.stringify(zuordnung) : null,
+      hellocash_kunden_intervall: parseInt(kundenIntervall) || 0,
+      hellocash_artikel_abgleich: artikelAbgleich,
+      hellocash_zbon_ab: zbonAb || null,
+      hellocash_zbon_abruf: zbonAbruf,
+      hellocash_zbon_uhrzeit: zbonUhrzeit,
+      hellocash_gutschein_satz: gutscheinSatz ? parseInt(gutscheinSatz) : null,
     }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['unternehmen'] })
@@ -2149,6 +2172,20 @@ function HelloCashSektion({ data }: { data: Unternehmen }) {
       setTestFehler(e instanceof Error ? e.message : 'Unbekannter Fehler')
     } finally {
       setTestLaeuft(false)
+    }
+  }
+
+  async function handleZbons() {
+    setZbonLaeuft(true)
+    setZbonFehler(null)
+    try {
+      const erg = await helloCashZbonAbgleich()
+      qc.setQueryData(HELLOCASH_ZBON_KEY, erg)
+      if (erg.gebucht.length) qc.invalidateQueries({ queryKey: ['journal'] })
+    } catch (e) {
+      setZbonFehler(e instanceof Error ? e.message : 'Unbekannter Fehler')
+    } finally {
+      setZbonLaeuft(false)
     }
   }
 
@@ -2178,7 +2215,7 @@ function HelloCashSektion({ data }: { data: Unternehmen }) {
 
       {aktiv && (
         <div className="space-y-4">
-          <Field label={<>Token <span className="text-xs text-slate-400 font-normal">(helloCash: Kassensystem → Einstellungen → Allgemein → helloCash API, Leserechte: Zahlungsarten, Kassenbuch, Artikel, Dienstleistungen, Kunden, Rechnungen, Berichte)</span></>}>
+          <Field label={<>Token <span className="text-xs text-slate-400 font-normal">(helloCash: Kassensystem → Einstellungen → Allgemein → helloCash API, Leserechte: Zahlungsarten, Kassenbuch, Artikel, Dienstleistungen, Kunden, Rechnungen, Berichte, Mitarbeiter; schreiben: Geparkte Rechnungen, Kunden, für den Artikelabgleich auch Artikel und Dienstleistungen)</span></>}>
             <input type="password" autoComplete="new-password" value={token}
               onChange={e => { setToken(e.target.value); setTokenEntfernen(false) }}
               placeholder={passwortPlatzhalter(data.hellocash_token_gesetzt, tokenEntfernen, '••••••••')} className={inputCls} />
@@ -2201,15 +2238,109 @@ function HelloCashSektion({ data }: { data: Unternehmen }) {
               </p>
               {zahlungsarten.map(name => (
                 <div key={name} className="grid grid-cols-2 gap-3 items-center">
-                  <span className="text-sm text-slate-700 dark:text-slate-200">{name}</span>
+                  <span className="text-sm text-slate-700 dark:text-slate-200">
+                    {name}
+                    {test && !test.zahlungsarten.some(z => z.name === name) && (
+                      <span className="text-xs text-slate-400 dark:text-slate-500"> (in helloCash inaktiv)</span>
+                    )}
+                  </span>
                   <select value={zuordnung[name] ?? ''} onChange={e => zuordnen(name, e.target.value)}
                     aria-label={`Konto für ${name}`} className={inputCls}>
                     <option value="">– nicht zugeordnet –</option>
+                    <option value="0">nicht buchen (z. B. Rechnung, Gutschein)</option>
                     {zielkonten.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}
                   </select>
                 </div>
               ))}
             </div>
+          )}
+
+          <div className="space-y-2">
+            <div className="flex items-center gap-3 flex-wrap">
+              <label className="text-sm text-slate-600 dark:text-slate-300">Z-Bons als Tagesumsatz buchen ab</label>
+              <DateInput value={zbonAb} onChange={setZbonAb} className={inputCls + " w-36"} />
+              {zbonAb && (
+                <>
+                  <select value={zbonAbruf} onChange={e => setZbonAbruf(e.target.value)}
+                    aria-label="Wann Z-Bons abgeholt werden" className={inputCls + " w-auto"}>
+                    <option value="start">beim Start</option>
+                    <option value="15">beim Start und alle 15 Minuten</option>
+                    <option value="30">beim Start und alle 30 Minuten</option>
+                    <option value="60">beim Start und alle 60 Minuten</option>
+                    <option value="uhrzeit">beim Start und täglich um</option>
+                  </select>
+                  {zbonAbruf === 'uhrzeit' && (
+                    <input type="time" value={zbonUhrzeit} onChange={e => setZbonUhrzeit(e.target.value)}
+                      aria-label="Uhrzeit für den Z-Bon-Abruf" className={inputCls + " w-28"} />
+                  )}
+                </>
+              )}
+            </div>
+            {zbonAb && (
+              <div className="flex items-center gap-3 flex-wrap">
+                <label htmlFor="hellocash-gutschein" className="text-sm text-slate-600 dark:text-slate-300">
+                  Gutscheinverkauf (im Z-Bon zu 0 %)
+                </label>
+                <select id="hellocash-gutschein" value={gutscheinSatz} onChange={e => setGutscheinSatz(e.target.value)}
+                  className={inputCls + " w-auto"}>
+                  <option value="">nicht buchen, nur Hinweis</option>
+                  <option value="19">als Einzweckgutschein mit 19 % buchen</option>
+                  <option value="7">als Einzweckgutschein mit 7 % buchen</option>
+                </select>
+              </div>
+            )}
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Je Z-Bon eine Einnahme je Zahlungsart und Steuersatz, auf das zugeordnete Konto. Leer = aus. Ältere Z-Bons
+              werden nie gebucht. Passt etwas nicht (z. B. Zahlungsart ohne Konto), bleibt der Z-Bon offen und wird beim
+              nächsten Abruf erneut versucht. Einzweckgutschein (z. B. nur für Dienstleistungen zu 19 %): Einnahme beim
+              Verkauf, die Zahlungsart „Gutschein“ bei der Einlösung dann auf „nicht buchen“ stellen.
+            </p>
+            {data.hellocash_aktiv && data.hellocash_token_gesetzt && data.hellocash_zbon_ab && (
+              <button type="button" onClick={handleZbons} disabled={zbonLaeuft}
+                className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 disabled:opacity-50">
+                {zbonLaeuft ? 'Buche…' : 'Z-Bons jetzt buchen'}
+              </button>
+            )}
+            {zbonFehler && <p className="text-sm text-red-600 dark:text-red-400">{zbonFehler}</p>}
+            {zbonErgebnis && <ZbonErgebnis erg={zbonErgebnis} />}
+          </div>
+
+          <div className="space-y-1">
+            <div className="flex items-center gap-3 flex-wrap">
+              <label htmlFor="hellocash-kunden-intervall" className="text-sm text-slate-600 dark:text-slate-300">
+                Mit helloCash abgleichen
+              </label>
+              <select id="hellocash-kunden-intervall" value={kundenIntervall} onChange={e => setKundenIntervall(e.target.value)}
+                className={inputCls + " w-auto"}>
+                <option value="0">nicht automatisch</option>
+                <option value="15">beim Start und alle 15 Minuten</option>
+                <option value="30">beim Start und alle 30 Minuten</option>
+                <option value="60">beim Start und alle 60 Minuten</option>
+              </select>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Eindeutig neue Kunden werden angelegt. Ähnelt ein Eintrag einem vorhandenen Kunden, entscheidest du unter
+              Kunden → „Aus helloCash“, dort auch jederzeit von Hand.
+            </p>
+          </div>
+
+          <label className="flex items-start gap-3 cursor-pointer">
+            <input type="checkbox" checked={artikelAbgleich} onChange={e => setArtikelAbgleich(e.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600" />
+            <div>
+              <span className="text-sm font-medium text-slate-700 dark:text-slate-200">Artikel, Dienstleistungen und Bestand abgleichen</span>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Du pflegst Artikel, Dienstleistungen und Warengruppen in RechnungsFee, sie werden in helloCash angelegt und
+                geändert. Verkäufe an der Kasse mindern den Bestand in RechnungsFee, Wareneingang und Rechnungen den Bestand
+                in helloCash. Änderungen direkt in helloCash zeigt RechnungsFee unter Artikel → „helloCash“ zur Entscheidung.
+              </p>
+            </div>
+          </label>
+          {artikelAbgleich && !data.hellocash_artikel_abgleich && (
+            <p className="text-xs text-amber-700 dark:text-amber-300">
+              Beim ersten Abgleich legt RechnungsFee alle aktiven Artikel und Dienstleistungen, die noch nicht mit helloCash
+              verknüpft sind, dort an. Übernimm vorhandene helloCash-Artikel deshalb vorher mit „Stammdaten übernehmen“.
+            </p>
           )}
         </div>
       )}
@@ -2248,6 +2379,267 @@ function HelloCashSektion({ data }: { data: Unternehmen }) {
       {zeigeUebernahme && (
         <HelloCashUebernahmeDialog lagerfuehrung={!!data.lagerführung_aktiv} onSchliessen={() => setZeigeUebernahme(false)} />
       )}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Mollie-Abrechnungen (Migration 242)
+// ---------------------------------------------------------------------------
+
+function MollieSektion({ data }: { data: Unternehmen }) {
+  const qc = useQueryClient()
+  const [aktiv, setAktiv] = useState(data.mollie_aktiv ?? false)
+  const [token, setToken] = useState('')
+  const [tokenEntfernen, setTokenEntfernen] = useState(false)
+  const [kontoId, setKontoId] = useState(data.mollie_konto_id ? String(data.mollie_konto_id) : '')
+  const [ab, setAb] = useState(data.mollie_ab ?? '')
+  const [gespeichert, setGespeichert] = useState(false)
+  const [fehler, setFehler] = useState<string | null>(null)
+  const [laeuft, setLaeuft] = useState(false)
+  const [meldung, setMeldung] = useState<string | null>(null)
+  const { data: konten = [] } = useQuery({ queryKey: ['konten-alle'], queryFn: getKontenAlle, enabled: aktiv })
+  const dienstleister = konten.filter(k => k.aktiv !== false && k.kontoart === 'zahlungsdienstleister')
+  const { data: erg } = useQuery<MollieAbgleich | null>({
+    queryKey: MOLLIE_KEY, queryFn: () => null, enabled: false, staleTime: Infinity,
+  })
+  const bereit = aktiv && data.mollie_aktiv && data.mollie_token_gesetzt
+
+  const mut = useMutation({
+    mutationFn: () => updateUnternehmen({
+      mollie_aktiv: aktiv,
+      mollie_token: token.trim() || null,
+      mollie_token_entfernen: tokenEntfernen && !token.trim(),
+      mollie_konto_id: kontoId ? parseInt(kontoId) : null,
+      mollie_ab: ab || null,
+    }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['unternehmen'] })
+      setToken('')
+      setTokenEntfernen(false)
+      setGespeichert(true)
+      setFehler(null)
+      setTimeout(() => setGespeichert(false), 2500)
+    },
+    onError: (e: Error) => setFehler(e.message),
+  })
+
+  async function ausfuehren(was: 'test' | 'buchen') {
+    setLaeuft(true)
+    setMeldung(null)
+    setFehler(null)
+    try {
+      if (was === 'test') {
+        const t = await mollieTesten()
+        setMeldung(`✓ Verbindung OK – ${t.abrechnungen} Abrechnung${t.abrechnungen === 1 ? '' : 'en'} gefunden` +
+          (t.letzte ? `, letzte Auszahlung am ${new Date(t.letzte + 'T00:00:00').toLocaleDateString('de-DE')}.` : '.'))
+      } else {
+        const e = await mollieAbgleich()
+        qc.setQueryData(MOLLIE_KEY, e)
+        if (e.gebucht.length) qc.invalidateQueries({ queryKey: ['journal'] })
+      }
+    } catch (e) {
+      setFehler(e instanceof Error ? e.message : 'Unbekannter Fehler')
+    } finally {
+      setLaeuft(false)
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <h3 className="text-sm font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wide">Mollie</h3>
+      <label className="flex items-start gap-3 cursor-pointer">
+        <input type="checkbox" checked={aktiv} onChange={e => setAktiv(e.target.checked)}
+          className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600" />
+        <div>
+          <span className="text-sm font-medium text-slate-700 dark:text-slate-200">Mollie-Abrechnungen buchen</span>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Je Auszahlung bucht RechnungsFee die Gebühren als Ausgabe und die Auszahlung als Geldtransit vom Mollie-Konto.
+            Den Zahlungseingang auf der Bank buchst du im Bank-Abgleich als Umbuchung.
+          </p>
+        </div>
+      </label>
+      {aktiv && (
+        <div className="space-y-3">
+          <Field label={<>Zugriffstoken <span className="text-xs text-slate-400 font-normal">(Mollie: Entwickler → API-Schlüssel → erweitertes Zugriffstoken, ohne Profil, Modus Live, Berechtigung Settlements API lesen; beginnt mit „access_“)</span></>}>
+            <input type="password" autoComplete="new-password" value={token}
+              onChange={e => { setToken(e.target.value); setTokenEntfernen(false) }}
+              placeholder={passwortPlatzhalter(data.mollie_token_gesetzt, tokenEntfernen, '••••••••')} className={inputCls} />
+            <GespeichertesPasswort gesetzt={data.mollie_token_gesetzt} neuEingegeben={!!token}
+              entfernen={tokenEntfernen} onEntfernenChange={setTokenEntfernen} />
+          </Field>
+          <div className="grid grid-cols-2 gap-3 items-center">
+            <span className="text-sm text-slate-600 dark:text-slate-300">Mollie-Konto</span>
+            <select value={kontoId} onChange={e => setKontoId(e.target.value)} aria-label="Mollie-Konto" className={inputCls}>
+              <option value="">– bitte wählen –</option>
+              {dienstleister.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}
+            </select>
+            <span className="text-sm text-slate-600 dark:text-slate-300">Abrechnungen buchen ab</span>
+            <DateInput value={ab} onChange={setAb} className={inputCls} />
+          </div>
+          {!dienstleister.length && (
+            <p className="text-xs text-amber-700 dark:text-amber-300">
+              Lege unter <Link to="/konten" className="underline">Konten</Link> ein Konto mit der Kontoart „Zahlungsdienstleister“ für Mollie an.
+            </p>
+          )}
+        </div>
+      )}
+      {fehler && <p className="text-sm text-red-600 dark:text-red-400">{fehler}</p>}
+      <div className="flex items-center gap-3 flex-wrap">
+        <button type="button" onClick={() => mut.mutate()} disabled={mut.isPending}
+          className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg disabled:opacity-50 transition-colors">
+          {mut.isPending ? 'Speichern…' : 'Mollie speichern'}
+        </button>
+        {bereit && (
+          <button type="button" onClick={() => ausfuehren('test')} disabled={laeuft}
+            className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 disabled:opacity-50">
+            Verbindung testen
+          </button>
+        )}
+        {bereit && data.mollie_ab && data.mollie_konto_id && (
+          <button type="button" onClick={() => ausfuehren('buchen')} disabled={laeuft}
+            className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 disabled:opacity-50">
+            {laeuft ? 'Läuft…' : 'Abrechnungen jetzt buchen'}
+          </button>
+        )}
+        {gespeichert && <span className="text-sm text-green-600 dark:text-green-400">✓ Gespeichert</span>}
+      </div>
+      {meldung && <p className="text-sm text-green-600 dark:text-green-400">{meldung}</p>}
+      {erg && <MollieErgebnis erg={erg} />}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// SumUp-Auszahlungen (Migration 243) – Stufe 1: Zugang und Verbindungstest
+// ---------------------------------------------------------------------------
+
+function SumupSektion({ data }: { data: Unternehmen }) {
+  const qc = useQueryClient()
+  const [aktiv, setAktiv] = useState(data.sumup_aktiv ?? false)
+  const [token, setToken] = useState('')
+  const [tokenEntfernen, setTokenEntfernen] = useState(false)
+  const [kontoId, setKontoId] = useState(data.sumup_konto_id ? String(data.sumup_konto_id) : '')
+  const [ab, setAb] = useState(data.sumup_ab ?? '')
+  const [gespeichert, setGespeichert] = useState(false)
+  const [fehler, setFehler] = useState<string | null>(null)
+  const [laeuft, setLaeuft] = useState(false)
+  const [meldung, setMeldung] = useState<string | null>(null)
+  const { data: konten = [] } = useQuery({ queryKey: ['konten-alle'], queryFn: getKontenAlle, enabled: aktiv })
+  const dienstleister = konten.filter(k => k.aktiv !== false && k.kontoart === 'zahlungsdienstleister')
+  const { data: erg } = useQuery<MollieAbgleich | null>({
+    queryKey: SUMUP_KEY, queryFn: () => null, enabled: false, staleTime: Infinity,
+  })
+
+  async function buchen() {
+    setLaeuft(true)
+    setMeldung(null)
+    setFehler(null)
+    try {
+      const e = await sumupAbgleich()
+      qc.setQueryData(SUMUP_KEY, e)
+      if (e.gebucht.length) qc.invalidateQueries({ queryKey: ['journal'] })
+    } catch (e) {
+      setFehler(e instanceof Error ? e.message : 'Unbekannter Fehler')
+    } finally {
+      setLaeuft(false)
+    }
+  }
+
+  const mut = useMutation({
+    mutationFn: () => updateUnternehmen({
+      sumup_aktiv: aktiv,
+      sumup_token: token.trim() || null,
+      sumup_token_entfernen: tokenEntfernen && !token.trim(),
+      sumup_konto_id: kontoId ? parseInt(kontoId) : null,
+      sumup_ab: ab || null,
+    }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['unternehmen'] })
+      setToken('')
+      setTokenEntfernen(false)
+      setGespeichert(true)
+      setFehler(null)
+      setTimeout(() => setGespeichert(false), 2500)
+    },
+    onError: (e: Error) => setFehler(e.message),
+  })
+
+  async function testen() {
+    setLaeuft(true)
+    setMeldung(null)
+    setFehler(null)
+    try {
+      const t = await sumupTesten()
+      qc.invalidateQueries({ queryKey: ['unternehmen'] })
+      setMeldung(`✓ Verbindung OK – Händlernummer ${t.haendler}, ${t.auszahlungen} Auszahlung${t.auszahlungen === 1 ? '' : 'en'} in den letzten 31 Tagen` +
+        (t.letzte ? `, letzte am ${new Date(t.letzte + 'T00:00:00').toLocaleDateString('de-DE')}.` : '.'))
+    } catch (e) {
+      setFehler(e instanceof Error ? e.message : 'Unbekannter Fehler')
+    } finally {
+      setLaeuft(false)
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <h3 className="text-sm font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wide">SumUp</h3>
+      <label className="flex items-start gap-3 cursor-pointer">
+        <input type="checkbox" checked={aktiv} onChange={e => setAktiv(e.target.checked)}
+          className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600" />
+        <div>
+          <span className="text-sm font-medium text-slate-700 dark:text-slate-200">SumUp-Auszahlungen buchen</span>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Je Auszahlung bucht RechnungsFee die Gebühren als Ausgabe und die Auszahlung als Geldtransit vom SumUp-Konto.
+            Den Zahlungseingang auf der Bank erkennt der Bank-Import und bucht ihn als Umbuchung.
+          </p>
+        </div>
+      </label>
+      {aktiv && (
+        <div className="space-y-3">
+          <Field label={<>API-Schlüssel <span className="text-xs text-slate-400 font-normal">(me.sumup.com → Einstellungen → Für Entwickler → Toolkit → API-Schlüssel. Er hat bei SumUp immer vollen Zugriff, behandle ihn wie ein Passwort. RechnungsFee liest damit nur.)</span></>}>
+            <input type="password" autoComplete="new-password" value={token}
+              onChange={e => { setToken(e.target.value); setTokenEntfernen(false) }}
+              placeholder={passwortPlatzhalter(data.sumup_token_gesetzt, tokenEntfernen, '••••••••')} className={inputCls} />
+            <GespeichertesPasswort gesetzt={data.sumup_token_gesetzt} neuEingegeben={!!token}
+              entfernen={tokenEntfernen} onEntfernenChange={setTokenEntfernen} />
+          </Field>
+          <div className="grid grid-cols-2 gap-3 items-center">
+            <span className="text-sm text-slate-600 dark:text-slate-300">SumUp-Konto</span>
+            <select value={kontoId} onChange={e => setKontoId(e.target.value)} aria-label="SumUp-Konto" className={inputCls}>
+              <option value="">– bitte wählen –</option>
+              {dienstleister.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}
+            </select>
+            <span className="text-sm text-slate-600 dark:text-slate-300">Auszahlungen buchen ab</span>
+            <DateInput value={ab} onChange={setAb} className={inputCls} />
+          </div>
+          {data.sumup_haendler && (
+            <p className="text-xs text-slate-500 dark:text-slate-400">Händlernummer: {data.sumup_haendler}</p>
+          )}
+        </div>
+      )}
+      {fehler && <p className="text-sm text-red-600 dark:text-red-400">{fehler}</p>}
+      <div className="flex items-center gap-3 flex-wrap">
+        <button type="button" onClick={() => mut.mutate()} disabled={mut.isPending}
+          className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg disabled:opacity-50 transition-colors">
+          {mut.isPending ? 'Speichern…' : 'SumUp speichern'}
+        </button>
+        {aktiv && data.sumup_aktiv && data.sumup_token_gesetzt && (
+          <button type="button" onClick={testen} disabled={laeuft}
+            className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 disabled:opacity-50">
+            {laeuft ? 'Prüfe…' : 'Verbindung testen'}
+          </button>
+        )}
+        {aktiv && data.sumup_aktiv && data.sumup_token_gesetzt && data.sumup_ab && data.sumup_konto_id && (
+          <button type="button" onClick={buchen} disabled={laeuft}
+            className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 disabled:opacity-50">
+            {laeuft ? 'Läuft…' : 'Auszahlungen jetzt buchen'}
+          </button>
+        )}
+        {gespeichert && <span className="text-sm text-green-600 dark:text-green-400">✓ Gespeichert</span>}
+      </div>
+      {meldung && <p className="text-sm text-green-600 dark:text-green-400">{meldung}</p>}
+      {erg && <MollieErgebnis erg={erg} wort="Auszahlung" />}
     </div>
   )
 }
@@ -2829,9 +3221,16 @@ export function UnternehmenPage() {
             <FirmendatenSektion data={data} activeTab={activeTab} />
           </div>
 
-          {activeTab === 'rechnungen' && (
-            <div className="mt-8 pt-6 border-t border-slate-200 dark:border-slate-700">
+          {/* Kassensystem und Zahlungsdienstleister – eigener Reiter „POS“ */}
+          {activeTab === 'pos' && (
+            <div className="space-y-8">
               <HelloCashSektion data={data} />
+              <div className="pt-6 border-t border-slate-200 dark:border-slate-700">
+                <MollieSektion data={data} />
+              </div>
+              <div className="pt-6 border-t border-slate-200 dark:border-slate-700">
+                <SumupSektion data={data} />
+              </div>
             </div>
           )}
 

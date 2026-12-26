@@ -40,7 +40,7 @@ function heuteIso(): string {
 type StatusKind = 'faellig' | 'entwurf' | 'versendet' | 'offen'
 const ALLE_STATUS: StatusKind[] = ['faellig', 'entwurf', 'versendet', 'offen']
 const STATUS_LABEL: Record<StatusKind, string> = {
-  faellig: 'Fällig', entwurf: 'Entwurf', versendet: 'Versendet', offen: 'Offen',
+  faellig: 'Fällig', entwurf: 'Nicht versendet', versendet: 'Versendet', offen: 'Offen',
 }
 const STATUS_FARBE: Record<string, string> = {
   faellig: 'bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300',
@@ -50,6 +50,11 @@ const STATUS_FARBE: Record<string, string> = {
   storniert: 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400',
 }
 
+// Issue #714: Abschlagsrechnungen stehen auf ihrer eigenen Seite, nicht unter „Rechnungen“
+function rechnungPfad(rechnungId: number, dokumentTyp?: string | null): string {
+  return `${dokumentTyp === 'Abschlagsrechnung' ? '/abschlagsrechnungen' : '/rechnungen'}?open=${rechnungId}`
+}
+
 function kundeHatStatus(k: MahnwesenKundeUebersicht, s: StatusKind): boolean {
   if (s === 'faellig') return k.aktionsfaellig || k.anzahl_zahlungserinnerung_faellig > 0
   if (s === 'entwurf') return k.anzahl_entwurf > 0
@@ -57,7 +62,7 @@ function kundeHatStatus(k: MahnwesenKundeUebersicht, s: StatusKind): boolean {
   return k.anzahl_offen > 0 || (k.nur_offene_gebuehr && !k.aktionsfaellig)
 }
 function mahnungStatusLabel(status: string): string {
-  return status === 'entwurf' ? 'Entwurf' : status === 'versendet' ? 'Versendet' : status === 'storniert' ? 'Storniert' : status
+  return status === 'entwurf' ? 'Nicht versendet' : status === 'versendet' ? 'Versendet' : status === 'storniert' ? 'Storniert' : status
 }
 
 /** Issue #559: direkte Backend-Adresse statt blob:-URL - ein eigenes Tauri-Fenster kann eine im
@@ -169,6 +174,7 @@ function KundeDetail({
   unternehmen: Unternehmen | null | undefined
 }) {
   const qc = useQueryClient()
+  const navigate = useNavigate()
   const [zeRechnungId, setZeRechnungId] = useState<number | null>(null)
   const [zeVorschau, setZeVorschau] = useState<MahnungVorschau | null>(null)
   const [vorschau, setVorschau] = useState<MahnungVorschau | null>(null)
@@ -293,7 +299,7 @@ function KundeDetail({
     const farbe = rm.letzter_mahnung_status === 'versendet'
       ? 'bg-green-100 dark:bg-green-950 text-green-700 dark:text-green-300'
       : 'bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300'
-    const suffix = rm.letzter_mahnung_status === 'versendet' ? 'versendet' : 'Entwurf'
+    const suffix = rm.letzter_mahnung_status === 'versendet' ? 'versendet' : 'nicht versendet'
     return <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-medium ${farbe}`}>{stufeBezeichnung(rm.mahnstufe_aktuell)} – {suffix}</span>
   }
 
@@ -441,7 +447,14 @@ function KundeDetail({
                   className={`flex items-center justify-between text-sm rounded-lg px-3 py-2 bg-slate-50 dark:bg-slate-900 ${rm.zahlungserinnerung_faellig ? 'cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800' : ''}`}
                 >
                   <div>
-                    <span className="font-mono text-xs text-slate-500 dark:text-slate-400 mr-2">{rm.rechnungsnummer ?? '–'}</span>
+                    <button
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); navigate(rechnungPfad(rm.rechnung_id, rm.dokument_typ)) }}
+                      title={rm.dokument_typ === 'Abschlagsrechnung' ? 'Abschlagsrechnung öffnen' : 'Rechnung öffnen'}
+                      className="font-mono text-xs text-blue-600 dark:text-blue-400 hover:underline mr-2"
+                    >
+                      {rm.rechnungsnummer ?? '–'}
+                    </button>
                     <span className="text-xs text-slate-400 dark:text-slate-500">
                       fällig {formatDatum(rm.faellig_am)} ({tageSeit(rm.faellig_am)}d) · {formatEuro(rm.offener_betrag)}
                     </span>
@@ -469,7 +482,7 @@ function KundeDetail({
                           disabled={erstellenMut.isPending}
                           className="w-full px-3 py-1.5 bg-blue-600 text-white text-xs font-medium rounded-lg hover:bg-blue-700 disabled:opacity-50"
                         >
-                          {erstellenMut.isPending ? 'Lege an…' : `${zeVorschau.bezeichnung} als Entwurf anlegen`}
+                          {erstellenMut.isPending ? 'Lege an…' : `${zeVorschau.bezeichnung} anlegen`}
                         </button>
                       </>
                     )}
@@ -520,7 +533,7 @@ function KundeDetail({
                   disabled={erstellenMut.isPending}
                   className="w-full px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 disabled:opacity-50"
                 >
-                  {erstellenMut.isPending ? 'Lege an…' : `${vorschau.bezeichnung} als Entwurf anlegen`}
+                  {erstellenMut.isPending ? 'Lege an…' : `${vorschau.bezeichnung} anlegen`}
                 </button>
               </div>
             )}
@@ -600,7 +613,7 @@ function KundeDetail({
                     {m.status === 'entwurf' && (
                       <button
                         type="button"
-                        onClick={() => { if (window.confirm(`Mahnungs-Entwurf ${m.mahnnummer ?? ''} löschen?`)) loeschenMut.mutate(m.id) }}
+                        onClick={() => { if (window.confirm('Nicht versendete Mahnung löschen?')) loeschenMut.mutate(m.id) }}
                         disabled={loeschenMut.isPending}
                         className="text-[11px] px-2 py-1 border border-red-300 dark:border-red-700 rounded hover:bg-red-50 dark:hover:bg-red-950 text-red-600 dark:text-red-400 disabled:opacity-50"
                       >
@@ -783,7 +796,7 @@ export function MahnwesenPage() {
               <p className="text-lg font-bold text-red-600 dark:text-red-400">{anzahl.faellig}</p>
             </div>
             <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">Entwürfe</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">Nicht versendet</p>
               <p className="text-lg font-bold text-amber-600 dark:text-amber-400">{anzahl.entwurf}</p>
             </div>
             <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
@@ -796,14 +809,14 @@ export function MahnwesenPage() {
         {letzteErgebnisse && (
           <div className="mx-6 mb-3 bg-green-50 dark:bg-green-950 border border-green-200 dark:border-green-800 rounded-xl px-4 py-2.5 text-xs text-green-800 dark:text-green-300">
             <div className="flex items-start justify-between gap-2">
-              <span>✓ {letzteErgebnisse.length === 1 ? '1 Mahnung' : `${letzteErgebnisse.length} Mahnungen`} als Entwurf angelegt.</span>
+              <span>✓ {letzteErgebnisse.length === 1 ? '1 Mahnung' : `${letzteErgebnisse.length} Mahnungen`} angelegt, noch nicht versendet.</span>
               <button onClick={() => setLetzteErgebnisse(null)} className="text-green-600 dark:text-green-400 hover:text-green-800 dark:hover:text-green-200 leading-none">×</button>
             </div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5">
               {letzteErgebnisse.flatMap(({ ergebnis, nrMap }) => ergebnis.rechnung_ids.map((rid) => (
                 <button
                   key={`${ergebnis.id}-${rid}`}
-                  onClick={() => navigate(`/rechnungen?open=${rid}`)}
+                  onClick={() => navigate(rechnungPfad(rid, kunden.flatMap((k) => k.rechnungen).find((r) => r.rechnung_id === rid)?.dokument_typ))}
                   className="underline hover:text-green-900 dark:hover:text-green-100"
                 >
                   → {nrMap.get(rid) ?? `Rechnung #${rid}`} ansehen
@@ -870,7 +883,7 @@ export function MahnwesenPage() {
                           )}
                           {k.anzahl_entwurf > 0 && (
                             <span className={`inline-block px-1.5 py-0.5 rounded-full text-[10px] font-medium ${STATUS_FARBE.entwurf}`}>
-                              {k.anzahl_entwurf} Entwurf
+                              {k.anzahl_entwurf} nicht versendet
                             </span>
                           )}
                           {k.anzahl_versendet > 0 && (

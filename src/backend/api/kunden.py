@@ -357,6 +357,9 @@ def anonymisiere_kunde(kunde_id: int, db: Session = Depends(get_db)):
         r.kunde_id = None
 
     _loesche_kundendokumente(kunde, db)
+    # Issue #647: helloCash-Kunde künftig übergehen, sonst legte der Abgleich die Daten neu an
+    from utils.hellocash_uebernahme import verknuepfungen_entfernen
+    verknuepfungen_entfernen(db, ["kunde"], kunde.id, ignorieren=True)
     if immutable_anzahl:
         # Versiegelte Buchungen verweisen per Fremdschlüssel auf den Kunden und lassen sich nicht
         # ändern - ein Löschen scheiterte mit IntegrityError (FOREIGN KEY). Stattdessen bleibt der
@@ -1093,5 +1096,7 @@ def delete_kunde(kunde_id: int, db: Session = Depends(get_db)):
             detail="Kunde hat verknüpfte Rechnungen oder Journaleinträge. "
                    "Bitte 'Anonymisieren (DSGVO)' verwenden.",
         )
+    from utils.hellocash_uebernahme import verknuepfungen_entfernen
+    verknuepfungen_entfernen(db, ["kunde"], kunde_id)  # Issue #647
     db.delete(kunde)
     db.commit()

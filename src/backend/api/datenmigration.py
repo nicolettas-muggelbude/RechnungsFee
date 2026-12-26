@@ -310,7 +310,22 @@ def _artikel_anlegen(db: Session, daten: dict, ueberschreiben_id: Optional[int] 
         steuersatz = Decimal(daten.get("steuersatz_prozent", "19").replace(",", "."))
     except InvalidOperation:
         steuersatz = Decimal("19")
-    vk_netto = (vk_brutto / (1 + steuersatz / 100)).quantize(Decimal("0.01"))
+    # wie die Artikelanlage: Netto auf 4 Stellen (#332), bei Kleinunternehmern = Brutto (Migration 240)
+    from api.artikel import _berechne_preise
+    from database.models import Unternehmen
+    _unt = db.query(Unternehmen).first()
+    _, vk_netto, _ = _berechne_preise(vk_brutto, None, "brutto", ek_netto, steuersatz, False,
+                                      bool(_unt and _unt.ist_kleinunternehmer))
+
+    # Migration 239: ungültige oder schon vergebene EAN wird nicht übernommen (Artikel trotzdem)
+    from api.schemas_artikel import ean_normalisieren
+    try:
+        ean = ean_normalisieren(daten.get("ean"))
+    except ValueError:
+        ean = None
+    if ean and db.execute(text("SELECT 1 FROM artikel WHERE ean = :ean AND id IS NOT :id"),
+                          {"ean": ean, "id": ueberschreiben_id}).first():
+        ean = None
 
     felder = {
         "typ": typ,
@@ -321,6 +336,7 @@ def _artikel_anlegen(db: Session, daten: dict, ueberschreiben_id: Optional[int] 
         "vk_netto": float(vk_netto),
         "ek_netto": float(ek_netto) if ek_netto is not None else None,
         "artikelcode": daten.get("artikelcode") or None,
+        "ean": ean,
         "hersteller": daten.get("hersteller") or None,
         "beschreibung": daten.get("beschreibung") or None,
         "gruppe_id": gruppe_id,
@@ -330,7 +346,7 @@ def _artikel_anlegen(db: Session, daten: dict, ueberschreiben_id: Optional[int] 
         db.execute(
             text("""UPDATE artikel SET typ=:typ, bezeichnung=:bezeichnung, einheit=:einheit,
                     steuersatz=:steuersatz, vk_brutto=:vk_brutto, vk_netto=:vk_netto,
-                    ek_netto=:ek_netto, artikelcode=:artikelcode, hersteller=:hersteller,
+                    ek_netto=:ek_netto, artikelcode=:artikelcode, ean=COALESCE(:ean, ean), hersteller=:hersteller,
                     beschreibung=:beschreibung, gruppe_id=:gruppe_id, aktualisiert_am=CURRENT_TIMESTAMP
                     WHERE id=:id"""),
             {**felder, "id": ueberschreiben_id},
@@ -340,10 +356,10 @@ def _artikel_anlegen(db: Session, daten: dict, ueberschreiben_id: Optional[int] 
     artikelnummer = daten.get("artikelnummer") or _naechste_nummer(db, "artikel")
     db.execute(
         text("""INSERT INTO artikel (artikelnummer, typ, bezeichnung, einheit, steuersatz,
-                vk_brutto, vk_netto, ek_netto, artikelcode, hersteller, beschreibung, gruppe_id,
+                vk_brutto, vk_netto, ek_netto, artikelcode, ean, hersteller, beschreibung, gruppe_id,
                 aktiv, differenzbesteuerung, vk_eingabe, erstellt_am, aktualisiert_am)
                 VALUES (:artikelnummer, :typ, :bezeichnung, :einheit, :steuersatz,
-                :vk_brutto, :vk_netto, :ek_netto, :artikelcode, :hersteller, :beschreibung, :gruppe_id,
+                :vk_brutto, :vk_netto, :ek_netto, :artikelcode, :ean, :hersteller, :beschreibung, :gruppe_id,
                 1, 0, 'brutto', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"""),
         {**felder, "artikelnummer": artikelnummer},
     )
@@ -402,13 +418,14 @@ _MUSTER_CSVS = {
         "# steuersatz_prozent: 0, 7 oder 19\n"
         "# vk_brutto: Verkaufspreis brutto (PFLICHT)\n"
         "# ek_netto: Einkaufspreis netto (optional)\n"
-        "# artikelcode: Eigene Artikelnummer/EAN (leer = automatisch)\n"
+        "# artikelcode: Eigene Artikelnummer (leer = automatisch)\n"
+        "# ean: EAN/GTIN, nur Ziffern (optional)\n"
         "# hersteller: Herstellername\n"
         "# beschreibung: Langbeschreibung\n"
         "# gruppe: Warengruppe/Servicegruppe (leer = keine); wird automatisch angelegt wenn sie noch nicht existiert\n"
-        "typ;bezeichnung;einheit;steuersatz_prozent;vk_brutto;ek_netto;artikelcode;hersteller;beschreibung;gruppe\n"
-        "artikel;Schrauben M6x20;Stück;19;0.25;0.10;SCH-M6-20;Würth;Sechskantschrauben galvanisch verzinkt;Kleinteile\n"
-        "dienstleistung;Beratungsstunde;Stunden;19;120.00;;;;Beratung und Konzeption;\n"
+        "typ;bezeichnung;einheit;steuersatz_prozent;vk_brutto;ek_netto;artikelcode;ean;hersteller;beschreibung;gruppe\n"
+        "artikel;Schrauben M6x20;Stück;19;0.25;0.10;SCH-M6-20;4006381333931;Würth;Sechskantschrauben galvanisch verzinkt;Kleinteile\n"
+        "dienstleistung;Beratungsstunde;Stunden;19;120.00;;;;;Beratung und Konzeption;\n"
     ),
 }
 

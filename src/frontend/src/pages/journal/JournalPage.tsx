@@ -1,13 +1,15 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { getJournal, getJournalJahre, getKategorien, getKassenbuchExportUrl, getJournalExportUrl, openUrl, type JournalEintrag, type Schnellbuchung } from '../../api/client'
+import { getJournal, getJournalJahre, getKategorien, getKassenbuchExportUrl, getJournalExportUrl, openUrl, zahlungsartAnzeige, type JournalEintrag, type Schnellbuchung } from '../../api/client'
 import { BuchungForm } from './BuchungForm'
 import { BuchungsHinweisDialog } from '../../components/BuchungsHinweisDialog'
 import { TagesabschlussDialog } from './TagesabschlussDialog'
 import { BuchungDetail } from './BuchungDetail'
 import { SchnellbuchungenLeiste } from './SchnellbuchungenLeiste'
+import { ZbonOffenHinweis } from '../../components/HelloCashZbonErgebnis'
 import { DateInput } from '../../components/DateInput'
+import { KategorieGruppen } from '../../components/KategorieGruppen'
 import { journalFilter } from '../../store/filterStore'
 import { betragPasst, jahresAuswahl } from '../../utils/betragssuche'
 
@@ -28,16 +30,6 @@ function aktuellerMonat(): string {
 
 type FilterModus = 'monat' | 'datum' | 'zeitraum' | 'alle' | 'jahr'
 const STORNOS_AUSBLENDEN_KEY = 'journal_stornos_ausblenden'
-
-// Issue #689: Gruppen im Kategorie-Filter (Kontenart → Überschrift), '' = unbekannte Kontenart
-const FILTER_GRUPPEN: [string, string][] = [
-  ['Erlös', 'Erlöse'],
-  ['Aufwand', 'Betriebsausgaben'],
-  ['Anlage', 'Investitionen'],
-  ['Privat', 'Privat'],
-  ['Neutral', 'Durchlaufende Posten'],
-  ['', 'Sonstige'],
-]
 
 function heuteIso(): string {
   return new Date().toISOString().slice(0, 10)
@@ -290,6 +282,7 @@ export function JournalPage() {
     <div className="h-full flex flex-col">
       {/* Kopf + Filter – bleibt stehen */}
       <div className="shrink-0 px-6 pt-6 pb-4">
+      <div className="mb-4 empty:hidden"><ZbonOffenHinweis /></div>
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100">Journal</h2>
         <div className="flex flex-wrap items-center gap-2">
@@ -454,16 +447,7 @@ export function JournalPage() {
           >
             <option value="">Alle Kategorien</option>
             {/* Issue #689: nach Kontenart gruppiert, je Gruppe A–Z */}
-            {FILTER_GRUPPEN.map(([art, label]) => {
-              const liste = (kategorien ?? [])
-                .filter((k) => (FILTER_GRUPPEN.some(([a]) => a === k.kontenart) ? k.kontenart : '') === art)
-                .sort((a, b) => a.name.localeCompare(b.name, 'de'))
-              return liste.length > 0 && (
-                <optgroup key={art} label={label}>
-                  {liste.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
-                </optgroup>
-              )
-            })}
+            <KategorieGruppen kategorien={kategorien} />
           </select>
           <button
             onClick={() => { setNurBebuchte(!nurBebuchte); setKategorieId('') }}
@@ -671,7 +655,7 @@ export function JournalPage() {
                           </button>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-slate-500 dark:text-slate-400">{e.zahlungsart}</td>
+                      <td className="px-4 py-3 text-slate-500 dark:text-slate-400">{zahlungsartAnzeige(e)}</td>
                       <td className="px-4 py-3 text-right font-medium text-green-600">
                         {e.art === 'Einnahme' ? formatEuro(hatUst ? e.netto_betrag : e.brutto_betrag) : ''}
                       </td>
