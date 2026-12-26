@@ -352,3 +352,24 @@ def bon(token: str, bon_id: int | str) -> dict:
     if not isinstance(daten, dict):
         raise HelloCashFehler("helloCash hat den Bon nicht geliefert.")
     return daten
+
+
+def bons_mit_details(token: str, liste: list[dict]) -> list[dict]:
+    """Einzelabfrage je Bon (Zahlungsarten und Steuersätze fehlen in der Liste), fünf gleichzeitig."""
+    return _mit_details(token, "/invoices", liste)
+
+
+# ── Tagesabschlüsse (Z-Bon, Migration 241, Scope reports:read) ──────────────────────────────────
+
+def tagesabschluesse(token: str, von: str, bis: str) -> list[dict]:
+    """Z-Bons (id, number, closed_at, gross_sales) von–bis (ISO-Datum, ganze Tage)."""
+    return _alle_seiten(token, "/reports/daily-reports", {"from": von, "to": bis})
+
+
+def tagesabschluss(token: str, nummer: int | str) -> dict:
+    """Ein Z-Bon mit Summen je Steuersatz (vat) und je Zahlungsart (payments). Die Nummer ist nach
+    einem Zurücksetzen des Nummernkreises nicht eindeutig – helloCash liefert dann den neuesten."""
+    daten = _daten(_anfrage(token, f"/reports/daily-reports/{nummer}"))
+    if not isinstance(daten, dict):
+        raise HelloCashFehler("helloCash hat den Tagesabschluss nicht geliefert.")
+    return daten

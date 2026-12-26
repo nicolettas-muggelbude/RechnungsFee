@@ -4,12 +4,14 @@ import { useSearchParams, Link } from 'react-router-dom'
 import {
   getUnternehmen, updateUnternehmen, uploadLogo, deleteLogo, getLogoUrl, sendeTestMail, postfachTesten, getProfile, isTauri,
   getKontenAlle, helloCashTesten, STEUERBEFREIUNGEN_4, type Unternehmen, type HelloCashTestErgebnis,
+  helloCashZbonAbgleich, HELLOCASH_ZBON_KEY, type HelloCashZbonAbgleich,
   uploadSignaturBild, getSignaturBildUrl, getMahnwesenEinstellungen,
 } from '../../api/client'
 import { InfoTooltip } from '../../components/InfoTooltip'
 import { AdressvorschlaegeDatenschutzDialog } from '../../components/AdressvorschlaegeDatenschutzDialog'
 import { KontostaendeEinrichtenDialog } from '../../components/KontostaendeEinrichtenDialog'
 import { HelloCashUebernahmeDialog } from '../../components/HelloCashUebernahmeDialog'
+import { ZbonErgebnis } from '../../components/HelloCashZbonErgebnis'
 import { GespeichertesPasswort } from '../../components/GespeichertesPasswort'
 import { passwortPlatzhalter } from '../../utils/passwortPlatzhalter'
 import { DateInput } from '../../components/DateInput'
@@ -2118,6 +2120,14 @@ function HelloCashSektion({ data }: { data: Unternehmen }) {
   const [zeigeUebernahme, setZeigeUebernahme] = useState(false)
   const [kundenIntervall, setKundenIntervall] = useState(String(data.hellocash_kunden_intervall ?? 0))  // Migration 236
   const [artikelAbgleich, setArtikelAbgleich] = useState(data.hellocash_artikel_abgleich ?? false)  // Migration 238
+  const [zbonAb, setZbonAb] = useState(data.hellocash_zbon_ab ?? '')  // Migration 241
+  const [zbonAbruf, setZbonAbruf] = useState(data.hellocash_zbon_abruf ?? 'start')
+  const [zbonUhrzeit, setZbonUhrzeit] = useState(data.hellocash_zbon_uhrzeit ?? '23:30')
+  const [zbonLaeuft, setZbonLaeuft] = useState(false)
+  const [zbonFehler, setZbonFehler] = useState<string | null>(null)
+  const { data: zbonErgebnis } = useQuery<HelloCashZbonAbgleich | null>({
+    queryKey: HELLOCASH_ZBON_KEY, queryFn: () => null, enabled: false, staleTime: Infinity,
+  })
 
   const { data: konten = [] } = useQuery({ queryKey: ['konten-alle'], queryFn: getKontenAlle, enabled: aktiv })
   const zielkonten = konten.filter(k => k.aktiv !== false && k.kontotyp !== 'privat')
@@ -2133,6 +2143,9 @@ function HelloCashSektion({ data }: { data: Unternehmen }) {
       hellocash_zuordnung: Object.keys(zuordnung).length ? JSON.stringify(zuordnung) : null,
       hellocash_kunden_intervall: parseInt(kundenIntervall) || 0,
       hellocash_artikel_abgleich: artikelAbgleich,
+      hellocash_zbon_ab: zbonAb || null,
+      hellocash_zbon_abruf: zbonAbruf,
+      hellocash_zbon_uhrzeit: zbonUhrzeit,
     }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['unternehmen'] })
@@ -2155,6 +2168,20 @@ function HelloCashSektion({ data }: { data: Unternehmen }) {
       setTestFehler(e instanceof Error ? e.message : 'Unbekannter Fehler')
     } finally {
       setTestLaeuft(false)
+    }
+  }
+
+  async function handleZbons() {
+    setZbonLaeuft(true)
+    setZbonFehler(null)
+    try {
+      const erg = await helloCashZbonAbgleich()
+      qc.setQueryData(HELLOCASH_ZBON_KEY, erg)
+      if (erg.gebucht.length) qc.invalidateQueries({ queryKey: ['journal'] })
+    } catch (e) {
+      setZbonFehler(e instanceof Error ? e.message : 'Unbekannter Fehler')
+    } finally {
+      setZbonLaeuft(false)
     }
   }
 
@@ -2216,12 +2243,49 @@ function HelloCashSektion({ data }: { data: Unternehmen }) {
                   <select value={zuordnung[name] ?? ''} onChange={e => zuordnen(name, e.target.value)}
                     aria-label={`Konto für ${name}`} className={inputCls}>
                     <option value="">– nicht zugeordnet –</option>
+                    <option value="0">nicht buchen (z. B. Rechnung, Gutschein)</option>
                     {zielkonten.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}
                   </select>
                 </div>
               ))}
             </div>
           )}
+
+          <div className="space-y-2">
+            <div className="flex items-center gap-3 flex-wrap">
+              <label className="text-sm text-slate-600 dark:text-slate-300">Z-Bons als Tagesumsatz buchen ab</label>
+              <DateInput value={zbonAb} onChange={setZbonAb} className={inputCls + " w-36"} />
+              {zbonAb && (
+                <>
+                  <select value={zbonAbruf} onChange={e => setZbonAbruf(e.target.value)}
+                    aria-label="Wann Z-Bons abgeholt werden" className={inputCls + " w-auto"}>
+                    <option value="start">beim Start</option>
+                    <option value="15">beim Start und alle 15 Minuten</option>
+                    <option value="30">beim Start und alle 30 Minuten</option>
+                    <option value="60">beim Start und alle 60 Minuten</option>
+                    <option value="uhrzeit">beim Start und täglich um</option>
+                  </select>
+                  {zbonAbruf === 'uhrzeit' && (
+                    <input type="time" value={zbonUhrzeit} onChange={e => setZbonUhrzeit(e.target.value)}
+                      aria-label="Uhrzeit für den Z-Bon-Abruf" className={inputCls + " w-28"} />
+                  )}
+                </>
+              )}
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Je Z-Bon eine Einnahme je Zahlungsart und Steuersatz, auf das zugeordnete Konto. Leer = aus. Ältere Z-Bons
+              werden nie gebucht. Passt etwas nicht (z. B. Zahlungsart ohne Konto), bleibt der Z-Bon offen und wird beim
+              nächsten Abruf erneut versucht.
+            </p>
+            {data.hellocash_aktiv && data.hellocash_token_gesetzt && data.hellocash_zbon_ab && (
+              <button type="button" onClick={handleZbons} disabled={zbonLaeuft}
+                className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 disabled:opacity-50">
+                {zbonLaeuft ? 'Buche…' : 'Z-Bons jetzt buchen'}
+              </button>
+            )}
+            {zbonFehler && <p className="text-sm text-red-600 dark:text-red-400">{zbonFehler}</p>}
+            {zbonErgebnis && <ZbonErgebnis erg={zbonErgebnis} />}
+          </div>
 
           <div className="space-y-1">
             <div className="flex items-center gap-3 flex-wrap">

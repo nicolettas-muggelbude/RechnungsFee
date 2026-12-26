@@ -417,6 +417,9 @@ export type Unternehmen = {
   hellocash_aktiv?: boolean
   hellocash_kunden_intervall?: number  // Migration 236: 0 = aus, 15/30/60 Minuten
   hellocash_artikel_abgleich?: boolean  // Migration 238: Artikel/Bestand mit helloCash abgleichen
+  hellocash_zbon_ab?: string | null      // Migration 241: Z-Bons buchen ab (ISO-Datum, leer = aus)
+  hellocash_zbon_abruf?: string          // start | 15 | 30 | 60 | uhrzeit
+  hellocash_zbon_uhrzeit?: string        // HH:MM
   hellocash_token_gesetzt?: boolean
   hellocash_zuordnung?: string | null  // JSON {helloCash-Zahlungsart: konto_id}
   // Issue #451: Rechnungspostfach per IMAP
@@ -3143,6 +3146,14 @@ export type HelloCashArtikelAbgleich = {
   hinweise: string[]
 }
 export const HELLOCASH_ARTIKEL_KEY = ['hellocash-artikel-abgleich']
+
+// Migration 241: Z-Bons als Tagesumsatz je Zahlungsart und Steuersatz buchen
+export interface HelloCashZbonGebucht { nummer: string; datum: string; betrag: string; buchungen: number; hinweise: string[] }
+export interface HelloCashZbonOffen { nummer: string; datum: string; betrag: string; grund: string }
+export interface HelloCashZbonAbgleich { gebucht: HelloCashZbonGebucht[]; offen: HelloCashZbonOffen[]; hinweise: string[] }
+export const HELLOCASH_ZBON_KEY = ['hellocash-zbon-abgleich']
+export const helloCashZbonAbgleich = () =>
+  request<HelloCashZbonAbgleich>('/hellocash/zbons/abgleich', { method: 'POST' })
 // hintergrund (Takt, App-Start): zusätzlich eine Etappe Einzelabfragen (Warengruppe, Lager, Kommentar);
 // von Hand (Fenster) nur Listen und nötige Einzelabfragen, damit es schnell geht
 export const helloCashArtikelAbgleich = (hintergrund = false) =>

@@ -211,6 +211,10 @@ class Unternehmen(Base):
     # (Opt-in, schreibt nach helloCash); hellocash_bon_stand = Tag, bis zu dem Bons verarbeitet sind
     hellocash_artikel_abgleich: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     hellocash_bon_stand: Mapped[date | None] = mapped_column(Date)
+    # Migration 241: Z-Bons als Tagesumsatz buchen ab Datum (NULL = aus), Abruf start|15|30|60|uhrzeit
+    hellocash_zbon_ab: Mapped[date | None] = mapped_column(Date)
+    hellocash_zbon_abruf: Mapped[str] = mapped_column(String(10), default="start", server_default="start", nullable=False)
+    hellocash_zbon_uhrzeit: Mapped[str] = mapped_column(String(5), default="23:30", server_default="23:30", nullable=False)
     imap_host: Mapped[str | None] = mapped_column(String(200))
     imap_port: Mapped[int] = mapped_column(Integer, default=993, server_default="993", nullable=False)
     imap_ssl: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1", nullable=False)   # SSL/TLS (993) statt STARTTLS (143)

@@ -43,7 +43,7 @@ from database.seed import (
 )
 from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf, hellocash, formularfelder
 
-SCHEMA_VERSION = 240
+SCHEMA_VERSION = 241
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -5176,6 +5176,19 @@ def _run_migrations() -> None:
             conn.execute(text("PRAGMA user_version = 240"))
             conn.commit()
             print(f"[Migration] Schema auf Version 240 (Artikelpreise angeglichen: {n240}, Issue #647)")
+    if version < 241:
+        with engine.connect() as conn:
+            # Issue #647 Stufe 2: Z-Bons aus helloCash automatisch als Tagesumsatz buchen
+            # (ab Datum, NULL = aus) + Zeitpunkt des Abrufs (start | 15 | 30 | 60 | uhrzeit)
+            _spalten = {r[1] for r in conn.execute(text("PRAGMA table_info(unternehmen)")).fetchall()}
+            for name, typ in [("hellocash_zbon_ab", "DATE"),
+                              ("hellocash_zbon_abruf", "VARCHAR(10) NOT NULL DEFAULT 'start'"),
+                              ("hellocash_zbon_uhrzeit", "VARCHAR(5) NOT NULL DEFAULT '23:30'")]:
+                if _spalten and name not in _spalten:
+                    conn.execute(text(f"ALTER TABLE unternehmen ADD COLUMN {name} {typ}"))
+            conn.execute(text("PRAGMA user_version = 241"))
+            conn.commit()
+            print("[Migration] Schema auf Version 241 (helloCash-Z-Bons buchen, Issue #647)")
 
 
 def _repariere_vorlagen_positionen_634(conn) -> int:

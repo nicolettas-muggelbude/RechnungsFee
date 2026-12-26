@@ -135,6 +135,9 @@ class UnternehmenBase(BaseModel):
     hellocash_zuordnung: Optional[str] = None  # JSON {helloCash-Zahlungsart: konto_id}
     hellocash_kunden_intervall: int = 0  # Migration 236: 0 = aus, sonst 15/30/60 Minuten
     hellocash_artikel_abgleich: bool = False  # Migration 238: Artikel/Bestand mit helloCash abgleichen
+    hellocash_zbon_ab: Optional[date] = None  # Migration 241: Z-Bons buchen ab (None = aus)
+    hellocash_zbon_abruf: str = "start"       # start | 15 | 30 | 60 | uhrzeit
+    hellocash_zbon_uhrzeit: str = "23:30"     # HH:MM, nur bei abruf=uhrzeit
     imap_host: Optional[str] = None
     imap_port: int = 993
     imap_ssl: bool = True
@@ -197,9 +200,25 @@ class UnternehmenBase(BaseModel):
             d = json.loads(v)
         except ValueError as e:
             raise ValueError("hellocash_zuordnung muss JSON sein") from e
-        if not isinstance(d, dict) or not all(isinstance(k, str) and isinstance(i, int) for k, i in d.items()):
+        # Konto-ID 0 = bewusst nicht buchen (z. B. Rechnung, Gutschein), Migration 241
+        if not isinstance(d, dict) or not all(isinstance(k, str) and isinstance(i, int) and i >= 0 for k, i in d.items()):
             raise ValueError("hellocash_zuordnung: Zahlungsart → Konto-ID")
         return json.dumps(d, ensure_ascii=False)
+
+    @field_validator("hellocash_zbon_abruf")
+    @classmethod
+    def check_hellocash_zbon_abruf(cls, v: str) -> str:
+        if v not in ("start", "15", "30", "60", "uhrzeit"):
+            raise ValueError("Z-Bon-Abruf muss start, 15, 30, 60 oder uhrzeit sein")
+        return v
+
+    @field_validator("hellocash_zbon_uhrzeit")
+    @classmethod
+    def check_hellocash_zbon_uhrzeit(cls, v: str) -> str:
+        import re
+        if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v or ""):
+            raise ValueError("Uhrzeit für den Z-Bon-Abruf als HH:MM")
+        return v
 
     @field_validator("angebot_erinnerung_tage")
     @classmethod

@@ -688,3 +688,51 @@ def stammdaten_uebernehmen(data: HelloCashUebernahmeAnfrage, vorschau: bool = Fa
         db.rollback()
         raise
     return HelloCashUebernahmeErgebnis(vorschau=vorschau, **ergebnis)
+
+
+# ── Z-Bons als Tagesumsatz buchen (Migration 241) ───────────────────────────────────────────────
+
+class HelloCashZbonGebucht(BaseModel):
+    nummer: str
+    datum: date
+    betrag: Decimal
+    buchungen: int
+    hinweise: list[str]
+
+
+class HelloCashZbonOffen(BaseModel):
+    nummer: str
+    datum: date
+    betrag: Decimal
+    grund: str
+
+
+class HelloCashZbonAbgleich(BaseModel):
+    gebucht: list[HelloCashZbonGebucht]
+    offen: list[HelloCashZbonOffen]
+    hinweise: list[str]
+
+
+_ZBON_SPERRE = threading.Lock()
+
+
+@router.post("/zbons/abgleich", response_model=HelloCashZbonAbgleich)
+def zbons_abgleich(db: Session = Depends(get_db)):
+    """Neue Z-Bons ab „Z-Bons buchen ab“ als Einnahmen je Zahlungsart und Steuersatz buchen
+    (`utils/hellocash_zbon.py`). Jeder Z-Bon höchstens einmal; nicht buchbare bleiben offen und
+    werden beim nächsten Lauf erneut versucht. Läufe nacheinander (Start, Takt, Knopf)."""
+    from utils.hellocash_zbon import zbons_buchen
+
+    token = hellocash_token(db)
+    with _ZBON_SPERRE:
+        db.expire_all()
+        try:
+            ergebnis = zbons_buchen(db, token)
+            db.commit()
+        except hellocash.HelloCashFehler as e:
+            db.rollback()
+            raise HTTPException(502, str(e)) from e
+        except Exception:
+            db.rollback()
+            raise
+    return HelloCashZbonAbgleich(**ergebnis)

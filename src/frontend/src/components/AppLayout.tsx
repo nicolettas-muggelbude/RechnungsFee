@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { getTagesabschlussFehltGestern, getUnternehmen, pruefZM, pruefKleinunternehmerUStVA, pruefenWiederkehrend, getFaelligeBuchungsvorlagen, getMahnwesenEinstellungen, getProfile, openUrl, isTauri, postfachAbrufen, helloCashKundenAbgleich, HELLOCASH_KUNDEN_KEY, helloCashArtikelAbgleich, HELLOCASH_ARTIKEL_KEY, type EntwurfErgebnis } from '../api/client'
+import { getTagesabschlussFehltGestern, getUnternehmen, pruefZM, pruefKleinunternehmerUStVA, pruefenWiederkehrend, getFaelligeBuchungsvorlagen, getMahnwesenEinstellungen, getProfile, openUrl, isTauri, postfachAbrufen, helloCashKundenAbgleich, HELLOCASH_KUNDEN_KEY, helloCashArtikelAbgleich, HELLOCASH_ARTIKEL_KEY, helloCashZbonAbgleich, HELLOCASH_ZBON_KEY, type EntwurfErgebnis } from '../api/client'
 import { TagesabschlussDialog } from '../pages/journal/TagesabschlussDialog'
 import { useUpdateCheck } from '../hooks/useUpdateCheck'
 import { useAnsicht } from '../hooks/useAnsicht'
@@ -34,6 +34,7 @@ import type { Unternehmen, ZMPruefung } from '../api/client'
 // Issue #451: Postfach-Abruf beim Start nur einmal pro App-Sitzung
 let postfachStartAbrufErledigt = false
 let hellocashStartAbrufErledigt = false  // Issue #647: Kundenabgleich einmal pro App-Sitzung beim Start
+let zbonStartAbrufErledigt = false       // Migration 241: Z-Bons einmal pro App-Sitzung beim Start
 
 type NavKontext = { unt: Unternehmen | undefined; zm: ZMPruefung | undefined; kuReverseCharge?: boolean }
 type ZeigenFn = (k: NavKontext) => boolean
@@ -396,6 +397,48 @@ export function AppLayout() {
     const id = window.setInterval(() => abholen(), hellocashIntervall * 60 * 1000)
     return () => window.clearInterval(id)
   }, [hellocashIntervall, hellocashArtikel]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Migration 241: Z-Bons aus helloCash buchen – immer beim Start (z. B. Z-Bon um 23 Uhr, gebucht am
+  // nächsten Morgen), dazu je nach Einstellung im Takt (manueller Z-Bon, Gastronomie) oder täglich zu
+  // einer festen Uhrzeit. Jeder Z-Bon wird höchstens einmal gebucht, ein Lauf mehr schadet nicht.
+  const zbonAktiv = !!(unt?.hellocash_aktiv && unt.hellocash_zbon_ab)
+  const zbonAbruf = unt?.hellocash_zbon_abruf ?? 'start'
+  const zbonUhrzeit = unt?.hellocash_zbon_uhrzeit ?? '23:30'
+  useEffect(() => {
+    if (!zbonAktiv) return
+    const holen = () => {
+      helloCashZbonAbgleich()
+        .then((erg) => {
+          qcPostfach.setQueryData(HELLOCASH_ZBON_KEY, erg)
+          if (erg.gebucht.length) qcPostfach.invalidateQueries({ queryKey: ['journal'] })
+        })
+        .catch((e) => console.warn('[RechnungsFee] helloCash-Z-Bons im Hintergrund fehlgeschlagen:', e))
+    }
+    if (!zbonStartAbrufErledigt) {
+      zbonStartAbrufErledigt = true
+      holen()
+    }
+    if (zbonAbruf === 'uhrzeit') {
+      const jetzt = () => {
+        const d = new Date()
+        return { tag: d.toDateString(), zeit: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
+      }
+      // ist die Uhrzeit heute schon vorbei, hat der Abruf beim Start den Tag erledigt
+      let erledigt = jetzt().zeit >= zbonUhrzeit ? jetzt().tag : ''
+      const id = window.setInterval(() => {
+        const { tag, zeit } = jetzt()
+        if (zeit >= zbonUhrzeit && erledigt !== tag) {
+          erledigt = tag
+          holen()
+        }
+      }, 60 * 1000)
+      return () => window.clearInterval(id)
+    }
+    const minuten = parseInt(zbonAbruf) || 0
+    if (minuten <= 0) return
+    const id = window.setInterval(holen, minuten * 60 * 1000)
+    return () => window.clearInterval(id)
+  }, [zbonAktiv, zbonAbruf, zbonUhrzeit]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Nur relevant/sichtbar sobald mehr als ein Profil existiert - bei genau einem Profil
   // (der Normalfall) wäre die Anzeige nur Rauschen, siehe Profile.md.

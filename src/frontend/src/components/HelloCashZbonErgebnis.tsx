@@ -1,0 +1,51 @@
+import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
+import { HELLOCASH_ZBON_KEY, type HelloCashZbonAbgleich } from '../api/client'
+
+// Migration 241: Ergebnis des Z-Bon-Abgleichs (gebucht, offen mit Grund, Hinweise je Z-Bon)
+
+const euro = (b: string) => parseFloat(b).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' })
+const tag = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString('de-DE')
+
+export function ZbonErgebnis({ erg }: { erg: HelloCashZbonAbgleich }) {
+  if (!erg.gebucht.length && !erg.offen.length) {
+    return <p className="text-sm text-slate-500 dark:text-slate-400">Keine neuen Z-Bons.</p>
+  }
+  return (
+    <div className="space-y-1 text-sm">
+      {erg.gebucht.map(g => (
+        <div key={`g${g.nummer}${g.datum}`}>
+          <p className="text-green-700 dark:text-green-400">
+            ✓ Z-Bon {g.nummer} vom {tag(g.datum)} gebucht ({euro(g.betrag)}, {g.buchungen} Buchung{g.buchungen === 1 ? '' : 'en'})
+          </p>
+          {g.hinweise.map(h => <p key={h} className="text-xs text-amber-700 dark:text-amber-300 ml-4">{h}</p>)}
+        </div>
+      ))}
+      {erg.offen.map(o => (
+        <p key={`o${o.nummer}${o.datum}`} className="text-amber-700 dark:text-amber-300">
+          Z-Bon {o.nummer} vom {tag(o.datum)} ({euro(o.betrag)}) nicht gebucht: {o.grund}
+        </p>
+      ))}
+    </div>
+  )
+}
+
+/** Hinweis im Journal, solange ein Z-Bon offen ist (Ergebnis des letzten Abgleichs). */
+export function ZbonOffenHinweis() {
+  const { data: erg } = useQuery<HelloCashZbonAbgleich | null>({
+    queryKey: HELLOCASH_ZBON_KEY, queryFn: () => null, enabled: false, staleTime: Infinity,
+  })
+  if (!erg?.offen.length) return null
+  return (
+    <div className="rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/20 px-4 py-3 space-y-1">
+      {erg.offen.map(o => (
+        <p key={`o${o.nummer}${o.datum}`} className="text-sm text-amber-800 dark:text-amber-200">
+          helloCash Z-Bon {o.nummer} vom {tag(o.datum)} ({euro(o.betrag)}) nicht gebucht: {o.grund}
+        </p>
+      ))}
+      <p className="text-xs text-amber-700 dark:text-amber-300">
+        Er wird beim nächsten Abruf erneut versucht. <Link to="/unternehmen?tab=rechnungen" className="underline">Einstellungen → Kassensystem</Link>
+      </p>
+    </div>
+  )
+}
