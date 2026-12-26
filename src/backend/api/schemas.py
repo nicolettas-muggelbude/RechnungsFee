@@ -138,6 +138,9 @@ class UnternehmenBase(BaseModel):
     hellocash_zbon_ab: Optional[date] = None  # Migration 241: Z-Bons buchen ab (None = aus)
     hellocash_zbon_abruf: str = "start"       # start | 15 | 30 | 60 | uhrzeit
     hellocash_zbon_uhrzeit: str = "23:30"     # HH:MM, nur bei abruf=uhrzeit
+    mollie_aktiv: bool = False                # Migration 242: Mollie-Abrechnungen buchen
+    mollie_konto_id: Optional[int] = None     # Konto des Zahlungsdienstleisters
+    mollie_ab: Optional[date] = None          # Abrechnungen buchen ab (None = aus)
     imap_host: Optional[str] = None
     imap_port: int = 993
     imap_ssl: bool = True
@@ -341,11 +344,13 @@ class GeheimnisEingabe(BaseModel):
     backup_extern_passwort: Optional[str] = None
     backup_smb_passwort: Optional[str] = None
     hellocash_token: Optional[str] = None  # Issue #647
+    mollie_token: Optional[str] = None     # Migration 242
     smtp_passwort_entfernen: bool = False
     imap_passwort_entfernen: bool = False
     backup_extern_passwort_entfernen: bool = False
     backup_smb_passwort_entfernen: bool = False
     hellocash_token_entfernen: bool = False
+    mollie_token_entfernen: bool = False
 
 
 # Felder aus GeheimnisEingabe – laufen nie durch die setattr-Schleife der Stammdaten-Endpunkte
@@ -375,6 +380,7 @@ class UnternehmenResponse(UnternehmenBase):
     backup_extern_passwort_gesetzt: bool = False
     backup_smb_passwort_gesetzt: bool = False
     hellocash_token_gesetzt: bool = False
+    mollie_token_gesetzt: bool = False
 
     model_config = {"from_attributes": True}
 

@@ -215,6 +215,12 @@ class Unternehmen(Base):
     hellocash_zbon_ab: Mapped[date | None] = mapped_column(Date)
     hellocash_zbon_abruf: Mapped[str] = mapped_column(String(10), default="start", server_default="start", nullable=False)
     hellocash_zbon_uhrzeit: Mapped[str] = mapped_column(String(5), default="23:30", server_default="23:30", nullable=False)
+    # Migration 242: Mollie-Abrechnungen (Settlements) abrufen und buchen – Opt-in, Token nur Marker
+    # (Schlüsselbund, utils/geheimnisse.py), Konto des Zahlungsdienstleisters, buchen ab Datum
+    mollie_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    mollie_token: Mapped[str | None] = mapped_column(Text)
+    mollie_konto_id: Mapped[int | None] = mapped_column(Integer)
+    mollie_ab: Mapped[date | None] = mapped_column(Date)
     imap_host: Mapped[str | None] = mapped_column(String(200))
     imap_port: Mapped[int] = mapped_column(Integer, default=993, server_default="993", nullable=False)
     imap_ssl: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1", nullable=False)   # SSL/TLS (993) statt STARTTLS (143)
@@ -258,6 +264,10 @@ class Unternehmen(Base):
     @property
     def hellocash_token_gesetzt(self) -> bool:
         return bool(self.hellocash_token)
+
+    @property
+    def mollie_token_gesetzt(self) -> bool:
+        return bool(self.mollie_token)
 
     @property
     def backup_extern_passwort_gesetzt(self) -> bool:
@@ -854,6 +864,28 @@ class Formularfeld(Base):
 
     __table_args__ = (
         UniqueConstraint("bereich", "schluessel", name="uq_formularfeld_bereich_schluessel"),
+    )
+
+
+class ZahlungsdienstleisterAbrechnung(Base):
+    """Migration 242: gebuchte Abrechnung eines Zahlungsdienstleisters (Mollie-Settlement, später
+    SumUp). Je Abrechnung höchstens einmal gebucht: Gebühren als Ausgabe, Auszahlung als
+    Geldtransit vom Konto des Zahlungsdienstleisters. journal_ids = JSON-Liste der Buchungen."""
+    __tablename__ = "zahlungsdienstleister_abrechnungen"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    anbieter: Mapped[str] = mapped_column(String(20), nullable=False)
+    abrechnung_id: Mapped[str] = mapped_column(String(60), nullable=False)
+    referenz: Mapped[str | None] = mapped_column(String(60))
+    datum: Mapped[date] = mapped_column(Date, nullable=False)
+    betrag: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    gebuehren: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    journal_ids: Mapped[str | None] = mapped_column(Text)
+    hinweise: Mapped[str | None] = mapped_column(Text)
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    __table_args__ = (
+        UniqueConstraint("anbieter", "abrechnung_id", name="uq_zdl_abrechnung"),
     )
 
 

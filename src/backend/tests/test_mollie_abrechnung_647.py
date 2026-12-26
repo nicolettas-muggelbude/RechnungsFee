@@ -1,0 +1,169 @@
+"""Migration 242: Mollie-Abrechnungen (Settlements) buchen – Gebühren als Ausgabe, Auszahlung als
+Geldtransit vom Mollie-Konto, jede Abrechnung höchstens einmal, Unstimmiges bleibt offen."""
+import copy
+from datetime import date
+from decimal import Decimal
+
+import pytest
+from fastapi import HTTPException
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import sessionmaker
+
+from api import mollie as mollie_api
+from database.connection import Base
+from database.models import Journaleintrag, Kategorie, Konto, Unternehmen, ZahlungsdienstleisterAbrechnung
+from database.seed import seed_kategorien, seed_nummernkreise
+from utils import geheimnisse, mollie, mollie_abrechnung
+from utils.kontostaende import ZAHLUNGSART_KONTOART  # noqa: F401  (Zahlungsart PayPal → Zahlungsdienstleister)
+
+D = Decimal
+
+
+@pytest.fixture
+def db():
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    s = sessionmaker(bind=engine)()
+    u = Unternehmen(firmenname="Laden", strasse="Weg", hausnummer="1", plz="12345", ort="Ort")
+    s.add(u)
+    s.commit()
+    seed_nummernkreise(s)
+    seed_kategorien(s)
+    k = Konto(name="Mollie", anbieter="Mollie", kontoart="zahlungsdienstleister", kennung="x", aktiv=True)
+    s.add(k)
+    s.flush()
+    u.mollie_aktiv = True
+    u.mollie_konto_id = k.id
+    u.mollie_ab = date(2027, 1, 1)
+    geheimnisse.passwort_setzen(u, "mollie_token", "access_geheim")
+    s.commit()
+    yield s
+    s.close()
+
+
+def _geld(v):
+    return {"currency": "EUR", "value": f"{v:.4f}"}
+
+
+def _abrechnung(sid, ref, tag, umsatz, kosten, auszahlung=None, status="paidout", vat=0.0):
+    return {"resource": "settlement", "id": sid, "reference": ref, "status": status,
+            "createdAt": f"{tag}T09:00:00+00:00", "settledAt": f"{tag}T10:00:00+00:00",
+            "amount": {"currency": "EUR", "value": f"{(umsatz - kosten) if auszahlung is None else auszahlung:.2f}"},
+            "periods": {tag[:4]: {tag[5:7]: {
+                "revenue": [{"description": "Kartenzahlungen", "method": "creditcard", "count": 3,
+                             "amountNet": _geld(umsatz), "amountVat": None, "amountGross": _geld(umsatz)}],
+                "costs": [{"description": "Gebühren Karte", "method": "creditcard", "count": 3,
+                           "rate": {"fixed": None, "percentage": "1.8"},
+                           "amountNet": _geld(kosten - vat), "amountVat": _geld(vat) if vat else None,
+                           "amountGross": _geld(kosten)}]}}}}
+
+
+@pytest.fixture
+def konto_mollie(monkeypatch):
+    m = {"liste": []}
+
+    def fake(token, url):
+        mollie._token_pruefen(token)
+        if url.startswith("/settlements?"):
+            return {"count": len(m["liste"]), "_embedded": {"settlements": copy.deepcopy(m["liste"])}, "_links": {}}
+        if url.startswith("/settlements/"):
+            return copy.deepcopy(next(s for s in m["liste"] if s["id"] == url.rsplit("/", 1)[1]))
+        raise AssertionError(url)
+
+    monkeypatch.setattr(mollie, "_anfrage", fake)
+    return m
+
+
+def _buchungen(db):
+    return db.query(Journaleintrag).order_by(Journaleintrag.id).all()
+
+
+def test_gebuehr_und_auszahlung_vom_mollie_konto(db, konto_mollie):
+    konto_mollie["liste"] = [_abrechnung("stl_1", "1234567.2701.01", "2027-01-05", 100.00, 1.39)]
+    erg = mollie_api.abgleich(db=db)
+    assert [g.referenz for g in erg.gebucht] == ["1234567.2701.01"] and not erg.offen
+    g, a = _buchungen(db)
+    assert (g.art, g.brutto_betrag, g.ust_betrag, g.vorsteuer_betrag) == ("Ausgabe", D("1.39"), D("0.00"), D("0.00"))
+    assert db.get(Kategorie, g.kategorie_id).name == "Bankgebühren"
+    assert (a.art, a.brutto_betrag) == ("Ausgabe", D("98.61"))
+    assert db.get(Kategorie, a.kategorie_id).name == "Geldtransit"
+    konto = db.query(Konto).one()
+    assert all(e.konto_id == konto.id and e.zahlungsart == "PayPal" and e.immutable and e.signatur
+               and e.datum == date(2027, 1, 5) and e.externe_belegnr == "1234567.2701.01" for e in (g, a))
+    # nie doppelt
+    assert not mollie_api.abgleich(db=db).gebucht and len(_buchungen(db)) == 2
+    assert db.query(ZahlungsdienstleisterAbrechnung).one().gebuehren == D("1.39")
+
+
+def test_offene_und_alte_abrechnungen_werden_nicht_gebucht(db, konto_mollie):
+    konto_mollie["liste"] = [
+        _abrechnung("stl_2", "R2", "2027-01-10", 50.0, 1.0, status="open"),
+        _abrechnung("stl_3", "R3", "2026-12-20", 50.0, 1.0),
+    ]
+    erg = mollie_api.abgleich(db=db)
+    assert not erg.gebucht and not erg.offen and not _buchungen(db)
+
+
+def test_unstimmige_abrechnung_bleibt_offen(db, konto_mollie):
+    konto_mollie["liste"] = [_abrechnung("stl_4", "R4", "2027-01-06", 100.0, 1.39, auszahlung=90.00)]
+    erg = mollie_api.abgleich(db=db)
+    assert "passt nicht zusammen" in erg.offen[0].grund and not _buchungen(db)
+    assert not db.query(ZahlungsdienstleisterAbrechnung).all()
+
+
+def test_umsatzsteuer_auf_gebuehren_wird_gemeldet(db, konto_mollie):
+    konto_mollie["liste"] = [_abrechnung("stl_5", "R5", "2027-01-07", 100.0, 1.19, vat=0.19)]
+    erg = mollie_api.abgleich(db=db)
+    assert "0,19 € Umsatzsteuer" in erg.gebucht[0].hinweise[0]
+    assert _buchungen(db)[0].vorsteuer_betrag == D("0.00")
+
+
+def test_ohne_konto_nur_hinweis(db, konto_mollie):
+    db.query(Unternehmen).first().mollie_konto_id = None
+    db.commit()
+    konto_mollie["liste"] = [_abrechnung("stl_6", "R6", "2027-01-08", 10.0, 0.5)]
+    erg = mollie_api.abgleich(db=db)
+    assert erg.hinweise and not erg.gebucht and not _buchungen(db)
+
+
+def test_zahlungs_api_schluessel_wird_abgelehnt():
+    with pytest.raises(mollie.MollieFehler) as e:
+        mollie._token_pruefen("live_abc")
+    assert "erweitertes Zugriffstoken" in str(e.value)
+
+
+def test_nur_mit_eingeschalteter_anbindung(db, konto_mollie):
+    db.query(Unternehmen).first().mollie_aktiv = False
+    db.commit()
+    with pytest.raises(HTTPException) as e:
+        mollie_api.abgleich(db=db)
+    assert e.value.status_code == 409
+
+
+def test_summen_mit_vier_nachkommastellen():
+    s = _abrechnung("x", "x", "2027-01-05", 100.0, 1.3949)
+    s["amount"]["value"] = "98.61"
+    z = mollie_abrechnung.summen(s)
+    assert z["gebuehren"] == D("1.39") and z["auszahlung"] == D("98.61")
+
+
+def test_migration_242(tmp_path, monkeypatch):
+    import main
+    db_path = tmp_path / "alt.db"
+    engine = create_engine(f"sqlite:///{db_path}", connect_args={"check_same_thread": False})
+    monkeypatch.setattr(main, "engine", engine)
+    monkeypatch.setattr(main, "DB_PATH", db_path)
+    Base.metadata.create_all(bind=engine)
+    with engine.connect() as conn:
+        for spalte in ("mollie_aktiv", "mollie_token", "mollie_konto_id", "mollie_ab"):
+            conn.execute(text(f"ALTER TABLE unternehmen DROP COLUMN {spalte}"))
+        conn.execute(text("DROP TABLE zahlungsdienstleister_abrechnungen"))
+        conn.execute(text("PRAGMA user_version = 241"))
+        conn.commit()
+    main._run_migrations()
+    main._run_migrations()
+    with engine.connect() as conn:
+        spalten = {r[1] for r in conn.execute(text("PRAGMA table_info(unternehmen)"))}
+        assert {"mollie_aktiv", "mollie_token", "mollie_konto_id", "mollie_ab"} <= spalten
+        assert conn.execute(text("SELECT count(*) FROM zahlungsdienstleister_abrechnungen")).scalar() == 0
+        assert conn.execute(text("PRAGMA user_version")).scalar() >= 242

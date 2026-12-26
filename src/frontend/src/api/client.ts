@@ -422,6 +422,11 @@ export type Unternehmen = {
   hellocash_zbon_uhrzeit?: string        // HH:MM
   hellocash_token_gesetzt?: boolean
   hellocash_zuordnung?: string | null  // JSON {helloCash-Zahlungsart: konto_id}
+  // Migration 242: Mollie-Abrechnungen buchen
+  mollie_aktiv?: boolean
+  mollie_konto_id?: number | null
+  mollie_ab?: string | null
+  mollie_token_gesetzt?: boolean
   // Issue #451: Rechnungspostfach per IMAP
   postfach_aktiv?: boolean
   imap_host?: string | null
@@ -501,11 +506,13 @@ export interface UnternehmenGeheimnisEingabe {
   backup_extern_passwort?: string | null
   backup_smb_passwort?: string | null
   hellocash_token?: string | null
+  mollie_token?: string | null
   smtp_passwort_entfernen?: boolean
   imap_passwort_entfernen?: boolean
   backup_extern_passwort_entfernen?: boolean
   backup_smb_passwort_entfernen?: boolean
   hellocash_token_entfernen?: boolean
+  mollie_token_entfernen?: boolean
 }
 export type UnternehmenEingabe = Partial<Unternehmen> & UnternehmenGeheimnisEingabe
 
@@ -3158,6 +3165,15 @@ export interface HelloCashZbonGebucht { nummer: string; datum: string; betrag: s
 export interface HelloCashZbonOffen { nummer: string; datum: string; betrag: string; grund: string }
 export interface HelloCashZbonAbgleich { gebucht: HelloCashZbonGebucht[]; offen: HelloCashZbonOffen[]; hinweise: string[] }
 export const HELLOCASH_ZBON_KEY = ['hellocash-zbon-abgleich']
+
+// Migration 242: Mollie-Abrechnungen (Gebühren + Auszahlung als Geldtransit)
+export interface MollieGebucht { referenz: string; datum: string; umsatz: string; gebuehren: string; betrag: string; buchungen: number; hinweise: string[] }
+export interface MollieOffen { referenz: string; datum: string; betrag: string; grund: string }
+export interface MollieAbgleich { gebucht: MollieGebucht[]; offen: MollieOffen[]; hinweise: string[] }
+export const MOLLIE_KEY = ['mollie-abgleich']
+export const mollieTesten = () =>
+  request<{ abrechnungen: number; letzte: string | null }>('/mollie/test', { method: 'POST' })
+export const mollieAbgleich = () => request<MollieAbgleich>('/mollie/abgleich', { method: 'POST' })
 export const helloCashZbonAbgleich = () =>
   request<HelloCashZbonAbgleich>('/hellocash/zbons/abgleich', { method: 'POST' })
 // hintergrund (Takt, App-Start): zusätzlich eine Etappe Einzelabfragen (Warengruppe, Lager, Kommentar);

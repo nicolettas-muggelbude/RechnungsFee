@@ -41,9 +41,9 @@ from database.seed import (
     FAHRTKOSTEN_PKW_BESCHREIBUNG,
     PAUSCHALEN_NAMEN, PAUSCHALE_HOMEOFFICE, PAUSCHALE_VERPFLEGUNG, PAUSCHALE_KM,
 )
-from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf, hellocash, formularfelder
+from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf, hellocash, mollie, formularfelder
 
-SCHEMA_VERSION = 241
+SCHEMA_VERSION = 242
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -146,6 +146,7 @@ app.include_router(mahnwesen.router)
 app.include_router(rechnungen_import.router)
 app.include_router(verlauf.router)
 app.include_router(hellocash.router)
+app.include_router(mollie.router)
 app.include_router(formularfelder.router)
 
 
@@ -5189,6 +5190,25 @@ def _run_migrations() -> None:
             conn.execute(text("PRAGMA user_version = 241"))
             conn.commit()
             print("[Migration] Schema auf Version 241 (helloCash-Z-Bons buchen, Issue #647)")
+    if version < 242:
+        with engine.connect() as conn:
+            # Issue #647 Stufe 2: Abrechnungen von Mollie (Settlements) abrufen und buchen –
+            # Gebühren als Ausgabe, Auszahlung als Geldtransit vom Konto des Zahlungsdienstleisters
+            _spalten = {r[1] for r in conn.execute(text("PRAGMA table_info(unternehmen)")).fetchall()}
+            for name, typ in [("mollie_aktiv", "BOOLEAN NOT NULL DEFAULT 0"), ("mollie_token", "TEXT"),
+                              ("mollie_konto_id", "INTEGER"), ("mollie_ab", "DATE")]:
+                if _spalten and name not in _spalten:
+                    conn.execute(text(f"ALTER TABLE unternehmen ADD COLUMN {name} {typ}"))
+            conn.execute(text(
+                "CREATE TABLE IF NOT EXISTS zahlungsdienstleister_abrechnungen ("
+                "id INTEGER PRIMARY KEY, anbieter VARCHAR(20) NOT NULL, abrechnung_id VARCHAR(60) NOT NULL, "
+                "referenz VARCHAR(60), datum DATE NOT NULL, betrag NUMERIC(12,2) NOT NULL, "
+                "gebuehren NUMERIC(12,2) NOT NULL, journal_ids TEXT, hinweise TEXT, "
+                "erstellt_am DATETIME DEFAULT CURRENT_TIMESTAMP, "
+                "CONSTRAINT uq_zdl_abrechnung UNIQUE (anbieter, abrechnung_id))"))
+            conn.execute(text("PRAGMA user_version = 242"))
+            conn.commit()
+            print("[Migration] Schema auf Version 242 (Mollie-Abrechnungen buchen, Issue #647)")
 
 
 def _repariere_vorlagen_positionen_634(conn) -> int:

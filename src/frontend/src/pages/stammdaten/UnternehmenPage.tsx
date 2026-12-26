@@ -5,13 +5,14 @@ import {
   getUnternehmen, updateUnternehmen, uploadLogo, deleteLogo, getLogoUrl, sendeTestMail, postfachTesten, getProfile, isTauri,
   getKontenAlle, helloCashTesten, STEUERBEFREIUNGEN_4, type Unternehmen, type HelloCashTestErgebnis,
   helloCashZbonAbgleich, HELLOCASH_ZBON_KEY, type HelloCashZbonAbgleich,
+  mollieTesten, mollieAbgleich, MOLLIE_KEY, type MollieAbgleich,
   uploadSignaturBild, getSignaturBildUrl, getMahnwesenEinstellungen,
 } from '../../api/client'
 import { InfoTooltip } from '../../components/InfoTooltip'
 import { AdressvorschlaegeDatenschutzDialog } from '../../components/AdressvorschlaegeDatenschutzDialog'
 import { KontostaendeEinrichtenDialog } from '../../components/KontostaendeEinrichtenDialog'
 import { HelloCashUebernahmeDialog } from '../../components/HelloCashUebernahmeDialog'
-import { ZbonErgebnis } from '../../components/HelloCashZbonErgebnis'
+import { ZbonErgebnis, MollieErgebnis } from '../../components/HelloCashZbonErgebnis'
 import { GespeichertesPasswort } from '../../components/GespeichertesPasswort'
 import { passwortPlatzhalter } from '../../utils/passwortPlatzhalter'
 import { DateInput } from '../../components/DateInput'
@@ -2366,6 +2367,133 @@ function HelloCashSektion({ data }: { data: Unternehmen }) {
 }
 
 // ---------------------------------------------------------------------------
+// Mollie-Abrechnungen (Migration 242)
+// ---------------------------------------------------------------------------
+
+function MollieSektion({ data }: { data: Unternehmen }) {
+  const qc = useQueryClient()
+  const [aktiv, setAktiv] = useState(data.mollie_aktiv ?? false)
+  const [token, setToken] = useState('')
+  const [tokenEntfernen, setTokenEntfernen] = useState(false)
+  const [kontoId, setKontoId] = useState(data.mollie_konto_id ? String(data.mollie_konto_id) : '')
+  const [ab, setAb] = useState(data.mollie_ab ?? '')
+  const [gespeichert, setGespeichert] = useState(false)
+  const [fehler, setFehler] = useState<string | null>(null)
+  const [laeuft, setLaeuft] = useState(false)
+  const [meldung, setMeldung] = useState<string | null>(null)
+  const { data: konten = [] } = useQuery({ queryKey: ['konten-alle'], queryFn: getKontenAlle, enabled: aktiv })
+  const dienstleister = konten.filter(k => k.aktiv !== false && k.kontoart === 'zahlungsdienstleister')
+  const { data: erg } = useQuery<MollieAbgleich | null>({
+    queryKey: MOLLIE_KEY, queryFn: () => null, enabled: false, staleTime: Infinity,
+  })
+  const bereit = aktiv && data.mollie_aktiv && data.mollie_token_gesetzt
+
+  const mut = useMutation({
+    mutationFn: () => updateUnternehmen({
+      mollie_aktiv: aktiv,
+      mollie_token: token.trim() || null,
+      mollie_token_entfernen: tokenEntfernen && !token.trim(),
+      mollie_konto_id: kontoId ? parseInt(kontoId) : null,
+      mollie_ab: ab || null,
+    }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['unternehmen'] })
+      setToken('')
+      setTokenEntfernen(false)
+      setGespeichert(true)
+      setFehler(null)
+      setTimeout(() => setGespeichert(false), 2500)
+    },
+    onError: (e: Error) => setFehler(e.message),
+  })
+
+  async function ausfuehren(was: 'test' | 'buchen') {
+    setLaeuft(true)
+    setMeldung(null)
+    setFehler(null)
+    try {
+      if (was === 'test') {
+        const t = await mollieTesten()
+        setMeldung(`✓ Verbindung OK – ${t.abrechnungen} Abrechnung${t.abrechnungen === 1 ? '' : 'en'} gefunden` +
+          (t.letzte ? `, letzte Auszahlung am ${new Date(t.letzte + 'T00:00:00').toLocaleDateString('de-DE')}.` : '.'))
+      } else {
+        const e = await mollieAbgleich()
+        qc.setQueryData(MOLLIE_KEY, e)
+        if (e.gebucht.length) qc.invalidateQueries({ queryKey: ['journal'] })
+      }
+    } catch (e) {
+      setFehler(e instanceof Error ? e.message : 'Unbekannter Fehler')
+    } finally {
+      setLaeuft(false)
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <h3 className="text-sm font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wide">Mollie</h3>
+      <label className="flex items-start gap-3 cursor-pointer">
+        <input type="checkbox" checked={aktiv} onChange={e => setAktiv(e.target.checked)}
+          className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600" />
+        <div>
+          <span className="text-sm font-medium text-slate-700 dark:text-slate-200">Mollie-Abrechnungen buchen</span>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Je Auszahlung bucht RechnungsFee die Gebühren als Ausgabe und die Auszahlung als Geldtransit vom Mollie-Konto.
+            Den Zahlungseingang auf der Bank buchst du im Bank-Abgleich als Umbuchung.
+          </p>
+        </div>
+      </label>
+      {aktiv && (
+        <div className="space-y-3">
+          <Field label={<>Zugriffstoken <span className="text-xs text-slate-400 font-normal">(Mollie: Entwickler → API-Schlüssel → erweitertes Zugriffstoken, ohne Profil, Modus Live, Berechtigung Settlements API lesen; beginnt mit „access_“)</span></>}>
+            <input type="password" autoComplete="new-password" value={token}
+              onChange={e => { setToken(e.target.value); setTokenEntfernen(false) }}
+              placeholder={passwortPlatzhalter(data.mollie_token_gesetzt, tokenEntfernen, '••••••••')} className={inputCls} />
+            <GespeichertesPasswort gesetzt={data.mollie_token_gesetzt} neuEingegeben={!!token}
+              entfernen={tokenEntfernen} onEntfernenChange={setTokenEntfernen} />
+          </Field>
+          <div className="grid grid-cols-2 gap-3 items-center">
+            <span className="text-sm text-slate-600 dark:text-slate-300">Mollie-Konto</span>
+            <select value={kontoId} onChange={e => setKontoId(e.target.value)} aria-label="Mollie-Konto" className={inputCls}>
+              <option value="">– bitte wählen –</option>
+              {dienstleister.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}
+            </select>
+            <span className="text-sm text-slate-600 dark:text-slate-300">Abrechnungen buchen ab</span>
+            <DateInput value={ab} onChange={setAb} className={inputCls} />
+          </div>
+          {!dienstleister.length && (
+            <p className="text-xs text-amber-700 dark:text-amber-300">
+              Lege unter <Link to="/konten" className="underline">Konten</Link> ein Konto mit der Kontoart „Zahlungsdienstleister“ für Mollie an.
+            </p>
+          )}
+        </div>
+      )}
+      {fehler && <p className="text-sm text-red-600 dark:text-red-400">{fehler}</p>}
+      <div className="flex items-center gap-3 flex-wrap">
+        <button type="button" onClick={() => mut.mutate()} disabled={mut.isPending}
+          className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg disabled:opacity-50 transition-colors">
+          {mut.isPending ? 'Speichern…' : 'Mollie speichern'}
+        </button>
+        {bereit && (
+          <button type="button" onClick={() => ausfuehren('test')} disabled={laeuft}
+            className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 disabled:opacity-50">
+            Verbindung testen
+          </button>
+        )}
+        {bereit && data.mollie_ab && data.mollie_konto_id && (
+          <button type="button" onClick={() => ausfuehren('buchen')} disabled={laeuft}
+            className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 disabled:opacity-50">
+            {laeuft ? 'Läuft…' : 'Abrechnungen jetzt buchen'}
+          </button>
+        )}
+        {gespeichert && <span className="text-sm text-green-600 dark:text-green-400">✓ Gespeichert</span>}
+      </div>
+      {meldung && <p className="text-sm text-green-600 dark:text-green-400">{meldung}</p>}
+      {erg && <MollieErgebnis erg={erg} />}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
 // Mail-Signatur-Sektion
 // ---------------------------------------------------------------------------
 
@@ -2945,6 +3073,11 @@ export function UnternehmenPage() {
           {activeTab === 'rechnungen' && (
             <div className="mt-8 pt-6 border-t border-slate-200 dark:border-slate-700">
               <HelloCashSektion data={data} />
+            </div>
+          )}
+          {activeTab === 'rechnungen' && (
+            <div className="mt-8 pt-6 border-t border-slate-200 dark:border-slate-700">
+              <MollieSektion data={data} />
             </div>
           )}
 

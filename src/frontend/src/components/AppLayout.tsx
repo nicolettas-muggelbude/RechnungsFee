@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { getTagesabschlussFehltGestern, getUnternehmen, pruefZM, pruefKleinunternehmerUStVA, pruefenWiederkehrend, getFaelligeBuchungsvorlagen, getMahnwesenEinstellungen, getProfile, openUrl, isTauri, postfachAbrufen, helloCashKundenAbgleich, HELLOCASH_KUNDEN_KEY, helloCashArtikelAbgleich, HELLOCASH_ARTIKEL_KEY, helloCashZbonAbgleich, HELLOCASH_ZBON_KEY, type EntwurfErgebnis } from '../api/client'
+import { getTagesabschlussFehltGestern, getUnternehmen, pruefZM, pruefKleinunternehmerUStVA, pruefenWiederkehrend, getFaelligeBuchungsvorlagen, getMahnwesenEinstellungen, getProfile, openUrl, isTauri, postfachAbrufen, helloCashKundenAbgleich, HELLOCASH_KUNDEN_KEY, helloCashArtikelAbgleich, HELLOCASH_ARTIKEL_KEY, helloCashZbonAbgleich, HELLOCASH_ZBON_KEY, mollieAbgleich, MOLLIE_KEY, type EntwurfErgebnis } from '../api/client'
 import { TagesabschlussDialog } from '../pages/journal/TagesabschlussDialog'
 import { useUpdateCheck } from '../hooks/useUpdateCheck'
 import { useAnsicht } from '../hooks/useAnsicht'
@@ -35,6 +35,7 @@ import type { Unternehmen, ZMPruefung } from '../api/client'
 let postfachStartAbrufErledigt = false
 let hellocashStartAbrufErledigt = false  // Issue #647: Kundenabgleich einmal pro App-Sitzung beim Start
 let zbonStartAbrufErledigt = false       // Migration 241: Z-Bons einmal pro App-Sitzung beim Start
+let mollieStartAbrufErledigt = false     // Migration 242: Mollie-Abrechnungen einmal pro App-Sitzung
 
 type NavKontext = { unt: Unternehmen | undefined; zm: ZMPruefung | undefined; kuReverseCharge?: boolean }
 type ZeigenFn = (k: NavKontext) => boolean
@@ -439,6 +440,19 @@ export function AppLayout() {
     const id = window.setInterval(holen, minuten * 60 * 1000)
     return () => window.clearInterval(id)
   }, [zbonAktiv, zbonAbruf, zbonUhrzeit]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Migration 242: Mollie-Abrechnungen einmal je Sitzung beim Start buchen (wenige im Monat)
+  const mollieBereit = !!(unt?.mollie_aktiv && unt.mollie_token_gesetzt && unt.mollie_ab && unt.mollie_konto_id)
+  useEffect(() => {
+    if (!mollieBereit || mollieStartAbrufErledigt) return
+    mollieStartAbrufErledigt = true
+    mollieAbgleich()
+      .then((erg) => {
+        qcPostfach.setQueryData(MOLLIE_KEY, erg)
+        if (erg.gebucht.length) qcPostfach.invalidateQueries({ queryKey: ['journal'] })
+      })
+      .catch((e) => console.warn('[RechnungsFee] Mollie-Abrechnungen im Hintergrund fehlgeschlagen:', e))
+  }, [mollieBereit]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Nur relevant/sichtbar sobald mehr als ein Profil existiert - bei genau einem Profil
   // (der Normalfall) wäre die Anzeige nur Rauschen, siehe Profile.md.

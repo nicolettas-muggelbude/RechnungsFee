@@ -261,4 +261,4 @@ def test_migration_241_fuegt_spalten_hinzu(tmp_path, monkeypatch):
     with engine.connect() as conn:
         spalten = {r[1] for r in conn.execute(text("PRAGMA table_info(unternehmen)"))}
         assert {"hellocash_zbon_ab", "hellocash_zbon_abruf", "hellocash_zbon_uhrzeit"} <= spalten
-        assert conn.execute(text("PRAGMA user_version")).scalar() == 241
+        assert conn.execute(text("PRAGMA user_version")).scalar() >= 241
