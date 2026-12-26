@@ -144,7 +144,9 @@ def main() -> int:
         if k is None:
             k = Konto(name=name, anbieter="Probelauf", kontoart=art, aktiv=True)
             db.add(k)
-            db.flush()
+        if art == "zahlungsdienstleister" and not k.kennung:
+            k.kennung = "probelauf@example.invalid"   # Pflicht für Zahlungsdienstleister (Kontenliste)
+        db.flush()
         return k
     kasse = konto("Ladenkasse (Probelauf)", "kasse")
     sumup = konto("SumUp (Probelauf)", "zahlungsdienstleister")
