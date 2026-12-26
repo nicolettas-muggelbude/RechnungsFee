@@ -24,7 +24,7 @@ export type ChangelogVersion = {
 export const CHANGELOG: ChangelogVersion[] = [
   {
     version: 'v0.7.19',
-    datum: 'in Arbeit',
+    datum: 'Dezember 2026',
     eintraege: [
       { typ: 'neu', text: 'helloCash: Gutscheine, die über die Gutscheinfunktion der Kasse verkauft werden, stehen im Z-Bon zu 0 %. Unter POS → Kassensystem kannst du sie jetzt als Einzweckgutschein mit 19 % oder 7 % buchen lassen, z. B. wenn der Gutschein nur für Dienstleistungen gilt: Die Einnahme entsteht beim Verkauf, bar oder mit Karte. Die Einlösung mit der Zahlungsart „Gutschein“ stellst du dann auf „nicht buchen“, sonst wäre der Umsatz doppelt (Issue #647).' },
       { typ: 'verbesserung', text: 'Einstellungen → Unternehmen: Kassensystem (helloCash), Mollie und SumUp stehen jetzt im eigenen Reiter „POS“ statt unter „Funktionen“.' },

@@ -436,14 +436,16 @@ helloCash bleibt führend für Bons, Z-Bon, TSE und das Kassenbuch der POS-Kasse
   Übernahme Artikel/Dienstleistungen/Kunden/Anfangsbestände – Grundlage in v0.7.17 (Migration 219):
   Opt-in, Token im Schlüsselbund, Kontoart Kasse, Verbindungstest; Stammdaten-Übernahme mit Vorschau
   und Verknüpfungstabelle in v0.7.18 (Migration 228)
-- [ ] Stufe 2 (Januar, rückwirkend): Tagessummen je Steuersatz und Zahlungsart, Lagerabgang aus
-  Bon-Positionen, Kassenbuch-Transfers POS ↔ Handkasse als Umbuchung, Saldo-Kontrolle,
-  Gebührenrechnung über das Konto des Zahlungsdienstleisters bezahlen
-- [ ] Später: laufender Abgleich, Bons im Kundenverlauf, SumUp/Mollie-Abrechnungen per API
-- [ ] Kunden und Artikel aus RechnungsFee nach helloCash: Kundennummer führt RechnungsFee (entschieden
-  2026-12-13), helloCash vergibt eigene fortlaufende Nummern – eigene Nummer dort mitschreiben (Notiz oder
-  eigenes Kundenfeld; vorher prüfen: findet die Kassensuche Notizen, lassen sich `user_custom_fields` per API
-  schreiben). Artikel: Artikelcode bzw. Artikelnummer ins helloCash-Feld `article_code`
+- [x] Stufe 2 in v0.7.19 (Migrationen 236–244): Z-Bons als Tagesumsatz je Zahlungsart und Steuersatz
+  (automatisch, beim Start/im Takt/zur Uhrzeit), Lagerabgang aus Bon-Positionen, Artikel/Dienstleistungen/
+  Warengruppen/Bestand abgleichen, Kunden in beide Richtungen abgleichen, geparkte Belege → Rechnungs-Entwurf,
+  Gutscheinverkauf als Einzweckgutschein, Mollie-Abrechnungen und SumUp-Auszahlungen per API (Gebühren +
+  Geldtransit), Bank-Import erkennt die Auszahlungen als Umbuchung, eigener Reiter „POS“
+- [x] Kunden und Artikel aus RechnungsFee nach helloCash: Kundennummer führt RechnungsFee (entschieden
+  2026-12-13), steht in helloCash als sonstige Identifikationsnummer; Artikelcode → helloCash-Artikelnummer
+- [ ] Kassenbuch-Transfers POS ↔ Handkasse als Umbuchung, Saldo-Kontrolle Ladenkasse gegen helloCash
+- [ ] Mehrzweckgutscheine (Steuer erst bei Einlösung), Rechnungen an der Kasse (Zahlungsart „Rechnung“)
+- [ ] Später: Bons im Kundenverlauf, Geräteliste/Seriennummern beim Kunden
 
 ## ♿ v0.8.0 – Barrierefreiheit & Tastatur (Pflicht vor 1.0)
 
