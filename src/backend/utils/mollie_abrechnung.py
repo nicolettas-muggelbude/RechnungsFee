@@ -161,9 +161,13 @@ def _norm(s: str) -> str:
     return "".join(z for z in (s or "").upper() if z.isalnum())
 
 
+STICHWORT = {"mollie": "MOLLIE", "sumup": "SUMUP"}   # Name des Anbieters im Kontoauszug
+
+
 def abrechnung_zur_bank_tx(db: Session, tx) -> ZahlungsdienstleisterAbrechnung | None:
-    """Gebuchte Abrechnung, zu der dieser Zahlungseingang gehört: gleicher Betrag, Bankreferenz der
-    Abrechnung im Verwendungszweck (ohne Punkte/Leerzeichen verglichen), höchstens BANK_TAGE entfernt."""
+    """Gebuchte Abrechnung (Mollie, SumUp), zu der dieser Zahlungseingang gehört: gleicher Betrag,
+    höchstens BANK_TAGE entfernt und entweder die Referenz der Abrechnung im Verwendungszweck (ohne
+    Punkte/Leerzeichen verglichen) oder der Name des Anbieters bei genau einer passenden Abrechnung."""
     if tx is None or tx.betrag is None or tx.betrag <= 0 or tx.datum is None:
         return None
     text = _norm(" ".join(t for t in (tx.verwendungszweck, tx.buchungstext, tx.partner_name) if t))
@@ -171,12 +175,16 @@ def abrechnung_zur_bank_tx(db: Session, tx) -> ZahlungsdienstleisterAbrechnung |
         return None
     kandidaten = (db.query(ZahlungsdienstleisterAbrechnung)
                   .filter(ZahlungsdienstleisterAbrechnung.betrag == tx.betrag,
-                          ZahlungsdienstleisterAbrechnung.referenz.isnot(None),
                           ZahlungsdienstleisterAbrechnung.datum >= tx.datum - timedelta(days=BANK_TAGE),
                           ZahlungsdienstleisterAbrechnung.datum <= tx.datum + timedelta(days=BANK_TAGE))
                   .all())
-    treffer = [a for a in kandidaten if len(_norm(a.referenz)) >= 6 and _norm(a.referenz) in text]
-    return treffer[0] if len(treffer) == 1 else None
+    treffer = [a for a in kandidaten if a.referenz and len(_norm(a.referenz)) >= 6 and _norm(a.referenz) in text]
+    if len(treffer) == 1:
+        return treffer[0]
+    if treffer:
+        return None
+    nach_name = [a for a in kandidaten if STICHWORT.get(a.anbieter, "\0") in text]
+    return nach_name[0] if len(nach_name) == 1 else None
 
 
 def bank_tx_vorbelegen(db: Session, tx) -> bool:

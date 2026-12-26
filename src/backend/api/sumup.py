@@ -2,6 +2,7 @@
 Migration 243: SumUp-Auszahlungen. Stufe 1: Zugang und Verbindungstest (Händlernummer, Zahl der
 Auszahlungen der letzten 31 Tage). Das Buchen folgt, sobald der Aufbau der echten Daten geprüft ist.
 """
+import threading
 from datetime import date, timedelta
 from typing import Optional
 
@@ -57,3 +58,28 @@ def verbindung_testen(db: Session = Depends(get_db)):
         except ValueError:
             pass
     return SumUpTestErgebnis(haendler=haendler, auszahlungen=len(liste), letzte=max(tage) if tage else None)
+
+
+_SPERRE = threading.Lock()
+
+
+@router.post("/abgleich")
+def abgleich(db: Session = Depends(get_db)):
+    """Neue SumUp-Auszahlungen ab „Auszahlungen buchen ab“ buchen: Gebühren als Ausgabe, Auszahlung als
+    Geldtransit vom SumUp-Konto (`utils/sumup_abrechnung.py`). Jede Auszahlung höchstens einmal."""
+    from api.mollie import MollieAbgleich
+    from utils.sumup_abrechnung import auszahlungen_buchen
+
+    token = sumup_token(db)
+    with _SPERRE:
+        db.expire_all()
+        try:
+            erg = auszahlungen_buchen(db, token)
+            db.commit()
+        except sumup.SumUpFehler as e:
+            db.rollback()
+            raise HTTPException(502, str(e)) from e
+        except Exception:
+            db.rollback()
+            raise
+    return MollieAbgleich(**erg)

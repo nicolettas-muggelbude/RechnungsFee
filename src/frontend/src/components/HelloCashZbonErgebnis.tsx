@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { HELLOCASH_ZBON_KEY, MOLLIE_KEY, type HelloCashZbonAbgleich, type MollieAbgleich } from '../api/client'
+import { HELLOCASH_ZBON_KEY, MOLLIE_KEY, SUMUP_KEY, type HelloCashZbonAbgleich, type MollieAbgleich } from '../api/client'
 
 // Migration 241: Ergebnis des Z-Bon-Abgleichs (gebucht, offen mit Grund, Hinweise je Z-Bon)
 
@@ -30,10 +30,10 @@ export function ZbonErgebnis({ erg }: { erg: HelloCashZbonAbgleich }) {
   )
 }
 
-// Migration 242: Ergebnis des Mollie-Abrufs
-export function MollieErgebnis({ erg }: { erg: MollieAbgleich }) {
+// Migration 242/243: Ergebnis des Mollie- bzw. SumUp-Abrufs
+export function MollieErgebnis({ erg, wort = 'Abrechnung' }: { erg: MollieAbgleich; wort?: string }) {
   if (!erg.gebucht.length && !erg.offen.length && !erg.hinweise.length) {
-    return <p className="text-sm text-slate-500 dark:text-slate-400">Keine neuen Abrechnungen.</p>
+    return <p className="text-sm text-slate-500 dark:text-slate-400">Keine neuen {wort}en.</p>
   }
   return (
     <div className="space-y-1 text-sm">
@@ -41,7 +41,7 @@ export function MollieErgebnis({ erg }: { erg: MollieAbgleich }) {
       {erg.gebucht.map(g => (
         <div key={`g${g.referenz}`}>
           <p className="text-green-700 dark:text-green-400">
-            ✓ Abrechnung {g.referenz} vom {tag(g.datum)}: Umsatz {euro(g.umsatz)}, Abzüge {euro(g.abzuege)}, Gebühren {euro(g.gebuehren)},
+            ✓ {wort} {g.referenz} vom {tag(g.datum)}: Umsatz {euro(g.umsatz)}, Abzüge {euro(g.abzuege)}, Gebühren {euro(g.gebuehren)},
             Auszahlung {euro(g.betrag)}
           </p>
           {g.hinweise.map(h => <p key={h} className="text-xs text-amber-700 dark:text-amber-300 ml-4">{h}</p>)}
@@ -49,7 +49,7 @@ export function MollieErgebnis({ erg }: { erg: MollieAbgleich }) {
       ))}
       {erg.offen.map(o => (
         <p key={`o${o.referenz}`} className="text-amber-700 dark:text-amber-300">
-          Abrechnung {o.referenz} vom {tag(o.datum)} ({euro(o.betrag)}) nicht gebucht: {o.grund}
+          {wort} {o.referenz} vom {tag(o.datum)} ({euro(o.betrag)}) nicht gebucht: {o.grund}
         </p>
       ))}
     </div>
@@ -64,7 +64,10 @@ export function ZbonOffenHinweis() {
   const { data: mol } = useQuery<MollieAbgleich | null>({
     queryKey: MOLLIE_KEY, queryFn: () => null, enabled: false, staleTime: Infinity,
   })
-  if (!erg?.offen.length && !mol?.offen.length) return null
+  const { data: sum } = useQuery<MollieAbgleich | null>({
+    queryKey: SUMUP_KEY, queryFn: () => null, enabled: false, staleTime: Infinity,
+  })
+  if (!erg?.offen.length && !mol?.offen.length && !sum?.offen.length) return null
   return (
     <div className="rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/20 px-4 py-3 space-y-1">
       {(erg?.offen ?? []).map(o => (
@@ -75,6 +78,11 @@ export function ZbonOffenHinweis() {
       {(mol?.offen ?? []).map(o => (
         <p key={`m${o.referenz}`} className="text-sm text-amber-800 dark:text-amber-200">
           Mollie-Abrechnung {o.referenz} vom {tag(o.datum)} ({euro(o.betrag)}) nicht gebucht: {o.grund}
+        </p>
+      ))}
+      {(sum?.offen ?? []).map(o => (
+        <p key={`s${o.referenz}`} className="text-sm text-amber-800 dark:text-amber-200">
+          SumUp-Auszahlung {o.referenz} vom {tag(o.datum)} ({euro(o.betrag)}) nicht gebucht: {o.grund}
         </p>
       ))}
       <p className="text-xs text-amber-700 dark:text-amber-300">

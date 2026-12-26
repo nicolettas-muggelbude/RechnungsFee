@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { getTagesabschlussFehltGestern, getUnternehmen, pruefZM, pruefKleinunternehmerUStVA, pruefenWiederkehrend, getFaelligeBuchungsvorlagen, getMahnwesenEinstellungen, getProfile, openUrl, isTauri, postfachAbrufen, helloCashKundenAbgleich, HELLOCASH_KUNDEN_KEY, helloCashArtikelAbgleich, HELLOCASH_ARTIKEL_KEY, helloCashZbonAbgleich, HELLOCASH_ZBON_KEY, mollieAbgleich, MOLLIE_KEY, type EntwurfErgebnis } from '../api/client'
+import { getTagesabschlussFehltGestern, getUnternehmen, pruefZM, pruefKleinunternehmerUStVA, pruefenWiederkehrend, getFaelligeBuchungsvorlagen, getMahnwesenEinstellungen, getProfile, openUrl, isTauri, postfachAbrufen, helloCashKundenAbgleich, HELLOCASH_KUNDEN_KEY, helloCashArtikelAbgleich, HELLOCASH_ARTIKEL_KEY, helloCashZbonAbgleich, HELLOCASH_ZBON_KEY, mollieAbgleich, MOLLIE_KEY, sumupAbgleich, SUMUP_KEY, type EntwurfErgebnis } from '../api/client'
 import { TagesabschlussDialog } from '../pages/journal/TagesabschlussDialog'
 import { useUpdateCheck } from '../hooks/useUpdateCheck'
 import { useAnsicht } from '../hooks/useAnsicht'
@@ -36,6 +36,7 @@ let postfachStartAbrufErledigt = false
 let hellocashStartAbrufErledigt = false  // Issue #647: Kundenabgleich einmal pro App-Sitzung beim Start
 let zbonStartAbrufErledigt = false       // Migration 241: Z-Bons einmal pro App-Sitzung beim Start
 let mollieStartAbrufErledigt = false     // Migration 242: Mollie-Abrechnungen einmal pro App-Sitzung
+let sumupStartAbrufErledigt = false      // Migration 243: SumUp-Auszahlungen einmal pro App-Sitzung
 
 type NavKontext = { unt: Unternehmen | undefined; zm: ZMPruefung | undefined; kuReverseCharge?: boolean }
 type ZeigenFn = (k: NavKontext) => boolean
@@ -456,6 +457,20 @@ export function AppLayout() {
       })
       .catch((e) => console.warn('[RechnungsFee] Mollie-Abrechnungen im Hintergrund fehlgeschlagen:', e))
   }, [unt, mollieBereit]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Migration 243: SumUp-Auszahlungen wie Mollie – nur beim App-Start, wenn schon eingerichtet
+  const sumupBereit = !!(unt?.sumup_aktiv && unt.sumup_token_gesetzt && unt.sumup_ab && unt.sumup_konto_id)
+  useEffect(() => {
+    if (!unt || sumupStartAbrufErledigt) return
+    sumupStartAbrufErledigt = true
+    if (!sumupBereit) return
+    sumupAbgleich()
+      .then((erg) => {
+        qcPostfach.setQueryData(SUMUP_KEY, erg)
+        if (erg.gebucht.length) qcPostfach.invalidateQueries({ queryKey: ['journal'] })
+      })
+      .catch((e) => console.warn('[RechnungsFee] SumUp-Auszahlungen im Hintergrund fehlgeschlagen:', e))
+  }, [unt, sumupBereit]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Nur relevant/sichtbar sobald mehr als ein Profil existiert - bei genau einem Profil
   // (der Normalfall) wäre die Anzeige nur Rauschen, siehe Profile.md.

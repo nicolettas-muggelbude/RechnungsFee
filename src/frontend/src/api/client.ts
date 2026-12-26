@@ -3186,6 +3186,8 @@ export const mollieAbgleich = () => request<MollieAbgleich>('/mollie/abgleich', 
 // Migration 243: SumUp-Auszahlungen (Stufe 1: Verbindungstest)
 export const sumupTesten = () =>
   request<{ haendler: string; auszahlungen: number; letzte: string | null }>('/sumup/test', { method: 'POST' })
+export const SUMUP_KEY = ['sumup-abgleich']
+export const sumupAbgleich = () => request<MollieAbgleich>('/sumup/abgleich', { method: 'POST' })
 export const helloCashZbonAbgleich = () =>
   request<HelloCashZbonAbgleich>('/hellocash/zbons/abgleich', { method: 'POST' })
 // hintergrund (Takt, App-Start): zusätzlich eine Etappe Einzelabfragen (Warengruppe, Lager, Kommentar);

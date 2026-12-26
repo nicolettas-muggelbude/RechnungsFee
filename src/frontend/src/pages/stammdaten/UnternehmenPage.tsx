@@ -5,7 +5,7 @@ import {
   getUnternehmen, updateUnternehmen, uploadLogo, deleteLogo, getLogoUrl, sendeTestMail, postfachTesten, getProfile, isTauri,
   getKontenAlle, helloCashTesten, STEUERBEFREIUNGEN_4, type Unternehmen, type HelloCashTestErgebnis,
   helloCashZbonAbgleich, HELLOCASH_ZBON_KEY, type HelloCashZbonAbgleich,
-  mollieTesten, mollieAbgleich, MOLLIE_KEY, type MollieAbgleich, sumupTesten,
+  mollieTesten, mollieAbgleich, MOLLIE_KEY, type MollieAbgleich, sumupTesten, sumupAbgleich, SUMUP_KEY,
   uploadSignaturBild, getSignaturBildUrl, getMahnwesenEinstellungen,
 } from '../../api/client'
 import { InfoTooltip } from '../../components/InfoTooltip'
@@ -2510,6 +2510,24 @@ function SumupSektion({ data }: { data: Unternehmen }) {
   const [meldung, setMeldung] = useState<string | null>(null)
   const { data: konten = [] } = useQuery({ queryKey: ['konten-alle'], queryFn: getKontenAlle, enabled: aktiv })
   const dienstleister = konten.filter(k => k.aktiv !== false && k.kontoart === 'zahlungsdienstleister')
+  const { data: erg } = useQuery<MollieAbgleich | null>({
+    queryKey: SUMUP_KEY, queryFn: () => null, enabled: false, staleTime: Infinity,
+  })
+
+  async function buchen() {
+    setLaeuft(true)
+    setMeldung(null)
+    setFehler(null)
+    try {
+      const e = await sumupAbgleich()
+      qc.setQueryData(SUMUP_KEY, e)
+      if (e.gebucht.length) qc.invalidateQueries({ queryKey: ['journal'] })
+    } catch (e) {
+      setFehler(e instanceof Error ? e.message : 'Unbekannter Fehler')
+    } finally {
+      setLaeuft(false)
+    }
+  }
 
   const mut = useMutation({
     mutationFn: () => updateUnternehmen({
@@ -2555,7 +2573,8 @@ function SumupSektion({ data }: { data: Unternehmen }) {
         <div>
           <span className="text-sm font-medium text-slate-700 dark:text-slate-200">SumUp-Auszahlungen buchen</span>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Im Aufbau: Zugang und Verbindungstest. Das Buchen von Gebühren und Auszahlungen folgt.
+            Je Auszahlung bucht RechnungsFee die Gebühren als Ausgabe und die Auszahlung als Geldtransit vom SumUp-Konto.
+            Den Zahlungseingang auf der Bank erkennt der Bank-Import und bucht ihn als Umbuchung.
           </p>
         </div>
       </label>
@@ -2594,9 +2613,16 @@ function SumupSektion({ data }: { data: Unternehmen }) {
             {laeuft ? 'Prüfe…' : 'Verbindung testen'}
           </button>
         )}
+        {aktiv && data.sumup_aktiv && data.sumup_token_gesetzt && data.sumup_ab && data.sumup_konto_id && (
+          <button type="button" onClick={buchen} disabled={laeuft}
+            className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 disabled:opacity-50">
+            {laeuft ? 'Läuft…' : 'Auszahlungen jetzt buchen'}
+          </button>
+        )}
         {gespeichert && <span className="text-sm text-green-600 dark:text-green-400">✓ Gespeichert</span>}
       </div>
       {meldung && <p className="text-sm text-green-600 dark:text-green-400">{meldung}</p>}
+      {erg && <MollieErgebnis erg={erg} wort="Auszahlung" />}
     </div>
   )
 }

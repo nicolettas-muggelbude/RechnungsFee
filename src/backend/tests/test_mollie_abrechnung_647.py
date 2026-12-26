@@ -239,9 +239,13 @@ def test_anderer_betrag_oder_ohne_referenz_wird_nicht_erkannt(db, konto_mollie):
     konto_mollie["liste"] = [_abrechnung("stl_1", "1234567.2701.01", "2027-01-05", 100.00, 1.39)]
     mollie_api.abgleich(db=db)
     _, falscher_betrag = _bank_tx(db, 98.60, "1234567.2701.01")
-    _, ohne_ref = _bank_tx(db, 98.61, "Mollie Auszahlung")
     _, zu_spaet = _bank_tx(db, 98.61, "1234567.2701.01", tag=date(2027, 2, 5))
-    assert all(abrechnung_zur_bank_tx(db, t) is None for t in (falscher_betrag, ohne_ref, zu_spaet))
+    _, fremd = _bank_tx(db, 98.61, "Gutschrift")
+    fremd.partner_name = "Max Muster"   # weder Referenz noch Anbietername
+    assert all(abrechnung_zur_bank_tx(db, t) is None for t in (falscher_betrag, zu_spaet, fremd))
+    # ohne Referenz, aber „Mollie“ im Namen und genau eine passende Auszahlung → erkannt
+    _, ohne_ref = _bank_tx(db, 98.61, "Auszahlung")
+    assert abrechnung_zur_bank_tx(db, ohne_ref) is not None
 
 
 def _echte_abrechnung_2611():
