@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { getJournal, getJournalJahre, getKategorien, getKassenbuchExportUrl, getJournalExportUrl, openUrl, type JournalEintrag, type Schnellbuchung } from '../../api/client'
+import { getJournal, getJournalJahre, getKategorien, getKassenbuchExportUrl, getJournalExportUrl, openUrl, zahlungsartAnzeige, type JournalEintrag, type Schnellbuchung } from '../../api/client'
 import { BuchungForm } from './BuchungForm'
 import { BuchungsHinweisDialog } from '../../components/BuchungsHinweisDialog'
 import { TagesabschlussDialog } from './TagesabschlussDialog'
@@ -655,7 +655,7 @@ export function JournalPage() {
                           </button>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-slate-500 dark:text-slate-400">{e.zahlungsart}</td>
+                      <td className="px-4 py-3 text-slate-500 dark:text-slate-400">{zahlungsartAnzeige(e)}</td>
                       <td className="px-4 py-3 text-right font-medium text-green-600">
                         {e.art === 'Einnahme' ? formatEuro(hatUst ? e.netto_betrag : e.brutto_betrag) : ''}
                       </td>

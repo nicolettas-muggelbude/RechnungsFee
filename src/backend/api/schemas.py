@@ -601,6 +601,7 @@ class JournalEintragResponse(BaseModel):
     lieferant_name: Optional[str] = None
     zahlungsart: str
     konto_id: Optional[int] = None  # Issue #670: Zahlungskonto, falls an der Buchung gesetzt
+    konto_name: Optional[str] = None  # Issue #647: Name des Zahlungskontos (Anzeige)
     art: str
     netto_betrag: Decimal
     ust_satz: Decimal
@@ -657,6 +658,8 @@ class JournalEintragResponse(BaseModel):
         if obj.kategorie:
             data.kategorie_kontenart = obj.kategorie.kontenart
             data.kategorie_name = obj.kategorie.name
+        if getattr(obj, "konto", None):
+            data.konto_name = obj.konto.name
         if obj.rechnung:
             data.rechnung_nr = obj.rechnung.rechnungsnummer
             data.rechnung_datum = obj.rechnung.datum

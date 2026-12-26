@@ -706,6 +706,11 @@ export async function downloadKategorienPdf(): Promise<void> {
 }
 
 // --- Journal ---
+/** Zahlungsart zur Anzeige: Kassensystem und Zahlungsdienstleister heißen intern „Kasse“ bzw. „PayPal“,
+ *  angezeigt wird der Name des Kontos (z. B. „SumUp“, „Ladenkasse“). Issue #647 */
+export const zahlungsartAnzeige = (e: Pick<JournalEintrag, 'zahlungsart' | 'konto_name'>) =>
+  ['PayPal', 'Kasse'].includes(e.zahlungsart as string) && e.konto_name ? e.konto_name : e.zahlungsart
+
 export type JournalEintrag = {
   id: number
   datum: string
@@ -720,8 +725,9 @@ export type JournalEintrag = {
   kunde_zugferd_aktiv: boolean
   lieferant_id?: number | null    // Issue #566
   lieferant_name?: string | null
-  zahlungsart: 'Bar' | 'Karte' | 'Bank' | 'PayPal' | 'Keine' | 'Privat'  // Privat: Issue #470
+  zahlungsart: 'Bar' | 'Karte' | 'Bank' | 'PayPal' | 'Keine' | 'Privat'  // Privat: Issue #470 (dazu „Kasse“ aus helloCash, #647)
   konto_id?: number | null  // Issue #670
+  konto_name?: string | null  // Issue #647: Anzeige statt „PayPal“/„Kasse“ (z. B. SumUp, Ladenkasse)
   art: 'Einnahme' | 'Ausgabe'
   netto_betrag: string
   ust_satz: string

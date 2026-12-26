@@ -495,6 +495,7 @@ class Journaleintrag(Base):
 
     kategorie: Mapped["Kategorie | None"] = relationship(back_populates="journaleintraege")
     kunde: Mapped["Kunde | None"] = relationship()
+    konto: Mapped["Konto | None"] = relationship(viewonly=True)  # nur Anzeige (Kontoname im Journal)
     # Issue #566: nur lesend, ohne DB-Fremdschlüssel (siehe lieferant_id)
     lieferant: Mapped["Lieferant | None"] = relationship(
         primaryjoin="foreign(Journaleintrag.lieferant_id) == Lieferant.id", viewonly=True,

@@ -140,6 +140,8 @@ def test_eine_zahlungsart_je_steuersatz_eine_buchung(db, kasse):
     assert db.get(Kategorie, b[0].kategorie_id).name == "Betriebseinnahmen"
     assert db.get(Kategorie, b[1].kategorie_id).name == "Betriebseinnahmen (7%)"
     assert b[0].konto_id == db.query(Konto).filter_by(name="Ladenkasse").one().id
+    from api.schemas import JournalEintragResponse
+    assert JournalEintragResponse.from_orm_with_kunde(b[0]).konto_name == "Ladenkasse"   # Anzeige statt „Kasse“
     assert "/invoices" not in kasse["abfragen"]        # eindeutig: keine Bons nötig
     # zweiter Lauf bucht nichts mehr
     assert not _abgleich(db).gebucht and len(_buchungen(db)) == 2
