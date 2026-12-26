@@ -2339,6 +2339,9 @@ def _pflichtangaben_pruefen(ergebnis: AnalyseErgebnis, xml_bytes: bytes) -> None
             return
         ergebnis.empfaenger_name = daten.get("empfaenger_name")
         hinweise = pruefe_pflichtangaben(daten)
+        # Stufe 2: offizielle Regeln (EN 16931, XRechnung) per Schematron, lokal
+        from utils import erechnung_norm
+        hinweise += erechnung_norm.hinweise(erechnung_norm.pruefen(xml_bytes))
         if hinweise:
             # Die Einzelmeldungen zu Rechnungsnummer/Lieferantenname stecken dann im Sammelhinweis
             ergebnis.warnungen = [w for w in ergebnis.warnungen

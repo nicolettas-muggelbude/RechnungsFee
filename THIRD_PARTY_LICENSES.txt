@@ -109,6 +109,28 @@ copyright notices are reproduced below as required.
    conversion. It is not bundled inside RechnungsFee.
 
 ─────────────────────────────────────────────────────────────────────────────
+10. SaxonC-HE (Python package saxonche)
+   https://www.saxonica.com/
+   License: Mozilla Public License 2.0 (MPL-2.0)
+
+   Copyright (c) Saxonica Limited
+
+   Used unmodified (dependency of factur-x) to run the EN 16931 and
+   XRechnung Schematron rules when importing e-invoices. Source code and
+   license text: https://pypi.org/project/saxonche/
+
+─────────────────────────────────────────────────────────────────────────────
+11. XRechnung Schematron (KoSIT)
+   https://github.com/itplr-kosit/xrechnung-schematron
+   License: Apache License 2.0 (full text below and in
+   src/backend/vorlagen/xrechnung/LICENSE)
+
+   Koordinierungsstelle für IT-Standards (KoSIT)
+
+   Bundled unmodified: XRechnung-CII-validation.xsl and
+   XRechnung-UBL-validation.xsl, release v2.6.0 (XRechnung 3.0.2).
+
+─────────────────────────────────────────────────────────────────────────────
 
 Apache License 2.0 (full text)
 -------------------------------

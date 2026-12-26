@@ -6064,7 +6064,12 @@ if __name__ == "__main__":
             # Migration 222: Branchenvorlagen sind Datendateien (--add-data vorlagen)
             from utils.branchen import lade_branchen
             assert lade_branchen(), "Branchenvorlagen fehlen"
-            print(f"[Selbsttest] ok (PyMuPDF {fitz.VersionBind}, {len(lade_branchen())} Branchenvorlagen)")
+            # Issue #663 Stufe 2: Normprüfung braucht saxonche, die factur-x-Regeln und vorlagen/xrechnung
+            from utils import erechnung_norm
+            _regeln = {b.regel for b in erechnung_norm.pruefen(erechnung_norm.SELBSTTEST_CII)}
+            assert {"BR-06", "BR-DE-1"} <= _regeln, f"Normprüfung E-Rechnung unvollständig: {sorted(_regeln)[:5]}"
+            print(f"[Selbsttest] ok (PyMuPDF {fitz.VersionBind}, {len(lade_branchen())} Branchenvorlagen, "
+                  f"Normprüfung {len(_regeln)} Befunde)")
             sys.exit(0)
         except Exception:
             traceback.print_exc()
