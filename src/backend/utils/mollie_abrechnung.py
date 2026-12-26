@@ -133,6 +133,60 @@ def abrechnung_buchen(db: Session, konto: Konto, s: dict) -> tuple[list[Journale
     return buchungen, hinweise, {**z, "datum": datum, "referenz": ref}
 
 
+# ── Bankseite: Zahlungseingang der Auszahlung erkennen ─────────────────────────────────────────
+
+BANK_TAGE = 10   # Auszahlung kommt meist 1–3 Bankarbeitstage nach der Abrechnung
+
+
+def _norm(s: str) -> str:
+    return "".join(z for z in (s or "").upper() if z.isalnum())
+
+
+def abrechnung_zur_bank_tx(db: Session, tx) -> ZahlungsdienstleisterAbrechnung | None:
+    """Gebuchte Abrechnung, zu der dieser Zahlungseingang gehört: gleicher Betrag, Bankreferenz der
+    Abrechnung im Verwendungszweck (ohne Punkte/Leerzeichen verglichen), höchstens BANK_TAGE entfernt."""
+    if tx is None or tx.betrag is None or tx.betrag <= 0 or tx.datum is None:
+        return None
+    text = _norm(" ".join(t for t in (tx.verwendungszweck, tx.buchungstext, tx.partner_name) if t))
+    if not text:
+        return None
+    kandidaten = (db.query(ZahlungsdienstleisterAbrechnung)
+                  .filter(ZahlungsdienstleisterAbrechnung.betrag == tx.betrag,
+                          ZahlungsdienstleisterAbrechnung.referenz.isnot(None),
+                          ZahlungsdienstleisterAbrechnung.datum >= tx.datum - timedelta(days=BANK_TAGE),
+                          ZahlungsdienstleisterAbrechnung.datum <= tx.datum + timedelta(days=BANK_TAGE))
+                  .all())
+    treffer = [a for a in kandidaten if len(_norm(a.referenz)) >= 6 and _norm(a.referenz) in text]
+    return treffer[0] if len(treffer) == 1 else None
+
+
+def bank_tx_vorbelegen(db: Session, tx) -> bool:
+    """Noch nicht gebuchten Zahlungseingang einer Auszahlung als Umbuchung (Geldtransit) vorbelegen.
+    Eine von Hand gewählte Kategorie bleibt unangetastet."""
+    from database.seed import GELDTRANSIT_NAME
+    if tx.journal_id or tx.kategorie_id or getattr(tx, "user_ueberschrieben", False):
+        return False
+    if abrechnung_zur_bank_tx(db, tx) is None:
+        return False
+    kat = db.query(Kategorie).filter(Kategorie.name == GELDTRANSIT_NAME, Kategorie.kontenart == "Neutral").first()
+    if kat is None:
+        return False
+    tx.kategorie_id = kat.id
+    tx.ist_geschaeftlich = True
+    tx.ignoriert = False
+    return True
+
+
+def _offene_bank_tx_vorbelegen(db: Session, a: ZahlungsdienstleisterAbrechnung) -> None:
+    from database.models import BankTransaktion
+    for tx in (db.query(BankTransaktion)
+               .filter(BankTransaktion.journal_id.is_(None), BankTransaktion.betrag == a.betrag,
+                       BankTransaktion.datum >= a.datum - timedelta(days=BANK_TAGE),
+                       BankTransaktion.datum <= a.datum + timedelta(days=BANK_TAGE))
+               .all()):
+        bank_tx_vorbelegen(db, tx)
+
+
 def abrechnungen_buchen(db: Session, token: str) -> dict:
     """Neue ausgezahlte Abrechnungen ab `unternehmen.mollie_ab` buchen. Commit beim Aufrufer."""
     from utils import mollie
@@ -159,12 +213,15 @@ def abrechnungen_buchen(db: Session, token: str) -> dict:
             s = kurz if kurz.get("periods") else mollie.abrechnung(token, kurz["id"])
             with db.begin_nested():
                 buchungen, hinweise, z = abrechnung_buchen(db, konto, s)
-                db.add(ZahlungsdienstleisterAbrechnung(
+                eintrag_db = ZahlungsdienstleisterAbrechnung(
                     anbieter=ANBIETER, abrechnung_id=s["id"], referenz=z["referenz"][:60], datum=z["datum"],
                     betrag=z["auszahlung"], gebuehren=z["gebuehren"],
                     journal_ids=json.dumps([e.id for e in buchungen]),
-                    hinweise=json.dumps(hinweise, ensure_ascii=False) if hinweise else None))
+                    hinweise=json.dumps(hinweise, ensure_ascii=False) if hinweise else None)
+                db.add(eintrag_db)
                 db.flush()
+                # schon importierter Zahlungseingang auf der Bank → als Umbuchung vorbelegen
+                _offene_bank_tx_vorbelegen(db, eintrag_db)
         except Offen as e:
             erg["offen"].append({**eintrag, "grund": str(e)})
             continue

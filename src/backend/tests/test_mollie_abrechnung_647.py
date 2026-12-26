@@ -179,3 +179,66 @@ def test_abzuege_wie_im_dashboard_getrennt():
     z = mollie_abrechnung.summen(s)
     assert (z["umsatz"], z["abzuege"], z["gebuehren"], z["auszahlung"]) == (
         D("771.84"), D("6.88"), D("0.00"), D("764.96"))
+
+
+# ── Bankseite: Zahlungseingang der Auszahlung als Umbuchung ────────────────────────────────────
+
+def _bank_tx(db, betrag, text_, tag=date(2027, 1, 7)):
+    from database.models import BankImport, BankTransaktion
+    bank = db.query(Konto).filter_by(name="Girokonto").first()
+    if bank is None:
+        bank = Konto(name="Girokonto", anbieter="Bank", kontoart="bank", iban="DE02120300000000202051", aktiv=True)
+        db.add(bank)
+        db.flush()
+    imp = BankImport(konto_id=bank.id, template_id="TEST", dateiname="x.csv")
+    db.add(imp)
+    db.flush()
+    tx = BankTransaktion(konto_id=bank.id, import_id=imp.id, datum=tag, betrag=D(str(betrag)),
+                         verwendungszweck=text_, partner_name="Stichting Mollie Payments")
+    db.add(tx)
+    db.flush()
+    return bank, tx
+
+
+def _geldtransit_saldo(db):
+    kat = db.query(Kategorie).filter_by(name="Geldtransit").one()
+    s = D("0")
+    for e in db.query(Journaleintrag).filter_by(kategorie_id=kat.id):
+        s += e.brutto_betrag if e.art == "Einnahme" else -e.brutto_betrag
+    return s
+
+
+def test_bankeingang_wird_als_umbuchung_gebucht(db, konto_mollie):
+    from api.bank_import import auto_buchen
+    from utils.mollie_abrechnung import bank_tx_vorbelegen
+    konto_mollie["liste"] = [_abrechnung("stl_1", "1234567.2701.01", "2027-01-05", 100.00, 1.39)]
+    mollie_api.abgleich(db=db)
+    bank, tx = _bank_tx(db, 98.61, "Auszahlung 1234567 2701 01 Mollie")
+    assert bank_tx_vorbelegen(db, tx)          # wie beim Import
+    db.commit()
+    erg = auto_buchen(bank.id, db=db)
+    assert erg.gebucht == 1
+    db.refresh(tx)
+    e = db.get(Journaleintrag, tx.journal_id)
+    assert (e.art, e.brutto_betrag, e.konto_id, db.get(Kategorie, e.kategorie_id).name) == (
+        "Einnahme", D("98.61"), bank.id, "Geldtransit")
+    assert _geldtransit_saldo(db) == D("0.00")   # Mollie-Seite − Bankseite gleicht sich aus
+
+
+def test_abrechnung_nach_dem_bankimport_belegt_vor(db, konto_mollie):
+    _, tx = _bank_tx(db, 98.61, "MOLLIE 1234567.2701.01")
+    db.commit()
+    konto_mollie["liste"] = [_abrechnung("stl_1", "1234567.2701.01", "2027-01-05", 100.00, 1.39)]
+    mollie_api.abgleich(db=db)
+    db.refresh(tx)
+    assert tx.kategorie_id == db.query(Kategorie).filter_by(name="Geldtransit").one().id and tx.journal_id is None
+
+
+def test_anderer_betrag_oder_ohne_referenz_wird_nicht_erkannt(db, konto_mollie):
+    from utils.mollie_abrechnung import abrechnung_zur_bank_tx
+    konto_mollie["liste"] = [_abrechnung("stl_1", "1234567.2701.01", "2027-01-05", 100.00, 1.39)]
+    mollie_api.abgleich(db=db)
+    _, falscher_betrag = _bank_tx(db, 98.60, "1234567.2701.01")
+    _, ohne_ref = _bank_tx(db, 98.61, "Mollie Auszahlung")
+    _, zu_spaet = _bank_tx(db, 98.61, "1234567.2701.01", tag=date(2027, 2, 5))
+    assert all(abrechnung_zur_bank_tx(db, t) is None for t in (falscher_betrag, ohne_ref, zu_spaet))

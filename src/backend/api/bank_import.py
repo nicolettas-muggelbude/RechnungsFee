@@ -1475,6 +1475,9 @@ def importieren(data: ImportiereRequest, db: Session = Depends(get_db)):
                 )
                 db.add(bt)
                 db.flush()
+                # Migration 242: Auszahlung einer gebuchten Mollie-Abrechnung → als Umbuchung vorbelegen
+                from utils.mollie_abrechnung import bank_tx_vorbelegen
+                bank_tx_vorbelegen(db, bt)
                 hashes.add(tx.dedupe_hash)
                 erfolg += 1
             except Exception:
@@ -1531,8 +1534,19 @@ def auto_buchen(konto_id: int, import_id: Optional[int] = None, db: Session = De
     gebucht = offen = forderungen = fehler = 0
     hinweis = None
 
+    from utils.mollie_abrechnung import abrechnung_zur_bank_tx
+
     for tx in pending:
         try:
+            # Migration 242: Auszahlung einer gebuchten Mollie-Abrechnung → Umbuchung (Geldtransit).
+            # Bewusst ohne gruppe_id zur Mollie-Seite: „Umbuchung rückgängig“ storniert so nur die
+            # Bankseite, die gebuchte Abrechnung bleibt.
+            if abrechnung_zur_bank_tx(db, tx) is not None and (
+                    tx.kategorie_id is None or tx.kategorie_id == _geldtransit_kategorie(db).id):
+                _als_umbuchung_buchen(db, tx, _geldtransit_kategorie(db))
+                gebucht += 1
+                continue
+
             # Mahnungsnummer im Verwendungszweck erkannt? Geht VOR die normale 1:1-Rechnungs-
             # Zuordnung, da eine (ggf. konsolidierte) Mahnung mehrere Rechnungen gleichzeitig
             # abdecken kann - verteile_mahnung_zahlung() übernimmt Rechnungen, Mahngebühr/
