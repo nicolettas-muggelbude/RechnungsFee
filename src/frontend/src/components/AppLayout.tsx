@@ -441,18 +441,21 @@ export function AppLayout() {
     return () => window.clearInterval(id)
   }, [zbonAktiv, zbonAbruf, zbonUhrzeit]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Migration 242: Mollie-Abrechnungen einmal je Sitzung beim Start buchen (wenige im Monat)
+  // Migration 242: Mollie-Abrechnungen einmal je Sitzung beim Start buchen (wenige im Monat) – nur,
+  // wenn Mollie beim ersten Laden der Stammdaten schon eingerichtet war. Nach dem ersten Speichern
+  // in den Einstellungen bucht nur der Knopf „Abrechnungen jetzt buchen“ (nicht still im Hintergrund).
   const mollieBereit = !!(unt?.mollie_aktiv && unt.mollie_token_gesetzt && unt.mollie_ab && unt.mollie_konto_id)
   useEffect(() => {
-    if (!mollieBereit || mollieStartAbrufErledigt) return
+    if (!unt || mollieStartAbrufErledigt) return
     mollieStartAbrufErledigt = true
+    if (!mollieBereit) return
     mollieAbgleich()
       .then((erg) => {
         qcPostfach.setQueryData(MOLLIE_KEY, erg)
         if (erg.gebucht.length) qcPostfach.invalidateQueries({ queryKey: ['journal'] })
       })
       .catch((e) => console.warn('[RechnungsFee] Mollie-Abrechnungen im Hintergrund fehlgeschlagen:', e))
-  }, [mollieBereit]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [unt, mollieBereit]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Nur relevant/sichtbar sobald mehr als ein Profil existiert - bei genau einem Profil
   // (der Normalfall) wäre die Anzeige nur Rauschen, siehe Profile.md.
