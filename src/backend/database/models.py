@@ -221,6 +221,13 @@ class Unternehmen(Base):
     mollie_token: Mapped[str | None] = mapped_column(Text)
     mollie_konto_id: Mapped[int | None] = mapped_column(Integer)
     mollie_ab: Mapped[date | None] = mapped_column(Date)
+    # Migration 243: SumUp-Auszahlungen – Opt-in, API-Schlüssel nur Marker (Schlüsselbund; SumUp kennt
+    # keine Leserechte, der Schlüssel hat vollen Zugriff, RechnungsFee liest nur), Händlernummer gemerkt
+    sumup_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    sumup_token: Mapped[str | None] = mapped_column(Text)
+    sumup_konto_id: Mapped[int | None] = mapped_column(Integer)
+    sumup_ab: Mapped[date | None] = mapped_column(Date)
+    sumup_haendler: Mapped[str | None] = mapped_column(String(20))
     imap_host: Mapped[str | None] = mapped_column(String(200))
     imap_port: Mapped[int] = mapped_column(Integer, default=993, server_default="993", nullable=False)
     imap_ssl: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1", nullable=False)   # SSL/TLS (993) statt STARTTLS (143)
@@ -268,6 +275,10 @@ class Unternehmen(Base):
     @property
     def mollie_token_gesetzt(self) -> bool:
         return bool(self.mollie_token)
+
+    @property
+    def sumup_token_gesetzt(self) -> bool:
+        return bool(self.sumup_token)
 
     @property
     def backup_extern_passwort_gesetzt(self) -> bool:

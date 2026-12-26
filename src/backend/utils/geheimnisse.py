@@ -39,6 +39,7 @@ FELDER: tuple[str, ...] = (
     "backup_smb_passwort",
     "hellocash_token",  # Issue #647
     "mollie_token",     # Migration 242
+    "sumup_token",      # Migration 243
 )
 
 DIENST = "RechnungsFee"

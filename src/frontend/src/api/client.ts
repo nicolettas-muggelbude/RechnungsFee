@@ -427,6 +427,12 @@ export type Unternehmen = {
   mollie_konto_id?: number | null
   mollie_ab?: string | null
   mollie_token_gesetzt?: boolean
+  // Migration 243: SumUp-Auszahlungen
+  sumup_aktiv?: boolean
+  sumup_konto_id?: number | null
+  sumup_ab?: string | null
+  sumup_token_gesetzt?: boolean
+  sumup_haendler?: string | null
   // Issue #451: Rechnungspostfach per IMAP
   postfach_aktiv?: boolean
   imap_host?: string | null
@@ -507,12 +513,14 @@ export interface UnternehmenGeheimnisEingabe {
   backup_smb_passwort?: string | null
   hellocash_token?: string | null
   mollie_token?: string | null
+  sumup_token?: string | null
   smtp_passwort_entfernen?: boolean
   imap_passwort_entfernen?: boolean
   backup_extern_passwort_entfernen?: boolean
   backup_smb_passwort_entfernen?: boolean
   hellocash_token_entfernen?: boolean
   mollie_token_entfernen?: boolean
+  sumup_token_entfernen?: boolean
 }
 export type UnternehmenEingabe = Partial<Unternehmen> & UnternehmenGeheimnisEingabe
 
@@ -3174,6 +3182,10 @@ export const MOLLIE_KEY = ['mollie-abgleich']
 export const mollieTesten = () =>
   request<{ abrechnungen: number; letzte: string | null }>('/mollie/test', { method: 'POST' })
 export const mollieAbgleich = () => request<MollieAbgleich>('/mollie/abgleich', { method: 'POST' })
+
+// Migration 243: SumUp-Auszahlungen (Stufe 1: Verbindungstest)
+export const sumupTesten = () =>
+  request<{ haendler: string; auszahlungen: number; letzte: string | null }>('/sumup/test', { method: 'POST' })
 export const helloCashZbonAbgleich = () =>
   request<HelloCashZbonAbgleich>('/hellocash/zbons/abgleich', { method: 'POST' })
 // hintergrund (Takt, App-Start): zusätzlich eine Etappe Einzelabfragen (Warengruppe, Lager, Kommentar);

@@ -41,9 +41,9 @@ from database.seed import (
     FAHRTKOSTEN_PKW_BESCHREIBUNG,
     PAUSCHALEN_NAMEN, PAUSCHALE_HOMEOFFICE, PAUSCHALE_VERPFLEGUNG, PAUSCHALE_KM,
 )
-from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf, hellocash, mollie, formularfelder
+from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf, hellocash, mollie, sumup, formularfelder
 
-SCHEMA_VERSION = 242
+SCHEMA_VERSION = 243
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -147,6 +147,7 @@ app.include_router(rechnungen_import.router)
 app.include_router(verlauf.router)
 app.include_router(hellocash.router)
 app.include_router(mollie.router)
+app.include_router(sumup.router)
 app.include_router(formularfelder.router)
 
 
@@ -5209,6 +5210,17 @@ def _run_migrations() -> None:
             conn.execute(text("PRAGMA user_version = 242"))
             conn.commit()
             print("[Migration] Schema auf Version 242 (Mollie-Abrechnungen buchen, Issue #647)")
+    if version < 243:
+        with engine.connect() as conn:
+            # Issue #647 Stufe 2: SumUp-Auszahlungen (Gebühren + Auszahlung als Geldtransit)
+            _spalten = {r[1] for r in conn.execute(text("PRAGMA table_info(unternehmen)")).fetchall()}
+            for name, typ in [("sumup_aktiv", "BOOLEAN NOT NULL DEFAULT 0"), ("sumup_token", "TEXT"),
+                              ("sumup_konto_id", "INTEGER"), ("sumup_ab", "DATE"), ("sumup_haendler", "VARCHAR(20)")]:
+                if _spalten and name not in _spalten:
+                    conn.execute(text(f"ALTER TABLE unternehmen ADD COLUMN {name} {typ}"))
+            conn.execute(text("PRAGMA user_version = 243"))
+            conn.commit()
+            print("[Migration] Schema auf Version 243 (SumUp-Auszahlungen, Issue #647)")
 
 
 def _repariere_vorlagen_positionen_634(conn) -> int:

@@ -5,7 +5,7 @@ import {
   getUnternehmen, updateUnternehmen, uploadLogo, deleteLogo, getLogoUrl, sendeTestMail, postfachTesten, getProfile, isTauri,
   getKontenAlle, helloCashTesten, STEUERBEFREIUNGEN_4, type Unternehmen, type HelloCashTestErgebnis,
   helloCashZbonAbgleich, HELLOCASH_ZBON_KEY, type HelloCashZbonAbgleich,
-  mollieTesten, mollieAbgleich, MOLLIE_KEY, type MollieAbgleich,
+  mollieTesten, mollieAbgleich, MOLLIE_KEY, type MollieAbgleich, sumupTesten,
   uploadSignaturBild, getSignaturBildUrl, getMahnwesenEinstellungen,
 } from '../../api/client'
 import { InfoTooltip } from '../../components/InfoTooltip'
@@ -2494,6 +2494,114 @@ function MollieSektion({ data }: { data: Unternehmen }) {
 }
 
 // ---------------------------------------------------------------------------
+// SumUp-Auszahlungen (Migration 243) – Stufe 1: Zugang und Verbindungstest
+// ---------------------------------------------------------------------------
+
+function SumupSektion({ data }: { data: Unternehmen }) {
+  const qc = useQueryClient()
+  const [aktiv, setAktiv] = useState(data.sumup_aktiv ?? false)
+  const [token, setToken] = useState('')
+  const [tokenEntfernen, setTokenEntfernen] = useState(false)
+  const [kontoId, setKontoId] = useState(data.sumup_konto_id ? String(data.sumup_konto_id) : '')
+  const [ab, setAb] = useState(data.sumup_ab ?? '')
+  const [gespeichert, setGespeichert] = useState(false)
+  const [fehler, setFehler] = useState<string | null>(null)
+  const [laeuft, setLaeuft] = useState(false)
+  const [meldung, setMeldung] = useState<string | null>(null)
+  const { data: konten = [] } = useQuery({ queryKey: ['konten-alle'], queryFn: getKontenAlle, enabled: aktiv })
+  const dienstleister = konten.filter(k => k.aktiv !== false && k.kontoart === 'zahlungsdienstleister')
+
+  const mut = useMutation({
+    mutationFn: () => updateUnternehmen({
+      sumup_aktiv: aktiv,
+      sumup_token: token.trim() || null,
+      sumup_token_entfernen: tokenEntfernen && !token.trim(),
+      sumup_konto_id: kontoId ? parseInt(kontoId) : null,
+      sumup_ab: ab || null,
+    }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['unternehmen'] })
+      setToken('')
+      setTokenEntfernen(false)
+      setGespeichert(true)
+      setFehler(null)
+      setTimeout(() => setGespeichert(false), 2500)
+    },
+    onError: (e: Error) => setFehler(e.message),
+  })
+
+  async function testen() {
+    setLaeuft(true)
+    setMeldung(null)
+    setFehler(null)
+    try {
+      const t = await sumupTesten()
+      qc.invalidateQueries({ queryKey: ['unternehmen'] })
+      setMeldung(`✓ Verbindung OK – Händlernummer ${t.haendler}, ${t.auszahlungen} Auszahlung${t.auszahlungen === 1 ? '' : 'en'} in den letzten 31 Tagen` +
+        (t.letzte ? `, letzte am ${new Date(t.letzte + 'T00:00:00').toLocaleDateString('de-DE')}.` : '.'))
+    } catch (e) {
+      setFehler(e instanceof Error ? e.message : 'Unbekannter Fehler')
+    } finally {
+      setLaeuft(false)
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <h3 className="text-sm font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wide">SumUp</h3>
+      <label className="flex items-start gap-3 cursor-pointer">
+        <input type="checkbox" checked={aktiv} onChange={e => setAktiv(e.target.checked)}
+          className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600" />
+        <div>
+          <span className="text-sm font-medium text-slate-700 dark:text-slate-200">SumUp-Auszahlungen buchen</span>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Im Aufbau: Zugang und Verbindungstest. Das Buchen von Gebühren und Auszahlungen folgt.
+          </p>
+        </div>
+      </label>
+      {aktiv && (
+        <div className="space-y-3">
+          <Field label={<>API-Schlüssel <span className="text-xs text-slate-400 font-normal">(me.sumup.com → Einstellungen → Für Entwickler → Toolkit → API-Schlüssel. Er hat bei SumUp immer vollen Zugriff, behandle ihn wie ein Passwort. RechnungsFee liest damit nur.)</span></>}>
+            <input type="password" autoComplete="new-password" value={token}
+              onChange={e => { setToken(e.target.value); setTokenEntfernen(false) }}
+              placeholder={passwortPlatzhalter(data.sumup_token_gesetzt, tokenEntfernen, '••••••••')} className={inputCls} />
+            <GespeichertesPasswort gesetzt={data.sumup_token_gesetzt} neuEingegeben={!!token}
+              entfernen={tokenEntfernen} onEntfernenChange={setTokenEntfernen} />
+          </Field>
+          <div className="grid grid-cols-2 gap-3 items-center">
+            <span className="text-sm text-slate-600 dark:text-slate-300">SumUp-Konto</span>
+            <select value={kontoId} onChange={e => setKontoId(e.target.value)} aria-label="SumUp-Konto" className={inputCls}>
+              <option value="">– bitte wählen –</option>
+              {dienstleister.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}
+            </select>
+            <span className="text-sm text-slate-600 dark:text-slate-300">Auszahlungen buchen ab</span>
+            <DateInput value={ab} onChange={setAb} className={inputCls} />
+          </div>
+          {data.sumup_haendler && (
+            <p className="text-xs text-slate-500 dark:text-slate-400">Händlernummer: {data.sumup_haendler}</p>
+          )}
+        </div>
+      )}
+      {fehler && <p className="text-sm text-red-600 dark:text-red-400">{fehler}</p>}
+      <div className="flex items-center gap-3 flex-wrap">
+        <button type="button" onClick={() => mut.mutate()} disabled={mut.isPending}
+          className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg disabled:opacity-50 transition-colors">
+          {mut.isPending ? 'Speichern…' : 'SumUp speichern'}
+        </button>
+        {aktiv && data.sumup_aktiv && data.sumup_token_gesetzt && (
+          <button type="button" onClick={testen} disabled={laeuft}
+            className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 disabled:opacity-50">
+            {laeuft ? 'Prüfe…' : 'Verbindung testen'}
+          </button>
+        )}
+        {gespeichert && <span className="text-sm text-green-600 dark:text-green-400">✓ Gespeichert</span>}
+      </div>
+      {meldung && <p className="text-sm text-green-600 dark:text-green-400">{meldung}</p>}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
 // Mail-Signatur-Sektion
 // ---------------------------------------------------------------------------
 
@@ -3078,6 +3186,11 @@ export function UnternehmenPage() {
           {activeTab === 'rechnungen' && (
             <div className="mt-8 pt-6 border-t border-slate-200 dark:border-slate-700">
               <MollieSektion data={data} />
+            </div>
+          )}
+          {activeTab === 'rechnungen' && (
+            <div className="mt-8 pt-6 border-t border-slate-200 dark:border-slate-700">
+              <SumupSektion data={data} />
             </div>
           )}
 
