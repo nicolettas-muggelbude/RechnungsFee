@@ -57,24 +57,36 @@ def _euro(b: Decimal) -> str:
     return f"{b:,.2f} €".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
+RUECK_METHODEN = ("refund", "chargeback")   # Minderung der Einnahme, nicht automatisch buchbar
+
+
 def summen(abrechnung: dict) -> dict:
-    """Umsatz, Gebühren (brutto), davon ausgewiesene USt und Auszahlung einer Abrechnung."""
-    umsatz = abzuege = gebuehren = ust = Decimal("0")
+    """Umsatz, Abzüge, Gebühren (brutto), ausgewiesene USt und Auszahlung einer Abrechnung.
+
+    Minusposten im Umsatz heißen im Dashboard „Abzüge“. Darunter sind „Application Fees“ – Gebühren,
+    die eine über Mollie angeschlossene App einbehält (z. B. helloCash, 0,89 % je Kartenzahlung) – und
+    Rückerstattungen/Rückbuchungen (method refund/chargeback). Die eigentlichen Mollie-Gebühren
+    stehen unter costs."""
+    umsatz = abzuege = app = rueck = gebuehren = ust = Decimal("0")
     for monate in (abrechnung.get("periods") or {}).values():
         for periode in (monate or {}).values():
             for r in (periode or {}).get("revenue") or []:
-                # Rückerstattungen/Rückbuchungen stehen als Minusbeträge im Umsatz – im Dashboard „Abzüge“
                 b = _betrag(r.get("amountGross"))
-                if b < 0:
-                    abzuege -= b
-                else:
+                if b >= 0:
                     umsatz += b
+                    continue
+                abzuege -= b
+                if str(r.get("method") or "") in RUECK_METHODEN:
+                    rueck -= b
+                else:
+                    app -= b
+                    ust += _betrag(r.get("amountVat"))
             for c in (periode or {}).get("costs") or []:
                 gebuehren += _betrag(c.get("amountGross"))
                 ust += _betrag(c.get("amountVat"))
-    return {"umsatz": umsatz.quantize(CENT, ROUND_HALF_UP), "abzuege": abzuege.quantize(CENT, ROUND_HALF_UP),
-            "gebuehren": gebuehren.quantize(CENT, ROUND_HALF_UP),
-            "ust": ust.quantize(CENT, ROUND_HALF_UP), "auszahlung": _betrag(abrechnung.get("amount")).quantize(CENT)}
+    q = lambda b: b.quantize(CENT, ROUND_HALF_UP)  # noqa: E731
+    return {"umsatz": q(umsatz), "abzuege": q(abzuege), "app_gebuehren": q(app), "rueckerstattungen": q(rueck),
+            "gebuehren": q(gebuehren), "ust": q(ust), "auszahlung": _betrag(abrechnung.get("amount")).quantize(CENT)}
 
 
 def _kategorie(db: Session, name: str) -> Kategorie:
@@ -124,9 +136,16 @@ def abrechnung_buchen(db: Session, konto: Konto, s: dict) -> tuple[list[Journale
     if z["gebuehren"] > 0:
         buchungen.append(_buchen(db, datum, f"Mollie Abrechnung {ref}: Gebühren", z["gebuehren"],
                                  _kategorie(db, "Bankgebühren"), konto, ref))
-        if z["ust"] > 0:
-            hinweise.append(f"Mollie weist {_euro(z['ust'])} Umsatzsteuer auf den Gebühren aus. Gebucht ohne "
-                            f"Vorsteuer – bitte mit dem Steuerbüro klären.")
+    if z["app_gebuehren"] > 0:
+        # z. B. helloCash: Transaktionsgebühr je Kartenzahlung, von Mollie einbehalten
+        buchungen.append(_buchen(db, datum, f"Mollie Abrechnung {ref}: Application Fees (Gebühr der Kassen-App)",
+                                 z["app_gebuehren"], _kategorie(db, "Bankgebühren"), konto, ref))
+    if z["ust"] > 0:
+        hinweise.append(f"Mollie weist {_euro(z['ust'])} Umsatzsteuer auf den Gebühren aus. Gebucht ohne "
+                        f"Vorsteuer – bitte mit dem Steuerbüro klären.")
+    if z["rueckerstattungen"] > 0:
+        hinweise.append(f"{_euro(z['rueckerstattungen'])} Rückerstattungen/Rückbuchungen nicht gebucht. Wurden sie nicht "
+                        f"schon an der Kasse storniert, bitte als Minderung der Einnahme von Hand buchen.")
     if z["auszahlung"] > 0:
         buchungen.append(_buchen(db, datum, f"Mollie Abrechnung {ref}: Auszahlung an Bank", z["auszahlung"],
                                  _kategorie(db, GELDTRANSIT_NAME), konto, ref))
@@ -215,7 +234,7 @@ def abrechnungen_buchen(db: Session, token: str) -> dict:
                 buchungen, hinweise, z = abrechnung_buchen(db, konto, s)
                 eintrag_db = ZahlungsdienstleisterAbrechnung(
                     anbieter=ANBIETER, abrechnung_id=s["id"], referenz=z["referenz"][:60], datum=z["datum"],
-                    betrag=z["auszahlung"], gebuehren=z["gebuehren"],
+                    betrag=z["auszahlung"], gebuehren=z["gebuehren"] + z["app_gebuehren"],
                     journal_ids=json.dumps([e.id for e in buchungen]),
                     hinweise=json.dumps(hinweise, ensure_ascii=False) if hinweise else None)
                 db.add(eintrag_db)

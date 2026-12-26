@@ -242,3 +242,44 @@ def test_anderer_betrag_oder_ohne_referenz_wird_nicht_erkannt(db, konto_mollie):
     _, ohne_ref = _bank_tx(db, 98.61, "Mollie Auszahlung")
     _, zu_spaet = _bank_tx(db, 98.61, "1234567.2701.01", tag=date(2027, 2, 5))
     assert all(abrechnung_zur_bank_tx(db, t) is None for t in (falscher_betrag, ohne_ref, zu_spaet))
+
+
+def _echte_abrechnung_2611():
+    # Aufbau wie die echte Antwort vom 25.11.2026: Gebühr der Kassen-App als Minusposten im Umsatz
+    return {"resource": "settlement", "id": "stl_app", "reference": "1111111.2611.01", "status": "paidout",
+            "createdAt": "2026-11-25T05:00:00+00:00", "settledAt": "2026-11-25T06:00:00+00:00",
+            "amount": {"currency": "EUR", "value": "764.96"},
+            "periods": {"2026": {"11": {"revenue": [
+                {"description": "Application Fees", "method": None, "count": 9,
+                 "amountNet": _geld(-6.88), "amountVat": _geld(0), "amountGross": _geld(-6.88)},
+                {"description": "Point of sale", "method": "pointofsale", "count": 9,
+                 "amountNet": _geld(771.84), "amountVat": None, "amountGross": _geld(771.84)}]}}}}
+
+
+def test_application_fees_werden_als_gebuehr_gebucht(db, konto_mollie):
+    db.query(Unternehmen).first().mollie_ab = date(2026, 11, 1)
+    db.commit()
+    konto_mollie["liste"] = [_echte_abrechnung_2611()]
+    erg = mollie_api.abgleich(db=db)
+    g = erg.gebucht[0]
+    assert (g.umsatz, g.abzuege, g.gebuehren, g.betrag) == (D("771.84"), D("6.88"), D("0.00"), D("764.96"))
+    assert not g.hinweise
+    app, aus = _buchungen(db)
+    assert "Application Fees" in app.beschreibung and app.brutto_betrag == D("6.88") and app.vorsteuer_betrag == 0
+    assert db.get(Kategorie, app.kategorie_id).name == "Bankgebühren"
+    assert aus.brutto_betrag == D("764.96")
+    # Mollie-Konto nach Z-Bon (+771,84) ausgeglichen: 771,84 − 6,88 − 764,96 = 0
+    assert D("771.84") - app.brutto_betrag - aus.brutto_betrag == 0
+    assert db.query(ZahlungsdienstleisterAbrechnung).one().gebuehren == D("6.88")
+
+
+def test_rueckerstattung_nur_als_hinweis(db, konto_mollie):
+    s = _abrechnung("stl_r", "R9", "2027-01-05", 100.0, 0.0, auszahlung=90.00)
+    s["periods"]["2027"]["01"]["costs"] = []
+    s["periods"]["2027"]["01"]["revenue"].append(
+        {"description": "Refunds", "method": "refund", "count": 1, "amountNet": _geld(-10),
+         "amountVat": None, "amountGross": _geld(-10)})
+    konto_mollie["liste"] = [s]
+    erg = mollie_api.abgleich(db=db)
+    assert "10,00 € Rückerstattungen" in erg.gebucht[0].hinweise[0]
+    assert [e.brutto_betrag for e in _buchungen(db)] == [D("90.00")]
