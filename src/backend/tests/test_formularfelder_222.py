@@ -277,3 +277,32 @@ def test_migration_222_bestehende_db(tmp_path: Path, monkeypatch):
     assert "branche" in spalten["unternehmen"]
     for t in ("kunden", "artikel", "rechnungspositionen"):
         assert "zusatzfelder" in spalten[t]
+
+
+def test_mehrzeiliger_text_bis_2000_zeichen_und_einzeilig_auf_rechnung(fahrrad):
+    """Textfelder wachsen mit (mehrzeilig): Umbrüche bleiben gespeichert, auf der Rechnung
+    stehen sie in einer Zeile."""
+    a = _rad(fahrrad, modell="Kathmandu\nHybrid 625")
+    assert a.zusatzfelder["modell"] == "Kathmandu\nHybrid 625"
+    update_artikel(a.id, ArtikelUpdate(zusatzfelder={"modell": "x" * 2000}), fahrrad)
+    with pytest.raises(HTTPException):
+        update_artikel(a.id, ArtikelUpdate(zusatzfelder={"modell": "x" * 2001}), fahrrad)
+    update_artikel(a.id, ArtikelUpdate(zusatzfelder={"modell": "Kathmandu\nHybrid 625", "rahmennummer": "WCU1"}), fahrrad)
+    r = _rechnung(fahrrad, fahrrad.get(Artikel, a.id))
+    assert positionstext(r.positionen[0], r).endswith("Modell: Kathmandu, Hybrid 625 · Rahmennummer: WCU1")
+
+
+# --- Migration 239: EAN als GlobalID (BT-157) in der E-Rechnung -------------
+
+def test_ean_als_gtin_in_der_erechnung(db):
+    from utils.zugferd import gtin_gueltig
+    assert gtin_gueltig("4006381333931") and gtin_gueltig("96385074")
+    assert not gtin_gueltig("4006381333932") and not gtin_gueltig("12345") and not gtin_gueltig(None)
+    unt = {c.name: getattr(db.query(Unternehmen).one(), c.name) for c in Unternehmen.__table__.columns}
+    a = db.get(Artikel, create_artikel(ArtikelCreate(typ="artikel", bezeichnung="Maus", vk_brutto=Decimal("20"),
+                                                     ean="4006381333931"), db).id)
+    xml = generate_zugferd_xml(_rechnung(db, a), unt)
+    assert b'<ram:GlobalID schemeID="0160">4006381333931</ram:GlobalID>' in xml
+    b = db.get(Artikel, create_artikel(ArtikelCreate(typ="artikel", bezeichnung="Kabel", vk_brutto=Decimal("5"),
+                                                     ean="4711"), db).id)   # Hausnummer, keine GTIN
+    assert b"GlobalID" not in generate_zugferd_xml(_rechnung(db, b), unt)

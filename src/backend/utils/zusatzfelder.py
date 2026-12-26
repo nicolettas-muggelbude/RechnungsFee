@@ -18,7 +18,7 @@ from fastapi import HTTPException
 from sqlalchemy import event, func
 from sqlalchemy.orm import Session, attributes
 
-MAX_TEXT = 500
+MAX_TEXT = 2000  # mehrzeilige Textfelder (z. B. Gerätelisten), vorher 500
 
 
 def bereich_fuer_artikel(typ: str | None) -> str:
@@ -148,7 +148,9 @@ def positionszeile(pos, rechnung=None) -> str:
         angaben = _angaben_der_position(pos, rechnung)
     except Exception:
         return ""
-    return " · ".join(f"{a['bezeichnung']}: {a['wert']}" for a in angaben if a.get("wert"))
+    # mehrzeilige Werte auf der Rechnung in einer Zeile (Umbrüche → Komma)
+    return " · ".join(f"{a['bezeichnung']}: {', '.join(t.strip() for t in str(a['wert']).splitlines() if t.strip())}"
+                      for a in angaben if a.get("wert"))
 
 
 def positionstext(pos, rechnung=None) -> str:

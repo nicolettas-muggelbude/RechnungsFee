@@ -66,6 +66,7 @@ const ZIELFELDER: Record<ImportTyp, { key: string; label: string }[]> = {
     { key: 'vk_brutto', label: 'VK Brutto' },
     { key: 'ek_netto', label: 'EK Netto' },
     { key: 'artikelcode', label: 'Artikelcode' },
+    { key: 'ean', label: 'EAN' },
     { key: 'hersteller', label: 'Hersteller' },
     { key: 'beschreibung', label: 'Beschreibung' },
     { key: 'gruppe', label: 'Warengruppe (wird automatisch angelegt)' },

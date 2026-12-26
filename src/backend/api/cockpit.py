@@ -28,6 +28,7 @@ _EINNAHMEN_ZEILEN_SKIP = {17, 18, 106, 107}
 _AUSGABEN_ZEILEN_SKIP  = {57}
 # Issue #607: AfA aus dem Anlagenverzeichnis, gleicher Name wie die Journal-Kategorie (Zeile 33)
 AFA_KATEGORIE = "Abschreibungen (AfA)"
+RESTBUCHWERT_KATEGORIE = "Restbuchwert verkaufter Anlagegüter"
 
 
 def _parse_zeitraum(zeitraum: str, wert: str) -> tuple[list[tuple[int, int]], int, str]:
@@ -252,7 +253,7 @@ def get_cockpit(
 
     # Issue #607: Anschaffungen auf Anlage-Kategorien zählen nicht mit dem Kaufpreis, sondern
     # über die AfA aus dem Anlagenverzeichnis - wie in der EÜR (Zeile 33), monatsweise verteilt
-    from api.anlageverzeichnis import afa_je_monat, offene_anschaffungen
+    from api.anlageverzeichnis import afa_je_monat, offene_anschaffungen, restbuchwert_bei_verkauf
     from database.models import Anlagegut
     for gut in db.query(Anlagegut).filter(Anlagegut.aktiv == True).all():  # noqa: E712
         for monat, afa in afa_je_monat(gut, jahr).items():
@@ -260,6 +261,14 @@ def get_cockpit(
             if (jahr, monat) in periode_set:
                 kpi_aus += afa
                 kat_aus[AFA_KATEGORIE] = kat_aus.get(AFA_KATEGORIE, ZERO) + afa
+        # Verkauf: Restbuchwert im Verkaufsmonat als Aufwand, wie in der EÜR (Zeile 38)
+        rest = restbuchwert_bei_verkauf(gut, jahr)
+        if rest:
+            monat = gut.verkauft_am.month
+            monats_aus[monat] += rest
+            if (jahr, monat) in periode_set:
+                kpi_aus += rest
+                kat_aus[RESTBUCHWERT_KATEGORIE] = kat_aus.get(RESTBUCHWERT_KATEGORIE, ZERO) + rest
 
     # Runden
     def r(v: Decimal) -> float:

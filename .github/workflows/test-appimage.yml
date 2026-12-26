@@ -40,10 +40,10 @@ jobs:
       - name: Backend-Sidecar bauen
         run: bash scripts/build-sidecar.sh
 
-      - name: Node.js 22 einrichten
+      - name: Node.js 24 einrichten
         uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version: '24'
           cache: 'npm'
           cache-dependency-path: src/frontend/package-lock.json
 

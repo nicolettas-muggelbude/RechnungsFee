@@ -4,6 +4,8 @@ import {
   getSchnellbuchungen, createSchnellbuchung, updateSchnellbuchung, deleteSchnellbuchung,
   getKategorien, type Schnellbuchung, type SchnellbuchungCreate,
 } from '../../api/client'
+import { KategorieGruppen } from '../../components/KategorieGruppen'
+import { passtZurArt } from '../../utils/kategorieArt'
 
 interface Props {
   onAuswahl: (preset: Schnellbuchung) => void
@@ -80,6 +82,10 @@ function VerwaltenDialog({ presets, onClose, onChange }: {
     queryKey: ['kategorien', 'alle-aktive'],
     queryFn: () => getKategorien(true, false),
   })
+  // Issue #709: nur Kategorien zur gewählten Art; passt die gespeicherte nicht (Art gewechselt
+  // oder Altbestand), gilt sie als nicht gewählt
+  const passendeKategorien = (kategorien ?? []).filter(k => passtZurArt(k, formular.art))
+  const kategorieId = passendeKategorien.some(k => k.id === formular.kategorie_id) ? formular.kategorie_id : 0
 
   function neuFormular() {
     setBearbeitenId(null)
@@ -95,17 +101,18 @@ function VerwaltenDialog({ presets, onClose, onChange }: {
   }
 
   async function speichern() {
-    if (!formular.name.trim() || !formular.kategorie_id || !formular.beschreibung.trim()) {
+    if (!formular.name.trim() || !kategorieId || !formular.beschreibung.trim()) {
       setFehler('Name, Kategorie und Buchungstext sind erforderlich.')
       return
     }
     setSpeichertLaedt(true)
     setFehler(null)
     try {
+      const daten = { ...formular, kategorie_id: kategorieId }
       if (bearbeitenId) {
-        await updateSchnellbuchung(bearbeitenId, formular)
+        await updateSchnellbuchung(bearbeitenId, daten)
       } else {
-        await createSchnellbuchung(formular)
+        await createSchnellbuchung(daten)
       }
       onChange()
       neuFormular()
@@ -198,14 +205,13 @@ function VerwaltenDialog({ presets, onClose, onChange }: {
             <div>
               <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Kategorie</label>
               <select
-                value={formular.kategorie_id || ''}
+                value={kategorieId || ''}
                 onChange={e => setFormular(f => ({ ...f, kategorie_id: Number(e.target.value) }))}
                 className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
               >
                 <option value="">– wählen –</option>
-                {(kategorien ?? []).map(k => (
-                  <option key={k.id} value={k.id}>{k.name}</option>
-                ))}
+                {/* Issue #709: gruppiert wie der Kategorie-Filter im Journal (#689), nur passend zur Art */}
+                <KategorieGruppen kategorien={passendeKategorien} />
               </select>
             </div>
             <div>

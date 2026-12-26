@@ -252,9 +252,15 @@ export function EUERPage() {
           </div>
 
           {/* Anlage AVEÜR – AfA automatisch oder Hinweis */}
-          {parseFloat(ergebnis.aveur_afa) > 0 ? (
+          {parseFloat(ergebnis.aveur_afa) > 0 || parseFloat(ergebnis.aveur_restbuchwert ?? '0') > 0 ? (
             <div className="bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 rounded-xl p-4 text-sm text-blue-800 dark:text-blue-200">
-              <strong>Anlage AVEÜR:</strong> AfA {ergebnis.jahr} ({euroFmt(ergebnis.aveur_afa)}) wurde automatisch aus dem Anlagenverzeichnis in Zeile {ergebnis.zeile_afa} eingetragen.
+              <strong>Anlage AVEÜR:</strong>{' '}
+              {parseFloat(ergebnis.aveur_afa) > 0 && (
+                <>AfA {ergebnis.jahr} ({euroFmt(ergebnis.aveur_afa)}) wurde automatisch aus dem Anlagenverzeichnis in Zeile {ergebnis.zeile_afa} eingetragen.</>
+              )}
+              {parseFloat(ergebnis.aveur_restbuchwert ?? '0') > 0 && (
+                <span className="ml-1">Restbuchwert verkaufter Anlagegüter ({euroFmt(ergebnis.aveur_restbuchwert ?? '0')}) steht in Zeile {ergebnis.zeile_restbuchwert}.</span>
+              )}
               {parseFloat(ergebnis.anlage_zugaenge) > 0 && (
                 <span className="ml-1">Anlagezugänge {ergebnis.jahr}: {euroFmt(ergebnis.anlage_zugaenge)}.</span>
               )}

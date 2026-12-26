@@ -42,6 +42,8 @@ ART_LABELS = {
     "storno": "Verkauf storniert",
     "abzug_manuell": "Manueller Abzug",
     "korrektur": "Bestandskorrektur",
+    "kasse": "Verkauf Kasse",              # Issue #647: Bon aus helloCash
+    "kasse_storno": "Kassenbon storniert",
 }
 
 
@@ -111,6 +113,34 @@ def _berechne_preise(
     return vk_brutto, vk_netto, ek_brutto
 
 
+def preise_angleichen(db, ist_kleinunternehmer: bool) -> int:
+    """Migration 240: leitet bei allen Artikeln den nicht eingegebenen Preis (laut vk_eingabe) neu ab,
+    wo er nicht zu _berechne_preise passt – z. B. nach einem Wechsel des Kleinunternehmer-Status
+    (bei § 19 ist vk_netto = vk_brutto, danach blieb der Nettopreis gleich dem Bruttopreis) oder bei
+    Artikeln aus dem CSV-Import (Netto auf den Cent gerundet). Der eingegebene Preis bleibt.
+    Arbeitet per SQL, daher mit Session und roher Connection nutzbar. Gibt die Zahl der Artikel zurück."""
+    from sqlalchemy import text
+
+    def _d(x):
+        return Decimal(str(x)) if x is not None else None
+
+    geaendert = 0
+    for aid, netto, brutto, eingabe, ek, satz, diff in db.execute(text(
+        "SELECT id, vk_netto, vk_brutto, vk_eingabe, ek_netto, steuersatz, differenzbesteuerung FROM artikel"
+    )).fetchall():
+        if brutto is None and netto is None:
+            continue
+        b_alt, n_alt = _d(brutto) or Decimal("0"), _d(netto)
+        b_neu, n_neu, _ = _berechne_preise(b_alt, n_alt, eingabe or "brutto", _d(ek), _d(satz) or Decimal("0"),
+                                                   bool(diff), ist_kleinunternehmer)
+        if n_alt is not None and abs(b_neu - b_alt) < Decimal("0.00005") and abs(n_neu - n_alt) < Decimal("0.00005"):
+            continue
+        db.execute(text("UPDATE artikel SET vk_brutto = :b, vk_netto = :n WHERE id = :id"),
+                   {"b": float(b_neu), "n": float(n_neu), "id": aid})
+        geaendert += 1
+    return geaendert
+
+
 def _naechste_artikelnummer(db: Session) -> str:
     nk = db.query(Nummernkreis).filter(Nummernkreis.typ == "artikel").first()
     if not nk:
@@ -139,6 +169,7 @@ def suche_artikel(
             (
                 Artikel.artikelnummer.ilike(qlike)
                 | Artikel.artikelcode.ilike(qlike)
+                | Artikel.ean.ilike(qlike)
                 | Artikel.lieferanten_artikelnr.ilike(qlike)
                 | Artikel.bezeichnung.ilike(qlike)
                 | Lieferant.firmenname.ilike(qlike)
@@ -198,6 +229,18 @@ def _prüfe_erloes_kategorie(kategorie_id: Optional[int], db: Session) -> None:
         )
 
 
+def _prüfe_ean(ean: Optional[str], db: Session, artikel_id: Optional[int] = None) -> None:
+    """Migration 239: eine EAN gehört zu genau einem Artikel (helloCash verlangt das ebenfalls)."""
+    if not ean:
+        return
+    q = db.query(Artikel).filter(Artikel.ean == ean)
+    if artikel_id is not None:
+        q = q.filter(Artikel.id != artikel_id)
+    anderer = q.first()
+    if anderer:
+        raise HTTPException(409, f"Die EAN {ean} ist schon beim Artikel {anderer.artikelnummer} {anderer.bezeichnung} eingetragen.")
+
+
 def _prüfe_steuersatz(satz: Decimal, db: Session) -> None:
     erlaubt = {row.satz for row in db.query(UstSatz).filter(UstSatz.ist_aktiv == True).all()}
     if satz not in erlaubt:
@@ -212,6 +255,7 @@ def create_artikel(data: ArtikelCreate, db: Session = Depends(get_db)):
     if not data.differenzbesteuerung:
         _prüfe_steuersatz(data.steuersatz, db)
     _prüfe_erloes_kategorie(data.erloes_kategorie_id, db)
+    _prüfe_ean(data.ean, db)
     unternehmen = db.query(Unternehmen).first()
     _prüfe_lagerfuehrung(data.lager_aktiv, unternehmen)
     vk_brutto, vk_netto, ek_brutto = _berechne_preise(
@@ -235,6 +279,7 @@ def create_artikel(data: ArtikelCreate, db: Session = Depends(get_db)):
         lieferanten_artikelnr=data.lieferanten_artikelnr if data.typ != "dienstleistung" else None,
         hersteller=data.hersteller,
         artikelcode=data.artikelcode,
+        ean=data.ean,
         beschreibung=data.beschreibung,
         gruppe_id=data.gruppe_id,
         erloes_kategorie_id=data.erloes_kategorie_id,
@@ -288,6 +333,8 @@ def update_artikel(artikel_id: int, data: ArtikelUpdate, db: Session = Depends(g
         _prüfe_steuersatz(update["steuersatz"], db)
     if "erloes_kategorie_id" in update:
         _prüfe_erloes_kategorie(update["erloes_kategorie_id"], db)
+    if "ean" in update:
+        _prüfe_ean(update["ean"], db, artikel.id)
 
     # Preise neu berechnen wenn vk_brutto, vk_netto, steuersatz oder differenzbesteuerung geändert wurde
     vk_brutto_in = update.get("vk_brutto", artikel.vk_brutto)
@@ -450,9 +497,9 @@ def get_artikel_verlauf(
         if arten is not None and b.art not in arten:
             continue
         ist_storniert = _ist_storniert(b, storno_herkuenfte)
-        if b.art in ("abgang", "abzug_manuell") and not ist_storniert:
+        if b.art in ("abgang", "abzug_manuell", "kasse") and not ist_storniert:
             abgang += b.menge
-        elif b.art == "storno":
+        elif b.art in ("storno", "kasse_storno"):
             storno_abgang += abs(b.menge)
         elif b.art == "korrektur":
             korrektur += b.menge
@@ -504,6 +551,8 @@ def delete_artikel(artikel_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=409, detail=f"Artikel ist in {links} Rechnung(en) verwendet und kann nicht gelöscht werden.")
     if artikel.lager_aktiv and artikel.bestand_aktuell and artikel.bestand_aktuell != Decimal("0"):
         raise HTTPException(status_code=409, detail=f"Lagerbestand ist {artikel.bestand_aktuell} – bitte zuerst auf 0 setzen.")
+    from utils.hellocash_uebernahme import verknuepfungen_entfernen
+    verknuepfungen_entfernen(db, ["artikel", "dienstleistung"], artikel_id)  # Issue #647
     db.delete(artikel)
     db.commit()
 

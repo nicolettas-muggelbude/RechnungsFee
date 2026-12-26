@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   stornoJournaleintrag, getUnternehmen, getJournalBelegUrl, getJournalAnhangUrl, journalBelege, openUrl, isTauri, type JournalEintrag,
-  signaturAlsText,
+  signaturAlsText, zahlungsartAnzeige,
 } from '../../api/client'
 import { InfoTooltip } from '../../components/InfoTooltip'
 import { sendeUeberThunderbird, ThunderbirdNichtGefundenError } from '../../utils/thunderbirdVersand'
@@ -308,7 +308,7 @@ export function BuchungDetail({ eintrag: e, bereitsStorniert, onClose, onBearbei
             </div>
             <div className="text-xs text-slate-400 dark:text-slate-500 pt-1 flex items-center gap-1 flex-wrap">
               {e.externe_belegnr && <span>Ext. Belegnr.: {e.externe_belegnr} &nbsp;·&nbsp;</span>}
-              {e.zahlungsart === 'Keine' ? '—' : e.zahlungsart} &nbsp;·&nbsp; {new Date(e.erstellt_am).toLocaleString('de-DE')}
+              {e.zahlungsart === 'Keine' ? '—' : zahlungsartAnzeige(e)} &nbsp;·&nbsp; {new Date(e.erstellt_am).toLocaleString('de-DE')}
               &nbsp;·&nbsp;
               <BelegnrKopieren belegnr={e.belegnr} />
             </div>

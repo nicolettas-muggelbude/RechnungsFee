@@ -133,6 +133,18 @@ class UnternehmenBase(BaseModel):
     postfach_aktiv: bool = False
     hellocash_aktiv: bool = False      # Issue #647
     hellocash_zuordnung: Optional[str] = None  # JSON {helloCash-Zahlungsart: konto_id}
+    hellocash_kunden_intervall: int = 0  # Migration 236: 0 = aus, sonst 15/30/60 Minuten
+    hellocash_artikel_abgleich: bool = False  # Migration 238: Artikel/Bestand mit helloCash abgleichen
+    hellocash_zbon_ab: Optional[date] = None  # Migration 241: Z-Bons buchen ab (None = aus)
+    hellocash_zbon_abruf: str = "start"       # start | 15 | 30 | 60 | uhrzeit
+    hellocash_zbon_uhrzeit: str = "23:30"     # HH:MM, nur bei abruf=uhrzeit
+    hellocash_gutschein_satz: Optional[int] = None  # Migration 244: Gutscheinverkauf (0 % im Z-Bon) mit 7/19 % buchen
+    mollie_aktiv: bool = False                # Migration 242: Mollie-Abrechnungen buchen
+    mollie_konto_id: Optional[int] = None     # Konto des Zahlungsdienstleisters
+    mollie_ab: Optional[date] = None          # Abrechnungen buchen ab (None = aus)
+    sumup_aktiv: bool = False                 # Migration 243: SumUp-Auszahlungen buchen
+    sumup_konto_id: Optional[int] = None
+    sumup_ab: Optional[date] = None
     imap_host: Optional[str] = None
     imap_port: int = 993
     imap_ssl: bool = True
@@ -195,15 +207,45 @@ class UnternehmenBase(BaseModel):
             d = json.loads(v)
         except ValueError as e:
             raise ValueError("hellocash_zuordnung muss JSON sein") from e
-        if not isinstance(d, dict) or not all(isinstance(k, str) and isinstance(i, int) for k, i in d.items()):
+        # Konto-ID 0 = bewusst nicht buchen (z. B. Rechnung, Gutschein), Migration 241
+        if not isinstance(d, dict) or not all(isinstance(k, str) and isinstance(i, int) and i >= 0 for k, i in d.items()):
             raise ValueError("hellocash_zuordnung: Zahlungsart → Konto-ID")
         return json.dumps(d, ensure_ascii=False)
+
+    @field_validator("hellocash_zbon_abruf")
+    @classmethod
+    def check_hellocash_zbon_abruf(cls, v: str) -> str:
+        if v not in ("start", "15", "30", "60", "uhrzeit"):
+            raise ValueError("Z-Bon-Abruf muss start, 15, 30, 60 oder uhrzeit sein")
+        return v
+
+    @field_validator("hellocash_gutschein_satz")
+    @classmethod
+    def check_hellocash_gutschein_satz(cls, v: Optional[int]) -> Optional[int]:
+        if v not in (None, 7, 19):
+            raise ValueError("Gutscheinverkauf: nicht buchen, 7 oder 19 %")
+        return v
+
+    @field_validator("hellocash_zbon_uhrzeit")
+    @classmethod
+    def check_hellocash_zbon_uhrzeit(cls, v: str) -> str:
+        import re
+        if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v or ""):
+            raise ValueError("Uhrzeit für den Z-Bon-Abruf als HH:MM")
+        return v
 
     @field_validator("angebot_erinnerung_tage")
     @classmethod
     def check_angebot_erinnerung_tage(cls, v: int) -> int:
         if not 1 <= v <= 90:
             raise ValueError("Vorlauf für die Angebotserinnerung muss zwischen 1 und 90 Tagen liegen")
+        return v
+
+    @field_validator("hellocash_kunden_intervall")
+    @classmethod
+    def check_hellocash_kunden_intervall(cls, v: int) -> int:
+        if v not in (0, 15, 30, 60):
+            raise ValueError("Abrufintervall muss 0 (aus), 15, 30 oder 60 Minuten sein")
         return v
 
     @field_validator("imap_intervall_minuten")
@@ -313,11 +355,15 @@ class GeheimnisEingabe(BaseModel):
     backup_extern_passwort: Optional[str] = None
     backup_smb_passwort: Optional[str] = None
     hellocash_token: Optional[str] = None  # Issue #647
+    mollie_token: Optional[str] = None     # Migration 242
+    sumup_token: Optional[str] = None      # Migration 243
     smtp_passwort_entfernen: bool = False
     imap_passwort_entfernen: bool = False
     backup_extern_passwort_entfernen: bool = False
     backup_smb_passwort_entfernen: bool = False
     hellocash_token_entfernen: bool = False
+    mollie_token_entfernen: bool = False
+    sumup_token_entfernen: bool = False
 
 
 # Felder aus GeheimnisEingabe – laufen nie durch die setattr-Schleife der Stammdaten-Endpunkte
@@ -347,6 +393,9 @@ class UnternehmenResponse(UnternehmenBase):
     backup_extern_passwort_gesetzt: bool = False
     backup_smb_passwort_gesetzt: bool = False
     hellocash_token_gesetzt: bool = False
+    mollie_token_gesetzt: bool = False
+    sumup_token_gesetzt: bool = False
+    sumup_haendler: Optional[str] = None   # Migration 243: per Verbindungstest ermittelt
 
     model_config = {"from_attributes": True}
 
@@ -573,6 +622,7 @@ class JournalEintragResponse(BaseModel):
     lieferant_name: Optional[str] = None
     zahlungsart: str
     konto_id: Optional[int] = None  # Issue #670: Zahlungskonto, falls an der Buchung gesetzt
+    konto_name: Optional[str] = None  # Issue #647: Name des Zahlungskontos (Anzeige)
     art: str
     netto_betrag: Decimal
     ust_satz: Decimal
@@ -629,6 +679,8 @@ class JournalEintragResponse(BaseModel):
         if obj.kategorie:
             data.kategorie_kontenart = obj.kategorie.kontenart
             data.kategorie_name = obj.kategorie.name
+        if getattr(obj, "konto", None):
+            data.konto_name = obj.konto.name
         if obj.rechnung:
             data.rechnung_nr = obj.rechnung.rechnungsnummer
             data.rechnung_datum = obj.rechnung.datum
@@ -1217,6 +1269,7 @@ class MahnungHistorieItem(MahnungResponse):
 class MahnwesenRechnungMini(BaseModel):
     rechnung_id: int
     rechnungsnummer: Optional[str] = None
+    dokument_typ: Optional[str] = None  # Issue #714: Abschlagsrechnung öffnet ihre eigene Seite
     faellig_am: Optional[date] = None
     offener_betrag: Decimal
     mahnstufe_aktuell: int

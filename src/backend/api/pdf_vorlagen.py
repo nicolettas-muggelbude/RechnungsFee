@@ -143,6 +143,7 @@ def _unt_dict(unternehmen: Unternehmen | None) -> dict:
         "pdf_artikelnummer":    bool(unternehmen.pdf_artikelnummer),
         "pdf_positionsdatum":   bool(unternehmen.pdf_positionsdatum),
         "pdf_falzmarken":   bool(unternehmen.pdf_falzmarken),  # Issue #667
+        "rabatt_spalte":    True,  # Issue #713
     }
 
 

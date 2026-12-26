@@ -205,6 +205,31 @@ class Unternehmen(Base):
     hellocash_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     hellocash_token: Mapped[str | None] = mapped_column(Text)
     hellocash_zuordnung: Mapped[str | None] = mapped_column(Text)
+    # Migration 236: neue Kunden aus helloCash im Hintergrund abholen, Minuten (0 = aus)
+    hellocash_kunden_intervall: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    # Migration 238: Artikel, Dienstleistungen, Warengruppen und Bestand mit helloCash abgleichen
+    # (Opt-in, schreibt nach helloCash); hellocash_bon_stand = Tag, bis zu dem Bons verarbeitet sind
+    hellocash_artikel_abgleich: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    hellocash_bon_stand: Mapped[date | None] = mapped_column(Date)
+    # Migration 241: Z-Bons als Tagesumsatz buchen ab Datum (NULL = aus), Abruf start|15|30|60|uhrzeit
+    hellocash_zbon_ab: Mapped[date | None] = mapped_column(Date)
+    hellocash_zbon_abruf: Mapped[str] = mapped_column(String(10), default="start", server_default="start", nullable=False)
+    hellocash_zbon_uhrzeit: Mapped[str] = mapped_column(String(5), default="23:30", server_default="23:30", nullable=False)
+    # Migration 244: Gutscheinverkauf (im Z-Bon zu 0 %) als Einzweckgutschein mit diesem Satz buchen, NULL = nicht
+    hellocash_gutschein_satz: Mapped[int | None] = mapped_column(Integer)
+    # Migration 242: Mollie-Abrechnungen (Settlements) abrufen und buchen – Opt-in, Token nur Marker
+    # (Schlüsselbund, utils/geheimnisse.py), Konto des Zahlungsdienstleisters, buchen ab Datum
+    mollie_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    mollie_token: Mapped[str | None] = mapped_column(Text)
+    mollie_konto_id: Mapped[int | None] = mapped_column(Integer)
+    mollie_ab: Mapped[date | None] = mapped_column(Date)
+    # Migration 243: SumUp-Auszahlungen – Opt-in, API-Schlüssel nur Marker (Schlüsselbund; SumUp kennt
+    # keine Leserechte, der Schlüssel hat vollen Zugriff, RechnungsFee liest nur), Händlernummer gemerkt
+    sumup_aktiv: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
+    sumup_token: Mapped[str | None] = mapped_column(Text)
+    sumup_konto_id: Mapped[int | None] = mapped_column(Integer)
+    sumup_ab: Mapped[date | None] = mapped_column(Date)
+    sumup_haendler: Mapped[str | None] = mapped_column(String(20))
     imap_host: Mapped[str | None] = mapped_column(String(200))
     imap_port: Mapped[int] = mapped_column(Integer, default=993, server_default="993", nullable=False)
     imap_ssl: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1", nullable=False)   # SSL/TLS (993) statt STARTTLS (143)
@@ -248,6 +273,14 @@ class Unternehmen(Base):
     @property
     def hellocash_token_gesetzt(self) -> bool:
         return bool(self.hellocash_token)
+
+    @property
+    def mollie_token_gesetzt(self) -> bool:
+        return bool(self.mollie_token)
+
+    @property
+    def sumup_token_gesetzt(self) -> bool:
+        return bool(self.sumup_token)
 
     @property
     def backup_extern_passwort_gesetzt(self) -> bool:
@@ -485,6 +518,7 @@ class Journaleintrag(Base):
 
     kategorie: Mapped["Kategorie | None"] = relationship(back_populates="journaleintraege")
     kunde: Mapped["Kunde | None"] = relationship()
+    konto: Mapped["Konto | None"] = relationship(viewonly=True)  # nur Anzeige (Kontoname im Journal)
     # Issue #566: nur lesend, ohne DB-Fremdschlüssel (siehe lieferant_id)
     lieferant: Mapped["Lieferant | None"] = relationship(
         primaryjoin="foreign(Journaleintrag.lieferant_id) == Lieferant.id", viewonly=True,
@@ -782,6 +816,8 @@ class Artikel(Base):
     lieferanten_artikelnr: Mapped[str | None] = mapped_column(String(100))
     hersteller: Mapped[str | None] = mapped_column(String(100))
     artikelcode: Mapped[str | None] = mapped_column(String(100))
+    # Migration 239: EAN/GTIN (nur Ziffern, höchstens 14, je Artikel eindeutig – wie in helloCash)
+    ean: Mapped[str | None] = mapped_column(String(40))
     beschreibung: Mapped[str | None] = mapped_column(Text)
     gruppe_id: Mapped[int | None] = mapped_column(ForeignKey("artikel_gruppen.id"))
     # Migration 231 (Issue #678): Erlös-Kategorie, mit der eine Rechnungsposition dieses Artikels
@@ -844,10 +880,33 @@ class Formularfeld(Base):
     )
 
 
+class ZahlungsdienstleisterAbrechnung(Base):
+    """Migration 242: gebuchte Abrechnung eines Zahlungsdienstleisters (Mollie-Settlement, später
+    SumUp). Je Abrechnung höchstens einmal gebucht: Gebühren als Ausgabe, Auszahlung als
+    Geldtransit vom Konto des Zahlungsdienstleisters. journal_ids = JSON-Liste der Buchungen."""
+    __tablename__ = "zahlungsdienstleister_abrechnungen"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    anbieter: Mapped[str] = mapped_column(String(20), nullable=False)
+    abrechnung_id: Mapped[str] = mapped_column(String(60), nullable=False)
+    referenz: Mapped[str | None] = mapped_column(String(60))
+    datum: Mapped[date] = mapped_column(Date, nullable=False)
+    betrag: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    gebuehren: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    journal_ids: Mapped[str | None] = mapped_column(Text)
+    hinweise: Mapped[str | None] = mapped_column(Text)
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    __table_args__ = (
+        UniqueConstraint("anbieter", "abrechnung_id", name="uq_zdl_abrechnung"),
+    )
+
+
 class HelloCashVerknuepfung(Base):
     """Issue #647: Datensatz in helloCash ↔ Datensatz in RechnungsFee (Grundlage für Stufe 2:
     Lagerabgang aus Bon-Positionen, Kunden am Bon). bereich artikel | dienstleistung (beide →
-    artikel.id, eigene ID-Räume in helloCash) | kunde (→ kunden.id). Bewusst ohne ForeignKey, weil
+    artikel.id, eigene ID-Räume in helloCash) | kunde (→ kunden.id) | geparkt (geparkter Beleg →
+    übernommener Rechnungs-Entwurf, rechnungen.id). Bewusst ohne ForeignKey, weil
     ziel_id je nach Bereich auf zwei Tabellen zeigt; Verknüpfungen auf gelöschte Ziele gelten als
     nicht vorhanden."""
     __tablename__ = "hellocash_verknuepfungen"
@@ -859,6 +918,9 @@ class HelloCashVerknuepfung(Base):
     # Sichtbare Nummer in helloCash (Kunde: user_number). Die eigentliche Kundennummer vergibt
     # RechnungsFee, helloCash kann keine fremden Nummern übernehmen (Vorschlag 2, 2026-12-13).
     hellocash_nummer: Mapped[str | None] = mapped_column(String(40))
+    # Migration 237: zuletzt abgeglichener Stand (JSON, nur Kunden). helloCash meldet keine
+    # Änderungszeit – geänderte Felder erkennt der Abgleich am Vergleich beider Seiten mit diesem Stand
+    abgleich_stand: Mapped[str | None] = mapped_column(Text)
     erstellt_am: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
     __table_args__ = (
@@ -1147,6 +1209,9 @@ class Rechnungsposition(Base):
     einheit: Mapped[str] = mapped_column(String(20), default="Stück", nullable=False)
     netto: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
     rabatt_prozent: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal("0"), nullable=False, server_default="0")
+    # Issue #713: Rabatt in € auf die ganze Position (in der Eingaberichtung des Dokuments,
+    # netto oder brutto); gesetzt hat er Vorrang vor rabatt_prozent
+    rabatt_betrag: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
     ust_satz: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=0, nullable=False)
     ust_betrag: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0, nullable=False)
     brutto: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
@@ -1241,6 +1306,9 @@ class Rechnungsvorlage(Base):
     zahlungsziel_tage: Mapped[int | None] = mapped_column(Integer)  # NULL = Unternehmens-Standard
     notizen: Mapped[str | None] = mapped_column(Text)
     positionen_json: Mapped[str] = mapped_column(Text, nullable=False, server_default="[]")
+    # Issue #710: wie rechnungen.eingabemodus (#332) - Bedeutung von "netto" je Position
+    # (netto = Einzelpreis ohne, brutto = mit USt); wird an den erzeugten Entwurf weitergegeben
+    eingabemodus: Mapped[str] = mapped_column(String(10), default="netto", nullable=False, server_default="netto")
     letzte_erstellung: Mapped[date | None] = mapped_column(Date)
     erstellte_rechnungen: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     erstellt_am: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

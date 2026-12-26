@@ -101,16 +101,41 @@ def test_gebuehr_bleibt_bei_ihrer_rechnung(db):
 def test_hinweis_auf_weitere_angemahnte_rechnungen(db):
     re1 = _rechnung(db, "RE-1", HEUTE - timedelta(days=5))
     re2 = _rechnung(db, "RE-2", HEUTE - timedelta(days=2))
-    re3 = _rechnung(db, "RE-3", HEUTE - timedelta(days=1))  # nie gemahnt → kein Hinweis
+    re3 = _rechnung(db, "RE-3", HEUTE - timedelta(days=1))  # nie gemahnt → mit Fälligkeit (#714)
+    re4 = _rechnung(db, "RE-4", HEUTE + timedelta(days=3))  # noch nicht fällig → kein Hinweis
     _versenden(db, erstellen(MahnungErstellenRequest(rechnung_ids=[re1.id], stufe=2), db).id)
 
     m2 = db.get(Mahnung, erstellen(MahnungErstellenRequest(rechnung_ids=[re2.id], stufe=1), db).id)
 
     weitere = json.loads(m2.weitere_offene)
-    assert [w["rechnungsnummer"] for w in weitere] == ["RE-1"]
+    assert [w["rechnungsnummer"] for w in weitere] == ["RE-1", "RE-3"]
     assert weitere[0]["bezeichnung"] == "1. Mahnung" and weitere[0]["offener_betrag"] == "119.00"
-    assert re3.rechnungsnummer not in m2.weitere_offene
+    assert weitere[1]["gemahnt_am"] is None and weitere[1]["faellig_am"] == re3.faellig_am.isoformat()
+    assert re4.rechnungsnummer not in m2.weitere_offene
     pdf, _ = mahnung_pdf_bytes(db, m2, nur_ansehen=True)
+    assert pdf.startswith(b"%PDF")
+
+
+def test_zwei_abschlaege_verweisen_aufeinander_714(db):
+    a1 = _rechnung(db, "AB-1", HEUTE - timedelta(days=4))
+    a2 = _rechnung(db, "AB-2", HEUTE - timedelta(days=3))
+    a1.dokument_typ = a2.dokument_typ = "Abschlagsrechnung"
+    db.commit()
+
+    m1 = db.get(Mahnung, erstellen(MahnungErstellenRequest(rechnung_ids=[a1.id], stufe=1), db).id)
+    m2 = db.get(Mahnung, erstellen(MahnungErstellenRequest(rechnung_ids=[a2.id], stufe=1), db).id)
+
+    assert [w["rechnungsnummer"] for w in json.loads(m1.weitere_offene)] == ["AB-2"]
+    assert [w["rechnungsnummer"] for w in json.loads(m2.weitere_offene)] == ["AB-1"]
+
+
+def test_alter_hinweis_ohne_faelligkeit_rendert_714(db):
+    re1 = _rechnung(db, "RE-1", HEUTE - timedelta(days=5))
+    m = db.get(Mahnung, erstellen(MahnungErstellenRequest(rechnung_ids=[re1.id], stufe=1), db).id)
+    m.weitere_offene = json.dumps([{"rechnungsnummer": "RE-9", "offener_betrag": "10.00",
+                                    "bezeichnung": "1. Mahnung", "gemahnt_am": "2026-11-01"}])
+    db.commit()
+    pdf, _ = mahnung_pdf_bytes(db, m, nur_ansehen=True)
     assert pdf.startswith(b"%PDF")
 
 

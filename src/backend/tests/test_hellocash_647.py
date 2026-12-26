@@ -111,9 +111,12 @@ def test_verbindungstest_liefert_zahlungsarten(db, monkeypatch):
     def fake(token, pfad, parameter=None):
         aufrufe.append((token, pfad))
         if pfad == "/payment-methods":
+            assert parameter["status"] == "active"
+            # helloCash lieferte trotzdem abgeschaltete mit → selbst herausfiltern
             return {"data": [{"id": 1, "name": "Bar", "type": "cash", "status": "active"},
-                             {"id": 2, "name": "SumUp", "type": "card", "status": "active"}],
-                    "pagination": {"total": 2, "limit": 250, "offset": 0, "has_more": False}}
+                             {"id": 2, "name": "SumUp", "type": "card", "status": "active"},
+                             {"id": 3, "name": "Kreditkarte", "type": "credit_card", "status": "inactive"}],
+                    "pagination": {"total": 3, "limit": 250, "offset": 0, "has_more": False}}
         assert pfad == "/cashbook/saldo" and parameter == {"mode": "default"}  # sonst 422 bei Demo-Kassen
         return {"data": {"saldo": 312.4, "currency": "EUR", "mode": "default"}}
 
@@ -205,6 +208,44 @@ def test_anfrage_v2_adresse_und_wiederholung_bei_429(monkeypatch):
     assert hellocash._anfrage("tok", "/customers", {"limit": 250, "offset": 0}) == {"data": []}
     assert urls[0] == ("https://myhellocash.com/api/v2/customers?limit=250&offset=0", "Bearer tok")
     assert len(urls) == 2 and pausen == [2]
+
+
+def test_verbindungsfehler_get_wird_wiederholt_post_nicht(monkeypatch):
+    import socket
+    import urllib.error
+    import urllib.request
+    monkeypatch.setattr(hellocash, "_schlafen", lambda s: None)
+    aufrufe = []
+    antworten = [ConnectionResetError(104, "reset"), _Antwort(b'{"data": []}')]
+
+    def urlopen(req, timeout=None):
+        aufrufe.append(req.get_method())
+        a = antworten.pop(0)
+        if isinstance(a, Exception):
+            raise a
+        return a
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    assert hellocash._anfrage("tok", "/articles") == {"data": []}
+    assert aufrufe == ["GET"] * 2
+
+    # höchstens eine Wiederholung (eine hängende Abfrage kostet je Versuch 20 s)
+    aufrufe.clear()
+    antworten[:] = [urllib.error.URLError(socket.timeout("timed out"))] * 2
+    with pytest.raises(hellocash.HelloCashFehler) as e:
+        hellocash._anfrage("tok", "/articles/5")
+    assert aufrufe == ["GET"] * 2 and "nicht rechtzeitig (GET /articles/5)" in str(e.value)
+
+    aufrufe.clear()
+    antworten[:] = [urllib.error.URLError(socket.timeout("timed out"))]
+    with pytest.raises(hellocash.HelloCashFehler) as e:
+        hellocash._anfrage("tok", "/articles", methode="POST", daten={"name": "x"})
+    assert aufrufe == ["POST"] and "nicht rechtzeitig (POST /articles)" in str(e.value)
+
+    antworten[:] = [urllib.error.URLError(socket.gaierror(-2, "Name or service not known"))]
+    with pytest.raises(hellocash.HelloCashFehler) as e:
+        hellocash._anfrage("tok", "/articles", methode="POST", daten={})
+    assert "Internetverbindung" in str(e.value)
 
 
 def test_token_mit_fremden_zeichen_verstaendlicher_fehler(monkeypatch):

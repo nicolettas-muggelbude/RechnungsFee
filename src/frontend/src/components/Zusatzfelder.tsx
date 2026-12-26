@@ -3,6 +3,7 @@
  * Felder. Eine Komponente baut den Abschnitt in Kunden- und Artikelformular aus den Definitionen
  * auf (Einstellungen → Unternehmen → Branche & Felder); ohne Felder erscheint nichts.
  */
+import { useLayoutEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getFormularfelder, type Formularfeld, type FormularBereich, type Zusatzfelder } from '../api/client'
 import { DateInput } from './DateInput'
@@ -11,6 +12,21 @@ const formatDatum = (iso: string) =>
   /^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : iso
 
 const EINGABE = 'w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm dark:bg-slate-700 dark:text-slate-100'
+
+/** Textfeld, das mit dem Inhalt in die Höhe wächst (mehrzeilig, z. B. Gerätelisten) und sich
+ *  zusätzlich von Hand aufziehen lässt. Automatisch nur größer, damit eine gezogene Höhe bleibt. */
+function WachsendesTextfeld({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
+  const ref = useRef<HTMLTextAreaElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (el && el.scrollHeight > el.clientHeight) el.style.height = `${el.scrollHeight + 2}px`   // + Rahmen
+  }, [value])
+  return (
+    <textarea id={id} ref={ref} rows={1} value={value} maxLength={2000}
+      onChange={e => onChange(e.target.value)}
+      className={`${EINGABE} resize-y leading-snug`} />
+  )
+}
 
 export function useFormularfelder(bereich: FormularBereich) {
   return useQuery({
@@ -64,14 +80,16 @@ export function ZusatzfelderEingabe({ bereich, werte, onChange }: {
               </select>
             ) : f.typ === 'datum' ? (
               <DateInput value={wert} onChange={v => setze(f.schluessel, v)} className={EINGABE} />
-            ) : (
+            ) : f.typ === 'zahl' ? (
               <input
                 id={id}
-                value={f.typ === 'zahl' ? wert.replace('.', ',') : wert}
+                value={wert.replace('.', ',')}
                 onChange={e => setze(f.schluessel, e.target.value)}
-                inputMode={f.typ === 'zahl' ? 'decimal' : undefined}
+                inputMode="decimal"
                 className={EINGABE}
               />
+            ) : (
+              <WachsendesTextfeld id={id} value={wert} onChange={v => setze(f.schluessel, v)} />
             )}
           </div>
         )
@@ -105,7 +123,7 @@ export function ZusatzfelderAnzeige({
       {gefuellt.map(f => (
         <div key={f.id}>
           <span className={`block ${labelKlasse}`}>{f.bezeichnung}</span>
-          <span className={`block ${wertKlasse}`}>{anzeigeWert(f, werte[f.schluessel])}</span>
+          <span className={`block whitespace-pre-line ${wertKlasse}`}>{anzeigeWert(f, werte[f.schluessel])}</span>
         </div>
       ))}
     </>

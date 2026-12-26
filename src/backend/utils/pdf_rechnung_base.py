@@ -498,6 +498,41 @@ def _ust_aufschluesselung(positionen) -> list[tuple[Decimal, Decimal, Decimal]]:
     return sorted([(s, netto_by[s], ust_by[s]) for s in netto_by], key=lambda x: x[0])
 
 
+def hat_positionsrabatt(pos) -> bool:
+    return bool(getattr(pos, "rabatt_betrag", None)) or (getattr(pos, "rabatt_prozent", None) or Decimal("0")) > 0
+
+
+def rabatt_spalte(unt: dict, r) -> bool:
+    """Issue #713: eigene Spalte „Rabatt“, Betragsspalte nach Rabatt - nur wenn eine Position
+    Rabatt hat, nie auf dem Lieferschein. Snapshots ohne den Schlüssel (vor #713 finalisiert)
+    behalten die alte Darstellung mit Rabatt-Unterzeile."""
+    if not unt.get("rabatt_spalte") or getattr(r, "dokument_typ", "Rechnung") == "Lieferschein":
+        return False
+    return any(hat_positionsrabatt(p) for p in r.positionen if not ist_abschlag_abzug(p))
+
+
+def rabatt_anzeige(pos) -> str:
+    """Inhalt der Spalte „Rabatt“: „10 %“ bzw. „30,00 €“, leer ohne Rabatt."""
+    betrag = getattr(pos, "rabatt_betrag", None)
+    if betrag:
+        return _fmt_euro(abs(Decimal(str(betrag))))
+    prozent = getattr(pos, "rabatt_prozent", None) or Decimal("0")
+    return f"{_fmt_zahl(prozent)} %" if prozent > 0 else ""
+
+
+def positions_ersparnis(r, ist_netto: bool) -> Decimal:
+    """Issue #713: Summe der Positionsrabatte (vor − nach Rabatt) in der Eingaberichtung,
+    Vorzeichen wie die Positionen (Gutschrift negativ)."""
+    summe = Decimal("0")
+    for p in r.positionen:
+        if ist_abschlag_abzug(p) or not hat_positionsrabatt(p):
+            continue
+        vor = Decimal(str(p.netto)) * Decimal(str(p.menge))
+        nach = Decimal(str(p.brutto)) - (Decimal(str(p.ust_betrag)) if ist_netto else Decimal("0"))
+        summe += vor - nach
+    return summe.quantize(Decimal("0.01"))
+
+
 def ist_abschlag_abzug(pos) -> bool:
     """Issue #600: automatisch erzeugte Abzugszeile einer verrechneten Abschlagsrechnung - steht
     im PDF nicht in der Positionstabelle, sondern im Summenblock der Schlussrechnung."""
@@ -1114,6 +1149,15 @@ class RechnungPDFBase(FPDF):
                     _sum_row("Nettobetrag", _fmt_euro(r.netto_gesamt * _s), grau=True)
                 _sum_row("enthaltene USt", _fmt_euro(r.ust_gesamt * _s), grau=True)
             _sum_row("Gesamtbetrag", _fmt_euro(r.brutto_gesamt * _s), bold=True, trenn=True)
+
+        # Issue #713: gesamte Ersparnis (Positionsrabatte + Rabatt aufs Dokument), nur mit Rabattspalte
+        if rabatt_spalte(unt, r):
+            ersparnis = positions_ersparnis(r, self._ist_netto)
+            if hat_rabatt:
+                ersparnis += rabatt_netto if self._ist_netto else rabatt_brutto
+            if ersparnis:
+                _sum_row("Ersparnis gesamt" + (" (netto)" if self._ist_netto else ""),
+                         _fmt_euro(ersparnis * _s), grau=True)
 
     def _render_summenblock_schluss(self, abzuege: list[dict], _s: Decimal):
         """Issue #600: Summenblock einer Schlussrechnung mit verrechneten Abschlagsrechnungen

@@ -436,14 +436,16 @@ helloCash bleibt führend für Bons, Z-Bon, TSE und das Kassenbuch der POS-Kasse
   Übernahme Artikel/Dienstleistungen/Kunden/Anfangsbestände – Grundlage in v0.7.17 (Migration 219):
   Opt-in, Token im Schlüsselbund, Kontoart Kasse, Verbindungstest; Stammdaten-Übernahme mit Vorschau
   und Verknüpfungstabelle in v0.7.18 (Migration 228)
-- [ ] Stufe 2 (Januar, rückwirkend): Tagessummen je Steuersatz und Zahlungsart, Lagerabgang aus
-  Bon-Positionen, Kassenbuch-Transfers POS ↔ Handkasse als Umbuchung, Saldo-Kontrolle,
-  Gebührenrechnung über das Konto des Zahlungsdienstleisters bezahlen
-- [ ] Später: laufender Abgleich, Bons im Kundenverlauf, SumUp/Mollie-Abrechnungen per API
-- [ ] Kunden und Artikel aus RechnungsFee nach helloCash: Kundennummer führt RechnungsFee (entschieden
-  2026-12-13), helloCash vergibt eigene fortlaufende Nummern – eigene Nummer dort mitschreiben (Notiz oder
-  eigenes Kundenfeld; vorher prüfen: findet die Kassensuche Notizen, lassen sich `user_custom_fields` per API
-  schreiben). Artikel: Artikelcode bzw. Artikelnummer ins helloCash-Feld `article_code`
+- [x] Stufe 2 in v0.7.19 (Migrationen 236–244): Z-Bons als Tagesumsatz je Zahlungsart und Steuersatz
+  (automatisch, beim Start/im Takt/zur Uhrzeit), Lagerabgang aus Bon-Positionen, Artikel/Dienstleistungen/
+  Warengruppen/Bestand abgleichen, Kunden in beide Richtungen abgleichen, geparkte Belege → Rechnungs-Entwurf,
+  Gutscheinverkauf als Einzweckgutschein, Mollie-Abrechnungen und SumUp-Auszahlungen per API (Gebühren +
+  Geldtransit), Bank-Import erkennt die Auszahlungen als Umbuchung, eigener Reiter „POS“
+- [x] Kunden und Artikel aus RechnungsFee nach helloCash: Kundennummer führt RechnungsFee (entschieden
+  2026-12-13), steht in helloCash als sonstige Identifikationsnummer; Artikelcode → helloCash-Artikelnummer
+- [ ] Kassenbuch-Transfers POS ↔ Handkasse als Umbuchung, Saldo-Kontrolle Ladenkasse gegen helloCash
+- [ ] Mehrzweckgutscheine (Steuer erst bei Einlösung), Rechnungen an der Kasse (Zahlungsart „Rechnung“)
+- [ ] Später: Bons im Kundenverlauf, Geräteliste/Seriennummern beim Kunden
 
 ## ♿ v0.8.0 – Barrierefreiheit & Tastatur (Pflicht vor 1.0)
 
@@ -588,6 +590,17 @@ Planung und Aufgabenverteilung: [Meilenstein „v0.8.0“](https://github.com/ni
   nur als bewusst gewählte Option mit Warnung (Zugangsdaten gehen im Klartext übers Netz – die
   Backup-Datei selbst ist AES-256-verschlüsselt). Zugangsdaten wie bei SMB (`backup_smb_*`), Rotation
   über `_EXTERN_BACKUP_RE` wie bei lokal/SMB, Zertifikatsprüfung mit TOFU-Option wie bei SMTP/IMAP.
+- [ ] **Unternehmen-Seite neu gliedern** (Anlass Issue #699) – der Reiter „Funktionen“ ist zu lang
+  und gemischt. Erst nach dem Merge des Redesigns (#620), sonst weitere Konflikte. Vorschlag:
+  - Neuer Reiter **Rechnungen**: Zahlungshinweis, Zahlungsziel, Skonto, Anrede, GiroCode (bisher oben in „Funktionen“)
+  - **Funktionen** nur noch Schalter, gegliedert: *Dokumente* (Lieferscheine, Angebote, Proforma,
+    Aufträge, wiederkehrende Rechnungen, Abschlagsrechnungen) · *Rechnungen & E-Rechnung* (Reverse
+    Charge im Inland, BT-22, ZUGFeRD-Anhänge, öffentliche Auftraggeber) · *Buchhaltung & Bank*
+    (Kontostände, wiederkehrende Buchungen, Bank-CSV-Import, Buchungsanzeige) · *Daten & Komfort*
+    (Adressvorschläge, Datenübernahme, Profile)
+  - Neuer Reiter **Verbindungen**: helloCash (#647), künftige Konnektoren (v0.9.0)
+  - Rechnungspostfach (IMAP) bleibt bei E-Mail (gleiche Zugangsdaten wie der Versand)
+  - Verweise „Einstellungen → Unternehmen → Funktionen“ in Wiki, Hinweistexten und Changelog prüfen
 
 ---
 
@@ -749,7 +762,8 @@ freien Text (anders als beim Rechnungspostfach #451, das nur PDF/XML-Anhänge ü
 Zuordnung je Formular wäre die Erkennung geraten.
 
 - [ ] Weg über die REST-API (#513): Formular legt Kunde bzw. Angebotsentwurf direkt an (zuverlässiger, kein Parsen)
-- [ ] Anfragen-Postfach per IMAP (für Formulare, die sich nicht anpassen lassen): Filter „An/Von/Betreff enthält“, Feldzuordnung je Formular, Übernahme als Kunde oder Angebot
+- [ ] Anfragen-Postfach per IMAP (für Formulare, die sich nicht anpassen lassen, z. B. Baukasten-Websites ohne externe Dienste): Filter „An/Von/Betreff enthält“, Feldzuordnung je Formular, Übernahme als Kunde oder Angebot
+  - Zuordnung per Schlüsselwort (Vorschlag st3phan76): Mailtext lesen (Text-Teil, sonst HTML ohne Tags), zeilenweise ab Startschlüssel (z. B. „Name:“) bis Zeilenende, getrimmt → Feld; Schlüssel je Formular einmal festlegen
 - [ ] Anfrage optional speichern mit Löschfrist (DSGVO, zweckgebunden)
 
 ---

@@ -16,10 +16,9 @@ import {
   getDokumentenPakete, oeffnePaketVorschau,
   type Rechnung, type ArtikelSuche,
   dokumentPdfUrl,
-  signaturAlsText,
 } from '../../api/client'
 import { ArtikelAutocomplete } from '../../components/ArtikelAutocomplete'
-import { MailDialog } from '../../components/MailDialog'
+import { MailDialog, dokumentMailVorlage, mailTextErgaenzen } from '../../components/MailDialog'
 import { sendeUeberThunderbird, ThunderbirdNichtGefundenError, paketAnhaenge } from '../../utils/thunderbirdVersand'
 import { ThunderbirdInstallHinweis } from '../../components/ThunderbirdInstallHinweis'
 import { PaketMailtoWarnung } from '../../components/PaketMailtoWarnung'
@@ -30,6 +29,9 @@ import { einmalkundeVorbelegung } from '../../utils/einmalkunde'
 import { useRechnungVorschau } from '../../hooks/useRechnungVorschau'
 import type { RechnungVorschauRequest } from '../../api/client'
 import MarkdownTextfeld from '../../components/MarkdownTextfeld'
+import DuplizierenKnopf from '../../components/DuplizierenKnopf'
+import { RabattZelle } from '../../components/PositionsRabatt'
+import { rabattAusPosition, rabattPayload, rabattHinweis } from '../../utils/positionsRabatt'
 
 // ---------------------------------------------------------------------------
 // Hilfsfunktionen
@@ -58,6 +60,7 @@ interface Pos {
   einzelpreis: string
   ust_satz: string
   rabatt_prozent?: string
+  rabatt_betrag?: string  // Issue #713
   artikel_id?: number
   leistungsdatum?: string  // Issue #594
 }
@@ -133,7 +136,7 @@ function PositionenTabelle({
             <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium w-24" title={eingabeModus === 'netto' ? 'ohne MwSt' : 'mit MwSt'}>
               {eingabeModus === 'netto' ? 'Netto (€)' : 'Brutto (€)'}
             </th>
-            <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium w-16">Rabatt %</th>
+            <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium w-24">Rabatt</th>
             <th className="px-3 py-2 text-right text-slate-500 dark:text-slate-400 font-medium w-16">USt %</th>
             <th className="px-3 py-2 w-8" />
           </tr>
@@ -181,8 +184,8 @@ function PositionenTabelle({
                   type="text" placeholder="0,00" className={`${cellInput} text-right`} />
               </td>
               <td className="px-2 py-1.5">
-                <input value={pos.rabatt_prozent ?? ''} onChange={e => update(i, 'rabatt_prozent', e.target.value)}
-                  type="text" placeholder="0" className={`${cellInput} text-right`} />
+                <RabattZelle pos={pos} inputClassName={cellInput}
+                  onChange={f => onChange(positionen.map((p, idx) => idx === i ? { ...p, ...f } : p))} />
               </td>
               <td className="px-2 py-1.5">
                 {istKleinunternehmer ? (
@@ -332,7 +335,7 @@ function ProformaFormular({
         einheit: p.einheit,
         einzelpreis: String(p.netto),
         ust_satz: String(p.ust_satz),
-        rabatt_prozent: p.rabatt_prozent && parseFloat(p.rabatt_prozent) > 0 ? String(parseFloat(p.rabatt_prozent)) : '',
+        ...rabattAusPosition(p),
         leistungsdatum: p.leistungsdatum ?? '',
       }))
     }
@@ -361,7 +364,7 @@ function ProformaFormular({
             netto: p.einzelpreis.replace(',', '.'),
             ust_satz: unternehmen?.ist_kleinunternehmer ? '0' : String(parseFloat(p.ust_satz) || 0),
             artikel_id: p.artikel_id,
-            rabatt_prozent: parseFloat((p.rabatt_prozent ?? '').replace(',', '.')) || undefined,
+            ...rabattPayload(p),
           })),
         rabatt_prozent: rabattNum > 0 && rabattModus === 'prozent' ? rabattNum : undefined,
         rabatt_betrag: rabattNum > 0 && rabattModus === 'betrag' ? rabattNum : undefined,
@@ -395,7 +398,6 @@ function ProformaFormular({
     setFehler(null)
     try {
       const posPayload = positionen.map((p) => {
-        const rabatt = parseFloat((p.rabatt_prozent ?? '').replace(',', '.')) || 0
         return {
           beschreibung: p.beschreibung.trim(),
           menge: String(parseMenge(p.menge)),
@@ -403,7 +405,7 @@ function ProformaFormular({
           netto: p.einzelpreis.replace(',', '.') || '0',
           ust_satz: unternehmen?.ist_kleinunternehmer ? '0' : String(parseFloat(p.ust_satz) || 0),
           artikel_id: p.artikel_id,
-          rabatt_prozent: rabatt > 0 ? rabatt : undefined,
+          ...rabattPayload(p),
           leistungsdatum: p.leistungsdatum || undefined,
         }
       })
@@ -680,11 +682,13 @@ function ProformaDetail({
   onEdit,
   onClose,
   onDelete,
+  onDupliziert,
 }: {
   proforma: Rechnung
   onEdit: () => void
   onClose: () => void
   onDelete: () => void
+  onDupliziert: (neu: Rechnung) => void
 }) {
   const qc = useQueryClient()
   const navigate = useNavigate()
@@ -755,15 +759,10 @@ function ProformaDetail({
     } finally { setPdfLaedt(false) }
   }
 
+  // Issue #706: Mailvorlage aus den Einstellungen statt fest eingebautem Text
   function mailBetreffUndText(mitAnhangHinweis: boolean): { betreff: string; text: string } {
-    const datumDe = proforma.datum.split('-').reverse().join('.')
-    const kundeName = proforma.kunde_name ?? proforma.partner_freitext ?? ''
-    const firmenname = unternehmen?.firmenname ?? [unternehmen?.vorname, unternehmen?.nachname].filter(Boolean).join(' ') ?? 'RechnungsFee'
-    const brutto = (parseFloat(proforma.brutto_gesamt as any) || 0).toFixed(2).replace('.', ',')
-    return {
-      betreff: `Proforma-Rechnung ${proforma.rechnungsnummer ?? ''} – ${firmenname}`,
-      text: `Guten Tag ${kundeName},\n\nanbei findest du unsere Proforma-Rechnung ${proforma.rechnungsnummer ?? ''} vom ${datumDe}.\n\nBetrag: ${brutto} €\n\n${mitAnhangHinweis ? 'Bitte füge die heruntergeladene PDF-Datei als Anhang hinzu.\n\n' : ''}Mit freundlichen Grüßen\n${firmenname}${unternehmen?.mail_signatur ? '\n\n' + signaturAlsText(unternehmen.mail_signatur) : ''}`,
-    }
+    const { betreff, text } = dokumentMailVorlage('Proforma', proforma, unternehmen)
+    return { betreff, text: mailTextErgaenzen(text, mitAnhangHinweis, unternehmen?.mail_signatur) }
   }
 
   async function handleMail() {
@@ -888,6 +887,7 @@ function ProformaDetail({
             className={btnNeutral}>
             ✏️ Bearbeiten
           </button>
+          <DuplizierenKnopf dokument={proforma} className={btnNeutral} onDupliziert={onDupliziert} onFehler={setFehler} />
           {!proforma.rechnung_zu_proforma_id ? (
             <button
               onClick={handleRechnungErstellen}
@@ -1100,7 +1100,7 @@ function ProformaDetail({
                 </thead>
                 <tbody>
                   {proforma.positionen.map((pos, i) => {
-                    const posRabatt = parseFloat(pos.rabatt_prozent ?? '0') || 0
+                    const posRabatt = rabattHinweis(pos)
                     // pos.netto ist der eingegebene Einzelpreis, pos.brutto/pos.ust_betrag sind
                     // bereits fertige Positionssummen (inkl. Menge, nach Positionsrabatt) - die
                     // Netto-Spalte hier muss daraus abgeleitet werden, sonst steht bei Menge 0
@@ -1113,8 +1113,8 @@ function ProformaDetail({
                     <tr key={i} className="border-t border-slate-100 dark:border-slate-700">
                       <td className="px-3 py-2 text-slate-700 dark:text-slate-200 whitespace-pre-wrap">
                         {pos.beschreibung}
-                        {posRabatt > 0 && (
-                          <span className="text-slate-400 dark:text-slate-500 text-xs ml-1">(− {posRabatt} %)</span>
+                        {posRabatt && (
+                          <span className="text-slate-400 dark:text-slate-500 text-xs ml-1">({posRabatt})</span>
                         )}
                       </td>
                       <td className="px-3 py-2 text-right text-slate-500 dark:text-slate-400">
@@ -1480,6 +1480,12 @@ export function ProformaPage() {
             onEdit={() => setFormModus('bearbeiten')}
             onClose={() => setSelectedId(null)}
             onDelete={handleDelete}
+            onDupliziert={async (neu) => {
+              // Issue #712: Liste erst neu laden, dann den Entwurf zum Bearbeiten öffnen
+              await qc.invalidateQueries({ queryKey: ['proformas'] })
+              setSelectedId(neu.id)
+              setFormModus('bearbeiten')
+            }}
           />
         </div>
       )}
