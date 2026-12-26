@@ -188,3 +188,42 @@ def test_ubl_rechnungsnummer_nur_aus_dem_kopf():
   <cac:LegalMonetaryTotal><cbc:PayableAmount currencyID="EUR">595.00</cbc:PayableAmount></cac:LegalMonetaryTotal>
 </Invoice>"""
     assert analysiere_datei("re.xml", ubl).felder["externe_belegnr"] == "R-7"
+
+
+# ── Leistungsdatum/-zeitraum aus der E-Rechnung übernehmen (Fund beim Test der Dateien von zsqo) ──
+
+def _felder(xml: bytes) -> dict:
+    return analysiere_datei("re.xml", xml).felder
+
+
+def test_cii_lieferdatum_wird_uebernommen():
+    xml = _ohne(_xml(), "//ram:BillingSpecifiedPeriod")      # Rechnung mit leistung_von 30.11.2026
+    f = _felder(xml)
+    assert f["leistung_von"] == "2026-11-30" and "leistung_bis" not in f
+
+
+def test_cii_leistungszeitraum_hat_vorrang():
+    xml = etree.fromstring(_ohne(_xml(), "//ram:BillingSpecifiedPeriod"))
+    abr = xml.xpath("//ram:ApplicableHeaderTradeSettlement", namespaces=CII_NS)[0]
+    ns = "{urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100}"
+    udt = "{urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100}"
+    periode = etree.SubElement(abr, ns + "BillingSpecifiedPeriod")
+    for name, wert in (("StartDateTime", "20270101"), ("EndDateTime", "20270131")):
+        d = etree.SubElement(etree.SubElement(periode, ns + name), udt + "DateTimeString", format="102")
+        d.text = wert
+    f = _felder(etree.tostring(xml))
+    assert (f["leistung_von"], f["leistung_bis"]) == ("2027-01-01", "2027-01-31")
+
+
+def test_ubl_leistungszeitraum_und_ohne_angabe():
+    kopf = b"""<?xml version="1.0" encoding="UTF-8"?>
+<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
+  xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+  xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+  <cbc:ID>R-8</cbc:ID><cbc:IssueDate>2027-02-03</cbc:IssueDate>"""
+    fuss = b"""<cac:LegalMonetaryTotal><cbc:PayableAmount currencyID="EUR">10.00</cbc:PayableAmount></cac:LegalMonetaryTotal></Invoice>"""
+    mit = kopf + b"<cac:InvoicePeriod><cbc:StartDate>2027-01-01</cbc:StartDate><cbc:EndDate>2027-01-31</cbc:EndDate></cac:InvoicePeriod>" + fuss
+    f = _felder(mit)
+    assert (f["leistung_von"], f["leistung_bis"]) == ("2027-01-01", "2027-01-31")
+    ohne = _felder(kopf + fuss)
+    assert "leistung_von" not in ohne and "leistung_bis" not in ohne

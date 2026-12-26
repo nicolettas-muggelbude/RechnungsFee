@@ -60,6 +60,24 @@ def _gutschrift_hinweis(ergebnis: "AnalyseErgebnis", bezug: Optional[str]) -> No
 # Hilfsfunktionen
 # ---------------------------------------------------------------------------
 
+def _leistung_setzen(felder: dict, von: Optional[str], bis: Optional[str], tag: Optional[str]) -> None:
+    """Issue #663: Leistungszeitraum (BG-14, Vorrang) bzw. Lieferdatum (BT-72) → leistung_von/leistung_bis
+    (ISO). Ein Zeitraum aus nur einem Tag wird zum einzelnen Leistungsdatum."""
+    def iso(w: Optional[str]) -> Optional[str]:
+        w = (w or "").strip()
+        if len(w) == 8 and w.isdigit():
+            return f"{w[:4]}-{w[4:6]}-{w[6:8]}"
+        return w[:10] if len(w) >= 10 and w[4] == "-" and w[7] == "-" else None
+    von, bis, tag = iso(von), iso(bis), iso(tag)
+    if von or bis:
+        von = von or bis
+        felder["leistung_von"] = von
+        if bis and bis != von:
+            felder["leistung_bis"] = bis
+    elif tag:
+        felder["leistung_von"] = tag
+
+
 def _d(text: Optional[str]) -> Optional[str]:
     """XML-Betrag → '1234.56'-String oder None."""
     if not text:
@@ -1940,6 +1958,15 @@ def _parse_cii_xml(xml_bytes: bytes) -> AnalyseErgebnis:
     if datum_raw and len(datum_raw) == 8:
         felder["datum"] = f"{datum_raw[:4]}-{datum_raw[4:6]}-{datum_raw[6:8]}"
 
+    # Leistungszeitraum (BG-14) bzw. Lieferdatum (BT-72) – Issue #663
+    _leistung_setzen(
+        felder,
+        _x(root, "//ram:ApplicableHeaderTradeSettlement/ram:BillingSpecifiedPeriod/ram:StartDateTime/udt:DateTimeString", ns),
+        _x(root, "//ram:ApplicableHeaderTradeSettlement/ram:BillingSpecifiedPeriod/ram:EndDateTime/udt:DateTimeString", ns),
+        _x(root, "//ram:ApplicableHeaderTradeDelivery/ram:ActualDeliverySupplyChainEvent/ram:OccurrenceDateTime"
+                 "/udt:DateTimeString", ns),
+    )
+
     # Fälligkeitsdatum (BT-9) – Zahlungsbedingungstext hat Vorrang vor DueDateDateTime
     ziel_text = _x(root, "//ram:SpecifiedTradePaymentTerms/ram:Description", ns) or ""
     iso = _faellig_aus_zahlungsziel(felder.get("datum"), ziel_text)
@@ -2116,6 +2143,11 @@ def _parse_ubl_xml(xml_bytes: bytes) -> AnalyseErgebnis:
     datum = _x(root, "//cbc:IssueDate", ns)
     if datum:
         felder["datum"] = datum
+
+    # Leistungszeitraum (BG-14) bzw. Lieferdatum (BT-72) – Issue #663
+    _leistung_setzen(felder, _x(root, "/*/cac:InvoicePeriod/cbc:StartDate", ns),
+                     _x(root, "/*/cac:InvoicePeriod/cbc:EndDate", ns),
+                     _x(root, "/*/cac:Delivery/cbc:ActualDeliveryDate", ns))
 
     # Zahlungsbedingungstext hat Vorrang vor explizitem DueDate
     ziel_text = _x(root, "//cac:PaymentTerms/cbc:Note", ns) or ""

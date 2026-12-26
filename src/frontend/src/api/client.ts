@@ -1680,6 +1680,8 @@ export type AnalyseFelder = {
   externe_belegnr?: string
   datum?: string
   faellig_am?: string
+  leistung_von?: string   // Issue #663: Lieferdatum bzw. Beginn des Leistungszeitraums aus der E-Rechnung
+  leistung_bis?: string
   gesamt_netto?: string
   gesamt_ust?: string
   gesamt_brutto?: string

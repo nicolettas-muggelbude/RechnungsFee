@@ -3254,12 +3254,14 @@ function RechnungForm({
 
   const [rechnungsnummer, setRechnungsnummer] = useState(initial?.rechnungsnummer ?? '')
   const [datum, setDatum] = useState(pf?.datum ?? initial?.datum ?? heuteIso())
-  const [leistungVon, setLeistungVon] = useState(initial?.leistung_von ?? initial?.datum ?? pf?.datum ?? heuteIso())
-  const [leistungBis, setLeistungBis] = useState(initial?.leistung_bis ?? '')
+  // Issue #663: Leistungsdatum/-zeitraum aus einer importierten E-Rechnung vorbelegen
+  const [leistungVon, setLeistungVon] = useState(initial?.leistung_von ?? initial?.datum ?? pf?.leistung_von ?? pf?.datum ?? heuteIso())
+  const [leistungBis, setLeistungBis] = useState(initial?.leistung_bis ?? (initial ? '' : pf?.leistung_bis ?? ''))
   const [leistungManuell, setLeistungManuell] = useState(
     !!(initial?.leistung_von && initial.leistung_von !== initial.datum)
+    || (!initial && !!(pf?.leistung_bis || (pf?.leistung_von && pf.leistung_von !== pf.datum)))
   )
-  const [leistungZeitraum, setLeistungZeitraum] = useState(!!(initial?.leistung_bis))
+  const [leistungZeitraum, setLeistungZeitraum] = useState(!!(initial?.leistung_bis) || (!initial && !!pf?.leistung_bis))
   const zahlungsziel = unternehmen?.standard_zahlungsziel ?? 14
   const [skontoProzent, setSkontoProzent] = useState<string>(
     initial?.skonto_prozent != null ? String(initial.skonto_prozent) : ''

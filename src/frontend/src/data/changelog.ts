@@ -27,6 +27,7 @@ export const CHANGELOG: ChangelogVersion[] = [
     datum: 'in Arbeit',
     eintraege: [
       { typ: 'verbesserung', text: 'Import von E-Rechnungen: Hat eine Datei das ZUGFeRD-Profil MINIMUM oder BASIC WL, nennt der Import das Profil. Diese Profile enthalten keine Rechnungspositionen und gelten nicht als E-Rechnung, bisher kamen stattdessen Hinweise auf fehlende Leistung und Menge. Eine Gutschrift mit negativen Beträgen bekommt einen eigenen Hinweis, damit das Vorzeichen nicht doppelt umgekehrt wird. Bei XRechnungen im UBL-Format liest der Import die Rechnungsnummer jetzt nur noch aus dem Kopf der Rechnung, nicht aus einer Bestellreferenz. Danke an zsqo für die Hinweise (Issue #663).' },
+      { typ: 'verbesserung', text: 'Import von E-Rechnungen: Leistungsdatum und Leistungszeitraum aus der XML werden jetzt in die Eingangsrechnung übernommen. Bisher stand dort nach dem Import das Rechnungsdatum, auch wenn die E-Rechnung z. B. den Zeitraum 01.–31.01. nannte. Ein Zeitraum hat Vorrang vor dem Lieferdatum, ohne Angabe bleibt wie bisher das Rechnungsdatum (Issue #663).' },
     ],
   },
   {
