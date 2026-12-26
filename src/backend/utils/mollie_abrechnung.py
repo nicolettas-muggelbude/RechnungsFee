@@ -225,7 +225,7 @@ def abrechnungen_buchen(db: Session, token: str) -> dict:
         return erg
     konto = db.get(Konto, unt.mollie_konto_id) if unt.mollie_konto_id else None
     if konto is None or not konto.aktiv or konto.kontoart != "zahlungsdienstleister":
-        erg["hinweise"].append("Wähle unter Kassensystem → Mollie das Konto des Zahlungsdienstleisters.")
+        erg["hinweise"].append("Wähle unter Einstellungen → Unternehmen → POS → Mollie das Konto des Zahlungsdienstleisters.")
         return erg
     erledigt = {a.abrechnung_id for a in db.query(ZahlungsdienstleisterAbrechnung).filter_by(anbieter=ANBIETER)}
     liste = mollie.abrechnungen(token, bis_erstellt=(ab - timedelta(days=31)).isoformat())

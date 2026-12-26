@@ -94,7 +94,7 @@ def auszahlungen_buchen(db: Session, token: str) -> dict:
         return erg
     konto = db.get(Konto, unt.sumup_konto_id) if unt.sumup_konto_id else None
     if konto is None or not konto.aktiv or konto.kontoart != "zahlungsdienstleister":
-        erg["hinweise"].append("Wähle unter Funktionen → SumUp das Konto des Zahlungsdienstleisters.")
+        erg["hinweise"].append("Wähle unter Einstellungen → Unternehmen → POS → SumUp das Konto des Zahlungsdienstleisters.")
         return erg
     if not unt.sumup_haendler:
         unt.sumup_haendler = sumup.haendlernummer(token)[:20]

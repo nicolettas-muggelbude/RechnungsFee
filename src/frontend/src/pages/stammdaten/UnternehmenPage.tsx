@@ -50,12 +50,13 @@ const ZAHLUNGSHINWEIS_STANDARD ="Bitte überweisen Sie {betrag} bis {faellig_am}
 // Tab-Navigation
 // ---------------------------------------------------------------------------
 
-type TabId = 'firma' | 'steuer' | 'rechnungen' | 'artikel' | 'felder' | 'email' | 'unterschrift'
+type TabId = 'firma' | 'steuer' | 'rechnungen' | 'pos' | 'artikel' | 'felder' | 'email' | 'unterschrift'
 
 const TABS: { id: TabId; label: string }[] = [
   { id: 'firma',        label: 'Firma' },
   { id: 'steuer',       label: 'Steuer & Recht' },
   { id: 'rechnungen',   label: 'Funktionen' },
+  { id: 'pos',          label: 'POS' },   // Kassensystem (helloCash), Mollie, SumUp
   { id: 'artikel',      label: 'Artikel' },
   { id: 'felder',       label: 'Branche & Felder' },  // Migration 222
   { id: 'email',        label: 'E-Mail' },
@@ -3204,19 +3205,16 @@ export function UnternehmenPage() {
             <FirmendatenSektion data={data} activeTab={activeTab} />
           </div>
 
-          {activeTab === 'rechnungen' && (
-            <div className="mt-8 pt-6 border-t border-slate-200 dark:border-slate-700">
+          {/* Kassensystem und Zahlungsdienstleister – eigener Reiter „POS“ */}
+          {activeTab === 'pos' && (
+            <div className="space-y-8">
               <HelloCashSektion data={data} />
-            </div>
-          )}
-          {activeTab === 'rechnungen' && (
-            <div className="mt-8 pt-6 border-t border-slate-200 dark:border-slate-700">
-              <MollieSektion data={data} />
-            </div>
-          )}
-          {activeTab === 'rechnungen' && (
-            <div className="mt-8 pt-6 border-t border-slate-200 dark:border-slate-700">
-              <SumupSektion data={data} />
+              <div className="pt-6 border-t border-slate-200 dark:border-slate-700">
+                <MollieSektion data={data} />
+              </div>
+              <div className="pt-6 border-t border-slate-200 dark:border-slate-700">
+                <SumupSektion data={data} />
+              </div>
             </div>
           )}
 

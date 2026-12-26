@@ -451,7 +451,7 @@ class _Abgleich:
                 art = "Artikel" if bereich == "artikel" else "Dienstleistungen"
                 self.hinweise.append(
                     f"{len(ohne)} {art} in helloCash {'ist' if len(ohne) == 1 else 'sind'} mit nichts in RechnungsFee "
-                    "verknüpft. Übernehmen kannst du sie unter Einstellungen → Kassensystem → „Stammdaten übernehmen“.")
+                    "verknüpft. Übernehmen kannst du sie unter Einstellungen → Unternehmen → POS → „Stammdaten übernehmen“.")
         self.db.flush()
         return hc_alle
 

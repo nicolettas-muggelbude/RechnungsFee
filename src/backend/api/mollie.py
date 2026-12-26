@@ -1,6 +1,6 @@
 """
 Migration 242: Mollie-Abrechnungen (Settlements) abrufen und buchen (`utils/mollie_abrechnung.py`).
-Nur lesend gegenüber Mollie. Opt-in unter Einstellungen → Kassensystem → Mollie.
+Nur lesend gegenüber Mollie. Opt-in unter Einstellungen → Unternehmen → POS → Mollie.
 """
 import threading
 from datetime import date

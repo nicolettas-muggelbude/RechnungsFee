@@ -86,7 +86,7 @@ export function ZbonOffenHinweis() {
         </p>
       ))}
       <p className="text-xs text-amber-700 dark:text-amber-300">
-        Er wird beim nächsten Abruf erneut versucht. <Link to="/unternehmen?tab=rechnungen" className="underline">Einstellungen → Kassensystem</Link>
+        Er wird beim nächsten Abruf erneut versucht. <Link to="/unternehmen?tab=pos" className="underline">Einstellungen → Unternehmen → POS</Link>
       </p>
     </div>
   )
