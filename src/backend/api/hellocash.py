@@ -693,6 +693,7 @@ def stammdaten_uebernehmen(data: HelloCashUebernahmeAnfrage, vorschau: bool = Fa
 # ── Z-Bons als Tagesumsatz buchen (Migration 241) ───────────────────────────────────────────────
 
 class HelloCashZbonGebucht(BaseModel):
+    art: str = "zbon"      # zbon | kassenbuch
     nummer: str
     datum: date
     betrag: Decimal
@@ -701,6 +702,7 @@ class HelloCashZbonGebucht(BaseModel):
 
 
 class HelloCashZbonOffen(BaseModel):
+    art: str = "zbon"
     nummer: str
     datum: date
     betrag: Decimal

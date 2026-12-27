@@ -2290,7 +2290,7 @@ function HelloCashSektion({ data }: { data: Unternehmen }) {
               </div>
             )}
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Je Z-Bon eine Einnahme je Zahlungsart und Steuersatz, auf das zugeordnete Konto. Leer = aus. Ältere Z-Bons
+              Je Z-Bon eine Einnahme je Zahlungsart und Steuersatz, auf das zugeordnete Konto. Entnahmen und Einlagen aus dem helloCash-Kassenbuch werden als Umbuchung zur Handkasse bzw. als Privatentnahme/-einlage gebucht, der Kassenstand wird mit helloCash verglichen. Leer = aus. Ältere Z-Bons
               werden nie gebucht. Passt etwas nicht (z. B. Zahlungsart ohne Konto), bleibt der Z-Bon offen und wird beim
               nächsten Abruf erneut versucht. Einzweckgutschein (z. B. nur für Dienstleistungen zu 19 %): Einnahme beim
               Verkauf, die Zahlungsart „Gutschein“ bei der Einlösung dann auf „nicht buchen“ stellen.

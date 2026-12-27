@@ -3172,8 +3172,8 @@ export type HelloCashArtikelAbgleich = {
 export const HELLOCASH_ARTIKEL_KEY = ['hellocash-artikel-abgleich']
 
 // Migration 241: Z-Bons als Tagesumsatz je Zahlungsart und Steuersatz buchen
-export interface HelloCashZbonGebucht { nummer: string; datum: string; betrag: string; buchungen: number; hinweise: string[] }
-export interface HelloCashZbonOffen { nummer: string; datum: string; betrag: string; grund: string }
+export interface HelloCashZbonGebucht { art?: string; nummer: string; datum: string; betrag: string; buchungen: number; hinweise: string[] }
+export interface HelloCashZbonOffen { art?: string; nummer: string; datum: string; betrag: string; grund: string }
 export interface HelloCashZbonAbgleich { gebucht: HelloCashZbonGebucht[]; offen: HelloCashZbonOffen[]; hinweise: string[] }
 export const HELLOCASH_ZBON_KEY = ['hellocash-zbon-abgleich']
 

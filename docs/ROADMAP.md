@@ -443,7 +443,7 @@ helloCash bleibt führend für Bons, Z-Bon, TSE und das Kassenbuch der POS-Kasse
   Geldtransit), Bank-Import erkennt die Auszahlungen als Umbuchung, eigener Reiter „POS“
 - [x] Kunden und Artikel aus RechnungsFee nach helloCash: Kundennummer führt RechnungsFee (entschieden
   2026-12-13), steht in helloCash als sonstige Identifikationsnummer; Artikelcode → helloCash-Artikelnummer
-- [ ] Kassenbuch-Transfers POS ↔ Handkasse als Umbuchung, Saldo-Kontrolle Ladenkasse gegen helloCash
+- [x] Kassenbuch-Transfers POS ↔ Handkasse als Umbuchung, privat als Privatentnahme/-einlage, Saldo-Kontrolle Ladenkasse gegen helloCash (v0.7.20)
 - [ ] Mehrzweckgutscheine (Steuer erst bei Einlösung), Rechnungen an der Kasse (Zahlungsart „Rechnung“)
 - [ ] Später: Bons im Kundenverlauf, Geräteliste/Seriennummern beim Kunden
 
