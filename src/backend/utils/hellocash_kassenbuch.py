@@ -187,9 +187,13 @@ def saldo_kontrolle(db: Session, token: str, unt, ab: date) -> str | None:
             vorschlag = hellocash.kassensaldo(token, vortag.isoformat())
         except hellocash.HelloCashFehler:
             vorschlag = None
-        return (f"Für die Kontrolle des Kassenstands fehlt der Anfangsbestand der Ladenkasse (Einstellungen → Konten → "
-                f"„{kasse.name}“)." + (f" Laut helloCash lag er am {vortag.strftime('%d.%m.%Y')} bei {_euro(Decimal(vorschlag))}, "
-                                       f"Stichtag {ab.strftime('%d.%m.%Y')}." if vorschlag is not None else ""))
+        # Das Feld für den Anfangsbestand gibt es erst mit eingeschalteten Kontoständen (Migration 226)
+        wo = (f"Einstellungen → Konten → „{kasse.name}“" if getattr(unt, "kontostaende_aktiv", False) else
+              f"schalte dafür unter Einstellungen → Unternehmen → Funktionen „Kontostände der Bank- und "
+              f"Zahlungskonten“ ein und trag ihn bei „{kasse.name}“ ein")
+        return (f"Für die Kontrolle des Kassenstands fehlt der Anfangsbestand der Ladenkasse ({wo})."
+                + (f" Laut helloCash lag er am {vortag.strftime('%d.%m.%Y')} bei {_euro(Decimal(vorschlag))}, "
+                   f"Stichtag {ab.strftime('%d.%m.%Y')}." if vorschlag is not None else ""))
     rf, hc_d = Decimal(stand["saldo"]).quantize(CENT), Decimal(hc)
     if abs(rf - hc_d) <= CENT / 2:
         return None

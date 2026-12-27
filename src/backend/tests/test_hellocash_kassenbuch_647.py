@@ -122,7 +122,14 @@ def test_saldo_ohne_anfangsbestand_schlaegt_wert_vor(db, kasse):
     _zbon(kasse, 601, 40, "2027-01-02", {"Bar": 100.0}, {19: 100.0})
     kasse["saldo"] = {"2026-12-31": 150.0, "2027-01-02": 250.0}
     erg = _abgleich(db)
-    assert any("Anfangsbestand der Ladenkasse" in h and "150,00 €" in h for h in erg.hinweise)
+    assert any("Anfangsbestand der Ladenkasse" in h and "150,00 €" in h and "Kontostände der Bank- und Zahlungskonten" in h
+               for h in erg.hinweise)
+    # mit eingeschalteten Kontoständen: direkt auf das Konto verweisen
+    db.query(Unternehmen).first().kontostaende_aktiv = True
+    db.commit()
+    _zbon(kasse, 604, 43, "2027-01-03", {"Bar": 10.0}, {19: 10.0})
+    kasse["saldo"]["2027-01-03"] = 260.0
+    assert any("Einstellungen → Konten → „Ladenkasse“" in h for h in _abgleich(db).hinweise)
 
 
 def test_saldo_passt_und_weicht_ab(db, kasse):
