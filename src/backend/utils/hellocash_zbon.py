@@ -192,7 +192,7 @@ class _Lauf:
         """Konto zur Zahlungsart; None = bewusst nicht buchen."""
         if art not in self.zuordnung:
             raise Offen(f"Die Zahlungsart „{art}“ ist keinem Konto zugeordnet "
-                        f"(Einstellungen → Unternehmen → Kassensystem).")
+                        f"(Einstellungen → Unternehmen → POS → Kassensystem).")
         konto_id = self.zuordnung[art]
         if konto_id == 0:
             return None
