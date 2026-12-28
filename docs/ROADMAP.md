@@ -443,7 +443,7 @@ helloCash bleibt führend für Bons, Z-Bon, TSE und das Kassenbuch der POS-Kasse
   Geldtransit), Bank-Import erkennt die Auszahlungen als Umbuchung, eigener Reiter „POS“
 - [x] Kunden und Artikel aus RechnungsFee nach helloCash: Kundennummer führt RechnungsFee (entschieden
   2026-12-13), steht in helloCash als sonstige Identifikationsnummer; Artikelcode → helloCash-Artikelnummer
-- [x] Kassenbuch-Transfers POS ↔ Handkasse als Umbuchung, privat als Privatentnahme/-einlage, Saldo-Kontrolle Ladenkasse gegen helloCash (v0.7.20)
+- [x] Kassenbuch-Transfers POS ↔ Handkasse als Umbuchung, privat als Privatentnahme/-einlage, Saldo-Kontrolle Ladenkasse gegen helloCash (v0.7.21)
 - [ ] Mehrzweckgutscheine (Steuer erst bei Einlösung), Rechnungen an der Kasse (Zahlungsart „Rechnung“)
 - [ ] Später: Bons im Kundenverlauf, Geräteliste/Seriennummern beim Kunden
 
@@ -768,7 +768,7 @@ Wenn eine Beta-Funktion sich bei der Testgruppe bewährt hat, wird **nicht der g
   - **Eigene Rechnungen – je Rechnung nur Vollständigkeit der Daten** vor dem Finalisieren (fehlt
     Kundenadresse, USt-IdNr. bei Reverse Charge, eigene Steuernummer …), ohne Validator; Vorbild
     `zugferd.py::xrechnung_pflicht_fehler()` für öffentliche Auftraggeber.
-  - [x] **Eingangsrechnungen** (Issue #663, v0.7.20) – Hinweis auf fehlende Pflichtangaben nach
+  - [x] **Eingangsrechnungen** (Issue #663, v0.7.21) – Hinweis auf fehlende Pflichtangaben nach
     § 14 Abs. 4 UStG und, anders als zuerst geplant, auch Normprüfung beim Import (EN 16931,
     XRechnung KoSIT) lokal per Schematron (`utils/erechnung_norm.py`); nur Hinweise, die Übernahme
     bleibt möglich.

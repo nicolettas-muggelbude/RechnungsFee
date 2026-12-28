@@ -23,7 +23,7 @@ export type ChangelogVersion = {
 
 export const CHANGELOG: ChangelogVersion[] = [
   {
-    version: 'v0.7.20',
+    version: 'v0.7.21',
     datum: 'Dezember 2026',
     eintraege: [
       { typ: 'neu', text: 'Kunden haben ein Feld „Adresszusatz“: eine zweite Zeile unter dem Namen im Adressfeld, z. B. für eine Abteilung oder Einrichtung. Sie steht auf allen Dokumenten, in Mahnungen, im Kontokorrent-Auszug und in der E-Rechnung. Danke an Markus für den Vorschlag (Issue #720).' },
