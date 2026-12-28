@@ -142,3 +142,88 @@ def test_empfaenger_abgleich():
     assert empfaenger_passt("Erika Muster", unt)
     assert not empfaenger_passt("Ganz Andere AG", unt)
     assert empfaenger_passt(None, unt)
+
+
+# ── Hinweise aus dem Issue-Kommentar (zsqo): Profil, Gutschrift-Vorzeichen, UBL-Rechnungsnummer ──
+
+def _alle(xml: bytes) -> list[str]:
+    return analysiere_datei("re.xml", xml).warnungen
+
+
+def test_profil_minimum_klar_benannt_statt_fehlender_positionen():
+    xml = _ohne(_setze(_xml(), "//ram:GuidelineSpecifiedDocumentContextParameter/ram:ID",
+                       "urn:factur-x.eu:1p0:minimum"), "//ram:IncludedSupplyChainTradeLineItem")
+    w = _alle(xml)
+    assert any("Profil MINIMUM" in x and "nicht als E-Rechnung" in x for x in w)
+    assert not any("Pflichtangaben" in x for x in w)
+
+
+def test_profil_basic_wl_auch_zugferd_kennung():
+    xml = _setze(_xml(), "//ram:GuidelineSpecifiedDocumentContextParameter/ram:ID", "urn:zugferd.de:2p0:basicwl")
+    assert any("Profil BASIC WL" in x for x in _alle(xml))
+
+
+def test_profil_minimum_bei_kleinbetrag_ohne_hinweis():
+    xml = _setze(_xml(netto="100"), "//ram:GuidelineSpecifiedDocumentContextParameter/ram:ID",
+                 "urn:factur-x.eu:1p0:minimum")
+    assert not any("Profil MINIMUM" in x for x in _alle(xml))
+
+
+def test_gutschrift_mit_negativen_betraegen():
+    xml = _setze(_setze(_xml(), "//rsm:ExchangedDocument/ram:TypeCode", "381"),
+                 "//ram:SpecifiedTradeSettlementHeaderMonetarySummation/ram:GrandTotalAmount", "-595.00")
+    assert any("negative Beträge" in x for x in _alle(xml))
+    positiv = _setze(_xml(), "//rsm:ExchangedDocument/ram:TypeCode", "381")
+    assert not any("negative Beträge" in x for x in _alle(positiv))
+
+
+def test_ubl_rechnungsnummer_nur_aus_dem_kopf():
+    ubl = b"""<?xml version="1.0" encoding="UTF-8"?>
+<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
+  xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+  xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+  <cac:OrderReference><cbc:ID>BESTELLUNG-99</cbc:ID></cac:OrderReference>
+  <cbc:ID>R-7</cbc:ID>
+  <cbc:IssueDate>2026-12-01</cbc:IssueDate>
+  <cac:LegalMonetaryTotal><cbc:PayableAmount currencyID="EUR">595.00</cbc:PayableAmount></cac:LegalMonetaryTotal>
+</Invoice>"""
+    assert analysiere_datei("re.xml", ubl).felder["externe_belegnr"] == "R-7"
+
+
+# ── Leistungsdatum/-zeitraum aus der E-Rechnung übernehmen (Fund beim Test der Dateien von zsqo) ──
+
+def _felder(xml: bytes) -> dict:
+    return analysiere_datei("re.xml", xml).felder
+
+
+def test_cii_lieferdatum_wird_uebernommen():
+    xml = _ohne(_xml(), "//ram:BillingSpecifiedPeriod")      # Rechnung mit leistung_von 30.11.2026
+    f = _felder(xml)
+    assert f["leistung_von"] == "2026-11-30" and "leistung_bis" not in f
+
+
+def test_cii_leistungszeitraum_hat_vorrang():
+    xml = etree.fromstring(_ohne(_xml(), "//ram:BillingSpecifiedPeriod"))
+    abr = xml.xpath("//ram:ApplicableHeaderTradeSettlement", namespaces=CII_NS)[0]
+    ns = "{urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100}"
+    udt = "{urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100}"
+    periode = etree.SubElement(abr, ns + "BillingSpecifiedPeriod")
+    for name, wert in (("StartDateTime", "20270101"), ("EndDateTime", "20270131")):
+        d = etree.SubElement(etree.SubElement(periode, ns + name), udt + "DateTimeString", format="102")
+        d.text = wert
+    f = _felder(etree.tostring(xml))
+    assert (f["leistung_von"], f["leistung_bis"]) == ("2027-01-01", "2027-01-31")
+
+
+def test_ubl_leistungszeitraum_und_ohne_angabe():
+    kopf = b"""<?xml version="1.0" encoding="UTF-8"?>
+<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
+  xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+  xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+  <cbc:ID>R-8</cbc:ID><cbc:IssueDate>2027-02-03</cbc:IssueDate>"""
+    fuss = b"""<cac:LegalMonetaryTotal><cbc:PayableAmount currencyID="EUR">10.00</cbc:PayableAmount></cac:LegalMonetaryTotal></Invoice>"""
+    mit = kopf + b"<cac:InvoicePeriod><cbc:StartDate>2027-01-01</cbc:StartDate><cbc:EndDate>2027-01-31</cbc:EndDate></cac:InvoicePeriod>" + fuss
+    f = _felder(mit)
+    assert (f["leistung_von"], f["leistung_bis"]) == ("2027-01-01", "2027-01-31")
+    ohne = _felder(kopf + fuss)
+    assert "leistung_von" not in ohne and "leistung_bis" not in ohne

@@ -12,6 +12,8 @@ import {
   type MailSendenRequest, type Unternehmen,
 } from '../api/client'
 import { sendeUeberThunderbird, ThunderbirdNichtGefundenError } from '../utils/thunderbirdVersand'
+import { MailEmpfaengerFelder } from './MailEmpfaengerFelder'
+import { mailAdressenFehler } from '../utils/mailAdressen'
 
 type Art = 'kunde' | 'lieferant'
 
@@ -117,28 +119,35 @@ function DsgvoMailDialog({ art, id, name, email, unternehmen, onClose }: Props &
 }) {
   const start = vorlage(name, unternehmen?.firmenname ?? '')
   const [an, setAn] = useState(email ?? '')
+  // Issue #720: ohne Vorbelegung – die Auskunft geht nur an die Person selbst
   const [cc, setCc] = useState('')
+  const [bcc, setBcc] = useState('')
   const [betreff, setBetreff] = useState(start.betreff)
   const [text, setText] = useState(start.text)
   const [sendet, setSendet] = useState(false)
   const [fehler, setFehler] = useState<string | null>(null)
   const [gesendet, setGesendet] = useState(false)
+  const [mailHinweis, setMailHinweis] = useState<string | null>(null)
 
   async function senden() {
     if (!an.trim()) return
+    const ungueltig = mailAdressenFehler(an, cc, bcc)
+    if (ungueltig) { setFehler(ungueltig); return }
     setSendet(true)
     setFehler(null)
     try {
       const req: MailSendenRequest = {
         an: an.trim(),
         cc: cc.trim() || undefined,
+        bcc: bcc.trim() || undefined,
         betreff,
         text,
         ...(art === 'kunde' ? { dsgvo_kunde_id: id } : { dsgvo_lieferant_id: id }),
       }
-      await sendeMailMitAnhang(req)
+      const r = await sendeMailMitAnhang(req)
+      setMailHinweis(r?.hinweis ?? null)
       setGesendet(true)
-      setTimeout(onClose, 1500)
+      if (!r?.hinweis) setTimeout(onClose, 1500)
     } catch (e) {
       setFehler(e instanceof Error ? e.message : 'Unbekannter Fehler')
     } finally {
@@ -160,24 +169,16 @@ function DsgvoMailDialog({ art, id, name, email, unternehmen, onClose }: Props &
         </div>
 
         {gesendet ? (
-          <div className="flex items-center gap-2 text-green-600 dark:text-green-400 text-sm font-medium py-4">
-            ✓ Mail wurde gesendet
+          <div className="flex flex-col items-start gap-2 text-green-600 dark:text-green-400 text-sm font-medium py-4">
+            <span>✓ Mail wurde gesendet</span>
+            {mailHinweis && <span className="font-normal text-amber-700 dark:text-amber-300">{mailHinweis}</span>}
           </div>
         ) : (
           <>
             <p className="text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 px-3 py-2 rounded-lg">
               {IDENTITAET_HINWEIS}
             </p>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="flex flex-col gap-1">
-                <label className="text-xs font-medium text-slate-500 dark:text-slate-400">An *</label>
-                <input type="email" value={an} onChange={e => setAn(e.target.value)} className={inputCls} placeholder="empfaenger@beispiel.de" />
-              </div>
-              <div className="flex flex-col gap-1">
-                <label className="text-xs font-medium text-slate-500 dark:text-slate-400">CC</label>
-                <input type="email" value={cc} onChange={e => setCc(e.target.value)} className={inputCls} placeholder="optional" />
-              </div>
-            </div>
+            <MailEmpfaengerFelder an={an} setAn={setAn} cc={cc} setCc={setCc} bcc={bcc} setBcc={setBcc} />
             <div className="flex flex-col gap-1">
               <label className="text-xs font-medium text-slate-500 dark:text-slate-400">Betreff</label>
               <input type="text" value={betreff} onChange={e => setBetreff(e.target.value)} className={inputCls} />

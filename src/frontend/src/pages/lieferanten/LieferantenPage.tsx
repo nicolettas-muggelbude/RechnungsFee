@@ -14,6 +14,8 @@ import { PlzOrtAutocomplete } from '../../components/PlzOrtAutocomplete'
 import { DsgvoMailButton } from '../../components/DsgvoMailButton'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { kontokorrentMailOhneSmtp } from '../../utils/mailOhneSmtp'
+import { MailEmpfaengerFelder } from '../../components/MailEmpfaengerFelder'
+import { mailAdressenFehler } from '../../utils/mailAdressen'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -83,6 +85,10 @@ function LieferantDetail({ lieferant, initialTab }: { lieferant: Lieferant; init
   const [showMail, setShowMail] = useState(false)
   const [mailAn, setMailAn] = useState(lieferant.email ?? '')
   const [mailCc, setMailCc] = useState('')
+  const [mailBcc, setMailBcc] = useState('')  // Issue #720
+  const [mailHinweis, setMailHinweis] = useState<string | null>(null)
+  const { data: untMail } = useQuery({ queryKey: ['unternehmen'], queryFn: getUnternehmen, staleTime: 1000 * 60 * 10 })
+  const bccMoeglich = !!untMail?.smtp_aktiv && !untMail?.thunderbird_aktiv
   const [mailBetreff, setMailBetreff] = useState(`Kontokorrent-Auszug ${heute.slice(0, 4)}`)
   const [mailText, setMailText] = useState('')
   const [mailSent, setMailSent] = useState(false)
@@ -101,16 +107,22 @@ function LieferantDetail({ lieferant, initialTab }: { lieferant: Lieferant; init
 
   const mailMut = useMutation({
     mutationFn: async () => {
-      const daten = { an: mailAn, cc: mailCc || undefined, betreff: mailBetreff, text: mailText, von, bis }
+      const ungueltig = mailAdressenFehler(mailAn, mailCc, bccMoeglich ? mailBcc : '')
+      if (ungueltig) throw new Error(ungueltig)
+      const daten = { an: mailAn, cc: mailCc || undefined, bcc: (bccMoeglich && mailBcc) || undefined, betreff: mailBetreff, text: mailText, von, bis }
       // Issue #582: wie bei Rechnungen - Thunderbird hat Vorrang, ohne SMTP das Mailprogramm
       const unt = await qc.fetchQuery({ queryKey: ['unternehmen'], queryFn: getUnternehmen, staleTime: 1000 * 60 * 10 })
       if (unt?.thunderbird_aktiv || !unt?.smtp_aktiv) {
         await kontokorrentMailOhneSmtp('lieferanten', lieferant.id!, daten, !!unt?.thunderbird_aktiv)
-        return { ok: true }
+        return { ok: true, hinweis: null }
       }
       return sendeKontokorrentMailLieferant(lieferant.id!, daten)
     },
-    onSuccess: () => { setMailSent(true); setTimeout(() => { setShowMail(false); setMailSent(false) }, 1500) },
+    onSuccess: (r) => {
+      setMailSent(true)
+      setMailHinweis(r?.hinweis ?? null)
+      setTimeout(() => { if (!r?.hinweis) setShowMail(false); setMailSent(false) }, 1500)
+    },
   })
 
   // Issue #566: direkt gebuchte Ausgaben (Journal, Split, Buchungsvorlage) - bewusst nicht im
@@ -331,18 +343,8 @@ function LieferantDetail({ lieferant, initialTab }: { lieferant: Lieferant; init
             {showMail && (
               <div className="border border-blue-200 dark:border-blue-800 rounded-lg p-3 space-y-2 bg-blue-50/40 dark:bg-blue-950/30">
                 <p className="text-xs font-medium text-slate-600 dark:text-slate-300">Kontokorrent-Auszug per Mail senden</p>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <p className="text-[10px] text-slate-400 mb-0.5">An</p>
-                    <input type="email" value={mailAn} onChange={e => setMailAn(e.target.value)}
-                      className="w-full text-xs border border-slate-300 dark:border-slate-600 rounded px-2 py-1 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200" />
-                  </div>
-                  <div>
-                    <p className="text-[10px] text-slate-400 mb-0.5">CC (optional)</p>
-                    <input type="email" value={mailCc} onChange={e => setMailCc(e.target.value)}
-                      className="w-full text-xs border border-slate-300 dark:border-slate-600 rounded px-2 py-1 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200" />
-                  </div>
-                </div>
+                <MailEmpfaengerFelder kompakt an={mailAn} setAn={setMailAn} cc={mailCc} setCc={setMailCc}
+                  bcc={mailBcc} setBcc={bccMoeglich ? setMailBcc : undefined} />
                 <div>
                   <p className="text-[10px] text-slate-400 mb-0.5">Betreff</p>
                   <input type="text" value={mailBetreff} onChange={e => setMailBetreff(e.target.value)}
@@ -363,7 +365,8 @@ function LieferantDetail({ lieferant, initialTab }: { lieferant: Lieferant; init
                     Abbrechen
                   </button>
                 </div>
-                {mailMut.isError && <p className="text-xs text-red-500">Fehler beim Senden.</p>}
+                {mailMut.isError && <p className="text-xs text-red-500">{(mailMut.error as Error)?.message || 'Fehler beim Senden.'}</p>}
+                {mailHinweis && <p className="text-xs text-amber-700 dark:text-amber-300">{mailHinweis}</p>}
               </div>
             )}
 

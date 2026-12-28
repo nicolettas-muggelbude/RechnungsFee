@@ -443,7 +443,7 @@ helloCash bleibt führend für Bons, Z-Bon, TSE und das Kassenbuch der POS-Kasse
   Geldtransit), Bank-Import erkennt die Auszahlungen als Umbuchung, eigener Reiter „POS“
 - [x] Kunden und Artikel aus RechnungsFee nach helloCash: Kundennummer führt RechnungsFee (entschieden
   2026-12-13), steht in helloCash als sonstige Identifikationsnummer; Artikelcode → helloCash-Artikelnummer
-- [ ] Kassenbuch-Transfers POS ↔ Handkasse als Umbuchung, Saldo-Kontrolle Ladenkasse gegen helloCash
+- [x] Kassenbuch-Transfers POS ↔ Handkasse als Umbuchung, privat als Privatentnahme/-einlage, Saldo-Kontrolle Ladenkasse gegen helloCash (v0.7.21)
 - [ ] Mehrzweckgutscheine (Steuer erst bei Einlösung), Rechnungen an der Kasse (Zahlungsart „Rechnung“)
 - [ ] Später: Bons im Kundenverlauf, Geräteliste/Seriennummern beim Kunden
 
@@ -768,9 +768,10 @@ Wenn eine Beta-Funktion sich bei der Testgruppe bewährt hat, wird **nicht der g
   - **Eigene Rechnungen – je Rechnung nur Vollständigkeit der Daten** vor dem Finalisieren (fehlt
     Kundenadresse, USt-IdNr. bei Reverse Charge, eigene Steuernummer …), ohne Validator; Vorbild
     `zugferd.py::xrechnung_pflicht_fehler()` für öffentliche Auftraggeber.
-  - **Eingangsrechnungen – keine Normprüfung:** Verantwortung für die E-Rechnung liegt beim
-    Lieferanten. Weiter Plausibilität (`utils/rechnungs_parser.py`) und zusätzlich ein Hinweis, wenn
-    eine Pflichtangabe nach § 14 Abs. 4 UStG fehlt, die für den eigenen Vorsteuerabzug zählt.
+  - [x] **Eingangsrechnungen** (Issue #663, v0.7.21) – Hinweis auf fehlende Pflichtangaben nach
+    § 14 Abs. 4 UStG und, anders als zuerst geplant, auch Normprüfung beim Import (EN 16931,
+    XRechnung KoSIT) lokal per Schematron (`utils/erechnung_norm.py`); nur Hinweise, die Übernahme
+    bleibt möglich.
 
 - **Kalenderansicht** (Issue #198, Folge-Feature) – Vollständige Monatsansicht mit Buchungen, Steuerfristen und Feiertagen. Setzt Steuer-Fristenliste voraus. Größerer Scope, kein fester Zeitplan.
 

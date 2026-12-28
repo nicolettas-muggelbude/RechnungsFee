@@ -22,6 +22,8 @@ import { LandCombobox } from '../../components/LandCombobox'
 import { PlzOrtAutocomplete } from '../../components/PlzOrtAutocomplete'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { kontokorrentMailOhneSmtp } from '../../utils/mailOhneSmtp'
+import { MailEmpfaengerFelder } from '../../components/MailEmpfaengerFelder'
+import { mailAdressenFehler } from '../../utils/mailAdressen'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -241,7 +243,11 @@ function KundeKontokorrent({ kunde, debitorNr, setDebitorNr, debitorEdit, setDeb
   const [bis, setBis] = useState(heute)
   const [showMail, setShowMail] = useState(false)
   const [mailAn, setMailAn] = useState(kunde.email ?? '')
-  const [mailCc, setMailCc] = useState('')
+  const [mailCc, setMailCc] = useState(kunde.email_cc ?? '')
+  const [mailBcc, setMailBcc] = useState('')  // Issue #720
+  const [mailHinweis, setMailHinweis] = useState<string | null>(null)
+  const { data: untMail } = useQuery({ queryKey: ['unternehmen'], queryFn: getUnternehmen, staleTime: 1000 * 60 * 10 })
+  const bccMoeglich = !!untMail?.smtp_aktiv && !untMail?.thunderbird_aktiv
   const [mailBetreff, setMailBetreff] = useState(`Kontokorrent-Auszug ${heute.slice(0, 4)}`)
   const [mailText, setMailText] = useState('')
   const [mailSent, setMailSent] = useState(false)
@@ -296,16 +302,22 @@ function KundeKontokorrent({ kunde, debitorNr, setDebitorNr, debitorEdit, setDeb
 
   const mailMut = useMutation({
     mutationFn: async () => {
-      const daten = { an: mailAn, cc: mailCc || undefined, betreff: mailBetreff, text: mailText, von, bis }
+      const ungueltig = mailAdressenFehler(mailAn, mailCc, bccMoeglich ? mailBcc : '')
+      if (ungueltig) throw new Error(ungueltig)
+      const daten = { an: mailAn, cc: mailCc || undefined, bcc: (bccMoeglich && mailBcc) || undefined, betreff: mailBetreff, text: mailText, von, bis }
       // Issue #582: wie bei Rechnungen - Thunderbird hat Vorrang, ohne SMTP das Mailprogramm
       const unt = await qc.fetchQuery({ queryKey: ['unternehmen'], queryFn: getUnternehmen, staleTime: 1000 * 60 * 10 })
       if (unt?.thunderbird_aktiv || !unt?.smtp_aktiv) {
         await kontokorrentMailOhneSmtp('kunden', kunde.id!, daten, !!unt?.thunderbird_aktiv)
-        return { ok: true }
+        return { ok: true, hinweis: null }
       }
       return sendeKontokorrentMail(kunde.id!, daten)
     },
-    onSuccess: () => { setMailSent(true); setTimeout(() => { setShowMail(false); setMailSent(false) }, 1500) },
+    onSuccess: (r) => {
+      setMailSent(true)
+      setMailHinweis(r?.hinweis ?? null)
+      setTimeout(() => { if (!r?.hinweis) setShowMail(false); setMailSent(false) }, 1500)
+    },
   })
 
   const gefilterteBewebungen = (bewegungen ?? []).filter(b => b.datum >= von && b.datum <= bis)
@@ -405,18 +417,8 @@ function KundeKontokorrent({ kunde, debitorNr, setDebitorNr, debitorEdit, setDeb
       {showMail && (
         <div className="border border-blue-200 dark:border-blue-800 rounded-lg p-3 space-y-2 bg-blue-50/40 dark:bg-blue-950/30">
           <p className="text-xs font-medium text-slate-600 dark:text-slate-300">Kontokorrent-Auszug per Mail senden</p>
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <p className="text-[10px] text-slate-400 mb-0.5">An</p>
-              <input type="email" value={mailAn} onChange={e => setMailAn(e.target.value)}
-                className="w-full text-xs border border-slate-300 dark:border-slate-600 rounded px-2 py-1 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200" />
-            </div>
-            <div>
-              <p className="text-[10px] text-slate-400 mb-0.5">CC (optional)</p>
-              <input type="email" value={mailCc} onChange={e => setMailCc(e.target.value)}
-                className="w-full text-xs border border-slate-300 dark:border-slate-600 rounded px-2 py-1 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200" />
-            </div>
-          </div>
+          <MailEmpfaengerFelder kompakt an={mailAn} setAn={setMailAn} cc={mailCc} setCc={setMailCc}
+            bcc={mailBcc} setBcc={bccMoeglich ? setMailBcc : undefined} />
           <div>
             <p className="text-[10px] text-slate-400 mb-0.5">Betreff</p>
             <input type="text" value={mailBetreff} onChange={e => setMailBetreff(e.target.value)}
@@ -437,7 +439,8 @@ function KundeKontokorrent({ kunde, debitorNr, setDebitorNr, debitorEdit, setDeb
               Abbrechen
             </button>
           </div>
-          {mailMut.isError && <p className="text-xs text-red-500">Fehler beim Senden.</p>}
+          {mailMut.isError && <p className="text-xs text-red-500">{(mailMut.error as Error)?.message || 'Fehler beim Senden.'}</p>}
+          {mailHinweis && <p className="text-xs text-amber-700 dark:text-amber-300">{mailHinweis}</p>}
         </div>
       )}
 
@@ -867,6 +870,7 @@ function KundeRechnungen({ kunde, initialTab }: { kunde: Kunde; initialTab?: 'ko
 
 const schema = z.object({
   firmenname: z.string().optional(),
+  adresszusatz: z.string().max(200).optional(),  // Issue #720
   anrede: z.enum(['', 'herr', 'frau', 'divers']).optional(),
   anrede_individuell: z.string().optional(),
   vorname: z.string().optional(),
@@ -881,6 +885,7 @@ const schema = z.object({
   ust_idnr_validierung_datum: z.string().nullable().optional(),
   steuernummer_ausland: z.string().optional(),
   email: z.string().email('Ungültige E-Mail').optional().or(z.literal('')),
+  email_cc: z.string().optional(),  // Issue #720
   telefon: z.string().optional(),
   mobil: z.string().optional(),
   webseite: z.string().optional(),
@@ -898,6 +903,8 @@ const schema = z.object({
   rc_inland: z.boolean().optional(),  // Migration 221
   rc_inland_gueltig_bis: z.string().nullable().optional(),
 }).superRefine((data, ctx) => {
+  const ccFehler = mailAdressenFehler(data.email_cc)
+  if (ccFehler) ctx.addIssue({ code: 'custom', path: ['email_cc'], message: ccFehler })
   // Issue #530: Pflichtangaben für die XRechnung an öffentliche Auftraggeber
   if (data.oeffentlicher_auftraggeber) {
     const fehler = leitwegIdFehler(data.leitweg_id)
@@ -919,9 +926,9 @@ const schema = z.object({
 type FormValues = z.infer<typeof schema>
 
 const EMPTY: FormValues = {
-  firmenname: '', anrede: '', anrede_individuell: '', vorname: '', nachname: '', strasse: '', hausnummer: '',
+  firmenname: '', adresszusatz: '', anrede: '', anrede_individuell: '', vorname: '', nachname: '', strasse: '', hausnummer: '',
   plz: '', ort: '', land: 'DE', ust_idnr: '', ust_idnr_validiert: false, ust_idnr_validierung_datum: null,
-  steuernummer_ausland: '', email: '', telefon: '', mobil: '', webseite: '',
+  steuernummer_ausland: '', email: '', email_cc: '', telefon: '', mobil: '', webseite: '',
   kundennummer: '', z_hd: '', notizen: '', ist_verein: false, ist_gemeinnuetzig: false, zugferd_aktiv: false,
   oeffentlicher_auftraggeber: false, leitweg_id: '',
   skonto_prozent: null, skonto_tage: null, zahlungsziel_tage: null,
@@ -1067,13 +1074,13 @@ export function KundenPage() {
     setZusatz(k.zusatzfelder ?? {})
     setZusatzFehler(null)
     reset({
-      firmenname: k.firmenname ?? '', anrede: k.anrede ?? '', anrede_individuell: k.anrede_individuell ?? '',
+      firmenname: k.firmenname ?? '', adresszusatz: k.adresszusatz ?? '', anrede: k.anrede ?? '', anrede_individuell: k.anrede_individuell ?? '',
       vorname: k.vorname ?? '', nachname: k.nachname ?? '',
       strasse: k.strasse ?? '', hausnummer: k.hausnummer ?? '', plz: k.plz ?? '',
       ort: k.ort ?? '', land: k.land, ust_idnr: k.ust_idnr ?? '',
       ust_idnr_validiert: k.ust_idnr_validiert ?? false, ust_idnr_validierung_datum: k.ust_idnr_validierung_datum ?? null,
       steuernummer_ausland: k.steuernummer_ausland ?? '',
-      email: k.email ?? '', telefon: k.telefon ?? '', mobil: k.mobil ?? '', webseite: k.webseite ?? '', kundennummer: k.kundennummer ?? '',
+      email: k.email ?? '', email_cc: k.email_cc ?? '', telefon: k.telefon ?? '', mobil: k.mobil ?? '', webseite: k.webseite ?? '', kundennummer: k.kundennummer ?? '',
       z_hd: k.z_hd ?? '', notizen: k.notizen ?? '', ist_verein: k.ist_verein, ist_gemeinnuetzig: k.ist_gemeinnuetzig,
       zugferd_aktiv: k.zugferd_aktiv ?? false,
       oeffentlicher_auftraggeber: k.oeffentlicher_auftraggeber ?? false, leitweg_id: k.leitweg_id ?? '',
@@ -1094,7 +1101,7 @@ export function KundenPage() {
     // Issue #440: Anrede-Felder bewusst als "" mitschicken, sonst ließe sich eine einmal
     // gesetzte Anrede nicht mehr leeren (Backend verwirft fehlende Felder beim Update)
     const clean = Object.fromEntries(
-      Object.entries(values).map(([k, v]) => [k, v === '' && k !== 'anrede' && k !== 'anrede_individuell' && k !== 'webseite' && k !== 'mobil' && k !== 'telefon' ? undefined : v])
+      Object.entries(values).map(([k, v]) => [k, v === '' && k !== 'anrede' && k !== 'anrede_individuell' && k !== 'webseite' && k !== 'mobil' && k !== 'telefon' && k !== 'adresszusatz' && k !== 'email_cc' ? undefined : v])
     ) as Partial<Kunde>
     // Migration 221: leeres Datum als null schicken, damit es sich wieder entfernen lässt
     clean.rc_inland_gueltig_bis = values.rc_inland ? (values.rc_inland_gueltig_bis || null) : null
@@ -1316,6 +1323,12 @@ export function KundenPage() {
                                   </button>
                                 </div>
                               )}
+                              {k.email_cc && (
+                                <div>
+                                  <span className="font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wide block mb-1">Weitere E-Mail (CC)</span>
+                                  <span className="text-slate-700 dark:text-slate-200 break-all">{k.email_cc}</span>
+                                </div>
+                              )}
                               {k.telefon && (
                                 <div>
                                   <span className="font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wide block mb-1">Telefon</span>
@@ -1362,6 +1375,12 @@ export function KundenPage() {
                               )}
                               {(k.hellocash_nr || unternehmen?.hellocash_aktiv) && k.id != null && (
                                 <HelloCashNummern kundeId={k.id} aktiv={!!unternehmen?.hellocash_aktiv} />
+                              )}
+                              {k.adresszusatz && (
+                                <div>
+                                  <span className="font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wide block mb-1">Adresszusatz</span>
+                                  <span className="text-slate-700 dark:text-slate-200">{k.adresszusatz}</span>
+                                </div>
                               )}
                               {k.z_hd && (
                                 <div>
@@ -1476,6 +1495,10 @@ export function KundenPage() {
                   {errors.firmenname && <p className="text-red-500 text-xs mt-0.5">{errors.firmenname.message}</p>}
                 </div>
                 <div className="col-span-2">
+                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Adresszusatz (optional)</label>
+                  <input type="text" maxLength={200} {...register('adresszusatz')} placeholder="Zweite Zeile unter dem Namen, z.B. Abteilung" className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                </div>
+                <div className="col-span-2">
                   <div className="flex gap-3">
                     <div>
                       <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Anrede</label>
@@ -1538,6 +1561,11 @@ export function KundenPage() {
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">E-Mail</label>
                   <input type="email" {...register('email')} className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
                   {errors.email && <p className="text-red-500 text-xs mt-0.5">{errors.email.message}</p>}
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Weitere E-Mail-Adressen (CC)</label>
+                  <input type="text" inputMode="email" {...register('email_cc')} placeholder="mehrere mit Komma trennen" className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-slate-700 dark:text-slate-100" />
+                  {errors.email_cc && <p className="text-red-500 text-xs mt-0.5">{errors.email_cc.message}</p>}
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Telefon</label>

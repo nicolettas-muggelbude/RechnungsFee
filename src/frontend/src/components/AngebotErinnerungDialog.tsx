@@ -11,9 +11,11 @@ import {
   type Rechnung, type Unternehmen,
 } from '../api/client'
 import { DateInput } from './DateInput'
+import { MailEmpfaengerFelder } from './MailEmpfaengerFelder'
 import { ThunderbirdInstallHinweis } from './ThunderbirdInstallHinweis'
 import { sendeUeberThunderbird, ThunderbirdNichtGefundenError } from '../utils/thunderbirdVersand'
 import { angebotErinnerungErsetzen, angebotErinnerungVorlage } from '../utils/angebotErinnerung'
+import { empfaengerText, mailAdressen, mailAdressenFehler, mailtoCc } from '../utils/mailAdressen'
 
 interface Props {
   angebot: Rechnung
@@ -33,6 +35,8 @@ export function AngebotErinnerungDialog({ angebot, unternehmen, onClose }: Props
   const abgelaufen = !!angebot.gueltig_bis && angebot.gueltig_bis < heuteIso()
   const [neueFrist, setNeueFrist] = useState('')
   const [an, setAn] = useState(angebot.kunde_email ?? '')
+  const [cc, setCc] = useState(angebot.kunde_email_cc ?? '')
+  const [bcc, setBcc] = useState('')
   const [betreff, setBetreff] = useState(angebotErinnerungErsetzen(vorlage.betreff, angebot, unternehmen))
   const [text, setText] = useState(angebotErinnerungErsetzen(vorlage.text, angebot, unternehmen))
   const [textGeaendert, setTextGeaendert] = useState(false)
@@ -53,6 +57,8 @@ export function AngebotErinnerungDialog({ angebot, unternehmen, onClose }: Props
   async function senden() {
     const email = an.trim()
     if (!email) return
+    const ungueltig = mailAdressenFehler(an, cc, bcc)
+    if (ungueltig) { setFehler(ungueltig); return }
     if (abgelaufen && !neueFrist) {
       setFehler('Die Frist ist schon abgelaufen. Trag eine neue Frist ein, sonst erinnerst du an ein ungültiges Angebot.')
       return
@@ -69,19 +75,19 @@ export function AngebotErinnerungDialog({ angebot, unternehmen, onClose }: Props
       if (unternehmen?.thunderbird_aktiv) {
         const base = await getApiBase()
         await sendeUeberThunderbird({
-          an: email, betreff, text: text + signatur,
+          an: email, cc, betreff, text: text + signatur,
           anhaenge: [{ url: `${base}/rechnungen/${angebot.id}/pdf?download=1`, dateiname: `Angebot_${angebot.rechnungsnummer ?? angebot.id}.pdf` }],
         })
-        await meldeVerlauf(angebot.id, { art: 'erinnerung_uebergeben', kanal: 'thunderbird', empfaenger: email, betreff })
+        await meldeVerlauf(angebot.id, { art: 'erinnerung_uebergeben', kanal: 'thunderbird', empfaenger: empfaengerText(email, cc), betreff })
         setFertig('Erinnerung an Thunderbird übergeben.')
       } else if (smtp) {
-        const r = await sendeMailMitAnhang({ an: email, betreff, text, rechnung_id: angebot.id, erinnerung: true })
+        const r = await sendeMailMitAnhang({ an: email, cc: cc.trim() || undefined, bcc: bcc.trim() || undefined, betreff, text, rechnung_id: angebot.id, erinnerung: true })
         setFertig(r?.hinweis ? `Erinnerung gesendet. ${r.hinweis}` : 'Erinnerung gesendet.')
       } else {
-        const url = `mailto:${email}?subject=${encodeURIComponent(betreff)}&body=${encodeURIComponent(text + signatur)}`
+        const url = `mailto:${mailAdressen(email)}?${mailtoCc(cc)}subject=${encodeURIComponent(betreff)}&body=${encodeURIComponent(text + signatur)}`
         if (isTauri()) await openUrl(url)
         else window.location.href = url
-        await meldeVerlauf(angebot.id, { art: 'erinnerung_uebergeben', kanal: 'mailprogramm', empfaenger: email, betreff })
+        await meldeVerlauf(angebot.id, { art: 'erinnerung_uebergeben', kanal: 'mailprogramm', empfaenger: empfaengerText(email, cc), betreff })
         setFertig('Erinnerung an das Mailprogramm übergeben.')
       }
       qc.invalidateQueries({ queryKey: ['angebote'] })
@@ -116,11 +122,9 @@ export function AngebotErinnerungDialog({ angebot, unternehmen, onClose }: Props
           </div>
         ) : (
           <>
+            <MailEmpfaengerFelder an={an} setAn={setAn} cc={cc} setCc={setCc} bcc={bcc} setBcc={smtp ? setBcc : undefined} />
+
             <div className="grid grid-cols-2 gap-3">
-              <div className="flex flex-col gap-1">
-                <label htmlFor="erinnerung-an" className={labelCls}>An *</label>
-                <input id="erinnerung-an" type="email" value={an} onChange={e => setAn(e.target.value)} className={inputCls} placeholder="empfaenger@beispiel.de" />
-              </div>
               <div className="flex flex-col gap-1">
                 <label className={labelCls}>
                   Frist verlängern bis{abgelaufen ? ' *' : ''}

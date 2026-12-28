@@ -12,6 +12,7 @@ import {
 } from '../../api/client'
 import { MahnungMailDialog, mahnungMailVorlage } from '../../components/MahnungMailDialog'
 import { sendeUeberThunderbird, ThunderbirdNichtGefundenError } from '../../utils/thunderbirdVersand'
+import { empfaengerText, mailtoCc } from '../../utils/mailAdressen'
 import { DateInput } from '../../components/DateInput'
 import { useDetailBreite, type DetailBreite } from '../../hooks/useDetailBreite'
 import { DetailTrennlinie } from '../../components/DetailTrennlinie'
@@ -112,14 +113,14 @@ async function mahnungMailFallback(
   const vorlage = mahnungMailVorlage({ ...m, mahnnummer }, unternehmen, mahnstufen)
   const subject = encodeURIComponent(vorlage.betreff)
   const body = encodeURIComponent(vorlage.text)
-  const mailtoUrl = `mailto:${m.kunde_email}?subject=${subject}&body=${body}`
+  const mailtoUrl = `mailto:${m.kunde_email}?${mailtoCc(m.kunde_email_cc)}subject=${subject}&body=${body}`
   if (isTauri()) {
     await openUrl(mailtoUrl)
   } else {
     window.location.href = mailtoUrl
   }
   await meldeMahnungVerlauf(m.id, {
-    art: 'mahnung_uebergeben', kanal: 'mailprogramm', empfaenger: m.kunde_email, betreff: vorlage.betreff,
+    art: 'mahnung_uebergeben', kanal: 'mailprogramm', empfaenger: empfaengerText(m.kunde_email, m.kunde_email_cc), betreff: vorlage.betreff,
   })
 }
 
@@ -143,9 +144,9 @@ async function mahnungThunderbird(
       { url: pdfUrl, dateiname: `${(mahnnummer || 'Mahnung').replace(/[/ ]/g, '_')}.pdf` },
       ...await Promise.all(zusatz.map(async (a) => ({ url: await getMahnungZusatzanhangUrl(m.id, a.index), dateiname: a.dateiname }))),
     ]
-    await sendeUeberThunderbird({ an: m.kunde_email, betreff: vorlage.betreff, text: vorlage.text, anhaenge })
+    await sendeUeberThunderbird({ an: m.kunde_email, cc: m.kunde_email_cc, betreff: vorlage.betreff, text: vorlage.text, anhaenge })
     await meldeMahnungVerlauf(m.id, {
-      art: 'mahnung_uebergeben', kanal: 'thunderbird', empfaenger: m.kunde_email, betreff: vorlage.betreff,
+      art: 'mahnung_uebergeben', kanal: 'thunderbird', empfaenger: empfaengerText(m.kunde_email, m.kunde_email_cc), betreff: vorlage.betreff,
     })
     qc.invalidateQueries({ queryKey: ['kunde-mahnungen', kundeId] })
     qc.invalidateQueries({ queryKey: ['mahnwesen-kunden'] })

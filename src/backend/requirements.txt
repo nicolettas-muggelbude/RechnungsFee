@@ -9,6 +9,8 @@ resvg_py
 segno==1.6.6
 drafthorse
 factur-x
+# Normprüfung eingehender E-Rechnungen (Issue #663) - keine Abhängigkeit von factur-x, muss hier stehen
+saxonche
 lxml>=6.2.1
 pypdf
 pdfplumber

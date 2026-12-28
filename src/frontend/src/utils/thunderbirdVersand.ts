@@ -8,6 +8,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { Command } from '@tauri-apps/plugin-shell'
 import { apiFetch, getDokumentenPaket, getPaketDateiUrl } from '../api/client'
+import { mailAdressen } from './mailAdressen'
 
 export class ThunderbirdNichtGefundenError extends Error {
   /** Fehlermeldung je versuchtem Kandidaten, in derselben Reihenfolge wie kandidaten() - zur
@@ -42,7 +43,7 @@ export async function paketAnhaenge(paketId: number | null | undefined): Promise
 
 export type ThunderbirdMailParams = {
   an: string
-  cc?: string
+  cc?: string | null
   betreff: string
   text: string
   anhaenge: ThunderbirdAnhang[]
@@ -74,8 +75,8 @@ async function schreibeTempDatei(url: string, dateiname: string): Promise<string
 
 function baueComposeString(params: ThunderbirdMailParams, anhangPfade: string[]): string {
   const felder: string[] = []
-  felder.push(`to='${escapeThunderbirdFeld(params.an)}'`)
-  if (params.cc?.trim()) felder.push(`cc='${escapeThunderbirdFeld(params.cc)}'`)
+  felder.push(`to='${escapeThunderbirdFeld(mailAdressen(params.an))}'`)
+  if (params.cc?.trim()) felder.push(`cc='${escapeThunderbirdFeld(mailAdressen(params.cc))}'`)
   felder.push(`subject='${escapeThunderbirdFeld(params.betreff)}'`)
   felder.push(`body='${escapeThunderbirdFeld(params.text)}'`)
   if (anhangPfade.length > 0) {

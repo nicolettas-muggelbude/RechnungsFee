@@ -74,6 +74,8 @@ def _daten_cii(root) -> dict:
         "empfaenger_name": _text(root, f"{buyer}/ram:Name", ns),
         "empfaenger_strasse": _text(root, f"{buyer}/ram:PostalTradeAddress/ram:LineOne", ns),
         "empfaenger_ort": _text(root, f"{buyer}/ram:PostalTradeAddress/ram:CityName", ns),
+        "profil": _text(root, "//ram:GuidelineSpecifiedDocumentContextParameter/ram:ID", ns),
+        "art": _text(root, "//rsm:ExchangedDocument/ram:TypeCode", ns),
         "nummer": _text(root, "//rsm:ExchangedDocument/ram:ID", ns),
         "datum": _text(root, "//rsm:ExchangedDocument/ram:IssueDateTime/udt:DateTimeString", ns),
         "leistungsdatum": _text(root, "//ram:ApplicableHeaderTradeDelivery/ram:ActualDeliverySupplyChainEvent"
@@ -112,6 +114,9 @@ def _daten_ubl(root) -> dict:
                            or _text(root, f"{buyer}/cac:PartyLegalEntity/cbc:RegistrationName", ns),
         "empfaenger_strasse": _text(root, f"{buyer}/cac:PostalAddress/cbc:StreetName", ns),
         "empfaenger_ort": _text(root, f"{buyer}/cac:PostalAddress/cbc:CityName", ns),
+        "profil": _text(root, "/*/cbc:CustomizationID", ns),
+        "art": _text(root, "/*/cbc:InvoiceTypeCode | /*/cbc:CreditNoteTypeCode", ns)
+               or ("381" if "CreditNote" in (root.tag or "") else None),
         "nummer": _text(root, "/*/cbc:ID", ns),
         "datum": _text(root, "/*/cbc:IssueDate", ns),
         "leistungsdatum": _text(root, "/*/cac:Delivery/cbc:ActualDeliveryDate", ns)
@@ -142,12 +147,45 @@ def daten_aus_xml(root) -> Optional[dict]:
     return None
 
 
+# ZUGFeRD-/Factur-X-Profile, die EN 16931 nicht erfüllen (keine Positionen, Steuer nur teilweise)
+PROFILE_KEINE_ERECHNUNG = {"minimum": "MINIMUM", "basicwl": "BASIC WL"}
+GUTSCHRIFT_ARTEN = {"381", "261", "262", "296", "308", "396", "420", "458", "532"}
+
+
+def _profil_ohne_erechnung(profil: Optional[str]) -> Optional[str]:
+    """MINIMUM bzw. BASIC WL (z. B. urn:factur-x.eu:1p0:minimum, urn:zugferd.de:2p0:basicwl)."""
+    letzter = (profil or "").strip().lower().rsplit(":", 1)[-1]
+    return PROFILE_KEINE_ERECHNUNG.get(letzter)
+
+
 def pruefe_pflichtangaben(d: dict) -> list[str]:
     """Hinweise zu fehlenden Pflichtangaben und Rechenfehlern (leer = alles da)."""
+    kleinbetrag = d["brutto"] is not None and abs(d["brutto"]) <= KLEINBETRAG
+    # Issue #663 (Hinweis zsqo): Profil zuerst – MINIMUM/BASIC WL haben normgemäß keine Positionen,
+    # sonst kämen nur verwirrende Meldungen zu fehlender Leistung und Menge
+    profil = _profil_ohne_erechnung(d.get("profil"))
+    if profil and not kleinbetrag:
+        return [f"Die Datei hat das ZUGFeRD-Profil {profil}. Es enthält keine Rechnungspositionen und gilt nicht als "
+                "E-Rechnung nach § 14 UStG, sondern als sonstige Rechnung. Das ist nur noch in der Übergangszeit "
+                "zulässig. Bitte den Lieferanten um eine E-Rechnung im Profil EN 16931 (COMFORT) oder als XRechnung."]
+    return gutschrift_vorzeichen(d) + _pflichtangaben(d, kleinbetrag)
+
+
+def gutschrift_vorzeichen(d: dict) -> list[str]:
+    """Gutschrift (381 u. a.) mit negativen Beträgen: nach EN 16931 sind die Beträge positiv, die Richtung
+    ergibt sich aus der Art – sonst kehrt sich das Vorzeichen beim Anlegen der Gutschrift doppelt um."""
+    if str(d.get("art") or "").strip() in GUTSCHRIFT_ARTEN and any(
+            b is not None and b < 0 for b in (d["brutto"], d["netto"], d["positionssumme"])):
+        return ["Die Gutschrift enthält negative Beträge. Nach EN 16931 sind die Beträge einer Gutschrift "
+                "positiv, die Richtung ergibt sich aus der Art der Rechnung. Prüfe die Beträge, bevor du die "
+                "Gutschrift anlegst, damit das Vorzeichen nicht doppelt umgekehrt wird."]
+    return []
+
+
+def _pflichtangaben(d: dict, kleinbetrag: bool) -> list[str]:
     ust_gesamt = d["ust"] if d["ust"] is not None else sum((s[2] or Decimal("0")) for s in d["steuern"])
     if not ust_gesamt or ust_gesamt <= 0:
         return []
-    kleinbetrag = d["brutto"] is not None and d["brutto"] <= KLEINBETRAG
 
     fehlt: list[str] = []
     if not d["lieferant_name"]:
