@@ -277,4 +277,4 @@ def test_kontokorrent_mail_uebergibt_db(modul, funktion):
     import importlib
     import inspect
     quelle = inspect.getsource(getattr(importlib.import_module(modul), funktion))
-    assert "_sende(unt, msg, empfaenger, db)" in quelle
+    assert "_sende(unt, msg, ziel.alle, db)" in quelle

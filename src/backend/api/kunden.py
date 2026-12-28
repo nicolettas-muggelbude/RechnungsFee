@@ -144,6 +144,7 @@ def dsgvo_export(kunde_id: int, db: Session = Depends(get_db)):
             "id": kunde.id,
             "kundennummer": kunde.kundennummer,
             "firmenname": kunde.firmenname,
+            "adresszusatz": kunde.adresszusatz,
             "vorname": kunde.vorname,
             "nachname": kunde.nachname,
             "strasse": kunde.strasse,
@@ -152,6 +153,7 @@ def dsgvo_export(kunde_id: int, db: Session = Depends(get_db)):
             "ort": kunde.ort,
             "land": kunde.land,
             "email": kunde.email,
+            "email_cc": kunde.email_cc,
             "telefon": kunde.telefon,
             "mobil": kunde.mobil,
             "webseite": kunde.webseite,
@@ -247,6 +249,7 @@ def dsgvo_pdf_kunde(kunde_id: int, db: Session) -> tuple[bytes, str]:
         "nachname": kunde.nachname, "strasse": kunde.strasse,
         "hausnummer": kunde.hausnummer, "plz": kunde.plz,
         "ort": kunde.ort, "land": kunde.land, "email": kunde.email,
+        "adresszusatz": kunde.adresszusatz, "email_cc": kunde.email_cc,  # Issue #720
         "telefon": kunde.telefon, "mobil": kunde.mobil, "webseite": kunde.webseite, "ust_idnr": kunde.ust_idnr,
         "notizen": kunde.notizen,
         "zusatzfelder": lesbare_werte(db, "kunde", kunde.zusatzfelder),  # Migration 222
@@ -281,6 +284,7 @@ _PERSONENFELDER_KUNDE = (
     "ust_idnr", "ust_idnr_validierung_datum", "steuernummer_ausland", "email", "telefon", "mobil", "webseite",
     "bescheinigung_paragraph", "bescheinigung_nummer", "bescheinigung_behoerde",
     "bescheinigung_gueltig_bis", "z_hd", "notizen", "leitweg_id", "mahnsperre_bis", "mahnsperre_grund",
+    "adresszusatz", "email_cc",  # Issue #720
     "zusatzfelder",  # Migration 222: frei definierte Felder können Personendaten enthalten
 )
 
@@ -418,7 +422,8 @@ def kunde_mahnungen(kunde_id: int, db: Session = Depends(get_db)):
             uebernommene_gebuehr_vorperioden=m.uebernommene_gebuehr_vorperioden,
             uebertragen_in_mahnung_id=m.uebertragen_in_mahnung_id,
             offener_betrag_gesamt=m.offener_betrag_gesamt, status=m.status, rechnung_ids=rechnung_ids,
-            kunde_name=kunde_name, kunde_email=kunde.email if kunde else None, rechnungsnummern=nummern,
+            kunde_name=kunde_name, kunde_email=kunde.email if kunde else None,
+            kunde_email_cc=kunde.email_cc if kunde else None, rechnungsnummern=nummern,
         ))
     return ergebnis
 
@@ -956,6 +961,7 @@ def kontokorrent_pdf(
     unt_dict = {c.name: getattr(unt, c.name) for c in unt.__table__.columns} if unt else {}
     kunde = db.query(Kunde).filter(Kunde.id == kunde_id).first()
     adresse = [z for z in [
+        getattr(kunde, "adresszusatz", None) or "",  # Issue #720
         " ".join(filter(None, [getattr(kunde, "strasse", None), getattr(kunde, "hausnummer", None)])),
         " ".join(filter(None, [getattr(kunde, "plz", None), getattr(kunde, "ort", None)])),
     ] if z.strip()] if kunde else []
@@ -981,6 +987,7 @@ def kontokorrent_pdf(
 class KontokorrentMailRequest(BaseModel):
     an: str
     cc: Optional[str] = None
+    bcc: Optional[str] = None  # Issue #720
     betreff: str
     text: str
     von: Optional[_date] = None
@@ -993,7 +1000,7 @@ def kontokorrent_mail(
     data: KontokorrentMailRequest,
     db: Session = Depends(get_db),
 ):
-    from .mail import _build_message, _smtp_einstellungen, _sende
+    from .mail import _build_message, _smtp_einstellungen, _sende, pruefe_empfaenger
     von = data.von or _date(_date.today().year, 1, 1)
     bis = data.bis or _date.today()
     bewegungen, partner_name = _kontokorrent_bewegungen(kunde_id, von, bis, db)
@@ -1001,6 +1008,7 @@ def kontokorrent_mail(
     unt_dict = {c.name: getattr(unt, c.name) for c in unt.__table__.columns}
     kunde = db.query(Kunde).filter(Kunde.id == kunde_id).first()
     adresse = [z for z in [
+        getattr(kunde, "adresszusatz", None) or "",  # Issue #720
         " ".join(filter(None, [getattr(kunde, "strasse", None), getattr(kunde, "hausnummer", None)])),
         " ".join(filter(None, [getattr(kunde, "plz", None), getattr(kunde, "ort", None)])),
     ] if z.strip()] if kunde else []
@@ -1016,12 +1024,10 @@ def kontokorrent_mail(
         nr_label="Debitorennr.",
     )
     dateiname = f"Kontokorrent_{partner_name.replace(' ', '_')}_{von}_{bis}.pdf"
-    empfaenger = [data.an]
-    if data.cc:
-        empfaenger.append(data.cc)
-    msg = _build_message(unt, data.an, data.cc, data.betreff, data.text,
+    ziel = pruefe_empfaenger(data.an, data.cc, data.bcc)  # Issue #720
+    msg = _build_message(unt, ziel.an_text, ziel.cc_text, data.betreff, data.text,
                          attachments=[(pdf_bytes, dateiname)])
-    hinweis = _sende(unt, msg, empfaenger, db)  # db fehlte seit #336 (TypeError → „Failed to fetch“, #537)
+    hinweis = _sende(unt, msg, ziel.alle, db)  # db fehlte seit #336 (TypeError → „Failed to fetch“, #537)
     return {"ok": True, "hinweis": hinweis}
 
 
@@ -1039,7 +1045,7 @@ def update_kunde(kunde_id: int, data: KundeUpdate, db: Session = Depends(get_db)
     if not kunde:
         raise HTTPException(status_code=404, detail="Kunde nicht gefunden.")
     dump = data.model_dump(exclude_none=True)
-    for _feld in ("webseite", "mobil", "telefon", "rc_inland_gueltig_bis"):  # Issue #630: geleertes Feld ("" → None) auch speichern
+    for _feld in ("webseite", "mobil", "telefon", "adresszusatz", "email_cc", "rc_inland_gueltig_bis"):  # Issue #630: geleertes Feld ("" → None) auch speichern
         if _feld in data.model_fields_set:
             dump[_feld] = getattr(data, _feld)
     if "zahlungsziel_tage" in data.model_fields_set:  # Issue #633: leer = zurück zum Standard

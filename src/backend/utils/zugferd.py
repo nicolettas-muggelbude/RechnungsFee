@@ -318,6 +318,8 @@ def generate_zugferd_xml(rechnung, unternehmen: dict) -> bytes:
             buyer.address.line_one = f"{anschrift.strasse} {anschrift.hausnummer or ''}".strip()
         if anschrift is not k and (anschrift.bezeichnung or "").strip():
             buyer.address.line_two = anschrift.bezeichnung.strip()
+        elif anschrift is k and (getattr(k, "adresszusatz", None) or "").strip():
+            buyer.address.line_two = k.adresszusatz.strip()  # Issue #720 (BT-51)
         if anschrift.plz:
             buyer.address.postcode = anschrift.plz
         if anschrift.ort:

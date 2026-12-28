@@ -20,6 +20,7 @@ import {
 import { ArtikelAutocomplete } from '../../components/ArtikelAutocomplete'
 import { MailDialog, dokumentMailVorlage, mailTextErgaenzen } from '../../components/MailDialog'
 import { sendeUeberThunderbird, ThunderbirdNichtGefundenError, paketAnhaenge } from '../../utils/thunderbirdVersand'
+import { empfaengerText, mailtoCc } from '../../utils/mailAdressen'
 import { ThunderbirdInstallHinweis } from '../../components/ThunderbirdInstallHinweis'
 import { PaketMailtoWarnung } from '../../components/PaketMailtoWarnung'
 import { StammdatenCombobox } from '../../components/StammdatenCombobox'
@@ -776,14 +777,14 @@ function ProformaDetail({
         const base = await getApiBase()
         const { betreff, text } = mailBetreffUndText(false)
         await sendeUeberThunderbird({
-          an: email, betreff, text,
+          an: email, cc: proforma.kunde_email_cc, betreff, text,
           anhaenge: [
             { url: `${base}/rechnungen/${proforma.id}/pdf?download=1`, dateiname: `Proforma_${proforma.rechnungsnummer ?? proforma.id}.pdf` },
             ...(await paketAnhaenge(proforma.dokumentenpaket_id)),
           ],
         })
         await meldeVerlauf(proforma.id, {
-          art: 'mail_uebergeben', kanal: 'thunderbird', kopie: proforma.ausgegeben, empfaenger: email, betreff,
+          art: 'mail_uebergeben', kanal: 'thunderbird', kopie: proforma.ausgegeben, empfaenger: empfaengerText(email, proforma.kunde_email_cc), betreff,
         })
         qc.invalidateQueries({ queryKey: ['proformas'] })
         setZeigMailEingabe(false)
@@ -810,14 +811,14 @@ function ProformaDetail({
     } finally { setPdfLaedt(false) }
 
     const { betreff, text } = mailBetreffUndText(true)
-    const mailtoUrl = `mailto:${email}?subject=${encodeURIComponent(betreff)}&body=${encodeURIComponent(text)}`
+    const mailtoUrl = `mailto:${email}?${mailtoCc(proforma.kunde_email_cc)}subject=${encodeURIComponent(betreff)}&body=${encodeURIComponent(text)}`
     if (isTauri()) {
       await openUrl(mailtoUrl)
     } else {
       window.location.href = mailtoUrl
     }
     await meldeVerlauf(proforma.id, {
-      art: 'mail_uebergeben', kanal: 'mailprogramm', kopie: proforma.ausgegeben, empfaenger: email, betreff,
+      art: 'mail_uebergeben', kanal: 'mailprogramm', kopie: proforma.ausgegeben, empfaenger: empfaengerText(email, proforma.kunde_email_cc), betreff,
     })
     setZeigMailEingabe(false)
     setMailAdresse('')

@@ -1028,6 +1028,7 @@ export async function downloadTagesabschlussPdf(params: {
 export type Kunde = {
   id?: number
   firmenname?: string
+  adresszusatz?: string | null  // Issue #720: Zeile unter dem Namen im Adressfeld
   anrede?: 'herr' | 'frau' | 'divers' | '' | null
   anrede_individuell?: string | null
   vorname?: string
@@ -1040,6 +1041,7 @@ export type Kunde = {
   ust_idnr?: string
   steuernummer_ausland?: string
   email?: string
+  email_cc?: string | null  // Issue #720: weitere Adressen, belegt CC beim Versand vor
   telefon?: string
   mobil?: string | null  // Migration 217
   webseite?: string | null  // Issue #630
@@ -1243,13 +1245,14 @@ export async function downloadKontokorrentPdf(id: number, von: string, bis: stri
 export type KontokorrentMailData = {
   an: string
   cc?: string
+  bcc?: string  // Issue #720, nur SMTP
   betreff: string
   text: string
   von: string
   bis: string
 }
 export const sendeKontokorrentMail = (id: number, data: KontokorrentMailData) =>
-  request<{ ok: boolean }>(`/kunden/${id}/kontokorrent/mail`, {
+  request<{ ok: boolean; hinweis?: string | null }>(`/kunden/${id}/kontokorrent/mail`, {
     method: 'POST',
     body: JSON.stringify(data),
   })
@@ -1259,7 +1262,7 @@ export async function downloadKontokorrentPdfLieferant(id: number, von: string, 
   await openUrl(mitDateiname(`${base}/lieferanten/${id}/kontokorrent/pdf?von=${von}&bis=${bis}`, _kontokorrentName(name, von, bis)))
 }
 export const sendeKontokorrentMailLieferant = (id: number, data: KontokorrentMailData) =>
-  request<{ ok: boolean }>(`/lieferanten/${id}/kontokorrent/mail`, {
+  request<{ ok: boolean; hinweis?: string | null }>(`/lieferanten/${id}/kontokorrent/mail`, {
     method: 'POST',
     body: JSON.stringify(data),
   })
@@ -1828,6 +1831,7 @@ export type Rechnung = {
   kunde_id: number | null
   kunde_name: string | null
   kunde_email: string | null
+  kunde_email_cc?: string | null  // Issue #720
   kunde_zugferd_aktiv: boolean
   /** Issue #530: öffentlicher Auftraggeber – Original ist die XRechnung-XML */
   kunde_oeffentlich?: boolean
@@ -3047,6 +3051,7 @@ export const getAnlageGPdfUrl = async (jahr: number, messbetrag = 0, hebesatz = 
 export type MailSendenRequest = {
   an: string
   cc?: string
+  bcc?: string  // Issue #720, nur SMTP
   betreff: string
   text: string
   rechnung_id?: number
@@ -4314,6 +4319,7 @@ export type Mahnung = {
 export type MahnungHistorieItem = Mahnung & {
   kunde_name: string
   kunde_email: string | null
+  kunde_email_cc?: string | null  // Issue #720
   rechnungsnummern: string
 }
 

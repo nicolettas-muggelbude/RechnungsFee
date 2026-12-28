@@ -383,6 +383,7 @@ class RechnungResponse(BaseModel):
     kunde_id: Optional[int]
     kunde_name: Optional[str] = None
     kunde_email: Optional[str] = None
+    kunde_email_cc: Optional[str] = None  # Issue #720
     kunde_zugferd_aktiv: bool = False
     kunde_oeffentlich: bool = False  # Issue #530: XRechnung-XML als eigene Datei
     lieferant_id: Optional[int]
@@ -527,6 +528,7 @@ class RechnungResponse(BaseModel):
             data.kunde_name = " ".join(p for p in parts if p) or None
             # Issue #495: Mailadresse der Filiale/des Standorts im Adressfeld, sonst die des Kunden
             data.kunde_email = empfaenger_email(obj)
+            data.kunde_email_cc = obj.kunde.email_cc
             data.kunde_zugferd_aktiv = bool(getattr(obj.kunde, "zugferd_aktiv", False))
             data.kunde_oeffentlich = bool(getattr(obj.kunde, "oeffentlicher_auftraggeber", False))
         if obj.lieferant:

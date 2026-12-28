@@ -470,6 +470,7 @@ def kontokorrent_pdf_lieferant(
 class KontokorrentMailRequestLieferant(BaseModel):
     an: str
     cc: Optional[str] = None
+    bcc: Optional[str] = None  # Issue #720
     betreff: str
     text: str
     von: Optional[_date] = None
@@ -483,7 +484,7 @@ def kontokorrent_mail_lieferant(
     db: Session = Depends(get_db),
 ):
     from utils.pdf_kontokorrent import erstelle_kontokorrent_pdf
-    from api.mail import _build_message, _smtp_einstellungen, _sende
+    from api.mail import _build_message, _smtp_einstellungen, _sende, pruefe_empfaenger
     von = data.von or _date(_date.today().year, 1, 1)
     bis = data.bis or _date.today()
     bewegungen, partner_name = _kontokorrent_bewegungen_lieferant(lieferant_id, von, bis, db)
@@ -506,12 +507,10 @@ def kontokorrent_mail_lieferant(
         nr_label="Kreditorennr.",
     )
     dateiname = f"Kontokorrent_{partner_name.replace(' ', '_')}_{von}_{bis}.pdf"
-    empfaenger = [data.an]
-    if data.cc:
-        empfaenger.append(data.cc)
-    msg = _build_message(unt, data.an, data.cc, data.betreff, data.text,
+    ziel = pruefe_empfaenger(data.an, data.cc, data.bcc)  # Issue #720
+    msg = _build_message(unt, ziel.an_text, ziel.cc_text, data.betreff, data.text,
                          attachments=[(pdf_bytes, dateiname)])
-    hinweis = _sende(unt, msg, empfaenger, db)  # db fehlte seit #336 (TypeError → „Failed to fetch“, #537)
+    hinweis = _sende(unt, msg, ziel.alle, db)  # db fehlte seit #336 (TypeError → „Failed to fetch“, #537)
     return {"ok": True, "hinweis": hinweis}
 
 

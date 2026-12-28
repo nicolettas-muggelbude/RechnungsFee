@@ -44,6 +44,7 @@ import { HelloCashGeparktDialog } from '../../components/HelloCashGeparktDialog'
 import { VersandSymbol, VerlaufListe } from '../../components/DokumentVerlauf'
 import { ThunderbirdInstallHinweis } from '../../components/ThunderbirdInstallHinweis'
 import { sendeUeberThunderbird, ThunderbirdNichtGefundenError, paketAnhaenge } from '../../utils/thunderbirdVersand'
+import { empfaengerText, mailtoCc } from '../../utils/mailAdressen'
 import { PaketMailtoWarnung } from '../../components/PaketMailtoWarnung'
 import { StammdatenCombobox } from '../../components/StammdatenCombobox'
 import { LieferadresseAuswahl, RechnungsadresseAuswahl } from '../../components/EmpfaengerAuswahl'
@@ -1535,6 +1536,7 @@ function RechnungDetail({
   const partnerEmail = rechnung.typ === 'ausgang'
     ? rechnung.kunde_email
     : rechnung.lieferant_email
+  const partnerCc = rechnung.typ === 'ausgang' ? rechnung.kunde_email_cc : null  // Issue #720
 
   const STORNO_GRUENDE = ['Doppelt ausgestellt', 'Falsche Adresse', 'Kundenwiderspruch', 'Sonstiges…']
 
@@ -1720,6 +1722,7 @@ function RechnungDetail({
           : []
         await sendeUeberThunderbird({
           an: email,
+          cc: partnerCc,
           betreff: subjectText,
           text: bodyText,
           anhaenge: [...xmlAnhang, {
@@ -1729,7 +1732,7 @@ function RechnungDetail({
         })
         await meldeVerlauf(rechnung.id, {
           art: 'mail_uebergeben', kanal: 'thunderbird', kopie: versandAlsKopie,
-          empfaenger: email, betreff: subjectText,
+          empfaenger: empfaengerText(email, partnerCc), betreff: subjectText,
         })
         qc.invalidateQueries({ queryKey: ['rechnungen'] })
         setZeigMailEingabe(false)
@@ -1768,7 +1771,7 @@ function RechnungDetail({
     const { subjectText, bodyText } = berechneBetreffUndText()
     const subject = encodeURIComponent(subjectText)
     const body    = encodeURIComponent(bodyText)
-    const mailtoUrl = `mailto:${email}?subject=${subject}&body=${body}`
+    const mailtoUrl = `mailto:${email}?${mailtoCc(partnerCc)}subject=${subject}&body=${body}`
     if (isTauri()) {
       await openUrl(mailtoUrl)
     } else {
@@ -1776,7 +1779,7 @@ function RechnungDetail({
     }
     await meldeVerlauf(rechnung.id, {
       art: 'mail_uebergeben', kanal: 'mailprogramm', kopie: versandAlsKopie,
-      empfaenger: email, betreff: subjectText,
+      empfaenger: empfaengerText(email, partnerCc), betreff: subjectText,
     })
     qc.invalidateQueries({ queryKey: ['rechnungen'] })
     setZeigMailEingabe(false)

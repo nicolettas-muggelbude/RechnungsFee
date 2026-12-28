@@ -613,12 +613,16 @@ def _adresszeilen(obj) -> list[str]:
     vorname  = (getattr(obj, "vorname",    None) or "").strip()
     nachname = (getattr(obj, "nachname",   None) or "").strip()
     person   = " ".join(filter(None, [vorname, nachname]))
+    # Issue #720: optionale Zeile direkt unter dem Namen (Abteilung, Einrichtung), nur beim Kunden
+    zusatz   = (getattr(obj, "adresszusatz", None) or "").strip()
     if firma:
         zeilen.append(firma)
+        if zusatz:
+            zeilen.append(zusatz)
         if person:
             zeilen.append(person)
-    elif person:
-        zeilen.append(person)
+    else:
+        zeilen.extend(filter(None, [person, zusatz]))
     z_hd = (getattr(obj, "z_hd", None) or "").strip()
     if z_hd:
         zeilen.append(f"z.Hd. {z_hd}")

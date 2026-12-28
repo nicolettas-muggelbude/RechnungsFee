@@ -231,6 +231,8 @@ def generate_dsgvo_pdf(
     nummer_val = stammdaten.get("kundennummer") or stammdaten.get("lieferantennummer")
     pdf.key_value(nummer_key, _val(nummer_val))
     pdf.key_value("Firmenname", _val(stammdaten.get("firmenname")))
+    if stammdaten.get("adresszusatz"):  # Issue #720
+        pdf.key_value("Adresszusatz", _val(stammdaten.get("adresszusatz")))
     pdf.key_value("Vorname", _val(stammdaten.get("vorname")))
     pdf.key_value("Nachname", _val(stammdaten.get("nachname")))
     adresse = " ".join(t for t in [
@@ -245,6 +247,8 @@ def generate_dsgvo_pdf(
     pdf.key_value("Adresse", _val(adresse) if adresse else "–")
     pdf.key_value("Ort", _val(ort) if ort else "–")
     pdf.key_value("E-Mail", _val(stammdaten.get("email")))
+    if stammdaten.get("email_cc"):  # Issue #720
+        pdf.key_value("Weitere E-Mail", _val(stammdaten.get("email_cc")))
     pdf.key_value("Telefon", _val(stammdaten.get("telefon")))
     if stammdaten.get("mobil"):  # Migration 217
         pdf.key_value("Mobil", _val(stammdaten.get("mobil")))
