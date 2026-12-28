@@ -26,7 +26,7 @@ from utils.pdf_rechnung import generate_rechnung_pdf
 from utils.pdf_rechnung_vorlage1 import generate_rechnung_pdf_vorlage1
 from utils.zugferd import generate_zugferd_pdf, ist_oeffentlicher_auftraggeber
 from utils import geheimnisse
-from utils.mailfelder import ascii_rechnername, bereinige_mailfeld, ist_ascii
+from utils.mailfelder import MailEmpfaenger, ascii_rechnername, bereinige_mailfeld, ist_ascii, mail_adressen
 from utils.pdf_kopie import speichere_original_pdf, lade_original_mit_kopie_stempel
 from utils.signatur_bilder import bild_speichern, html_mit_eingebetteten_bildern, text_ohne_bilder
 from utils.mail_tls import (
@@ -46,6 +46,7 @@ logger = logging.getLogger(__name__)
 class MailSendenRequest(BaseModel):
     an: str
     cc: Optional[str] = None
+    bcc: Optional[str] = None  # Issue #720
     betreff: str
     text: str
     rechnung_id: Optional[int] = None
@@ -70,6 +71,18 @@ class TestMailRequest(BaseModel):
 # ---------------------------------------------------------------------------
 # Hilfsfunktionen
 # ---------------------------------------------------------------------------
+
+def pruefe_empfaenger(an: str, cc: Optional[str] = None, bcc: Optional[str] = None) -> MailEmpfaenger:
+    """Issue #720: je Feld mehrere Adressen, durch Komma oder Semikolon getrennt. Vorher ging der
+    ganze Feldinhalt als eine (ungültige) Empfängeradresse an den SMTP-Server."""
+    try:
+        ziel = MailEmpfaenger(an=mail_adressen(an), cc=mail_adressen(cc), bcc=mail_adressen(bcc))
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    if not ziel.an:
+        raise HTTPException(400, "Bitte eine E-Mail-Adresse im Feld „An“ eintragen.")
+    return ziel
+
 
 def _smtp_einstellungen(db: Session) -> Unternehmen:
     u = db.query(Unternehmen).first()
@@ -312,7 +325,8 @@ def _smtp_passwort(u: Unternehmen) -> str:
 def _sende(u: Unternehmen, msg: MIMEMultipart, empfaenger: list[str], db: Session) -> Optional[str]:
     """Versand per SMTP; wirft bei Fehlern HTTPException. Rückgabe: Hinweis, falls die Kopie im
     Ordner „Gesendet“ (IMAP, Issue #596) nicht abgelegt werden konnte – der Versand selbst hat
-    dann trotzdem geklappt."""
+    dann trotzdem geklappt – oder falls der Server einzelne von mehreren Empfängern abgelehnt hat
+    (Issue #720; diese werden aus der übergebenen Liste `empfaenger` entfernt)."""
     port = u.smtp_port or 587
     host = bereinige_mailfeld(u.smtp_host) or ""
     user = bereinige_mailfeld(u.smtp_user) or ""
@@ -343,7 +357,7 @@ def _sende(u: Unternehmen, msg: MIMEMultipart, empfaenger: list[str], db: Sessio
                 if u.smtp_zertifikat_ignorieren:
                     _pruefe_gepinntes_zertifikat(u, srv, db)
                 _smtp_login(srv, user, passwort)
-                srv.sendmail(msg["From"], empfaenger, msg.as_string())
+                abgelehnt = srv.sendmail(msg["From"], empfaenger, msg.as_string())
         else:
             with smtplib.SMTP(host, port, local_hostname=rechnername, timeout=15) as srv:
                 srv.ehlo()
@@ -352,7 +366,7 @@ def _sende(u: Unternehmen, msg: MIMEMultipart, empfaenger: list[str], db: Sessio
                 if u.smtp_zertifikat_ignorieren:
                     _pruefe_gepinntes_zertifikat(u, srv, db)
                 _smtp_login(srv, user, passwort)
-                srv.sendmail(msg["From"], empfaenger, msg.as_string())
+                abgelehnt = srv.sendmail(msg["From"], empfaenger, msg.as_string())
     except UnicodeEncodeError:
         # z. B. Empfängeradresse mit Umlaut – alles andere ist oben abgefangen. Mit Traceback
         # ins Log: bisher blieb backend.log hier leer, die Stelle war nicht zu ermitteln (#537)
@@ -399,12 +413,18 @@ def _sende(u: Unternehmen, msg: MIMEMultipart, empfaenger: list[str], db: Sessio
     except OSError as e:
         raise HTTPException(400, f"Netzwerkfehler: {e}")
 
+    # Issue #720: smtplib wirft nur, wenn ALLE Empfänger abgelehnt wurden
+    hinweise: list[str] = []
+    if isinstance(abgelehnt, dict) and abgelehnt:
+        empfaenger[:] = [e for e in empfaenger if e not in abgelehnt]
+        hinweise.append(f"Nicht zugestellt an {', '.join(abgelehnt)}: Der Mailserver hat die Adresse abgelehnt.")
+
     # Issue #596: Kopie im Ordner „Gesendet“ ablegen (Opt-in, IMAP mit den Zugangsdaten des
     # Mailversands) - Fehler dabei brechen den bereits erfolgten Versand nie ab
     if getattr(u, "gesendet_imap_aktiv", False):
         from utils.gesendet_ablage import lege_gesendet_ab
-        return lege_gesendet_ab(u, msg.as_bytes(), user, passwort)
-    return None
+        hinweise.append(lege_gesendet_ab(u, msg.as_bytes(), user, passwort) or "")
+    return " ".join(h for h in hinweise if h) or None
 
 
 # ---------------------------------------------------------------------------
@@ -414,6 +434,7 @@ def _sende(u: Unternehmen, msg: MIMEMultipart, empfaenger: list[str], db: Sessio
 @router.post("/senden")
 def mail_senden(req: MailSendenRequest, db: Session = Depends(get_db)):
     u = _smtp_einstellungen(db)
+    ziel = pruefe_empfaenger(req.an, req.cc, req.bcc)  # vor dem Erzeugen von PDF und Mahnnummer
 
     attachments: list[tuple[bytes, str]] = []
     frisches_original: Optional[tuple[int, str]] = None
@@ -476,11 +497,8 @@ def mail_senden(req: MailSendenRequest, db: Session = Depends(get_db)):
                 if pfad.exists():
                     attachments.append((pfad.read_bytes(), eintrag.bezeichnung or eintrag.beleg.original_name or eintrag.beleg.dateiname))
 
-    empfaenger = [req.an]
-    if req.cc:
-        empfaenger.append(req.cc)
-
-    msg = _build_message(u, req.an, req.cc, req.betreff, req.text, attachments)
+    empfaenger = ziel.alle
+    msg = _build_message(u, ziel.an_text, ziel.cc_text, req.betreff, req.text, attachments)
     hinweis = _sende(u, msg, empfaenger, db)
 
     # Erst nach erfolgreichem Versand als ausgegeben markieren (Issue #410) - _sende() wirft bei
@@ -499,7 +517,7 @@ def mail_senden(req: MailSendenRequest, db: Session = Depends(get_db)):
 
     # Issue #596: Versand im Dokumentverlauf festhalten (nur hier steht fest, dass er klappte)
     from utils.dokument_verlauf import protokolliere, protokolliere_mahnung
-    an = ", ".join(e for e in empfaenger if e)
+    an = ziel.verlauf_text(empfaenger)
     if req.rechnung_id:
         r = db.query(Rechnung).filter(Rechnung.id == req.rechnung_id).first()
         if r and req.erinnerung:

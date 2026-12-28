@@ -632,6 +632,7 @@ class Kunde(Base):
     anrede: Mapped[str | None] = mapped_column(String(10))
     # Issue #440: eigene Anrede nur für diesen Kunden, überschreibt den globalen Satz
     anrede_individuell: Mapped[str | None] = mapped_column(String(200))
+    adresszusatz: Mapped[str | None] = mapped_column(String(200))  # Issue #720: Zeile unter dem Namen im Adressfeld
     vorname: Mapped[str | None] = mapped_column(String(100))
     nachname: Mapped[str | None] = mapped_column(String(100))
     strasse: Mapped[str | None] = mapped_column(String(200))
@@ -649,6 +650,7 @@ class Kunde(Base):
     rc_inland: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
     rc_inland_gueltig_bis: Mapped[date | None] = mapped_column(Date)
     email: Mapped[str | None] = mapped_column(String(200))
+    email_cc: Mapped[str | None] = mapped_column(String(500))  # Issue #720: weitere Adressen, kommagetrennt (CC beim Versand)
     telefon: Mapped[str | None] = mapped_column(String(50))
     mobil: Mapped[str | None] = mapped_column(String(50))  # Migration 217
     webseite: Mapped[str | None] = mapped_column(String(200))  # Issue #630

@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { sendeMailMitAnhang, signaturAlsText, type Rechnung, type Unternehmen, type MailSendenRequest } from '../api/client'
 import { Modal } from './Modal'
 import { abschlagMailVorlage } from '../utils/abschlagMailVorlage'
+import { MailEmpfaengerFelder } from './MailEmpfaengerFelder'
+import { mailAdressenFehler } from '../utils/mailAdressen'
 
 type DokumentTyp = 'Rechnung' | 'Angebot' | 'Proforma' | 'Auftrag' | 'Lieferschein'
 
@@ -94,7 +96,8 @@ export function MailDialog({ dokument, dokumentTyp, unternehmen, onClose }: Prop
     ? abschlagMailVorlage(unternehmen, getVorlage('Rechnung', unternehmen))
     : getVorlage(dokumentTyp, unternehmen)
   const [an, setAn] = useState(dokument.kunde_email ?? '')
-  const [cc, setCc] = useState('')
+  const [cc, setCc] = useState(dokument.kunde_email_cc ?? '')
+  const [bcc, setBcc] = useState('')
   const [betreff, setBetreff] = useState(platzhalterErsetzen(vorlage.betreff, dokument, unternehmen))
   const [text, setText] = useState(platzhalterErsetzen(vorlage.text, dokument, unternehmen))
   const [sendet, setSendet] = useState(false)
@@ -109,12 +112,15 @@ export function MailDialog({ dokument, dokumentTyp, unternehmen, onClose }: Prop
 
   async function senden() {
     if (!an.trim()) return
+    const ungueltig = mailAdressenFehler(an, cc, bcc)
+    if (ungueltig) { setFehler(ungueltig); return }
     setSendet(true)
     setFehler(null)
     try {
       const req: MailSendenRequest = {
         an: an.trim(),
         cc: cc.trim() || undefined,
+        bcc: bcc.trim() || undefined,
         betreff,
         text,
         rechnung_id: dokument.id,
@@ -152,16 +158,7 @@ export function MailDialog({ dokument, dokumentTyp, unternehmen, onClose }: Prop
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="flex flex-col gap-1">
-              <label htmlFor="mail-an" className="text-xs font-medium text-slate-500 dark:text-slate-400">An *</label>
-              <input id="mail-an" aria-required="true" type="email" value={an} onChange={e => setAn(e.target.value)} className={inputCls} placeholder="empfaenger@beispiel.de" />
-            </div>
-            <div className="flex flex-col gap-1">
-              <label htmlFor="mail-cc" className="text-xs font-medium text-slate-500 dark:text-slate-400">CC</label>
-              <input id="mail-cc" type="email" value={cc} onChange={e => setCc(e.target.value)} className={inputCls} placeholder="optional" />
-            </div>
-          </div>
+          <MailEmpfaengerFelder an={an} setAn={setAn} cc={cc} setCc={setCc} bcc={bcc} setBcc={setBcc} />
 
           <div className="flex flex-col gap-1">
             <label htmlFor="mail-betreff" className="text-xs font-medium text-slate-500 dark:text-slate-400">Betreff</label>

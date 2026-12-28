@@ -83,9 +83,35 @@ def beispiele() -> tuple[dict, dict]:
     return zbons, bons
 
 
-def fake_kasse(zbons: dict, bons: dict):
+def kassenbuch_beispiele() -> list[dict]:
+    """Einträge im helloCash-Kassenbuch (Aufbau wie GET /cashbook der API v2)."""
+    eintraege = []
+
+    def eintrag(nr, tag, typ, art, betrag, text, steuer=0.0, system=False, storniert=False):
+        eintraege.append({"id": ID_START + 500 + nr, "number": nr, "type": typ, "business_type": art,
+                          "gross": betrag, "net": round(betrag - steuer, 2), "tax": steuer, "description": text,
+                          "system_entry": system, "cancelled": storniert, "mode": "default",
+                          "created_at": f"{tag}T18:00:00+01:00", "_text": text})
+
+    eintrag(1, TAGE[1], "take_out", "business", 100.00, "Bargeld in die Handkasse")
+    eintrag(2, TAGE[3], "deposit", "business", 30.00, "Wechselgeld aus der Handkasse")
+    eintrag(3, TAGE[4], "take_out", "private", 50.00, "Privatentnahme")
+    eintrag(4, TAGE[5], "deposit", "private", 20.00, "Privateinlage")
+    eintrag(5, TAGE[5], "take_out", "business", 11.90, "Briefmarken (mit Steuer) → Hinweis", steuer=1.90)
+    eintrag(6, TAGE[6], "take_out", "tip_employee", 5.00, "Trinkgeld Mitarbeiter → Hinweis")
+    eintrag(7, TAGE[6], "deposit", "business", 25.00, "Barverkauf (automatisch) → übersprungen", system=True)
+    eintrag(8, TAGE[6], "take_out", "private", 99.00, "vorher storniert → nichts", storniert=True)
+    return eintraege
+
+
+def fake_kasse(zbons: dict, bons: dict, kassenbuch: list[dict]):
     def anfrage(token, pfad, parameter=None, **kw):
         seite = {"has_more": False}
+        if pfad == "/cashbook":
+            return {"data": [copy.deepcopy(e) for e in kassenbuch
+                             if parameter["from"] <= e["created_at"][:10] <= parameter["to"]], "pagination": seite}
+        if pfad == "/cashbook/saldo":
+            return {"data": {"saldo": 0, "currency": "EUR"}}
         if pfad == "/reports/daily-reports":
             return {"data": [{"id": z["id"], "number": z["number"], "closed_at": z["closed_at"],
                               "gross_sales": z["totals"]["gross"]} for z in zbons.values()
@@ -116,8 +142,8 @@ def main() -> int:
     event.listen(engine, "connect", lambda c, _: c.execute("PRAGMA foreign_keys=ON"))
     with engine.connect() as conn:
         version = conn.execute(text("PRAGMA user_version")).scalar()
-    if version < 241:
-        print(f"Datenbank steht auf Version {version}. Starte das Backend einmal mit diesem Profil (Migration 241).")
+    if version < 244:
+        print(f"Datenbank steht auf Version {version}. Starte das Backend einmal mit diesem Profil (Migration 244).")
         return 1
     db = sessionmaker(bind=engine)()
     unt = db.query(Unternehmen).first()
@@ -130,10 +156,14 @@ def main() -> int:
         return 1
 
     zbons, bons = beispiele()
+    kassenbuch = kassenbuch_beispiele()
     print(f"Profil: {args.profil}  ({db_pfad})")
     print("Beispiel-Z-Bons:")
     for z in zbons.values():
         print(f"  Nr. {z['number']}  {z['closed_at'][:10]}  {z['totals']['gross']:>8.2f} €  {z['_text']}")
+    print("Beispiel-Kassenbuch:")
+    for e in kassenbuch:
+        print(f"  Nr. {e['number']}  {e['created_at'][:10]}  {e['gross']:>8.2f} €  {e['_text']}")
     if not args.ja:
         print("\nNoch nichts gebucht. Mit --ja buchen (festgeschrieben, nur per Storno zu korrigieren).")
         return 0
@@ -158,26 +188,35 @@ def main() -> int:
         unt.hellocash_zbon_ab = date(2027, 1, 1)
     db.commit()
 
-    hellocash._anfrage = fake_kasse(zbons, bons)
+    hellocash._anfrage = fake_kasse(zbons, bons, kassenbuch)
     hellocash_zbon._heute = lambda: date(2027, 1, 12)
     vorher = db.query(Journaleintrag).count()
     erg = hellocash_zbon.zbons_buchen(db, "probelauf")
     db.commit()
 
     print("\nGebucht:")
+    name = {"kassenbuch": "Kassenbuch"}
     for g in erg["gebucht"]:
-        print(f"  Z-Bon {g['nummer']} vom {g['datum']}: {g['betrag']} €, {g['buchungen']} Buchung(en)")
+        print(f"  {name.get(g.get('art'), 'Z-Bon')} {g['nummer']} vom {g['datum']}: {g['betrag']} €, "
+              f"{g['buchungen']} Buchung(en)")
         for h in g["hinweise"]:
             print(f"      Hinweis: {h}")
     if not erg["gebucht"]:
         print("  nichts Neues (schon gebucht)")
     print("Offen:")
     for o in erg["offen"]:
-        print(f"  Z-Bon {o['nummer']} vom {o['datum']}: {o['grund']}")
+        print(f"  {name.get(o.get('art'), 'Z-Bon')} {o['nummer']} vom {o['datum']}: {o['grund']}")
+    print("Hinweise:")
+    for h in erg["hinweise"]:
+        print(f"  {h}")
+    if not erg["hinweise"]:
+        print("  keine")
     print("\nNeue Journalbuchungen:")
     for e in db.query(Journaleintrag).order_by(Journaleintrag.id).offset(vorher).all():
         print(f"  {e.belegnr}  {e.datum}  {e.zahlungsart:<7} {e.ust_satz:>5} %  {e.brutto_betrag:>8} €  {e.beschreibung}")
-    print("\nAnsehen: App mit diesem Profil öffnen → Journal, Filter Januar 2027. Ein zweiter Lauf bucht nichts doppelt.")
+    print("\nAnsehen: App mit diesem Profil öffnen → Journal, Filter Januar 2027. Ein zweiter Lauf bucht nichts doppelt.\n"
+          "Die Kontrolle des Kassenstands läuft nur, wenn kein Z-Bon offen ist – im Probelauf bleiben Nr. 6 und 7 "
+          "absichtlich offen.")
     return 0
 
 

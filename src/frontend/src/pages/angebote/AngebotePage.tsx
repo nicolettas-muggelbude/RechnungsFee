@@ -25,6 +25,7 @@ import { einmalkundeVorbelegung } from '../../utils/einmalkunde'
 import { useRechnungVorschau } from '../../hooks/useRechnungVorschau'
 import type { RechnungVorschauRequest } from '../../api/client'
 import { sendeUeberThunderbird, ThunderbirdNichtGefundenError, paketAnhaenge } from '../../utils/thunderbirdVersand'
+import { empfaengerText, mailtoCc } from '../../utils/mailAdressen'
 import { ThunderbirdInstallHinweis } from '../../components/ThunderbirdInstallHinweis'
 import { PaketMailtoWarnung } from '../../components/PaketMailtoWarnung'
 import { AbschlagErstellenKnopf, AbschlagListe } from '../../components/AbschlagAusDokument'
@@ -774,14 +775,14 @@ function AngebotDetail({
         const base = await getApiBase()
         const { betreff, text } = mailBetreffUndText(false)
         await sendeUeberThunderbird({
-          an: email, betreff, text,
+          an: email, cc: angebot.kunde_email_cc, betreff, text,
           anhaenge: [
             { url: `${base}/rechnungen/${angebot.id}/pdf?download=1`, dateiname: `Angebot_${angebot.rechnungsnummer ?? angebot.id}.pdf` },
             ...(await paketAnhaenge(angebot.dokumentenpaket_id)),
           ],
         })
         await meldeVerlauf(angebot.id, {
-          art: 'mail_uebergeben', kanal: 'thunderbird', kopie: angebot.ausgegeben, empfaenger: email, betreff,
+          art: 'mail_uebergeben', kanal: 'thunderbird', kopie: angebot.ausgegeben, empfaenger: empfaengerText(email, angebot.kunde_email_cc), betreff,
         })
         setZeigMailEingabe(false)
         setMailAdresse('')
@@ -812,14 +813,14 @@ function AngebotDetail({
     const { betreff, text } = mailBetreffUndText(true)
     const subject = encodeURIComponent(betreff)
     const body = encodeURIComponent(text)
-    const mailtoUrl = `mailto:${email}?subject=${subject}&body=${body}`
+    const mailtoUrl = `mailto:${email}?${mailtoCc(angebot.kunde_email_cc)}subject=${subject}&body=${body}`
     if (isTauri()) {
       await openUrl(mailtoUrl)
     } else {
       window.location.href = mailtoUrl
     }
     await meldeVerlauf(angebot.id, {
-      art: 'mail_uebergeben', kanal: 'mailprogramm', kopie: angebot.ausgegeben, empfaenger: email, betreff,
+      art: 'mail_uebergeben', kanal: 'mailprogramm', kopie: angebot.ausgegeben, empfaenger: empfaengerText(email, angebot.kunde_email_cc), betreff,
     })
     setZeigMailEingabe(false)
     setMailAdresse('')

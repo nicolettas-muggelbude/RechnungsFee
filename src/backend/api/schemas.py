@@ -826,6 +826,7 @@ def _webseite_normalisieren(v: Optional[str]) -> Optional[str]:
 
 class KundeBase(BaseModel):
     firmenname: Optional[str] = None
+    adresszusatz: Optional[str] = None  # Issue #720
     anrede: Optional[Literal["herr", "frau", "divers", ""]] = None
     anrede_individuell: Optional[str] = None
     vorname: Optional[str] = None
@@ -840,6 +841,7 @@ class KundeBase(BaseModel):
     ust_idnr_validierung_datum: Optional[date] = None
     steuernummer_ausland: Optional[str] = None
     email: Optional[str] = None
+    email_cc: Optional[str] = None  # Issue #720: kommagetrennt, belegt CC beim Versand vor
     telefon: Optional[str] = None
     mobil: Optional[str] = None  # Migration 217
     webseite: Optional[str] = None  # Issue #630
@@ -862,10 +864,16 @@ class KundeBase(BaseModel):
     # Migration 222: Werte der Formularfelder {schluessel: wert}, geprüft in kunden.py
     zusatzfelder: Optional[dict[str, Any]] = None
 
-    @field_validator("webseite", "mobil", "telefon")
+    @field_validator("webseite", "mobil", "telefon", "adresszusatz")
     @classmethod
     def _webseite(cls, v):
         return _webseite_normalisieren(v)
+
+    @field_validator("email_cc")
+    @classmethod
+    def _email_cc(cls, v):
+        from utils.mailfelder import mail_adressen
+        return ", ".join(mail_adressen(v)) or None
 
 
 class KundeCreate(KundeBase):
@@ -1263,6 +1271,7 @@ class MahnungResponse(BaseModel):
 class MahnungHistorieItem(MahnungResponse):
     kunde_name: str
     kunde_email: Optional[str] = None
+    kunde_email_cc: Optional[str] = None  # Issue #720
     rechnungsnummern: str
 
 

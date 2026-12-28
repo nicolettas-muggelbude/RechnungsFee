@@ -233,7 +233,13 @@ def generate_zugferd_xml(rechnung, unternehmen: dict) -> bytes:
 
     doc = Document()
     doc.context.business_parameter.id = "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0"
-    doc.context.guideline_parameter.id = "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0"
+    # BT-24: XRechnung-Kennung nur für Rechnungen an öffentliche Auftraggeber (Issue #663-Nebenfund) –
+    # dort sind die XRechnung-Pflichtangaben (u. a. E-Mail des Kunden BT-49, Leitweg-ID) abgesichert.
+    # Sonst EN 16931 (ZUGFeRD COMFORT): eine XRechnung-Kennung ohne Käufer-E-Mail verstößt gegen
+    # PEPPOL-EN16931-R010. Seit 3bd5c9fb (April 2026) stand die XRechnung-Kennung in jeder Rechnung.
+    doc.context.guideline_parameter.id = (
+        "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0"
+        if ist_oeffentlicher_auftraggeber(rechnung) else "urn:cen.eu:en16931:2017")
     doc.header.id._text = rechnung.rechnungsnummer or str(rechnung.id)
     # UNTDID 1001: Abschlagsrechnung = Teilrechnung (326), Gutschrift = Gutschriftsanzeige (381),
     # sonst Rechnung (380); alle in XRechnung zugelassen (BR-DE-17).
@@ -312,6 +318,8 @@ def generate_zugferd_xml(rechnung, unternehmen: dict) -> bytes:
             buyer.address.line_one = f"{anschrift.strasse} {anschrift.hausnummer or ''}".strip()
         if anschrift is not k and (anschrift.bezeichnung or "").strip():
             buyer.address.line_two = anschrift.bezeichnung.strip()
+        elif anschrift is k and (getattr(k, "adresszusatz", None) or "").strip():
+            buyer.address.line_two = k.adresszusatz.strip()  # Issue #720 (BT-51)
         if anschrift.plz:
             buyer.address.postcode = anschrift.plz
         if anschrift.ort:

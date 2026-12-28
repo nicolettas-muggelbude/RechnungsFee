@@ -4,6 +4,7 @@
  * Einstellungen aktiviert, sonst Standard-Mailprogramm mit heruntergeladener PDF.
  */
 import { getApiBase, ladeDateiHerunter, openUrl, isTauri, type KontokorrentMailData } from '../api/client'
+import { mailAdressen, mailtoCc } from './mailAdressen'
 import { sendeUeberThunderbird, type ThunderbirdAnhang } from './thunderbirdVersand'
 
 export async function mailMitAnhaengen(params: {
@@ -23,8 +24,7 @@ export async function mailMitAnhaengen(params: {
     `subject=${encodeURIComponent(params.betreff)}`,
     `body=${encodeURIComponent(params.text + (params.anhaenge.length ? '\n\n(Bitte die heruntergeladenen Dateien als Anhang einfügen.)' : ''))}`,
   ]
-  if (params.cc?.trim()) teile.unshift(`cc=${encodeURIComponent(params.cc.trim())}`)
-  const mailto = `mailto:${params.an}?${teile.join('&')}`
+  const mailto = `mailto:${mailAdressen(params.an)}?${mailtoCc(params.cc)}${teile.join('&')}`
   if (isTauri()) await openUrl(mailto)
   else window.location.href = mailto
 }

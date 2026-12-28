@@ -192,7 +192,7 @@ class _Lauf:
         """Konto zur Zahlungsart; None = bewusst nicht buchen."""
         if art not in self.zuordnung:
             raise Offen(f"Die Zahlungsart „{art}“ ist keinem Konto zugeordnet "
-                        f"(Einstellungen → Unternehmen → Kassensystem).")
+                        f"(Einstellungen → Unternehmen → POS → Kassensystem).")
         konto_id = self.zuordnung[art]
         if konto_id == 0:
             return None
@@ -348,4 +348,18 @@ def zbons_buchen(db: Session, token: str) -> dict:
             ergebnis["offen"].append({**eintrag, "grund": f"helloCash nicht lesbar ({e}). Neuer Versuch beim nächsten Abgleich."})
             continue
         ergebnis["gebucht"].append({**eintrag, "buchungen": len(buchungen), "hinweise": hinweise})
+
+    # Kassenbuch-Einträge (Entnahmen/Einlagen) und Kontrolle des Kassenstands (utils/hellocash_kassenbuch.py)
+    from utils.hellocash_kassenbuch import kassenbuch_buchen, saldo_kontrolle
+    try:
+        kb = kassenbuch_buchen(db, token, lauf.unt, ab, heute)
+        for schluessel in ("gebucht", "offen", "hinweise"):
+            ergebnis[schluessel] += kb[schluessel]
+        db.flush()
+        if not ergebnis["offen"]:
+            hinweis = saldo_kontrolle(db, token, lauf.unt, ab)
+            if hinweis:
+                ergebnis["hinweise"].append(hinweis)
+    except hellocash.HelloCashFehler as e:
+        ergebnis["hinweise"].append(f"Kassenbuch aus helloCash nicht lesbar ({e}). Neuer Versuch beim nächsten Abruf.")
     return ergebnis

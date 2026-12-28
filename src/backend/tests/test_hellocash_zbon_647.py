@@ -64,6 +64,10 @@ def kasse(monkeypatch):
                              if b["status"] == parameter["status"]], "pagination": seite}
         if pfad.startswith("/invoices/"):
             return {"data": copy.deepcopy(k["bons"][int(pfad.rsplit("/", 1)[1])])}
+        if pfad == "/cashbook":           # Kassenbuch (test_hellocash_kassenbuch_647.py): hier leer
+            return {"data": [], "pagination": seite}
+        if pfad == "/cashbook/saldo":
+            return {"data": {"saldo": None}}
         raise AssertionError(pfad)
 
     monkeypatch.setattr(hellocash, "_anfrage", fake)

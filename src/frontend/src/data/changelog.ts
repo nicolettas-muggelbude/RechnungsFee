@@ -30,6 +30,22 @@ export const CHANGELOG: ChangelogVersion[] = [
     ],
   },
   {
+    version: 'v0.7.21',
+    datum: 'Dezember 2026',
+    eintraege: [
+      { typ: 'neu', text: 'Kunden haben ein Feld „Adresszusatz“: eine zweite Zeile unter dem Namen im Adressfeld, z. B. für eine Abteilung oder Einrichtung. Sie steht auf allen Dokumenten, in Mahnungen, im Kontokorrent-Auszug und in der E-Rechnung. Danke an Markus für den Vorschlag (Issue #720).' },
+      { typ: 'neu', text: 'Mailversand an mehrere Empfänger: „An“ und „CC“ nehmen jetzt mehrere Adressen an, mit Komma oder Semikolon getrennt, und beim SMTP-Versand gibt es zusätzlich „BCC“. Beim Kunden kannst du weitere E-Mail-Adressen hinterlegen, die CC beim Versand vorbelegen. Danke an Markus für den Vorschlag (Issue #720).' },
+      { typ: 'fix', text: 'Mailversand: Standen zwei Adressen in einem Feld, ging beides als eine ungültige Adresse an den Mailserver. Adressen werden jetzt vor dem Senden geprüft. Lehnt der Server einzelne Empfänger ab, nennt RechnungsFee sie nach dem Versand (Issue #720).' },
+      { typ: 'fix', text: 'Aufträge: Beim Versand über das Standard-Mailprogramm ist die E-Mail-Adresse des Kunden jetzt eingetragen wie bei Angebot, Proforma und Rechnung. Bisher blieb das Empfängerfeld leer.' },
+      { typ: 'verbesserung', text: 'Linux: Ruckelt das Scrollen auf der Unternehmen-Seite oder im Dokument-Viewer, lässt sich RechnungsFee zum Testen mit der Umgebungsvariable RECHNUNGSFEE_COMPOSITING=1 starten. Dann bleibt das Compositing der Anzeige eingeschaltet, das RechnungsFee sonst als Absturzschutz abschaltet (Issue #699).' },
+      { typ: 'neu', text: 'helloCash: Entnahmen und Einlagen aus dem Kassenbuch der Ladenkasse werden jetzt mit den Z-Bons gebucht. Geschäftliche gehen als Umbuchung zwischen Ladenkasse und Handkasse (beide Seiten), private als Privatentnahme bzw. Privateinlage. Einträge mit Umsatzsteuer oder Trinkgeld der Mitarbeiter erscheinen als Hinweis zum Buchen von Hand. Außerdem vergleicht RechnungsFee den Kassenstand der Ladenkasse am Tag des letzten Z-Bons mit helloCash und meldet eine Abweichung. Fehlt der Anfangsbestand der Ladenkasse, schlägt RechnungsFee den Wert aus helloCash vor (Issue #647).' },
+      { typ: 'fix', text: 'E-Rechnung: Nur Rechnungen an öffentliche Auftraggeber tragen noch die XRechnung-Kennung, alle anderen sind ZUGFeRD im Profil EN 16931 (COMFORT). Bisher stand die XRechnung-Kennung in jeder E-Rechnung. Hatte der Kunde keine E-Mail-Adresse, war die Rechnung dadurch nach den XRechnung-Regeln formal fehlerhaft, obwohl die Norm EN 16931 diese Angabe nicht verlangt. Aufgefallen bei der neuen Normprüfung (Issue #663).' },
+      { typ: 'neu', text: 'Import von E-Rechnungen: RechnungsFee prüft eine eingehende E-Rechnung jetzt zusätzlich gegen die offiziellen Regeln der Norm EN 16931 und, wenn sie sich als XRechnung ausweist, gegen die deutschen XRechnung-Regeln der KoSIT. Verstöße erscheinen als Hinweis mit Regelnummer, die häufigsten auf Deutsch, z. B. „[BR-CO-14] Gesamtsteuer ≠ Summe der Steuer je Steuersatz“. Die Prüfung läuft vollständig auf deinem Rechner, es werden keine Daten verschickt. Übernehmen kannst du die Rechnung trotzdem (Issue #663).' },
+      { typ: 'verbesserung', text: 'Import von E-Rechnungen: Hat eine Datei das ZUGFeRD-Profil MINIMUM oder BASIC WL, nennt der Import das Profil. Diese Profile enthalten keine Rechnungspositionen und gelten nicht als E-Rechnung, bisher kamen stattdessen Hinweise auf fehlende Leistung und Menge. Eine Gutschrift mit negativen Beträgen bekommt einen eigenen Hinweis, damit das Vorzeichen nicht doppelt umgekehrt wird. Bei XRechnungen im UBL-Format liest der Import die Rechnungsnummer jetzt nur noch aus dem Kopf der Rechnung, nicht aus einer Bestellreferenz. Danke an zsqo für die Hinweise (Issue #663).' },
+      { typ: 'verbesserung', text: 'Import von E-Rechnungen: Leistungsdatum und Leistungszeitraum aus der XML werden jetzt in die Eingangsrechnung übernommen. Bisher stand dort nach dem Import das Rechnungsdatum, auch wenn die E-Rechnung z. B. den Zeitraum 01.–31.01. nannte. Ein Zeitraum hat Vorrang vor dem Lieferdatum, ohne Angabe bleibt wie bisher das Rechnungsdatum (Issue #663).' },
+    ],
+  },
+  {
     version: 'v0.7.19',
     datum: 'Dezember 2026',
     eintraege: [

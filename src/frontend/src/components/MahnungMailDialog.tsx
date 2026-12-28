@@ -3,6 +3,8 @@ import {
   sendeMailMitAnhang, type MahnungHistorieItem, type Mahnstufe, type Unternehmen, type MailSendenRequest,
 } from '../api/client'
 import { Modal } from './Modal'
+import { MailEmpfaengerFelder } from './MailEmpfaengerFelder'
+import { mailAdressenFehler } from '../utils/mailAdressen'
 
 interface Props {
   mahnung: MahnungHistorieItem
@@ -47,7 +49,8 @@ export function mahnungMailVorlage(
 export function MahnungMailDialog({ mahnung, unternehmen, mahnstufen, onClose, onGesendet }: Props) {
   const vorlage = mahnungMailVorlage(mahnung, unternehmen, mahnstufen)
   const [an, setAn] = useState(mahnung.kunde_email ?? '')
-  const [cc, setCc] = useState('')
+  const [cc, setCc] = useState(mahnung.kunde_email_cc ?? '')
+  const [bcc, setBcc] = useState('')
   const [betreff, setBetreff] = useState(vorlage.betreff)
   const [text, setText] = useState(vorlage.text)
   const [sendet, setSendet] = useState(false)
@@ -57,12 +60,15 @@ export function MahnungMailDialog({ mahnung, unternehmen, mahnstufen, onClose, o
 
   async function senden() {
     if (!an.trim()) return
+    const ungueltig = mailAdressenFehler(an, cc, bcc)
+    if (ungueltig) { setFehler(ungueltig); return }
     setSendet(true)
     setFehler(null)
     try {
       const req: MailSendenRequest = {
         an: an.trim(),
         cc: cc.trim() || undefined,
+        bcc: bcc.trim() || undefined,
         betreff,
         text,
         mahnung_id: mahnung.id,
@@ -99,16 +105,7 @@ export function MahnungMailDialog({ mahnung, unternehmen, mahnstufen, onClose, o
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="flex flex-col gap-1">
-              <label htmlFor="mahnung-mail-an" className="text-xs font-medium text-slate-500 dark:text-slate-400">An *</label>
-              <input id="mahnung-mail-an" aria-required="true" type="email" value={an} onChange={e => setAn(e.target.value)} className={inputCls} placeholder="empfaenger@beispiel.de" />
-            </div>
-            <div className="flex flex-col gap-1">
-              <label htmlFor="mahnung-mail-cc" className="text-xs font-medium text-slate-500 dark:text-slate-400">CC</label>
-              <input id="mahnung-mail-cc" type="email" value={cc} onChange={e => setCc(e.target.value)} className={inputCls} placeholder="optional" />
-            </div>
-          </div>
+          <MailEmpfaengerFelder an={an} setAn={setAn} cc={cc} setCc={setCc} bcc={bcc} setBcc={setBcc} />
 
           <div className="flex flex-col gap-1">
             <label htmlFor="mahnung-mail-betreff" className="text-xs font-medium text-slate-500 dark:text-slate-400">Betreff</label>

@@ -1408,6 +1408,7 @@ def mahnungen_liste(status: Optional[str] = None, db: Session = Depends(get_db))
             offener_betrag_gesamt=m.offener_betrag_gesamt, status=m.status, rechnung_ids=rids,
             kunde_name=_kunde_name(kunde),
             kunde_email=kunde.email if kunde else None,
+            kunde_email_cc=kunde.email_cc if kunde else None,
             rechnungsnummern=nummern,
         ))
     return ergebnisse

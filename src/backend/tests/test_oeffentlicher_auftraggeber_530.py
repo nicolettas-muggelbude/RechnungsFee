@@ -202,3 +202,38 @@ def test_mail_haengt_xml_und_pdf_an(db, monkeypatch):
     assert namen[0] == "XRechnung_RE-260001.xml"
     assert namen[1].endswith(".pdf")
     assert db.get(Rechnung,r.id).original_xml_pfad
+
+
+# ── Issue #663-Nebenfund: XRechnung-Kennung nur für öffentliche Auftraggeber, eigene XML normgerecht ──
+
+UNT_VOLL = {"firmenname": "Testfirma GmbH", "strasse": "Teststr.", "hausnummer": "1", "plz": "12345",
+            "ort": "Testort", "land": "DE", "steuernummer": "12/345/67890", "ust_idnr": "DE123456789",
+            "email": "info@testfirma.example", "telefon": "0123 456", "iban": "DE02120300000000202051"}
+
+
+def _profil(xml: bytes) -> str:
+    from lxml import etree
+    return etree.fromstring(xml).xpath(
+        "string(//*[local-name()='GuidelineSpecifiedDocumentContextParameter']/*[local-name()='ID'])")
+
+
+def test_xrechnung_kennung_nur_fuer_oeffentliche_auftraggeber(db):
+    oeff = zugferd_mod.generate_zugferd_xml(_rechnung(db), UNT_VOLL)
+    assert "xrechnung_3.0" in _profil(oeff)
+    db.query(Rechnungsposition).delete()
+    db.query(Rechnung).delete()
+    db.commit()
+    normal = zugferd_mod.generate_zugferd_xml(_rechnung(db, oeffentlich=False, email=None), UNT_VOLL)
+    assert _profil(normal) == "urn:cen.eu:en16931:2017"
+
+
+def test_eigene_rechnung_ohne_kunden_email_ist_normgerecht(db):
+    from utils import erechnung_norm
+    xml = zugferd_mod.generate_zugferd_xml(_rechnung(db, oeffentlich=False, email=None), UNT_VOLL)
+    assert [b for b in erechnung_norm.pruefen(xml) if b.schwer] == []
+
+
+def test_eigene_xrechnung_besteht_kosit_regeln(db):
+    from utils import erechnung_norm
+    xml = zugferd_mod.generate_zugferd_xml(_rechnung(db), UNT_VOLL)
+    assert [(b.regel, b.text) for b in erechnung_norm.pruefen(xml) if b.schwer] == []

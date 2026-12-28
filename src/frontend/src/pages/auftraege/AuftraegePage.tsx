@@ -23,6 +23,7 @@ import { einmalkundeVorbelegung } from '../../utils/einmalkunde'
 import { useRechnungVorschau } from '../../hooks/useRechnungVorschau'
 import type { RechnungVorschauRequest } from '../../api/client'
 import { sendeUeberThunderbird, ThunderbirdNichtGefundenError, paketAnhaenge } from '../../utils/thunderbirdVersand'
+import { empfaengerText, mailtoCc } from '../../utils/mailAdressen'
 import { ThunderbirdInstallHinweis } from '../../components/ThunderbirdInstallHinweis'
 import { PaketMailtoWarnung } from '../../components/PaketMailtoWarnung'
 import { AbschlagErstellenKnopf, AbschlagListe } from '../../components/AbschlagAusDokument'
@@ -789,14 +790,14 @@ function AuftragDetail({
         const base = await getApiBase()
         const { betreff, text } = mailBetreffUndText(false)
         await sendeUeberThunderbird({
-          an: auftrag.kunde_email ?? '', betreff, text,
+          an: auftrag.kunde_email ?? '', cc: auftrag.kunde_email_cc, betreff, text,
           anhaenge: [
             { url: `${base}/rechnungen/${auftrag.id}/pdf?download=1`, dateiname: `Auftrag_${auftrag.rechnungsnummer ?? auftrag.id}.pdf` },
             ...(await paketAnhaenge(auftrag.dokumentenpaket_id)),
           ],
         })
         await meldeVerlauf(auftrag.id, {
-          art: 'mail_uebergeben', kanal: 'thunderbird', kopie: auftrag.ausgegeben, empfaenger: auftrag.kunde_email ?? undefined, betreff,
+          art: 'mail_uebergeben', kanal: 'thunderbird', kopie: auftrag.ausgegeben, empfaenger: empfaengerText(auftrag.kunde_email ?? '', auftrag.kunde_email_cc) || undefined, betreff,
         })
       } catch (e) {
         if (e instanceof ThunderbirdNichtGefundenError) {
@@ -820,14 +821,14 @@ function AuftragDetail({
     const { betreff, text } = mailBetreffUndText(true)
     const subject = encodeURIComponent(betreff)
     const body = encodeURIComponent(text)
-    const mailtoUrl = `mailto:?subject=${subject}&body=${body}`
+    const mailtoUrl = `mailto:${auftrag.kunde_email ?? ''}?${mailtoCc(auftrag.kunde_email_cc)}subject=${subject}&body=${body}`
     if (isTauri()) {
       await openUrl(mailtoUrl)
     } else {
       window.location.href = mailtoUrl
     }
     await meldeVerlauf(auftrag.id, {
-      art: 'mail_uebergeben', kanal: 'mailprogramm', kopie: auftrag.ausgegeben, empfaenger: undefined, betreff,
+      art: 'mail_uebergeben', kanal: 'mailprogramm', kopie: auftrag.ausgegeben, empfaenger: empfaengerText(auftrag.kunde_email ?? '', auftrag.kunde_email_cc) || undefined, betreff,
     })
     setZeigSmtpHinweis(true)
     // Issue #477: fehlt ein Paket, bleibt der Hinweis stehen bis er weggeklickt wird

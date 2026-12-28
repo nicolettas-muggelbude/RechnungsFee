@@ -210,11 +210,19 @@ def mitarbeiter(token: str) -> list[dict[str, str]]:
             for m in _alle_seiten(token, "/employees")]
 
 
-def kassensaldo(token: str) -> str | None:
-    """Aktueller Saldo des helloCash-Kassenbuchs (als Text mit zwei Nachkommastellen)."""
+def kassenbuch(token: str, von: str, bis: str) -> list[dict]:
+    """Einträge des helloCash-Kassenbuchs von–bis (ISO-Datum): type deposit|take_out, business_type
+    business|private|tip_employee, gross/net/tax, system_entry (automatisch aus Barverkäufen), cancelled."""
+    return _alle_seiten(token, "/cashbook", {"mode": "default", "from": von, "to": bis})
+
+
+def kassensaldo(token: str, stichtag: str | None = None) -> str | None:
+    """Saldo des helloCash-Kassenbuchs (als Text mit zwei Nachkommastellen), mit stichtag am Ende
+    dieses Tages (ISO-Datum), sonst aktuell."""
     # mode ausdrücklich angeben: ohne mode lehnt v2 Kassen im Demo-Modus mit 422
     # demo_mode_not_supported ab; "default" = Echtbetrieb (nicht die Testbuchungen)
-    daten = _daten(_anfrage(token, "/cashbook/saldo", {"mode": "default"}))
+    parameter = {"mode": "default", **({"end_date": stichtag} if stichtag else {})}
+    daten = _daten(_anfrage(token, "/cashbook/saldo", parameter))
     saldo = daten.get("saldo") if isinstance(daten, dict) else None
     if saldo is None:
         return None
