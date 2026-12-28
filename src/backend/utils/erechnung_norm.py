@@ -7,8 +7,8 @@ Issue #663 Stufe 2: eingehende E-Rechnung gegen die offiziellen Regeln prüfen (
   2.6.0 für XRechnung 3.0.2 (Apache-2.0, LICENSE daneben), nur wenn die Rechnung sich als XRechnung
   ausweist (BT-24 bzw. CustomizationID enthält „xrechnung“).
 
-Ausgeführt mit saxonche (SaxonC-HE, XSLT 3.0) – ebenfalls schon im Sidecar (Abhängigkeit von
-factur-x). Alles lokal, keine Netzabfrage (die Codeliste von factur-x ist eine Datei daneben).
+Ausgeführt mit saxonche (SaxonC-HE, XSLT 3.0) – eigener Eintrag in requirements.txt, factur-x
+bringt es nicht mit. Alles lokal, keine Netzabfrage (die Codeliste von factur-x ist eine Datei daneben).
 Die Stylesheets werden einmal je Prozess übersetzt (0,1–0,5 s), danach dauert eine Prüfung Millisekunden.
 
 MINIMUM/BASIC WL prüft Stufe 1 (keine E-Rechnung), EXTENDED wird nicht gegen EN 16931 geprüft
