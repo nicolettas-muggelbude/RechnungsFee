@@ -768,9 +768,10 @@ Wenn eine Beta-Funktion sich bei der Testgruppe bewährt hat, wird **nicht der g
   - **Eigene Rechnungen – je Rechnung nur Vollständigkeit der Daten** vor dem Finalisieren (fehlt
     Kundenadresse, USt-IdNr. bei Reverse Charge, eigene Steuernummer …), ohne Validator; Vorbild
     `zugferd.py::xrechnung_pflicht_fehler()` für öffentliche Auftraggeber.
-  - **Eingangsrechnungen – keine Normprüfung:** Verantwortung für die E-Rechnung liegt beim
-    Lieferanten. Weiter Plausibilität (`utils/rechnungs_parser.py`) und zusätzlich ein Hinweis, wenn
-    eine Pflichtangabe nach § 14 Abs. 4 UStG fehlt, die für den eigenen Vorsteuerabzug zählt.
+  - [x] **Eingangsrechnungen** (Issue #663, v0.7.20) – Hinweis auf fehlende Pflichtangaben nach
+    § 14 Abs. 4 UStG und, anders als zuerst geplant, auch Normprüfung beim Import (EN 16931,
+    XRechnung KoSIT) lokal per Schematron (`utils/erechnung_norm.py`); nur Hinweise, die Übernahme
+    bleibt möglich.
 
 - **Kalenderansicht** (Issue #198, Folge-Feature) – Vollständige Monatsansicht mit Buchungen, Steuerfristen und Feiertagen. Setzt Steuer-Fristenliste voraus. Größerer Scope, kein fester Zeitplan.
 

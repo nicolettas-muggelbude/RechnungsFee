@@ -24,7 +24,7 @@ export type ChangelogVersion = {
 export const CHANGELOG: ChangelogVersion[] = [
   {
     version: 'v0.7.20',
-    datum: 'in Arbeit',
+    datum: 'Dezember 2026',
     eintraege: [
       { typ: 'neu', text: 'Kunden haben ein Feld „Adresszusatz“: eine zweite Zeile unter dem Namen im Adressfeld, z. B. für eine Abteilung oder Einrichtung. Sie steht auf allen Dokumenten, in Mahnungen, im Kontokorrent-Auszug und in der E-Rechnung. Danke an Markus für den Vorschlag (Issue #720).' },
       { typ: 'neu', text: 'Mailversand an mehrere Empfänger: „An“ und „CC“ nehmen jetzt mehrere Adressen an, mit Komma oder Semikolon getrennt, und beim SMTP-Versand gibt es zusätzlich „BCC“. Beim Kunden kannst du weitere E-Mail-Adressen hinterlegen, die CC beim Versand vorbelegen. Danke an Markus für den Vorschlag (Issue #720).' },
