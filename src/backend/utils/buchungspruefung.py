@@ -31,7 +31,7 @@ _ALLGEMEINER_WARENEINKAUF = ("Wareneinkauf", "Wareneinkauf (7%)", "Wareneinkauf 
 _Q = Decimal("0.01")
 
 _TIPP_ZAHLUNG = "Storniere die Buchung und buche sie mit den richtigen Angaben neu."
-_TIPP_ZAHLUNG_NEU = "Nimm die Zahlung in der Rechnung zurück und buche sie neu."
+_TIPP_ZAHLUNG_NEU = "Nimm die Zahlung in der Rechnung zurück (✎, Betrag 0) und buche sie neu."
 _TIPP_RECHNUNG = (
     "Prüfe Land und Kategorie. Ist das Land falsch, ändere es beim Lieferanten. Ist die Kategorie "
     "falsch, storniere die Rechnung und wähle „Korrigierte Rechnung erfassen“."

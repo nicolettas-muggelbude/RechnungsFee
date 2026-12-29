@@ -2800,6 +2800,24 @@ export type UStVAPosten = {
 export const getUStVAPosten = (zeitraum: string, kz: string) =>
   request<UStVAPosten[]>(`/ustva/posten${toQuery({ zeitraum, kz })}`)
 
+/** Issue #725: widersprüchliche Buchungen (Backend: utils/buchungspruefung.py) */
+export type BuchungsTreffer = {
+  regel: 'steuer_fehlt' | 'rechnung' | 'ohne_kennzahl' | 'land_kategorie'
+  text: string
+  tipp: string
+  quelle: 'journal' | 'rechnung'
+  quelle_id: number
+  datum: string
+  referenz: string | null
+  beschreibung: string
+  betrag: string
+  rechnung_id: number | null
+  rechnungsnummer: string | null
+}
+
+export const getBuchungsPruefung = (von: string, bis: string) =>
+  request<BuchungsTreffer[]>(`/ustva/pruefung${toQuery({ von, bis })}`)
+
 export type JahresUStVAErgebnis = {
   jahr: number
   von: string

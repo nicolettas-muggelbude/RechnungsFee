@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { DateInput } from '../components/DateInput'
+import { BuchungsPruefungHinweis } from '../components/BuchungsPruefungHinweis'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useMxAuto } from '../hooks/useAnsicht'
 import {
@@ -178,6 +179,8 @@ export function ExportPage() {
     finally { setGobdLaedt(false) }
   }
 
+  const [datevPruefVon, datevPruefBis] = zeitraumZuDaten(datevZeitraum, datevJahr, datevVon, datevBis)
+
   async function handleDatev() {
     // Ohne Berater-/Mandantennummer verwendet der Export DATEV-Standardwerte (1001/1) - vor dem
     // ersten Export nachfragen, damit das nicht unbemerkt durchrutscht und der Steuerberater
@@ -332,6 +335,8 @@ export function ExportPage() {
                 className="rounded border-slate-300 dark:border-slate-600 text-emerald-600 focus:ring-emerald-500" />
               Belege mitexportieren (ZIP mit Belege/-Ordner, benannt nach Belegnummer)
             </label>
+
+            <BuchungsPruefungHinweis von={datevPruefVon} bis={datevPruefBis} />
 
             <button onClick={handleDatev} disabled={datevLaedt}
               className={`flex items-center gap-2 ${btnColor('emerald')} text-white font-medium text-sm px-5 py-2 rounded-lg transition-colors`}>

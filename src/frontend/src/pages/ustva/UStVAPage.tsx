@@ -8,6 +8,7 @@ import {
 } from '../../api/client'
 import { useMxAuto } from '../../hooks/useAnsicht'
 import { ExportButtons } from '../../components/ExportButtons'
+import { BuchungsPruefungHinweis } from '../../components/BuchungsPruefungHinweis'
 import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
 
 // ---------------------------------------------------------------------------
@@ -444,6 +445,8 @@ export function UStVAPage() {
       {ergebnis && (
         <>
           <h2 className="font-semibold text-slate-700 dark:text-slate-200 mb-3">{zeitraumLabel(zeitraum)}</h2>
+
+          <BuchungsPruefungHinweis von={ergebnis.von} bis={ergebnis.bis} />
 
           {ergebnis.hinweis && (
             <div className="bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 rounded-xl p-4 mb-4 text-sm text-amber-800 dark:text-amber-200">
