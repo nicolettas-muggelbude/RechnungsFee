@@ -595,9 +595,10 @@ function ZahlungsDialog({
   const alleKategorienGesetzt = rechnung.positionen.every(p => p.kategorie_id != null)
   const irgendwelcheKategorienGesetzt = rechnung.positionen.some(p => p.kategorie_id != null)
   const [kategorieId, setKategorieId] = useState<string>(() => {
-    if (rechnung.kategorie_id) return String(rechnung.kategorie_id)
+    // Issue #724: Kategorie der Position vor der (im Formular nicht sichtbaren) Hauptkategorie
     if (rechnung.positionen.length === 1 && rechnung.positionen[0].kategorie_id != null)
       return String(rechnung.positionen[0].kategorie_id)
+    if (rechnung.kategorie_id) return String(rechnung.kategorie_id)
     return ''
   })
   const [showNeuKategorie, setShowNeuKategorie] = useState(false)
