@@ -260,6 +260,59 @@ def _addiere_sonderfall_kz(
     return ige_delta
 
 
+def _skonto_minderungen(von: date, bis: date, db: Session) -> list[tuple]:
+    """Skonto auf Eingangsrechnungen, deren Vorsteuer nach Rechnungsdatum läuft (Soll-Prinzip, #338):
+    der Vorsteuer-Anspruch enthält den vollen Rechnungsbetrag, das Skonto mindert Bemessungsgrundlage
+    und Vorsteuer in dem Zeitraum, in dem es gezogen wurde (§17 Abs. 1 UStG). Bei Zahlungsdatum-
+    Rechnungen steckt die Minderung schon im kleineren Zahlbetrag.
+
+    Gibt (Skonto-Buchung, Vorsteuer-Anspruch, netto, ust, vorsteuer) mit Vorzeichen zurück, anteilig
+    aus dem Anspruch gerechnet - so stimmen §13b, gekürzter Abzug und Aufteilung von selbst.
+
+    Storno der Rechnung: der Anspruch wird am Stornotag voll zurückgenommen, die Gegenbuchung des
+    Skontos steht im Journal aber am Zahlungstag. Sie zählt hier deshalb ebenfalls am Stornotag,
+    sonst änderte sich der schon gemeldete Zeitraum nachträglich."""
+    buchungen = (
+        db.query(Journaleintrag)
+        .join(Rechnung, Journaleintrag.rechnung_id == Rechnung.id)
+        .filter(
+            Journaleintrag.zahlungsart == "Skonto",
+            Rechnung.typ == "eingang", Rechnung.datum >= CUTOVER_DATUM_VORSTEUER,
+            or_(
+                (Journaleintrag.datum >= von) & (Journaleintrag.datum <= bis),
+                (Rechnung.storno_datum >= von) & (Rechnung.storno_datum <= bis),
+            ),
+        )
+        .all()
+    )
+    q = Decimal("0.01")
+    ergebnis: list[tuple] = []
+    for e in buchungen:
+        # art=Ausgabe gibt es bei erhaltenem Skonto nur als Gegenbuchung des Rechnungs-Stornos;
+        # „Zahlung korrigieren“ behält die art und dreht das Vorzeichen des Betrags
+        ist_gegenbuchung = e.art == "Ausgabe"
+        tag = (e.rechnung.storno_datum if ist_gegenbuchung else None) or e.datum
+        if not von <= tag <= bis:
+            continue
+        ansprueche = [va for va in e.rechnung.vorsteuer_ansprueche if va.typ == "anspruch"]
+        ansprueche = [va for va in ansprueche if va.ust_satz == e.ust_satz] or ansprueche
+        # Zahlbetrag je Anspruch: bei Reverse Charge ist das der Nettobetrag
+        zahlbetraege = [
+            va.netto_betrag + (ZERO if va.ust_sonderfall in ("ig_erwerb", "13b_abs1", "13b_abs2") else va.ust_betrag)
+            for va in ansprueche
+        ]
+        gesamt = sum(zahlbetraege, ZERO)
+        if not gesamt:
+            continue
+        faktor = (e.brutto_betrag if ist_gegenbuchung else -e.brutto_betrag) / gesamt
+        for va in ansprueche:
+            ergebnis.append((e, va, *(
+                (betrag * faktor).quantize(q, ROUND_HALF_UP)
+                for betrag in (va.netto_betrag, va.ust_betrag, va.vorsteuer_betrag)
+            )))
+    return ergebnis
+
+
 def _berechne_kz(von: date, bis: date, db: Session) -> tuple[dict[str, Decimal], dict[str, list[dict]]]:
     """Gibt (kz, posten) zurück - posten (Issue #353) enthält pro Kennziffer die Liste der
     einzelnen Journaleinträge/Vorsteuer-Ansprüche, die zu ihrer Summe beigetragen haben (für
@@ -500,7 +553,8 @@ def _berechne_kz(von: date, bis: date, db: Session) -> tuple[dict[str, Decimal],
         # konto_ust ist ein Einnahme-Konto → ausschließen, damit kein falscher Vorsteuer-Eintrag
         # entsteht. Eingangsrechnungen ab CUTOVER_DATUM_VORSTEUER laufen bereits vollständig
         # über vorsteuer_ansprueche (unten) → hier ebenfalls ausschließen (Issue #338).
-        if e.art == "Ausgabe" and e.vorsteuer_betrag and e.vorsteuer_betrag != 0:
+        # Skonto nicht: der Zahlbetrag ist schon gemindert, auch beim Storno (sonst doppelt).
+        if e.art == "Ausgabe" and e.vorsteuer_betrag and e.vorsteuer_betrag != 0 and e.zahlungsart != "Skonto":
             if not _KONTO_EINNAHME.get(ust_konto) and e.rechnung_id not in _soll_vorsteuer_rechnung_ids:
                 vst_kz = _KONTO_AUSGABE_VST.get(ust_konto, "kz_66")
                 kz[vst_kz] += e.vorsteuer_betrag
@@ -508,7 +562,8 @@ def _berechne_kz(von: date, bis: date, db: Session) -> tuple[dict[str, Decimal],
 
         # Storno einer Ausgabe: art ist "Einnahme" (umgekehrt), vorsteuer_betrag ist negativ.
         # Muss Vorsteuer (KZ 66 etc.) reduzieren – sonst bleibt die Original-Vorsteuer stehen.
-        if e.art == "Einnahme" and e.vorsteuer_betrag and e.vorsteuer_betrag < 0 and e.rechnung_id not in _soll_vorsteuer_rechnung_ids:
+        if (e.art == "Einnahme" and e.vorsteuer_betrag and e.vorsteuer_betrag < 0 and e.zahlungsart != "Skonto"
+                and e.rechnung_id not in _soll_vorsteuer_rechnung_ids):
             vst_kz = _KONTO_AUSGABE_VST.get(ust_konto, "kz_66")
             kz[vst_kz] += e.vorsteuer_betrag  # negativer Wert → reduziert KZ
             posten[vst_kz].append({**quelle, "betrag": e.vorsteuer_betrag})
@@ -564,6 +619,22 @@ def _berechne_kz(von: date, bis: date, db: Session) -> tuple[dict[str, Decimal],
         elif va.vorsteuer_betrag:
             kz["kz_66"] += va.vorsteuer_betrag
             posten["kz_66"].append({**quelle_va, "betrag": va.vorsteuer_betrag})
+
+    # Skonto auf diese Rechnungen mindert die Vorsteuer im Monat der Zahlung
+    for e, va, netto, ust, vorsteuer in _skonto_minderungen(von, bis, db):
+        quelle_sk = {
+            "quelle": "journal", "quelle_id": e.id,
+            "datum": (e.rechnung.storno_datum if e.art == "Ausgabe" else None) or e.datum,
+            "referenz": e.belegnr, "beschreibung": e.beschreibung,
+            "rechnung_id": e.rechnung_id, "rechnungsnummer": e.rechnung.rechnungsnummer,
+        }
+        if va.ust_sonderfall:
+            ige_steuer_feste_saetze += _addiere_sonderfall_kz(
+                kz, va.ust_sonderfall, netto, ust, vorsteuer, va.ust_satz, posten, quelle_sk,
+            )
+        elif vorsteuer:
+            kz["kz_66"] += vorsteuer
+            posten["kz_66"].append({**quelle_sk, "betrag": vorsteuer})
 
     q = Decimal("0.01")
     for k in kz:
