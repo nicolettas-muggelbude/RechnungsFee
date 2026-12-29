@@ -23,6 +23,14 @@ export type ChangelogVersion = {
 
 export const CHANGELOG: ChangelogVersion[] = [
   {
+    version: 'v0.7.22',
+    datum: 'in Arbeit',
+    eintraege: [
+      { typ: 'fix', text: 'Import von E-Rechnungen: Bei Rechnungen in fremder Währung, die den Steuerbetrag zusätzlich in Euro nennen, konnte die Prüfung den falschen der beiden Beträge nehmen und einen Rechenfehler melden. Sie nimmt jetzt den Betrag in der Rechnungswährung. Danke an Liebreich-dev für die Analyse und die Umsetzung (PR #718, Issue #663).' },
+      { typ: 'fix', text: 'Import von E-Rechnungen: Steht der Leistungszeitraum nur an den Positionen, gilt er bei der Prüfung der Pflichtangaben erst als vorhanden, wenn jede Position einen hat. Bisher genügte eine einzige Position mit Zeitraum, und der Hinweis auf die fehlende Angabe blieb aus. Danke an Liebreich-dev (PR #718, Issue #663).' },
+    ],
+  },
+  {
     version: 'v0.7.21',
     datum: 'Dezember 2026',
     eintraege: [
