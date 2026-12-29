@@ -1025,6 +1025,37 @@ def ustva_posten(
     return [UStVAPostenItem(**p) for p in eintraege]
 
 
+class BuchungsTreffer(BaseModel):
+    regel: str  # steuer_fehlt | rechnung | ohne_kennzahl | land_kategorie
+    text: str
+    tipp: str
+    quelle: str  # journal | rechnung
+    quelle_id: int
+    datum: date
+    referenz: Optional[str] = None
+    beschreibung: str
+    betrag: Decimal
+    rechnung_id: Optional[int] = None
+    rechnungsnummer: Optional[str] = None
+
+
+@router.get("/pruefung", response_model=list[BuchungsTreffer])
+def buchungen_pruefen(
+    zeitraum: Optional[str] = Query(None, description="YYYY-MM oder YYYY-QN"),
+    von: Optional[date] = None,
+    bis: Optional[date] = None,
+    db: Session = Depends(get_db),
+):
+    """Buchungen mit widersprüchlichen Angaben (Issue #725) – vor UStVA (zeitraum) und
+    DATEV-Export (von/bis). Nur Hinweise, die Voranmeldung wird nicht verändert."""
+    if zeitraum:
+        von, bis, _ = _zeitraum_grenzen(zeitraum)
+    if von is None or bis is None:
+        raise HTTPException(422, "Bitte einen Zeitraum angeben.")
+    from utils.buchungspruefung import pruefe_buchungen
+    return pruefe_buchungen(db, von, bis)
+
+
 class KUPruefung(BaseModel):
     hat_reverse_charge: bool
 
