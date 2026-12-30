@@ -648,7 +648,20 @@ async fn oeffne_pdf_fenster(app: tauri::AppHandle, url: String, titel: String, v
     };
     #[cfg(target_os = "linux")]
     let fenster = fenster.on_download(pdf_download);
-    fenster.build().map_err(|e| e.to_string())?;
+    let fenster = fenster.build().map_err(|e| e.to_string())?;
+    // Issue #699: WebKitGTK gleitet beim Mausrad rund 95 ms je Raste nach, das wirkt schwammig.
+    // Im Hauptfenster scrollt App.tsx selbst sofort, hier gibt es nur das Scrollen von WebKit.
+    #[cfg(target_os = "linux")]
+    {
+        use webkit2gtk::{SettingsExt, WebViewExt};
+        let _ = fenster.with_webview(|wv| {
+            if let Some(settings) = wv.inner().settings() {
+                settings.set_enable_smooth_scrolling(false);
+            }
+        });
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = fenster;
     Ok(())
 }
 
