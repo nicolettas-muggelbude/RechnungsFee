@@ -1,5 +1,6 @@
 """Issue #647 Stufe 2: Artikel, Dienstleistungen, Warengruppen und Bestand mit helloCash abgleichen.
 RechnungsFee führt die Stammdaten; Bestände werden nie überschrieben, nur Mengenänderungen ausgetauscht."""
+import json
 import copy
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
@@ -604,3 +605,22 @@ def test_uebernommener_minusbestand_bringt_erlaubnis_mit(db, kasse):
     db.refresh(a)
     assert a.bestand_aktuell == Decimal("-3") and a.minusbestand_erlaubt is True and erg.abweichungen == []
     assert hc_api.artikel_abgleich(db=db).abweichungen == []
+
+
+def test_minus_erlaubnis_bei_schon_uebernommenem_artikel_nachtragen(db, kasse):
+    a = _artikel(db, name="Lizenz", bestand="0")
+    hc_api.artikel_abgleich(db=db)
+    v = db.query(HelloCashVerknuepfung).filter_by(bereich="artikel", ziel_id=a.id).one()
+    kasse["artikel"][int(v.hellocash_id)].update(stocks=-3, negative_stock=True)
+    # Stand wie in v0.7.22: Bestand schon übernommen, Erlaubnis nur als offene Abweichung
+    stand = json.loads(v.abgleich_stand)
+    del stand["felder"]["minusbestand"]
+    stand["bestand"] = "-3"
+    v.abgleich_stand = json.dumps(stand)
+    a.bestand_aktuell = Decimal("-3")
+    db.commit()
+    kasse["puts"].clear()
+    erg = hc_api.artikel_abgleich(db=db)
+    db.refresh(a)
+    assert a.minusbestand_erlaubt is True and a.bestand_aktuell == Decimal("-3")
+    assert erg.abweichungen == [] and kasse["puts"] == []

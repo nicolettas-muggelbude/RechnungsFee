@@ -704,15 +704,15 @@ def stammdaten_laden(data: HelloCashUebernahmeAnfrage, db: Session = Depends(get
 
     token = hellocash_token(db)
     from utils.hellocash_artikelsync import stand_lesen
-    from utils.hellocash_uebernahme import servicegruppe_fehlt
+    from utils.hellocash_uebernahme import minus_erlaubnis_fehlt, servicegruppe_fehlt
 
     vorhanden = {a.id: a for a in db.query(Artikel)}
-    verknuepft = {   # fehlt die Servicegruppe, wird sie nachgetragen und braucht die Einzelabfrage
+    verknuepft = {   # fehlt Servicegruppe oder Minusbestand-Erlaubnis: Einzelabfrage zum Nachtragen
         plural: {v.hellocash_id for v in db.query(HelloCashVerknuepfung).filter_by(bereich=bereich)
                  if v.ziel_id in vorhanden
-                 and not (bereich == "dienstleistung"
-                          and servicegruppe_fehlt(vorhanden[v.ziel_id], stand_lesen(v).get("felder")))}
-        for plural, bereich in (("artikel", "artikel"), ("dienstleistungen", "dienstleistung"))
+                 and not fehlt(vorhanden[v.ziel_id], stand_lesen(v).get("felder"))}
+        for plural, bereich, fehlt in (("artikel", "artikel", minus_erlaubnis_fehlt),
+                                       ("dienstleistungen", "dienstleistung", servicegruppe_fehlt))
     }
     return hellocash_laden.starten(token, _uebernahme_bereiche(data), verknuepft)
 

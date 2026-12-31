@@ -229,6 +229,13 @@ def _satz_pruefen(lauf: _Lauf, wert: Any) -> tuple[Decimal | None, str]:
     return satz, ""
 
 
+def minus_erlaubnis_fehlt(a: Artikel, felder: dict | None) -> bool:
+    """Artikel im Minus ohne „Minusbestand erlaubt“, dessen Einstellung noch nie mit helloCash
+    abgeglichen wurde. Beim Verknüpfen kam bis v0.7.22 nur der Bestand mit, nicht die Erlaubnis."""
+    return (a.typ == "artikel" and bool(a.lager_aktiv) and (a.bestand_aktuell or 0) < 0
+            and not a.minusbestand_erlaubt and "minusbestand" not in (felder or {}))
+
+
 def _artikel_uebernehmen(lauf: _Lauf, liste: list[dict]) -> list[dict]:
     zeilen = []
     for hc in liste:
@@ -239,7 +246,14 @@ def _artikel_uebernehmen(lauf: _Lauf, liste: list[dict]) -> list[dict]:
             continue
         ziel_id = lauf.verknuepfung("artikel", hc_id)
         if ziel_id:
-            zeilen.append(_zeile(hc_id, name, "verknuepft", "", lauf.db.get(Artikel, ziel_id)))
+            from utils.hellocash_artikelsync import stand_lesen
+            a = lauf.db.get(Artikel, ziel_id)
+            v = lauf.db.query(HelloCashVerknuepfung).filter_by(bereich="artikel", hellocash_id=hc_id).one()
+            z = _zeile(hc_id, name, "verknuepft", "", a)
+            if _minus_erlaubt(hc) and minus_erlaubnis_fehlt(a, stand_lesen(v).get("felder")):
+                a.minusbestand_erlaubt = True
+                z["grund"] = "ergänzt: Minusbestand erlaubt"
+            zeilen.append(z)
             continue
         code, ean = _text(hc.get("code")), _ean(hc.get("ean_code"))
         z = _treffer_auswerten(lauf, "artikel", hc_id, name,

@@ -102,6 +102,21 @@ def test_verknuepfter_artikel_uebernimmt_minusbestand_erlaubt(db):
     assert (b.bestand_aktuell, b.minusbestand_erlaubt, b.mindestbestand) == (Decimal("-1"), False, Decimal("4"))
 
 
+def test_minus_erlaubnis_bei_schon_uebernommenen_nachtragen(db):
+    arten = {"21": (None, True), "22": (None, False), "23": ('{"felder": {"minusbestand": "1"}}', True)}
+    artikel = {}
+    for i, (stand, _) in arten.items():
+        artikel[i] = _ein_artikel(db, bezeichnung=f"A{i}", artikelnummer=f"ART-{i}", lager_aktiv=True, bestand_aktuell=Decimal("-2"))
+        db.add(HelloCashVerknuepfung(bereich="artikel", hellocash_id=i, ziel_id=artikel[i].id, abgleich_stand=stand))
+    db.flush()
+    erg = uebernehmen(db, artikel=[_hc_artikel(i, f"A{i}", stocks=-9, negative_stock=f) for i, (_, f) in arten.items()],
+                      dienstleistungen=None, kunden=None)
+    # nur erlaubt in helloCash und noch nie abgeglichen; 23 wurde in RechnungsFee bewusst abgeschaltet
+    assert [bool(a.minusbestand_erlaubt) for a in artikel.values()] == [True, False, False]
+    assert erg["artikel"][0]["grund"] == "ergänzt: Minusbestand erlaubt"
+    assert {a.bestand_aktuell for a in artikel.values()} == {Decimal("-2")}
+
+
 def test_zweiter_lauf_aendert_nichts(db):
     hc = [_hc_artikel("30", "Kette")]
     uebernehmen(db, artikel=hc, dienstleistungen=None, kunden=None)

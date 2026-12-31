@@ -524,6 +524,7 @@ class _Abgleich:
 
     def _vergleichen(self, bereich: str, v: HelloCashVerknuepfung, a: Artikel, hc: dict) -> dict:
         from utils import hellocash
+        from utils.hellocash_uebernahme import minus_erlaubnis_fehlt
 
         stand = stand_lesen(v)
         alt = stand.get("felder")
@@ -543,6 +544,8 @@ class _Abgleich:
         if ist_detail(hc):
             stand["geprueft"] = self.jetzt
             servicegruppe_nachtragen(self.db, a, hc, bereich, alt)
+            if bereich == "artikel" and _ja(hc.get("negative_stock")) == "1" and minus_erlaubnis_fehlt(a, alt):
+                a.minusbestand_erlaubt = True   # bis v0.7.22 kam beim Verknüpfen nur der Minusbestand mit
             rf = stand_rf(a, bereich)
         hcv = stand_hc(self.db, hc, bereich)
         felder = [f for f, _ in FELDER[bereich] if f in hcv]
