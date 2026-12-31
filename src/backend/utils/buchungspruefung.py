@@ -24,7 +24,7 @@ from typing import Optional
 
 from sqlalchemy.orm import Session
 
-from database.models import Journaleintrag, Kategorie, Lieferant, Rechnung, Unternehmen, VorsteuerAnspruch
+from database.models import BuchungspruefungGeprueft, Journaleintrag, Kategorie, Lieferant, Rechnung, Unternehmen, VorsteuerAnspruch
 from database.seed import EU_LAENDER
 from utils.vorsteuer_soll import CUTOVER_DATUM
 
@@ -33,6 +33,8 @@ _OHNE_ZAHLUNG = ("Skonto", "Verrechnung")
 _EU = {l["code"] for l in EU_LAENDER} - {"DE"}
 _ALLGEMEINER_WARENEINKAUF = ("Wareneinkauf", "Wareneinkauf (7%)", "Wareneinkauf Nicht-EU")
 _OHNE_UST_KATEGORIE = "Wareneinkauf Drittland (ohne USt)"
+# Nur hier gibt es berechtigte Ausnahmen, die anderen Regeln melden echte Widersprüche (Issue #724)
+ABHAKBARE_REGELN = ("land_kategorie",)
 _Q = Decimal("0.01")
 
 _TIPP_ZAHLUNG = "Storniere die Buchung und buche sie mit den richtigen Angaben neu."
@@ -337,6 +339,8 @@ def pruefe_buchungen(db: Session, von: date, bis: date) -> list[dict]:
                  or _satz_rechnung(r, kats) or _land_rechnung(r, kats))
             if t:
                 treffer.append(t)
+    geprueft = {(g.quelle, g.quelle_id, g.regel) for g in db.query(BuchungspruefungGeprueft)}
+    treffer = [t for t in treffer if (t["quelle"], t["quelle_id"], t["regel"]) not in geprueft]
     return sorted(treffer, key=lambda t: (t["datum"], t["referenz"] or ""))
 
 

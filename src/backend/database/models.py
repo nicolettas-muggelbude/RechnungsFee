@@ -1528,6 +1528,20 @@ class Forderung(Base):
         ).first() is not None
 
 
+class BuchungspruefungGeprueft(Base):
+    """Als richtig bestätigte Hinweise der Buchungsprüfung (Issue #724, Migration 246). Eigene
+    Tabelle, weil versiegelte Buchungen nicht geändert werden dürfen; ohne FK auf quelle_id, die je
+    nach quelle auf journal oder rechnungen zeigt."""
+    __tablename__ = "buchungspruefung_geprueft"
+    __table_args__ = (UniqueConstraint("quelle", "quelle_id", "regel", name="uq_buchungspruefung_geprueft"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    quelle: Mapped[str] = mapped_column(String(20), nullable=False)  # journal | rechnung
+    quelle_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    regel: Mapped[str] = mapped_column(String(30), nullable=False)
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
 class ForderungBuchung(Base):
     """Buchungen eines Guthabens auf dem Verrechnungskonto (Nebenfund Issue #502, Migration 206).
 

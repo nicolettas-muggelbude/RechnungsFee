@@ -37,7 +37,7 @@ from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 from io import BytesIO
 from pathlib import Path
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
@@ -1125,6 +1125,32 @@ def buchungen_pruefen(
         raise HTTPException(422, "Bitte einen Zeitraum angeben.")
     from utils.buchungspruefung import pruefe_buchungen
     return pruefe_buchungen(db, von, bis)
+
+
+class GeprueftRequest(BaseModel):
+    quelle: Literal["journal", "rechnung"]
+    quelle_id: int
+    regel: str
+    geprueft: bool = True
+
+
+@router.put("/pruefung/geprueft", status_code=204)
+def pruefung_geprueft(data: GeprueftRequest, db: Session = Depends(get_db)):
+    """Issue #724: Hinweis als richtig bestätigen (geprueft=false nimmt das zurück)."""
+    from database.models import BuchungspruefungGeprueft
+    from utils.buchungspruefung import ABHAKBARE_REGELN
+    if data.regel not in ABHAKBARE_REGELN:
+        raise HTTPException(422, "Dieser Hinweis lässt sich nicht als geprüft markieren.")
+    modell = Journaleintrag if data.quelle == "journal" else Rechnung
+    if db.get(modell, data.quelle_id) is None:
+        raise HTTPException(404, "Buchung nicht gefunden.")
+    vorhanden = db.query(BuchungspruefungGeprueft).filter_by(
+        quelle=data.quelle, quelle_id=data.quelle_id, regel=data.regel).first()
+    if data.geprueft and vorhanden is None:
+        db.add(BuchungspruefungGeprueft(quelle=data.quelle, quelle_id=data.quelle_id, regel=data.regel))
+    elif not data.geprueft and vorhanden is not None:
+        db.delete(vorhanden)
+    db.commit()
 
 
 class KUPruefung(BaseModel):
