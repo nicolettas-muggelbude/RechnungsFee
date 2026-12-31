@@ -176,7 +176,7 @@ def test_einzelabfragen_laufen_gleichzeitig(db, kasse, monkeypatch):
     aktiv, max_aktiv, sperre = [0], [0], threading.Lock()
     original = hellocash.stammdatum
 
-    def langsam(token, bereich, hc_id):
+    def langsam(token, bereich, hc_id, nachrangig=False):
         with sperre:
             aktiv[0] += 1
             max_aktiv[0] = max(max_aktiv[0], aktiv[0])
@@ -324,7 +324,7 @@ def _einzelabfragen(kasse, monkeypatch):
     gezaehlt = []
     original = hellocash.stammdatum
 
-    def zaehlen(token, bereich, hc_id):
+    def zaehlen(token, bereich, hc_id, nachrangig=False):
         gezaehlt.append(str(hc_id))
         return original(token, bereich, hc_id)
 

@@ -290,10 +290,12 @@ def kunden_abgleich(hintergrund: bool = False, db: Session = Depends(get_db)):
     hintergrund=true) und über „Aus helloCash“ in der Kundenliste (von Hand, schnell). Einzelabfragen
     für neue Kunden immer; Zusatzfelder verknüpfter Kunden nur im Hintergrund, je Lauf eine Etappe
     (ZF_ETAPPE), geholt vor der Sperre."""
+    from utils import hellocash_laden
     from utils.hellocash_kundensync import zusatzfelder_vorholen
 
     zf_vorab = None
-    if hintergrund and _KUNDEN_VORAB.acquire(blocking=False):
+    # lädt gerade die Stammdaten-Übernahme, gehört ihr das Minutenlimit
+    if hintergrund and not hellocash_laden.laeuft() and _KUNDEN_VORAB.acquire(blocking=False):
         try:
             zf_vorab = zusatzfelder_vorholen(db, hellocash_token(db))
         except hellocash.HelloCashFehler:
@@ -311,19 +313,33 @@ _KUNDEN_LETZTER: dict = {}
 
 
 def _kunden_abgleich(db: Session, zf_vorab: dict | None = None) -> "HelloCashKundenAbgleich":
-    from utils.hellocash_kundensync import kunden_aenderungen_abgleichen
+    from utils import hellocash_laden
+    from utils.hellocash_kundensync import ZF_ETAPPE, kunden_aenderungen_abgleichen
     from utils.hellocash_uebernahme import bekannte_kunden_ids, kunden_abgleichen
 
     token = hellocash_token(db)
     try:
         bekannt = bekannte_kunden_ids(db)
         alle = hellocash.kunden(token)
-        neue = hellocash.kunden_mit_zusatzfeldern(token, [k for k in alle if str(k.get("id")) not in bekannt])
+        neue = [k for k in alle if str(k.get("id")) not in bekannt]   # neueste zuerst
+        spaeter = 0
+        if hellocash_laden.laeuft():   # die Stammdaten-Übernahme holt sie gerade
+            neue = []
+        elif len(neue) > ZF_ETAPPE and hellocash.hat_kundenfelder(token):
+            # je Kunde eine Einzelabfrage: auf mehrere Läufe verteilen (Minutenlimit)
+            spaeter = len(neue) - ZF_ETAPPE
+            neue = neue[:ZF_ETAPPE]
+        neue = hellocash.kunden_mit_zusatzfeldern(token, neue)
         verknuepft = [k for k in alle if str(k.get("id")) in bekannt]
         geloescht = hellocash.geloeschte_kunden_ids(token)
     except hellocash.HelloCashFehler as e:
         raise HTTPException(502, str(e)) from e
     try:
+        # die Einzelabfragen können Minuten dauern: inzwischen Übernommenes nicht noch einmal anlegen
+        db.expire_all()
+        inzwischen = bekannte_kunden_ids(db)
+        verknuepft += [k for k in neue if str(k.get("id")) in inzwischen]
+        neue = [k for k in neue if str(k.get("id")) not in inzwischen]
         ergebnis = kunden_abgleichen(db, neue)
         db.flush()
         aenderungen = kunden_aenderungen_abgleichen(db, token, verknuepft + neue, geloescht, zf_vorab)
@@ -334,7 +350,8 @@ def _kunden_abgleich(db: Session, zf_vorab: dict | None = None) -> "HelloCashKun
     return HelloCashKundenAbgleich(
         angelegt=ergebnis["angelegt"], offen=ergebnis["offen"],
         geaendert=aenderungen["geaendert"], abweichungen=aenderungen["abweichungen"],
-        hinweise=ergebnis["hinweise"] + aenderungen["hinweise"],
+        hinweise=ergebnis["hinweise"] + aenderungen["hinweise"] + (
+            [f"{spaeter} weitere neue Kunden aus helloCash folgen bei den nächsten Abgleichen."] if spaeter else []),
     )
 
 
@@ -586,10 +603,11 @@ def artikel_abgleich(hintergrund: bool = False, db: Session = Depends(get_db)):
     Artikelliste) nur Listen und nötige Einzelabfragen, damit es schnell geht. hintergrund=true (Takt,
     App-Start): zusätzlich eine Etappe Einzelabfragen, geholt vor der Sperre – ein Abgleich von Hand
     wartet so nicht auf hunderte Abfragen."""
+    from utils import hellocash_laden
     from utils.hellocash_artikelsync import details_vorholen
 
-    vorab = None
-    if hintergrund and _ARTIKEL_VORAB.acquire(blocking=False):
+    vorab = {} if hellocash_laden.laeuft() else None   # {} = keine Etappe, das Minutenlimit gehört der Übernahme
+    if hintergrund and vorab is None and _ARTIKEL_VORAB.acquire(blocking=False):
         try:
             vorab = details_vorholen(db, _artikel_abgleich_token(db))
         except hellocash.HelloCashFehler:
@@ -663,27 +681,70 @@ class HelloCashUebernahmeErgebnis(BaseModel):
     hinweise: list[str]
 
 
+class HelloCashLadeStand(BaseModel):
+    laeuft: bool = False
+    fertig: bool = False
+    bereich: Optional[str] = None   # artikel | dienstleistungen | kunden
+    bereiche: list[str] = []
+    rest_minuten: int = 0
+    geholt: int = 0
+    gesamt: int = 0
+    fehler: Optional[str] = None
+
+
+def _uebernahme_bereiche(data: HelloCashUebernahmeAnfrage) -> list[str]:
+    return [b for b in ("artikel", "dienstleistungen", "kunden") if getattr(data, b)]
+
+
+@router.post("/uebernahme/laden", response_model=HelloCashLadeStand)
+def stammdaten_laden(data: HelloCashUebernahmeAnfrage, db: Session = Depends(get_db)):
+    """Daten für Vorschau und Übernahme im Hintergrund holen (`utils/hellocash_laden.py`), dosiert
+    unter dem Minutenlimit von helloCash. Fortschritt über GET."""
+    from utils import hellocash_laden
+
+    token = hellocash_token(db)
+    vorhanden = {i for (i,) in db.query(Artikel.id)}
+    verknuepft = {
+        plural: {v.hellocash_id for v in db.query(HelloCashVerknuepfung).filter_by(bereich=bereich)
+                 if v.ziel_id in vorhanden}
+        for plural, bereich in (("artikel", "artikel"), ("dienstleistungen", "dienstleistung"))
+    }
+    return hellocash_laden.starten(token, _uebernahme_bereiche(data), verknuepft)
+
+
+@router.get("/uebernahme/laden", response_model=HelloCashLadeStand)
+def stammdaten_ladestand():
+    from utils import hellocash_laden
+
+    return hellocash_laden.stand() or HelloCashLadeStand()
+
+
+@router.delete("/uebernahme/laden", status_code=204)
+def stammdaten_laden_abbrechen():
+    from utils import hellocash_laden
+
+    hellocash_laden.abbrechen()
+
+
 @router.post("/uebernahme", response_model=HelloCashUebernahmeErgebnis)
 def stammdaten_uebernehmen(data: HelloCashUebernahmeAnfrage, vorschau: bool = False,
                            db: Session = Depends(get_db)):
     """Artikel, Dienstleistungen und Kunden aus helloCash abgleichen, verknüpfen bzw. anlegen.
-    Mit vorschau=true derselbe Lauf ohne Speichern."""
+    Mit vorschau=true derselbe Lauf ohne Speichern. Die Daten holt vorher /uebernahme/laden."""
+    from utils import hellocash_laden
     from utils.hellocash_uebernahme import uebernehmen
 
-    token = hellocash_token(db)
+    daten = hellocash_laden.geladen(hellocash_token(db), _uebernahme_bereiche(data))
+    if daten is None:
+        raise HTTPException(409, "Die Daten aus helloCash sind nicht mehr aktuell. Bitte die Vorschau neu anzeigen.")
     try:
-        artikel = hellocash.artikel(token) if data.artikel else None
-        dienstleistungen = hellocash.dienstleistungen(token) if data.dienstleistungen else None
-        kunden = hellocash.kunden_mit_zusatzfeldern(token) if data.kunden else None
-    except hellocash.HelloCashFehler as e:
-        raise HTTPException(502, str(e)) from e
-    try:
-        ergebnis = uebernehmen(db, artikel=artikel, dienstleistungen=dienstleistungen, kunden=kunden,
-                               bestaende=data.bestaende)
+        ergebnis = uebernehmen(db, artikel=daten.get("artikel"), dienstleistungen=daten.get("dienstleistungen"),
+                               kunden=daten.get("kunden"), bestaende=data.bestaende)
         if vorschau:
             db.rollback()
         else:
             db.commit()
+            hellocash_laden.verwerfen()
     except Exception:
         db.rollback()
         raise

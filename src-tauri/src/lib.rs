@@ -648,7 +648,20 @@ async fn oeffne_pdf_fenster(app: tauri::AppHandle, url: String, titel: String, v
     };
     #[cfg(target_os = "linux")]
     let fenster = fenster.on_download(pdf_download);
-    fenster.build().map_err(|e| e.to_string())?;
+    let fenster = fenster.build().map_err(|e| e.to_string())?;
+    // Issue #699: WebKitGTK gleitet beim Mausrad rund 95 ms je Raste nach, das wirkt schwammig.
+    // Im Hauptfenster scrollt App.tsx selbst sofort, hier gibt es nur das Scrollen von WebKit.
+    #[cfg(target_os = "linux")]
+    {
+        use webkit2gtk::{SettingsExt, WebViewExt};
+        let _ = fenster.with_webview(|wv| {
+            if let Some(settings) = wv.inner().settings() {
+                settings.set_enable_smooth_scrolling(false);
+            }
+        });
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = fenster;
     Ok(())
 }
 
@@ -876,19 +889,9 @@ pub fn run() {
                 // DMA-Buffer-Renderer zusätzlich deaktivieren (belt-and-suspenders)
                 std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
                 // webkit2gtk 2.46+ (Ubuntu 26.04) führt separaten Compositing-Prozess ein
-                // der auf manchen Systemen crasht → WEBKIT_DISABLE_COMPOSITING_MODE=1 behebt das.
-                // Issue #699: ohne Compositing zeichnet WebKit bei jedem Scrollschritt den sichtbaren
-                // Bereich in Software neu – formularlastige Seiten (Unternehmen) und der PDF-Viewer
-                // ruckeln. RECHNUNGSFEE_COMPOSITING=1 lässt die Sperre zum Testen weg – und entfernt
-                // sie auch, wenn die Startverknüpfung aus install-linux.sh sie selbst setzt.
-                let compositing = std::env::var("RECHNUNGSFEE_COMPOSITING").map(|v| v == "1").unwrap_or(false);
-                if compositing {
-                    std::env::remove_var("WEBKIT_DISABLE_COMPOSITING_MODE");
-                    log::info!("GDK_BACKEND=x11 + WEBKIT_DISABLE_DMABUF_RENDERER=1 gesetzt, Compositing an (RECHNUNGSFEE_COMPOSITING=1)");
-                } else {
-                    std::env::set_var("WEBKIT_DISABLE_COMPOSITING_MODE", "1");
-                    log::info!("GDK_BACKEND=x11 + WEBKIT_DISABLE_DMABUF_RENDERER=1 + WEBKIT_DISABLE_COMPOSITING_MODE=1 gesetzt");
-                }
+                // der auf manchen Systemen crasht → WEBKIT_DISABLE_COMPOSITING_MODE=1 behebt das
+                std::env::set_var("WEBKIT_DISABLE_COMPOSITING_MODE", "1");
+                log::info!("GDK_BACKEND=x11 + WEBKIT_DISABLE_DMABUF_RENDERER=1 + WEBKIT_DISABLE_COMPOSITING_MODE=1 gesetzt");
             }
 
             // Hauptfenster programmatisch erstellen.

@@ -26,15 +26,20 @@ import urllib.request
 from decimal import Decimal
 from typing import Any
 
+from utils.hellocash_drossel import Drossel
+
 BASIS_URL = "https://myhellocash.com/api/v2"
 TIMEOUT_SEKUNDEN = 20
 SEITENGROESSE = 250       # Maximum der API für alle Listen
-MAX_WARTEN_SEKUNDEN = 30  # höchstens so lange auf Retry-After (429) warten
-MAX_VERSUCHE = 4
+MAX_WARTEN_SEKUNDEN = 90  # verlangt helloCash (429) eine längere Pause, wird abgebrochen
+MAX_VERSUCHE = 6
 LANGSAM_SEKUNDEN = 3      # langsamere Antworten landen im Protokoll (backend.log)
 
 # Pause zwischen den Wiederholungen; im Test austauschbar
 _schlafen = time.sleep
+
+# gemeinsam für alle Abfragen: bleibt unter dem Minutenlimit von helloCash
+_DROSSEL = Drossel()
 
 
 class HelloCashFehler(Exception):
@@ -64,7 +69,7 @@ def _token_pruefen(token: str) -> str:
 
 
 def _anfrage(token: str, pfad: str, parameter: dict[str, Any] | None = None, *,
-             methode: str = "GET", daten: dict[str, Any] | None = None) -> Any:
+             methode: str = "GET", daten: dict[str, Any] | None = None, nachrangig: bool = False) -> Any:
     token = _token_pruefen(token)
     url = f"{BASIS_URL}{pfad}"
     if parameter:
@@ -80,22 +85,29 @@ def _anfrage(token: str, pfad: str, parameter: dict[str, Any] | None = None, *,
         kopf["Content-Type"] = "application/json"
     req = urllib.request.Request(url, data=inhalt, headers=kopf, method=methode)
     for versuch in range(1, MAX_VERSUCHE + 1):
+        _DROSSEL.warten(_schlafen, nachrangig)
         try:
             beginn = time.monotonic()
             with urllib.request.urlopen(req, timeout=TIMEOUT_SEKUNDEN) as antwort:
                 roh = antwort.read().decode("utf-8")
+                _DROSSEL.antwort(getattr(antwort, "headers", None))
                 dauer = time.monotonic() - beginn
                 if dauer > LANGSAM_SEKUNDEN:
                     logging.getLogger(__name__).warning("helloCash langsam: %s %s %.1f s", methode, pfad, dauer)
                 return json.loads(roh) if roh.strip() else None  # 204 ohne Inhalt
         except urllib.error.HTTPError as e:
-            if e.code == 429 and versuch < MAX_VERSUCHE:
+            if e.code == 429:
                 try:
-                    warten = int(e.headers.get("Retry-After") or 1)
+                    warten = max(int(e.headers.get("Retry-After") or 1), 1)
                 except ValueError:
                     warten = 1
-                _schlafen(min(max(warten, 1), MAX_WARTEN_SEKUNDEN))
-                continue
+                # hält alle Abfragen an, nicht nur diese; gewartet wird vor dem nächsten Versuch
+                _DROSSEL.gebremst(e.headers, min(warten, MAX_WARTEN_SEKUNDEN))
+                logging.getLogger(__name__).warning(
+                    "helloCash bremst: %s %s, Pause %s s, danach höchstens %s Abfragen je Minute",
+                    methode, pfad, warten, _DROSSEL.erlaubt())
+                if versuch < MAX_VERSUCHE and warten <= MAX_WARTEN_SEKUNDEN:
+                    continue
             if e.code == 401:
                 raise HelloCashFehler(
                     "helloCash hat das Token abgelehnt. Prüfe, ob es vollständig eingetragen und noch gültig ist."
@@ -159,6 +171,17 @@ def _alle_seiten(token: str, pfad: str, parameter: dict[str, Any] | None = None)
             break
         offset += SEITENGROESSE
     return ergebnis
+
+
+def liste(token: str, pfad: str) -> list[dict]:
+    """Alle Einträge einer Liste ohne Einzelabfragen."""
+    return _alle_seiten(token, pfad)
+
+
+def einzeln(token: str, pfad: str, eintrag_id: int | str) -> dict:
+    """Einzelabfrage eines Eintrags für Massenabrufe (nachrangig), {} wenn helloCash nichts liefert."""
+    detail = _daten(_anfrage(token, f"{pfad}/{eintrag_id}", nachrangig=True))
+    return detail if isinstance(detail, dict) else {}
 
 
 def _mit_details(token: str, pfad: str, liste: list[dict]) -> list[dict]:
@@ -276,12 +299,16 @@ def geloeschte_kunden_ids(token: str) -> set[str]:
     return {str(k.get("id")) for k in _alle_seiten(token, "/customers", {"only_trashed": "true"})}
 
 
-def kunde(token: str, kunden_id: int | str) -> dict:
+def kunde(token: str, kunden_id: int | str, nachrangig: bool = False) -> dict:
     """Ein Kunde mit Zusatzfeldern."""
-    daten = _daten(_anfrage(token, f"/customers/{kunden_id}"))
+    daten = _daten(_anfrage(token, f"/customers/{kunden_id}", nachrangig=nachrangig))
     if not isinstance(daten, dict):
         raise HelloCashFehler("helloCash hat den Kunden nicht geliefert.")
     return daten
+
+
+def massenabrufe_pro_minute() -> int:
+    return _DROSSEL.erlaubt(nachrangig=True)
 
 
 # ── Artikel/Dienstleistungen/Kategorien schreiben, Bestand, Bons (Stufe 2, Scope articles:write,
@@ -296,9 +323,9 @@ def stammdaten_liste(token: str, bereich: str) -> list[dict]:
     return _alle_seiten(token, PFAD[bereich], {"status": "all"})
 
 
-def stammdatum(token: str, bereich: str, hc_id: int | str) -> dict:
+def stammdatum(token: str, bereich: str, hc_id: int | str, nachrangig: bool = False) -> dict:
     """Ein Artikel bzw. eine Dienstleistung mit Bestand, Kategorie und Kommentar."""
-    daten = _daten(_anfrage(token, f"{PFAD[bereich]}/{hc_id}"))
+    daten = _daten(_anfrage(token, f"{PFAD[bereich]}/{hc_id}", nachrangig=nachrangig))
     if not isinstance(daten, dict):
         raise HelloCashFehler("helloCash hat den Artikel nicht geliefert.")
     return daten

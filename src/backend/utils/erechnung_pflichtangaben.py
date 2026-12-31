@@ -46,6 +46,14 @@ def _zahl(elem, xpath: str, ns: dict) -> Optional[Decimal]:
         return None
 
 
+def _zahl_erste(elem, xpaths: tuple[str, ...], ns: dict) -> Optional[Decimal]:
+    for xp in xpaths:
+        w = _zahl(elem, xp, ns)
+        if w is not None:
+            return w
+    return None
+
+
 def _summe(elem, xpath: str, ns: dict) -> Decimal:
     s = Decimal("0")
     for t in elem.xpath(xpath, namespaces=ns):
@@ -66,6 +74,22 @@ def _daten_cii(root) -> dict:
         steuern.append((_zahl(t, "ram:BasisAmount", ns), _zahl(t, "ram:RateApplicablePercent", ns),
                         _zahl(t, "ram:CalculatedAmount", ns), _text(t, "ram:CategoryCode", ns)))
     zeilen = root.xpath("//ram:IncludedSupplyChainTradeLineItem", namespaces=ns)
+    kopf_leistung = (
+        _text(root, "//ram:ApplicableHeaderTradeDelivery/ram:ActualDeliverySupplyChainEvent"
+                    "/ram:OccurrenceDateTime/udt:DateTimeString", ns)
+        or _text(root, "/*/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeSettlement"
+                       "/ram:BillingSpecifiedPeriod/ram:StartDateTime/udt:DateTimeString", ns)
+        or _text(root, "/*/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeSettlement"
+                       "/ram:BillingSpecifiedPeriod/ram:EndDateTime/udt:DateTimeString", ns)
+    )
+    zeilen_perioden = [
+        _text(z, "ram:SpecifiedLineTradeSettlement/ram:BillingSpecifiedPeriod"
+                 "/ram:StartDateTime/udt:DateTimeString", ns)
+        or _text(z, "ram:SpecifiedLineTradeSettlement/ram:BillingSpecifiedPeriod"
+                    "/ram:EndDateTime/udt:DateTimeString", ns)
+        for z in zeilen
+    ]
+    pos_leistung = zeilen_perioden[0] if zeilen_perioden and all(zeilen_perioden) else None
     return {
         "lieferant_name": _text(root, f"{seller}/ram:Name", ns),
         "lieferant_strasse": _text(root, f"{seller}/ram:PostalTradeAddress/ram:LineOne", ns),
@@ -78,10 +102,7 @@ def _daten_cii(root) -> dict:
         "art": _text(root, "//rsm:ExchangedDocument/ram:TypeCode", ns),
         "nummer": _text(root, "//rsm:ExchangedDocument/ram:ID", ns),
         "datum": _text(root, "//rsm:ExchangedDocument/ram:IssueDateTime/udt:DateTimeString", ns),
-        "leistungsdatum": _text(root, "//ram:ApplicableHeaderTradeDelivery/ram:ActualDeliverySupplyChainEvent"
-                                      "/ram:OccurrenceDateTime/udt:DateTimeString", ns)
-                          or _text(root, "//ram:BillingSpecifiedPeriod/ram:StartDateTime/udt:DateTimeString", ns)
-                          or _text(root, "//ram:BillingSpecifiedPeriod/ram:EndDateTime/udt:DateTimeString", ns),
+        "leistungsdatum": kopf_leistung or pos_leistung,
         "zeilen_anzahl": len(zeilen),
         "zeilen_ohne_bezeichnung": sum(1 for z in zeilen if not _text(z, "ram:SpecifiedTradeProduct/ram:Name", ns)),
         "zeilen_ohne_menge": sum(1 for z in zeilen if _zahl(z, "ram:SpecifiedLineTradeDelivery/ram:BilledQuantity", ns) is None),
@@ -89,7 +110,11 @@ def _daten_cii(root) -> dict:
                                      "/ram:SpecifiedTradeSettlementLineMonetarySummation/ram:LineTotalAmount", ns),
         "positionssumme": _zahl(root, f"{summen}/ram:LineTotalAmount", ns),
         "netto": _zahl(root, f"{summen}/ram:TaxBasisTotalAmount", ns),
-        "ust": _zahl(root, f"{summen}/ram:TaxTotalAmount", ns),
+        "ust": _zahl_erste(root, (
+            f"{summen}/ram:TaxTotalAmount[@currencyID=/*/rsm:SupplyChainTradeTransaction"
+            "/ram:ApplicableHeaderTradeSettlement/ram:InvoiceCurrencyCode]",
+            f"{summen}/ram:TaxTotalAmount",
+        ), ns),
         "brutto": _zahl(root, f"{summen}/ram:GrandTotalAmount", ns),
         "steuern": steuern,
     }
@@ -104,6 +129,17 @@ def _daten_ubl(root) -> dict:
         steuern.append((_zahl(t, "cbc:TaxableAmount", ns), _zahl(t, "cac:TaxCategory/cbc:Percent", ns),
                         _zahl(t, "cbc:TaxAmount", ns), _text(t, "cac:TaxCategory/cbc:ID", ns)))
     zeilen = root.xpath("/*/cac:InvoiceLine | /*/cac:CreditNoteLine", namespaces=ns)
+    kopf_leistung = (
+        _text(root, "/*/cac:Delivery/cbc:ActualDeliveryDate", ns)
+        or _text(root, "/*/cac:InvoicePeriod/cbc:StartDate", ns)
+        or _text(root, "/*/cac:InvoicePeriod/cbc:EndDate", ns)
+    )
+    zeilen_perioden = [
+        _text(z, "cac:InvoicePeriod/cbc:StartDate", ns)
+        or _text(z, "cac:InvoicePeriod/cbc:EndDate", ns)
+        for z in zeilen
+    ]
+    pos_leistung = zeilen_perioden[0] if zeilen_perioden and all(zeilen_perioden) else None
     return {
         "lieferant_name": _text(root, f"{seller}/cac:PartyName/cbc:Name", ns)
                           or _text(root, f"{seller}/cac:PartyLegalEntity/cbc:RegistrationName", ns),
@@ -119,16 +155,18 @@ def _daten_ubl(root) -> dict:
                or ("381" if "CreditNote" in (root.tag or "") else None),
         "nummer": _text(root, "/*/cbc:ID", ns),
         "datum": _text(root, "/*/cbc:IssueDate", ns),
-        "leistungsdatum": _text(root, "/*/cac:Delivery/cbc:ActualDeliveryDate", ns)
-                          or _text(root, "//cac:InvoicePeriod/cbc:StartDate", ns)
-                          or _text(root, "//cac:InvoicePeriod/cbc:EndDate", ns),
+        "leistungsdatum": kopf_leistung or pos_leistung,
         "zeilen_anzahl": len(zeilen),
         "zeilen_ohne_bezeichnung": sum(1 for z in zeilen if not _text(z, "cac:Item/cbc:Name", ns)),
         "zeilen_ohne_menge": sum(1 for z in zeilen if _zahl(z, "cbc:InvoicedQuantity | cbc:CreditedQuantity", ns) is None),
         "zeilen_summe": _summe(root, "/*/cac:InvoiceLine/cbc:LineExtensionAmount | /*/cac:CreditNoteLine/cbc:LineExtensionAmount", ns),
         "positionssumme": _zahl(root, "/*/cac:LegalMonetaryTotal/cbc:LineExtensionAmount", ns),
         "netto": _zahl(root, "/*/cac:LegalMonetaryTotal/cbc:TaxExclusiveAmount", ns),
-        "ust": _zahl(root, "/*/cac:TaxTotal/cbc:TaxAmount", ns),
+        "ust": _zahl_erste(root, (
+            "/*/cac:TaxTotal[cac:TaxSubtotal]/cbc:TaxAmount",
+            "/*/cac:TaxTotal/cbc:TaxAmount[@currencyID=/*/cbc:DocumentCurrencyCode]",
+            "/*/cac:TaxTotal/cbc:TaxAmount",
+        ), ns),
         "brutto": _zahl(root, "/*/cac:LegalMonetaryTotal/cbc:TaxInclusiveAmount", ns),
         "steuern": steuern,
     }

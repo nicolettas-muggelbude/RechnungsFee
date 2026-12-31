@@ -787,6 +787,7 @@ Wenn eine Beta-Funktion sich bei der Testgruppe bewährt hat, wird **nicht der g
 - **LLM-gestützte Felderkennung** – lokales Modell via ollama als Opt-in für bessere OCR-Zuordnung
 - **Fahrtenbuch-App (Android/iOS)** – GPS-Erfassung, GoBD-konform, Export an RechnungsFee
 - **AQBanking als Option** – Kontoumsätze direkt von der Bank abrufen (FinTS/HBCI über AQBanking) als Alternative zum bestehenden CSV-/CAMT-Import; optional, der Datei-Import bleibt. Kein fester Zeitplan.
+- **Kontoumsätze per Bank-API** (Issue #727) – Umsätze bei Banken ohne FinTS (z. B. Finom) über deren eigene Schnittstelle abrufen; freiwillig einschaltbar, nur lesend, Übernahme durch den vorhandenen Bank-Import mit Vorschau, der Datei-Import bleibt. Vorher zu klären: Erlaubnis der Bank für Drittprogramme, vollständige Umsätze mit fester Kennung (Dubletten-Erkennung), Zulassungspflicht nach ZAG. Kein fester Zeitplan.
 - **Docker-Version** – containerisiertes Deployment für Selbst-Hoster (Backend + Frontend als Docker-Image), nach 1.0
   - **Ziel 1.1.0, Datenbank in zwei Schritten (entschieden 2026-12-04):** 1.1.0 mit **SQLite** (ein Container, Datenvolume; für Einzelnutzer und kleine Teams, gleicher Code, Backups austauschbar). Danach **Postgres als Option** für größere Teams: Migrationen ab aktuellem Schema dialektneutral (z. B. Alembic), GoBD-Trigger in PL/pgSQL, Backup per `pg_dump`, Umzugswerkzeug SQLite → Postgres. Desktop bleibt SQLite. Bestandsaufnahme SQLite-Spezifika (12/2026): ~476 `PRAGMA`, ~900 rohe SQL-Befehle, 9 GoBD-Trigger, 17 `INSERT OR IGNORE/REPLACE`, ~20 Datumsfunktionen, 9 Dateien mit `sqlite3`. **MySQL/MariaDB bewusst nicht:** DDL nicht transaktional (abgebrochene Migration hinterlässt halb umgebaute DB), keine Teilindizes (RechnungsFee nutzt 4), Standard-Collation ohne Unterschied Groß/Klein und Akzente (Suche, eindeutige Nummern), `INSERT IGNORE` verschluckt Fehler.
   - **Vor 1.1.0 nötig:** echte Benutzeranmeldung (heute nur lokales Sitzungstoken), mehrere gleichzeitige Nutzer (Profile, Backup, Tagesabschluss), Ersatz für Tauri-Funktionen im Browser (PDF-Fenster, Dateidialoge, Thunderbird, Updater), Signaturverkettung mit Zeitstempel (s. u.). Tokens und Rechte kommen mit der REST-API (0.9).
@@ -801,6 +802,23 @@ Wenn eine Beta-Funktion sich bei der Testgruppe bewährt hat, wird **nicht der g
 - **Konfigurierbarer Speicherort für archivierte Original-PDFs** (Issue #390) – Dateiname nach Rechnungsnummer statt interner DB-ID (z. B. `RE-260103_42.pdf`) ist seit v0.6.12 erledigt. Offen bleibt: selbst wählbarer Speicherort statt fest `uploads/rechnungen/` im Profil-Datenordner. Setzt eine Lösung für bereits archivierte Bestandsdateien voraus (alte Pfade bleiben in `rechnung.original_pdf_pfad` referenziert).
 
 - **Zeiterfassungssystem** (Issue #395) – optional aktivierbares Zeiterfassungs-Modul mit eigenem Dashboard: Start/Stopp-Zeiterfassung, Zuordnung zu Kunde (idealerweise Projekt), Notizen/Tätigkeitsbeschreibung pro Eintrag; am Periodenende unberechnete Zeiten pro Kunde auswerten und direkt in eine Rechnung mit Stunden-/Projekt-Aufschlüsselung überführen. Größerer Scope (eigenes Datenmodell für Zeiteinträge/Projekte, neue Seite, Rechnungs-Workflow-Integration), kein fester Zeitplan.
+
+- **Kostenstellen** (Issue #723, Szenario Ferienhaus mit zwei Wohnungen schon in #678) – abschaltbare
+  Funktion: Buchungen einem Bereich, Objekt oder Projekt zuordnen, ohne Kontierung, USt oder EÜR zu
+  verändern. Kein fester Zeitplan. Stufen:
+  1. Kostenstellen anlegen (Name, eindeutiges Kürzel, Beschreibung) und deaktivieren; höchstens eine je
+     Rechnung und Buchung; Zahlung, Storno und Gutschrift übernehmen sie; Journalfilter, Auswertung
+     Einnahmen/Ausgaben/Saldo mit Zeile „Ohne Kostenstelle“, CSV, DATEV-Feld KOST1 (Spalte steht schon
+     im Export, Feldlänge beim Kürzel beachten)
+  2. Zuordnung je Rechnungsposition, Vorgabe je Artikel, Kunde oder Lieferant, nachträgliche Zuordnung
+     mehrerer Buchungen
+  3. Aufteilung auf mehrere Kostenstellen nach Betrag oder Prozent (muss zur Aufteilung auf zwei
+     Kategorien aus #617 passen)
+
+  Vor Stufe 1 zu klären: Versiegelte Buchungen sind unveränderlich, die Zuordnung gehört daher
+  voraussichtlich in eine eigene Tabelle mit Protokoll statt in die Buchung. Die Liste sollte auch als
+  Projektliste der Zeiterfassung (#395) taugen. Offen: Zuordnung je Position schon in Stufe 1, falls
+  mehrere Objekte auf einer Rechnung üblich sind? Nicht geplant: Hierarchien, Budgets, KOST2.
 
 - **Sammelposten / Sammelabschreibung (§6 Abs. 2a EStG)** – Wahlrecht für bewegliche Wirtschaftsgüter zwischen 250 € und 1.000 € netto: Pool pro Wirtschaftsjahr, pauschale Auflösung über 5 Jahre à 20 % (Anlage EÜR Zeile 37, Hilfsblatt Zeilen 63–81). Braucht eigene mehrjährige Pool-Verwaltung (ähnlich Anlagenverzeichnis, aber pro Jahrgang statt pro Einzelgut) – deutlich aufwändiger als die übrige EÜR/AVEÜR-Logik. Zurückgestellt bis explizit nachgefragt (Issue #265, Diskussion 2026-07).
 

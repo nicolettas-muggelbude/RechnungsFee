@@ -28,6 +28,14 @@ def datum_ueber_mitternacht_festhalten():
         yield
 
 
+@pytest.fixture(autouse=True)
+def hellocash_drossel_leeren(monkeypatch):
+    """Je Test ein frisches Minutenlimit für helloCash (#647), sonst wartet ein Test auf den vorigen."""
+    from utils import hellocash
+    from utils.hellocash_drossel import Drossel
+    monkeypatch.setattr(hellocash, "_DROSSEL", Drossel())
+
+
 class SpeicherSchluesselbund(KeyringBackend):
     """Schlüsselbund im Speicher – Tests dürfen nie den echten des Rechners anfassen (F6)."""
     priority = 1

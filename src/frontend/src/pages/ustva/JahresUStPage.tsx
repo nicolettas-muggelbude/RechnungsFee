@@ -5,6 +5,7 @@ import {
   getUnternehmen, openUrl,
 } from '../../api/client'
 import { useMxAuto } from '../../hooks/useAnsicht'
+import { BuchungsPruefungHinweis } from '../../components/BuchungsPruefungHinweis'
 import { ExportButtons } from '../../components/ExportButtons'
 import { useBuchungsjahre } from '../../hooks/useBuchungsjahre'
 
@@ -162,6 +163,8 @@ export function JahresUStPage() {
 
       {data && (
         <>
+          <BuchungsPruefungHinweis von={data.von} bis={data.bis} />
+
           {/* Kleinunternehmer §19 */}
           {data.ist_kleinunternehmer && (
             <div className="space-y-3 mb-6">

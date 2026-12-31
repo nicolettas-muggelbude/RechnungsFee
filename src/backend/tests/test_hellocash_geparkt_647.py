@@ -57,7 +57,7 @@ def db():
 def api(monkeypatch):
     aufrufe = []
 
-    def fake(token, pfad, parameter=None, *, methode="GET", daten=None):
+    def fake(token, pfad, parameter=None, *, methode="GET", daten=None, **_):
         aufrufe.append((methode, pfad, daten))
         if pfad == "/parked-invoices":
             liste = {k: v for k, v in BELEG.items() if k != "items"}

@@ -14,10 +14,12 @@ import {
   analysiereRechnung,
   dateiInSpeicher,
   getKategorien, getLieferanten, getKonten, getUnternehmen, getKunden,
-  type Buchungsvorlage, type BuchungsvorlageCreate, type AnalyseErgebnis,
+  type Buchungsvorlage, type BuchungsvorlageCreate, type AnalyseErgebnis, type Kategorie,
 } from '../../api/client'
 import { LieferantErstellenModal } from '../../components/LieferantErstellenModal'
 import { BuchungsHinweisDialog } from '../../components/BuchungsHinweisDialog'
+import { KategorieGruppen } from '../../components/KategorieGruppen'
+import { passtZurArt } from '../../utils/kategorieArt'
 
 // ---------------------------------------------------------------------------
 // Konstanten
@@ -131,7 +133,7 @@ function VorlageFormular({
   initial?: Buchungsvorlage
   onSave: (d: BuchungsvorlageCreate) => void
   onAbbrechen: () => void
-  kategorien: { id: number; name: string; kontenart: string }[]
+  kategorien: Kategorie[]
   lieferanten: { id: number; name: string }[]
   konten: { id: number; bezeichnung: string; kontoart: string }[]
   kunden: { id: number; name: string }[]
@@ -144,13 +146,17 @@ function VorlageFormular({
   // Ausgabe (z.B. Miete) bleibt der reale USt-Satz des Vermieters/Lieferanten erlaubt, nur der
   // Vorsteuerabzug entfällt serverseitig (Issue #400-Folgefund).
   const istKleinunternehmer = unternehmen?.ist_kleinunternehmer ?? false
-  const sperreUstAufNull = istKleinunternehmer && form.art === 'Einnahme'
+  // Private Ausgaben (z. B. Krankenversicherung, Einkommensteuer) sind immer ohne USt
+  const istPrivat = kategorien.find(k => k.id === form.kategorie_id)?.kontenart === 'Privat'
+  const sperreUstAufNull = (istKleinunternehmer && form.art === 'Einnahme') || istPrivat
 
   const set = (k: keyof FormData, v: unknown) => setForm(f => ({ ...f, [k]: v }))
 
   const relevanteKategorien = form.art === 'Einnahme'
     ? kategorien.filter(k => k.kontenart === 'Erlös')
-    : kategorien.filter(k => k.kontenart === 'Aufwand')
+    : kategorien.filter(k => k.kontenart === 'Aufwand'
+        // privat nur beim direkten Buchen - im Beleg-Modus entsteht eine Eingangsrechnung
+        || (form.modus === 'direkt' && k.kontenart === 'Privat' && passtZurArt(k, 'Ausgabe')))
   // Issue #566: Konto passend zur Zahlungsart (PayPal = Zahlungsdienstleister, bar = keins)
   const passendeKonten = konten.filter(k =>
     form.zahlungsart === 'PayPal' ? k.kontoart === 'zahlungsdienstleister' : k.kontoart === 'bank')
@@ -165,6 +171,10 @@ function VorlageFormular({
       modus: neu === 'Einnahme' ? 'direkt' : f.modus,
       ust_satz: (istKleinunternehmer && neu === 'Einnahme') ? '0' : f.ust_satz,
     }))
+  }
+
+  function setModus(neu: 'direkt' | 'beleg') {
+    setForm(f => ({ ...f, modus: neu, kategorie_id: neu === 'beleg' && istPrivat ? null : f.kategorie_id }))
   }
 
   function submit(e: React.FormEvent) {
@@ -218,7 +228,7 @@ function VorlageFormular({
         <div>
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Modus *</label>
           <select value={form.modus}
-            onChange={e => set('modus', e.target.value as 'direkt' | 'beleg')}
+            onChange={e => setModus(e.target.value as 'direkt' | 'beleg')}
             disabled={form.art === 'Einnahme'}
             className={selectCls + (form.art === 'Einnahme' ? ' opacity-50 cursor-not-allowed' : '')}>
             <option value="direkt">Direkt buchen (Dauerauftrag/SEPA)</option>
@@ -295,11 +305,11 @@ function VorlageFormular({
         </div>
         <div>
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">USt-Satz (%)</label>
-          <select value={form.ust_satz} onChange={e => set('ust_satz', e.target.value)}
+          <select value={sperreUstAufNull ? '0' : form.ust_satz} onChange={e => set('ust_satz', e.target.value)}
             disabled={sperreUstAufNull}
             className={selectCls + (sperreUstAufNull ? ' opacity-50 cursor-not-allowed' : '')}>
             {sperreUstAufNull ? (
-              <option value="0">0 % (§19)</option>
+              <option value="0">{istPrivat ? '0 % (privat)' : '0 % (§19)'}</option>
             ) : (
               <>
                 <option value="0">0 %</option>
@@ -321,11 +331,11 @@ function VorlageFormular({
       <div className="grid grid-cols-2 gap-4">
         <div>
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
-            Kategorie ({form.art === 'Einnahme' ? 'Erlös' : 'Aufwand'})
+            Kategorie
           </label>
           <select value={form.kategorie_id ?? ''} onChange={e => set('kategorie_id', e.target.value ? Number(e.target.value) : null)} className={selectCls}>
             <option value="">– keine Kategorie –</option>
-            {relevanteKategorien.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}
+            <KategorieGruppen kategorien={relevanteKategorien} />
           </select>
         </div>
         {direkt && (
@@ -884,7 +894,7 @@ export default function BuchungsvorlagenPage() {
             <>
               <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100 mb-5">Neue Vorlage</h2>
               <VorlageFormular
-                kategorien={kategorien as { id: number; name: string; kontenart: string }[]}
+                kategorien={kategorien}
                 lieferanten={lieferanten.map(l => ({ id: l.id!, name: l.firmenname }))}
                 konten={kontenAuswahl}
                 kunden={kundenAuswahl}
@@ -898,7 +908,7 @@ export default function BuchungsvorlagenPage() {
               <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100 mb-5">Vorlage bearbeiten</h2>
               <VorlageFormular
                 initial={selVorlage}
-                kategorien={kategorien as { id: number; name: string; kontenart: string }[]}
+                kategorien={kategorien}
                 lieferanten={lieferanten.map(l => ({ id: l.id!, name: l.firmenname }))}
                 konten={kontenAuswahl}
                 kunden={kundenAuswahl}

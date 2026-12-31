@@ -108,7 +108,7 @@ def test_verbindungstest_liefert_zahlungsarten(db, monkeypatch):
     _aktivieren(db)
     aufrufe = []
 
-    def fake(token, pfad, parameter=None):
+    def fake(token, pfad, parameter=None, **_):
         aufrufe.append((token, pfad))
         if pfad == "/payment-methods":
             assert parameter["status"] == "active"
@@ -144,7 +144,7 @@ def test_alle_seiten(monkeypatch):
     """v2: offset = Anzahl übersprungener Einträge (Vielfaches von limit), Ende über has_more."""
     offsets = []
 
-    def fake(t, p, par=None):
+    def fake(t, p, par=None, **_):
         assert p == "/customers" and par["limit"] == 250 and par["offset"] % 250 == 0
         offsets.append(par["offset"])
         anzahl = 250 if par["offset"] < 500 else 1
@@ -157,7 +157,7 @@ def test_alle_seiten(monkeypatch):
 
 
 def test_artikel_mit_einzelabfrage(monkeypatch):
-    def fake(t, p, par=None):
+    def fake(t, p, par=None, **_):
         if p == "/articles":
             return {"data": [{"id": 5, "name": "Kette"}], "pagination": {"has_more": False}}
         assert p == "/articles/5"
@@ -193,6 +193,7 @@ def _http_fehler(code, headers=None, body=b"{}"):
 
 def test_anfrage_v2_adresse_und_wiederholung_bei_429(monkeypatch):
     import urllib.request
+    from utils.hellocash_drossel import Drossel
     urls, pausen = [], []
     antworten = [_http_fehler(429, {"Retry-After": "2"}), _Antwort(b'{"data": []}')]
 
@@ -204,7 +205,14 @@ def test_anfrage_v2_adresse_und_wiederholung_bei_429(monkeypatch):
         return a
 
     monkeypatch.setattr(urllib.request, "urlopen", urlopen)
-    monkeypatch.setattr(hellocash, "_schlafen", pausen.append)
+    uhr = [100.0]
+
+    def schlafen(s):
+        pausen.append(s)
+        uhr[0] += s
+
+    monkeypatch.setattr(hellocash, "_DROSSEL", Drossel(lambda: uhr[0]))
+    monkeypatch.setattr(hellocash, "_schlafen", schlafen)
     assert hellocash._anfrage("tok", "/customers", {"limit": 250, "offset": 0}) == {"data": []}
     assert urls[0] == ("https://myhellocash.com/api/v2/customers?limit=250&offset=0", "Bearer tok")
     assert len(urls) == 2 and pausen == [2]

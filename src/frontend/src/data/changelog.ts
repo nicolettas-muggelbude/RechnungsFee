@@ -23,6 +23,31 @@ export type ChangelogVersion = {
 
 export const CHANGELOG: ChangelogVersion[] = [
   {
+    version: 'v0.7.23',
+    datum: 'in Arbeit',
+    eintraege: [
+      { typ: 'verbesserung', text: 'DATEV-Nummern: Ist eine Nummer schon bei einem anderen Konto oder bei der Handkasse eingetragen, erscheint jetzt ein Hinweis, z. B. wenn Ladenkasse und Handkasse beide auf 1000 stehen. Er steht unter Einstellungen → Konten und in der DATEV-Konfiguration beim Export. Speichern kannst du trotzdem.' },
+    ],
+  },
+  {
+    version: 'v0.7.22',
+    datum: 'Dezember 2026',
+    eintraege: [
+      { typ: 'fix', text: 'helloCash: Die Übernahme von Artikeln und Kunden brach bei großen Beständen ab, weil zu viele Abfragen auf einmal liefen. RechnungsFee bleibt jetzt bei allen Abfragen unter dem Limit von 60 pro Minute, lädt im Hintergrund mit Fortschrittsanzeige und holt nach der Vorschau nichts doppelt. Nach einem Abbruch geht es dort weiter, wo es aufgehört hat (Issue #647).' },
+      { typ: 'verbesserung', text: 'Buchungsvorlagen: Bei Ausgaben, die direkt gebucht werden, stehen jetzt auch die privaten Kategorien zur Auswahl, z. B. Krankenversicherung oder Einkommensteuer-Vorauszahlung. Solche Buchungen laufen immer ohne Umsatzsteuer und mindern den Gewinn nicht.' },
+      { typ: 'verbesserung', text: 'Länderauswahl: Beim Öffnen stehen jetzt alle Länder in der Liste statt nur der ersten 20, und Liechtenstein wird auch als „Lichtenstein“ gefunden.' },
+      { typ: 'fix', text: 'Linux: Beim Ansehen von Dokumenten folgt die Seite dem Mausrad jetzt sofort, statt bei jeder Drehung kurz nachzugleiten. Danke an Markus für den Hinweis (Issue #699).' },
+      { typ: 'fix', text: 'Linux: Die Seiten Unternehmen und Backup scrollen jetzt flüssig. Der weiche Schatten der großen Karten wurde bei jedem Scrollschritt neu berechnet und ist jetzt eine feine Linie. Der Testschalter RECHNUNGSFEE_COMPOSITING aus v0.7.21 entfällt, er brachte keine Verbesserung. Danke an Markus fürs geduldige Testen (Issue #699).' },
+      { typ: 'neu', text: 'Buchungsprüfung vor UStVA, Jahres-USt und DATEV-Export: Passen Angaben im gewählten Zeitraum nicht zusammen, erscheint dort die Zeile „Buchungen prüfen“. Aufgeklappt zeigt sie jede Buchung mit dem Grund, was du tun kannst und einem Knopf zur Rechnung oder Buchung. Geprüft wird: Steuersatz ohne gebuchte Steuer, Zahlung steuerlich anders gebucht als die Eingangsrechnung, Steuer ohne Kennzahl in der UStVA, Land des Lieferanten passend zur Kategorie, 7 oder 19 % auf „Wareneinkauf Drittland (ohne USt)“ und fehlende Vorsteuer, obwohl die Kategorie den Abzug inzwischen erlaubt (z. B. Bahntickets, die vor v0.7.6 gebucht wurden). Gesperrt wird nichts, und ohne Auffälligkeiten siehst du nichts davon. Danke an pstirnberg für den Vorschlag (Issues #724 und #725).' },
+      { typ: 'fix', text: 'EÜR: Bei Eingangsrechnungen, die du mit Skonto bezahlt hast, stand in Zeile 57 (gezahlte Vorsteuer) zu viel, weil die Steuer auf das Skonto dazugezählt statt weggelassen wurde. Der Gewinn war dadurch um diesen Betrag zu niedrig. Die Korrektur gilt auch für frühere Jahre: Hast du dort Skonto abgezogen, vergleiche die Werte mit deiner abgegebenen EÜR. Kleinunternehmer sind nicht betroffen.' },
+      { typ: 'fix', text: 'UStVA: Hast du bei einer Eingangsrechnung mit Rechnungsdatum ab dem 1. Oktober 2026 Skonto abgezogen, wurde die Vorsteuer nicht gekürzt und war dadurch etwas zu hoch. Das Skonto mindert sie jetzt im Monat der Zahlung, bei § 13b und innergemeinschaftlichem Erwerb auch Bemessungsgrundlage und Steuer. Bitte rufe die Voranmeldungen ab Oktober 2026 noch einmal auf: Weichen die Werte von deiner Meldung ab, reiche eine berichtigte Voranmeldung ein. Beim Storno älterer Eingangsrechnungen mit Skonto wurde das Skonto außerdem doppelt abgezogen, auch das ist behoben.' },
+      { typ: 'verbesserung', text: 'Eingangsrechnungen: Passt das Land des Lieferanten nicht zur Kategorie, erscheint jetzt ein Hinweis, z. B. bei einem britischen Lieferanten mit „EU-Dienstleistungen“ oder einem deutschen mit „Drittland-Dienstleistungen“. Bei Lieferanten im Ausland nennt der Hinweis nun auch die Kategorien für Dienstleistungen, bisher nur die für Waren, und er erscheint auch bei anderen allgemeinen Kategorien wie „Software & Abonnements“, wenn ein Steuersatz über 0 % gewählt ist. Speichern kannst du trotzdem. Danke an pstirnberg für den Vorschlag (Issue #725).' },
+      { typ: 'fix', text: 'Eingangsrechnungen: Wurde nach einem Storno über „Korrigierte Rechnung erfassen“ eine andere Kategorie gewählt, galt bei der Zahlung und auf dem Erfassungsblatt weiter die Kategorie der stornierten Rechnung. Bei einem Wechsel auf „Drittland-Dienstleistungen“ fehlte dadurch der Reverse Charge, und die Umsatzsteuer wurde aus dem Zahlbetrag herausgerechnet (14,00 € wurden zu 11,76 € plus 2,24 €). Falsch gebuchte Rechnungen bitte stornieren und noch einmal erfassen. Danke an pstirnberg (Issue #724).' },
+      { typ: 'fix', text: 'Import von E-Rechnungen: Bei Rechnungen in fremder Währung, die den Steuerbetrag zusätzlich in Euro nennen, konnte die Prüfung den falschen der beiden Beträge nehmen und einen Rechenfehler melden. Sie nimmt jetzt den Betrag in der Rechnungswährung. Danke an Liebreich-dev für die Analyse und die Umsetzung (PR #718, Issue #663).' },
+      { typ: 'fix', text: 'Import von E-Rechnungen: Steht der Leistungszeitraum nur an den Positionen, gilt er bei der Prüfung der Pflichtangaben erst als vorhanden, wenn jede Position einen hat. Bisher genügte eine einzige Position mit Zeitraum, und der Hinweis auf die fehlende Angabe blieb aus. Danke an Liebreich-dev (PR #718, Issue #663).' },
+    ],
+  },
+  {
     version: 'v0.7.21',
     datum: 'Dezember 2026',
     eintraege: [
