@@ -1287,6 +1287,16 @@ def storno_eintrag(eintrag_id: int, data: StornoRequest, db: Session = Depends(g
             status_code=409,
             detail=f"Diese Buchung wurde bereits storniert (Gegenbuchung: {bereits_storniert.belegnr}).",
         )
+    # Issue #724: Überzahlung auf dem Verrechnungskonto - das Guthaben daraus wird mit geschlossen
+    from database.models import Forderung, ForderungBuchung
+    from utils.verrechnungskonto import ist_genutzt
+    guthaben = db.query(Forderung).join(ForderungBuchung, ForderungBuchung.forderung_id == Forderung.id).filter(
+        ForderungBuchung.journal_id == original.id, ForderungBuchung.art == "entstehung").first()
+    if guthaben is not None and ist_genutzt(db, guthaben):
+        raise HTTPException(
+            status_code=409,
+            detail="Das Guthaben aus dieser Überzahlung ist schon verrechnet, zurückgezahlt oder ausgebucht.",
+        )
     # Gegenbuchung: Betrag immer positiv.
     # Hatte das Original einen positiven Betrag (Normalfall): entgegengesetzte Art, gleicher Betrag.
     # Hatte das Original einen negativen Betrag (z. B. Gutschrift = Einnahme −x):
@@ -1345,6 +1355,8 @@ def storno_eintrag(eintrag_id: int, data: StornoRequest, db: Session = Depends(g
     if partner is not None and storno_zu(db, partner) is None:
         db.flush()
         _gegenbuchung(partner)
+    if guthaben is not None:
+        guthaben.status = "storniert"
     db.commit()
     db.refresh(storno)
     return JournalEintragResponse.from_orm_with_kunde(storno)

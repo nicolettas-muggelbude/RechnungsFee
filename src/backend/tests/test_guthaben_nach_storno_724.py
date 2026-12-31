@@ -12,6 +12,7 @@ from fastapi import HTTPException
 
 from api.bank_import import BuchungsRequest, SammelRequest, buche_sammel, buche_transaktion
 from api.forderungen import VerrechnenRequest, forderung_verrechnen
+from api.journal import storno_eintrag
 from api.rechnungen import ZahlungKorrigieren, storno_rechnung, zahlung_bar_erstellen, zahlung_korrigieren
 from api.schemas import StornoRequest
 from api.schemas_rechnungen import BarZahlungCreate
@@ -166,3 +167,21 @@ def test_barzahlung_mit_ueberzahlung(db):
     storno_rechnung(r.id, StornoRequest(grund="falsch"), db)
     assert _status(db) == [(D("11.00"), "storniert")]
     assert _saldo(db) == 0
+
+
+def test_uebrig_gebliebenes_guthaben_ueber_das_journal_aufloesen(db):
+    """Weg für Altfälle: Buchung „Überzahlung … auf Verrechnungskonto“ im Journal stornieren."""
+    r, zweite = _eingangsrechnung(db, "14.00"), _eingangsrechnung(db, "50.00")
+    _buchen(db, _tx(db, "-25.22"), r)
+    ueberzahlung = db.query(Journaleintrag).filter(Journaleintrag.beschreibung.like("Überzahlung %")).one()
+    storno_eintrag(ueberzahlung.id, StornoRequest(grund="Altfall"), db)
+    assert _status(db) == [(D("11.22"), "storniert")]
+    assert _saldo(db, VERRECHNUNGSKONTO_NAME) == 0
+
+    _buchen(db, _tx(db, "-61.22"), zweite)
+    neu = db.query(Journaleintrag).filter(Journaleintrag.beschreibung.like("Überzahlung %")).order_by(Journaleintrag.id.desc()).first()
+    dritte = _eingangsrechnung(db, "50.00")
+    f = db.query(Forderung).filter(Forderung.status == "offen").one()
+    forderung_verrechnen(f.id, VerrechnenRequest(rechnung_id=dritte.id), db)
+    with pytest.raises(HTTPException):
+        storno_eintrag(neu.id, StornoRequest(grund="x"), db)
