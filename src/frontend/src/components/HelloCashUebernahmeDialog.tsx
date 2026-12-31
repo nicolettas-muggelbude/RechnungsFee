@@ -1,10 +1,14 @@
 // Issue #647 Stufe 1: Artikel, Dienstleistungen, Kunden und Anfangsbestände aus helloCash übernehmen.
 // Erst Vorschau (gleicher Lauf ohne Speichern), dann übernehmen. Vorhandene Einträge werden nur
 // verknüpft, nie geändert; ein zweiter Lauf übernimmt nur, was in helloCash neu dazugekommen ist.
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import {
+  helloCashLaden,
+  helloCashLadenAbbrechen,
+  helloCashLadeStand,
   helloCashUebernehmen,
+  type HelloCashLadeStand,
   type HelloCashUebernahmeAuswahl,
   type HelloCashUebernahmeErgebnis,
   type HelloCashUebernahmeZeile,
@@ -78,6 +82,8 @@ export function HelloCashUebernahmeDialog({ lagerfuehrung, onSchliessen }: {
   const [ergebnis, setErgebnis] = useState<HelloCashUebernahmeErgebnis | null>(null)
   const [laeuft, setLaeuft] = useState(false)
   const [fehler, setFehler] = useState<string | null>(null)
+  const [stand, setStand] = useState<HelloCashLadeStand | null>(null)   // nur während des Ladens
+  const ladeNr = useRef(0)   // zählt hoch bei Abbrechen/Schließen, ein altes Warten endet dann
   const fertig = ergebnis != null && !ergebnis.vorschau
   const nichtsGewaehlt = !auswahl.artikel && !auswahl.dienstleistungen && !auswahl.kunden
 
@@ -86,11 +92,51 @@ export function HelloCashUebernahmeDialog({ lagerfuehrung, onSchliessen }: {
     setErgebnis(null)   // Vorschau passt nicht mehr zur Auswahl
   }
 
-  async function ausfuehren(vorschau: boolean) {
+  // Holt die Daten im Hintergrund (unter dem Minutenlimit von helloCash) und wartet auf das Ende
+  // false = zwischendurch abgebrochen oder Fenster geschlossen
+  async function laden(nr: number, s: HelloCashLadeStand): Promise<boolean> {
+    while (ladeNr.current === nr && s.laeuft) {
+      setStand(s)
+      await new Promise(r => setTimeout(r, 1000))
+      if (ladeNr.current === nr) s = await helloCashLadeStand()
+    }
+    if (ladeNr.current !== nr) return false
+    if (!s.fertig) throw new Error(s.fehler ?? 'Das Laden aus helloCash wurde beendet. Bitte noch einmal versuchen.')
+    setStand(null)
+    return true
+  }
+
+  function abbrechen() {
+    ladeNr.current++
+    helloCashLadenAbbrechen().catch(() => {})
+    setStand(null)
+    setLaeuft(false)
+  }
+
+  // Beim Öffnen: im Hintergrund weitergelaufenes oder fertiges Laden aufgreifen
+  useEffect(() => {
+    let offen = true
+    helloCashLadeStand().then(s => {
+      if (!offen) return
+      if (s.fehler) setFehler(s.fehler)   // im Hintergrund abgebrochen: beim nächsten Versuch geht es weiter
+      if (!s.laeuft && !s.fertig) return
+      const gewaehlt = {
+        artikel: s.bereiche.includes('artikel'), dienstleistungen: s.bereiche.includes('dienstleistungen'),
+        kunden: s.bereiche.includes('kunden'), bestaende: lagerfuehrung,
+      }
+      setAuswahl(gewaehlt)
+      ausfuehren(true, gewaehlt, s)
+    }).catch(() => {})
+    return () => { offen = false; ladeNr.current++ }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function ausfuehren(vorschau: boolean, auswahlJetzt = auswahl, schonGestartet?: HelloCashLadeStand) {
+    const nr = ++ladeNr.current
     setLaeuft(true)
     setFehler(null)
     try {
-      const erg = await helloCashUebernehmen(auswahl, vorschau)
+      if (vorschau && !await laden(nr, schonGestartet ?? await helloCashLaden(auswahlJetzt))) return
+      const erg = await helloCashUebernehmen(auswahlJetzt, vorschau)
       setErgebnis(erg)
       if (!vorschau) {
         qc.invalidateQueries({ queryKey: ['artikel'] })
@@ -98,14 +144,18 @@ export function HelloCashUebernahmeDialog({ lagerfuehrung, onSchliessen }: {
       }
     } catch (e) {
       setFehler(e instanceof Error ? e.message : 'Unbekannter Fehler')
+      if (!vorschau) setErgebnis(null)   // zurück zu „Vorschau anzeigen“, falls die Daten zu alt sind
     } finally {
-      setLaeuft(false)
+      if (ladeNr.current === nr) {
+        setStand(null)
+        setLaeuft(false)
+      }
     }
   }
 
   const checkbox = (key: keyof HelloCashUebernahmeAuswahl, label: string, disabled = false) => (
     <label className={`flex items-center gap-2 text-sm ${disabled ? 'text-slate-400' : 'text-slate-700 dark:text-slate-200'}`}>
-      <input type="checkbox" checked={auswahl[key]} disabled={disabled || fertig}
+      <input type="checkbox" checked={auswahl[key]} disabled={disabled || fertig || laeuft}
         onChange={e => aendern({ [key]: e.target.checked })}
         className="h-4 w-4 rounded border-slate-300 text-blue-600" />
       {label}
@@ -118,7 +168,7 @@ export function HelloCashUebernahmeDialog({ lagerfuehrung, onSchliessen }: {
       role="dialog"
       aria-modal="true"
       aria-labelledby="hellocash-uebernahme-titel"
-      onKeyDown={(e) => { if (e.key === 'Escape' && !laeuft) onSchliessen() }}
+      onKeyDown={(e) => { if (e.key === 'Escape' && (!laeuft || stand)) onSchliessen() }}
     >
       <div className="bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-slate-200 dark:border-slate-700 w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 space-y-4">
         <p id="hellocash-uebernahme-titel" className="font-semibold text-slate-800 dark:text-slate-100">
@@ -160,12 +210,32 @@ export function HelloCashUebernahmeDialog({ lagerfuehrung, onSchliessen }: {
           </div>
         )}
 
+        {stand && (
+          <div role="status" className="space-y-1">
+            <p className="text-sm text-slate-700 dark:text-slate-200">
+              {BEREICHE.find(b => b.key === stand.bereich)?.label ?? 'Daten'} werden geladen
+              {stand.gesamt > 0 && `: ${stand.geholt.toLocaleString('de-DE')} von ${stand.gesamt.toLocaleString('de-DE')}`}
+            </p>
+            <progress className="w-full h-2" max={stand.gesamt || 1} value={stand.geholt} aria-label="Fortschritt" />
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {stand.rest_minuten > 1 && `Noch etwa ${stand.rest_minuten} Minuten, helloCash erlaubt nur 60 Abfragen pro Minute. `}
+              Du kannst das Fenster schließen und weiterarbeiten, solange RechnungsFee geöffnet bleibt.
+            </p>
+          </div>
+        )}
+
         {fehler && <p className="text-sm text-red-600 dark:text-red-400">{fehler}</p>}
 
         <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" onClick={onSchliessen} disabled={laeuft}
+          {stand && (
+            <button type="button" onClick={abbrechen}
+              className="px-4 py-2 text-sm rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700">
+              Laden abbrechen
+            </button>
+          )}
+          <button type="button" onClick={onSchliessen} disabled={laeuft && !stand}
             className="px-4 py-2 text-sm rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50">
-            {fertig ? 'Schließen' : 'Abbrechen'}
+            {fertig || stand ? 'Schließen' : 'Abbrechen'}
           </button>
           {!fertig && !ergebnis && (
             <button type="button" onClick={() => ausfuehren(true)} disabled={laeuft || nichtsGewaehlt}

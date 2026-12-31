@@ -432,6 +432,21 @@ def _reverse_charge_positionen(db: Session, typ: str, positionen, rechnung_kateg
     return neu, (additiv if any(additiv) else None)
 
 
+def _hauptkategorie_angleichen(rechnung: "Rechnung") -> None:
+    """Issue #724: veraltete Hauptkategorie einer Eingangsrechnung auflösen. Das Formular ändert nur
+    die Kategorie der Positionen, die Hauptkategorie ist dort nicht sichtbar. „Korrigierte Rechnung
+    erfassen“ übernimmt sie aber aus dem Original - Zahlung und Erfassungsblatt nahmen dann weiter
+    die alte Kategorie (z. B. ohne § 13b). Hat jede Position eine eigene Kategorie und kommt die
+    Hauptkategorie darunter nicht mehr vor, gilt die gemeinsame Kategorie der Positionen, bei
+    verschiedenen keine."""
+    if rechnung.typ != "eingang" or rechnung.kategorie_id is None or not rechnung.positionen:
+        return
+    ids = {p.kategorie_id for p in rechnung.positionen}
+    if None in ids or rechnung.kategorie_id in ids:
+        return
+    rechnung.kategorie_id = ids.pop() if len(ids) == 1 else None
+
+
 def _vorsteuer_kategorie_fehlt(rechnung: "Rechnung") -> bool:
     """Prüft ob für mind. eine Position keine Kategorie ermittelbar ist (Position eigene
     kategorie_id ODER rechnung.kategorie_id als Fallback) - Vorsteuer-Klassifikation
@@ -2038,6 +2053,7 @@ def update_rechnung(rechnung_id: int, data: RechnungUpdate, db: Session = Depend
     db.flush()
     db.expire(rechnung, ["positionen"])
     _pruefe_ausgangs_positionskategorien(rechnung, db)
+    _hauptkategorie_angleichen(rechnung)  # Issue #724
 
     # Issue #712: Lieferschein-Entwurf aus dem Auftrag übernimmt die geänderten Positionen
     if auftrag_lieferschein is not None and data.positionen is not None:
@@ -2387,6 +2403,7 @@ def finalisiere_rechnung(
             )
 
     _nummer_beim_finalisieren(rechnung, db)  # Issue #465/#551: erst jetzt aus dem Kreis
+    _hauptkategorie_angleichen(rechnung)  # Issue #724: Entwürfe von vor dem Fix
     rechnung.ist_entwurf = False
     rechnung.absender_snapshot = _absender_snapshot(db)
 

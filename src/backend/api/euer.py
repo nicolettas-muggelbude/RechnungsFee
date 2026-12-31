@@ -335,12 +335,17 @@ def _euer_ust_beitraege(e: Journaleintrag) -> list[tuple[int, str, Decimal]]:
     Storno einer AUSGABE (art=Einnahme, Vorsteuer-Konto vom Original) darf Zeile 17 NICHT
     addieren: diese USt war nie vereinnahmt, die Korrektur läuft ausschließlich über die
     negative Vorsteuer in Zeile 57.
-    Skonto-Einträge ausschließen: Zahlung (Zuflussprinzip) enthält bereits reduzierten
-    USt-Betrag.
+    Skonto-Einträge zählen in beiden Zeilen nicht: die Zahlung (Zuflussprinzip) enthält bereits
+    den reduzierten Betrag.
 
-    Zeile 57: Summe aller vorsteuer_betrag-Werte (ohne art-Filter). Storno einer Ausgabe
+    Zeile 57: Summe der vorsteuer_betrag-Werte (ohne art-Filter). Storno einer Ausgabe
     hat art=Einnahme mit negativem vorsteuer_betrag → subtrahiert korrekt.
     """
+    if e.zahlungsart == "Skonto":
+        # Zahlung enthält USt/Vorsteuer schon nach Skonto - sonst stand in Zeile 57 mehr, als
+        # an den Lieferanten gezahlt wurde
+        return []
+
     ist_reverse_charge = bool(e.ust_sonderfall)
     if ist_reverse_charge:
         # Reverse Charge (§13b, i.g. Erwerb): geschuldete Steuer und Vorsteuerabzug entstehen
@@ -374,7 +379,7 @@ def _euer_ust_beitraege(e: Journaleintrag) -> list[tuple[int, str, Decimal]]:
                 # negativ nur bei „Zahlung korrigieren“ (rechnungen.py: gleiche art, alle
                 # Beträge negiert) - mindert die vereinnahmte USt wie die Hauptzeile (Issue #486)
                 beitraege.append((17, "Umsatzsteuer", e.ust_betrag))
-        elif e.art == "Ausgabe" and e.ust_betrag > 0 and e.zahlungsart != "Skonto" and (
+        elif e.art == "Ausgabe" and e.ust_betrag > 0 and (
             ust_konto in _EINNAHME_UST_KONTEN or (not ust_konto and e.beschreibung.startswith("STORNO "))
         ):
             beitraege.append((17, "Umsatzsteuer", -e.ust_betrag))

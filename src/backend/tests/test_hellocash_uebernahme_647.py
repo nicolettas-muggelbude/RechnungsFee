@@ -243,7 +243,7 @@ def test_kunden_mit_zusatzfeldern_einzelabfrage_nur_bei_feldern(monkeypatch):
     seite = {"total": 1, "limit": 250, "offset": 0, "has_more": False}
     aufrufe = []
 
-    def fake(token, pfad, parameter=None):
+    def fake(token, pfad, parameter=None, **_):
         aufrufe.append(pfad)
         return {
             "/customers": {"data": [{"id": 31, "company_name": "Büro Meyer"}], "pagination": seite},
@@ -264,7 +264,7 @@ def _fake_api(monkeypatch):
     liste = {k: v for k, v in detail.items() if k not in ("stocks", "min_stocks", "stock_status", "category")}
     aufrufe = []
 
-    def fake(token, pfad, parameter=None):
+    def fake(token, pfad, parameter=None, **_):
         aufrufe.append(pfad)
         return {
             "/articles": {"data": [liste], "pagination": seite},
@@ -279,12 +279,21 @@ def _fake_api(monkeypatch):
 
 
 def test_endpunkt_vorschau_speichert_nichts(db, monkeypatch):
+    import time
+    from utils import hellocash_laden
     u = db.query(Unternehmen).first()
     u.hellocash_aktiv = True
     geheimnisse.passwort_setzen(u, "hellocash_token", "geheim")
     db.commit()
     _fake_api(monkeypatch)
     anfrage = hc_api.HelloCashUebernahmeAnfrage()
+    hellocash_laden.verwerfen()
+    hc_api.stammdaten_laden(anfrage, db=db)
+    for _i in range(200):
+        if not hellocash_laden.laeuft():
+            break
+        time.sleep(0.02)
+    assert hc_api.stammdaten_ladestand()["fertig"]
     erg = hc_api.stammdaten_uebernehmen(anfrage, vorschau=True, db=db)
     assert erg.vorschau and [z.aktion for z in erg.artikel] == ["neu"] and erg.kunden[0].aktion == "neu"
     assert db.query(Artikel).count() == 0 and db.query(Kunde).count() == 0

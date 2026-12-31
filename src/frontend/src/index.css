@@ -6,6 +6,13 @@
    immer gesetzt, bevor React rendert. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
+/* Issue #699: Kartenschatten ohne Weichzeichnung. WebKitGTK (Linux) berechnet einen weichen
+   Schatten bei jedem Scrollschritt neu - gemessen 56 statt 12 ms je Schritt (Unternehmen, Backup).
+   Karten haben ohnehin einen Rahmen; für schwebende Elemente (Menüs, Dialoge) gibt es shadow-lg/xl. */
+@theme {
+  --shadow-sm: 0 1px 0 0 rgb(0 0 0 / 0.08);
+}
+
 /* Basis-Schrift */
 body {
   font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;

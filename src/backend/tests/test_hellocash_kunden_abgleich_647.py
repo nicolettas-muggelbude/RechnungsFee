@@ -240,7 +240,7 @@ def test_artikel_loeschen_nimmt_zuordnung_mit(db):
 def test_kunde_uebertragen_legt_an_und_verknuepft(db, monkeypatch):
     gesendet = {}
 
-    def fake(token, pfad, parameter=None, *, methode="GET", daten=None):
+    def fake(token, pfad, parameter=None, *, methode="GET", daten=None, **_):
         assert (pfad, methode) == ("/customers", "POST")
         gesendet.update(daten)
         return {"data": {"id": 99, "customer_number": 42}}

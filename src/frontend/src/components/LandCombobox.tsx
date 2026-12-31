@@ -25,6 +25,7 @@ export function LandCombobox({
   const listboxId = useId()
   const containerRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const listeRef = useRef<HTMLDivElement>(null)
 
   // Wenn value von außen geändert wird (z.B. Formular-Reset)
   useEffect(() => {
@@ -43,12 +44,31 @@ export function LandCombobox({
     return () => document.removeEventListener('mousedown', handleClick)
   }, [])
 
-  const q = query.trim().toLowerCase()
-  const alleTreffer = q === ''
+  // Solange nichts getippt wurde (Feld leer oder unverändert das gewählte Land), alle Länder
+  // zeigen - eine gekürzte Liste sah aus, als würden Länder fehlen.
+  const q = query === aktuellesLand()?.name ? '' : query.trim().toLowerCase()
+  const gefiltert = q === ''
     ? LAENDER
-    : LAENDER.filter((l) => l.name.toLowerCase().includes(q) || l.code.toLowerCase().includes(q))
-  const gefiltert = alleTreffer.slice(0, q === '' ? 20 : 50)
-  const mehrVorhanden = alleTreffer.length > gefiltert.length
+    : LAENDER.filter((l) => [l.name, l.code, l.suche ?? ''].some((t) => t.toLowerCase().includes(q)))
+
+  function markiere(idx: number) {
+    setHighlightIdx(idx)
+    listeRef.current?.children[idx]?.scrollIntoView({ block: 'nearest' })
+  }
+
+  // Beim Öffnen steht die Markierung auf dem gewählten Land (Enter ändert dann nichts)
+  function oeffne() {
+    setOffen(true)
+    setHighlightIdx(q === '' ? Math.max(0, LAENDER.findIndex((l) => l.code === value)) : 0)
+  }
+
+  // Gewähltes Land beim Öffnen in den sichtbaren Bereich holen
+  useEffect(() => {
+    if (!offen || !listeRef.current) return
+    const eintrag = listeRef.current.children[highlightIdx] as HTMLElement | undefined
+    if (eintrag) listeRef.current.scrollTop = eintrag.offsetTop - listeRef.current.clientHeight / 2
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [offen])
 
   function handleInputChange(v: string) {
     setQuery(v)
@@ -65,16 +85,16 @@ export function LandCombobox({
   function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (!offen) {
       if (e.key === 'ArrowDown' || e.key === 'Enter') {
-        setOffen(true)
+        oeffne()
         e.preventDefault()
       }
       return
     }
     if (e.key === 'ArrowDown') {
-      setHighlightIdx((i) => Math.min(i + 1, gefiltert.length - 1))
+      markiere(Math.min(highlightIdx + 1, gefiltert.length - 1))
       e.preventDefault()
     } else if (e.key === 'ArrowUp') {
-      setHighlightIdx((i) => Math.max(i - 1, 0))
+      markiere(Math.max(highlightIdx - 1, 0))
       e.preventDefault()
     } else if (e.key === 'Enter') {
       if (gefiltert[highlightIdx]) {
@@ -104,7 +124,7 @@ export function LandCombobox({
           type="text"
           value={query}
           onChange={(e) => handleInputChange(e.target.value)}
-          onFocus={() => setOffen(true)}
+          onFocus={(e) => { e.target.select(); oeffne() }}
           onBlur={handleBlur}
           onKeyDown={handleKeyDown}
           role="combobox"
@@ -119,7 +139,7 @@ export function LandCombobox({
         <button
           type="button"
           tabIndex={-1}
-          onClick={() => { setOffen((o) => !o); inputRef.current?.focus() }}
+          onClick={() => { if (offen) setOffen(false); else { inputRef.current?.focus(); oeffne() } }}
           className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs"
         >
           {offen ? '▲' : '▼'}
@@ -127,6 +147,7 @@ export function LandCombobox({
       </div>
 
       <div
+        ref={listeRef}
         id={listboxId}
         role="listbox"
         hidden={!offen}
@@ -157,11 +178,6 @@ export function LandCombobox({
                 {land.name}
               </button>
             ))}
-            {mehrVorhanden && (
-              <div className="px-3 py-2 text-xs text-slate-400 dark:text-slate-500 border-t border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
-                Weitere Treffer – Suche verfeinern
-              </div>
-            )}
           </>
         )}
       </div>

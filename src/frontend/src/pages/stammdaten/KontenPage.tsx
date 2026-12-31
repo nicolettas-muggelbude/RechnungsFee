@@ -5,6 +5,8 @@ import { getKontenAlle, updateKonto, deleteKonto, getKontoDatevVorschlag, getKon
 import { useMxAuto } from '../../hooks/useAnsicht'
 import { KontoModal } from '../../components/KontoModal'
 import { KontoblattDialog } from '../../components/KontoblattDialog'
+import { DatevDoppeltHinweis } from '../../components/DatevDoppeltHinweis'
+import { datevDoppeltFuerKonto, datevGlobaleNummern } from '../../utils/datevNummern'
 
 const KONTOARTEN: Record<Konto['kontoart'], { label: string; cls: string }> = {
   bank:                  { label: 'Bankkonto',             cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300' },
@@ -179,6 +181,10 @@ export function KontenPage() {
               )}
               {k.datev_kontonummer && (
                 <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">DATEV-Konto: {k.datev_kontonummer}</p>
+              )}
+              {k.aktiv && unternehmen && (
+                <DatevDoppeltHinweis nummer={k.datev_kontonummer}
+                  andere={datevDoppeltFuerKonto(k.datev_kontonummer, k.kontoart, k.id, konten, datevGlobaleNummern(unternehmen))} />
               )}
               {!k.datev_kontonummer && k.aktiv && k.kontoart === 'zahlungsdienstleister' && <DatevNummerVorschlag konto={k} />}
               {kontostaendeAktiv && k.aktiv && (() => {
