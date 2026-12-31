@@ -317,7 +317,9 @@ def buche_vorlage(vorlage_id: int, data: BuchenRequest = BuchenRequest(), db: Se
     # der Vorsteuerabzug weiter unten. Diese Funktion baut den Journaleintrag direkt, ohne ueber
     # journal.py::_felder_aus_data() zu laufen, das die §19-Sperre schon kennt - v.ust_satz wurde
     # bislang ungeprueft uebernommen.
-    ust_satz_effektiv = Decimal("0") if (ist_kleinunternehmer and art == "Einnahme") else v.ust_satz
+    # Privatbuchungen (z. B. Krankenversicherung) sind wie im Journal immer ohne USt.
+    ist_privat = kat is not None and kat.kontenart == "Privat"
+    ust_satz_effektiv = Decimal("0") if ist_privat or (ist_kleinunternehmer and art == "Einnahme") else v.ust_satz
 
     # Betrag: brutto oder netto → immer als brutto speichern
     brutto = v.betrag if v.ist_brutto else (v.betrag * (1 + ust_satz_effektiv / 100)).quantize(Q, ROUND_HALF_UP)
@@ -327,11 +329,10 @@ def buche_vorlage(vorlage_id: int, data: BuchenRequest = BuchenRequest(), db: Se
         vorsteuerabzug_flag = False
         vorsteuer = Decimal("0")
     else:
-        ist_privat = kat.kontenart == "Privat" if kat else False
         # "and not ist_kleinunternehmer": ohne diese Sperre wuerde ein Kleinunternehmer, der z.B.
         # seine Miete ueber eine Vorlage bucht, bei jedem Ausfuehren automatisch einen echten
         # (unzulaessigen) Vorsteuerabzug gutgeschrieben bekommen - §19 UStG schliesst das aus.
-        vorsteuerabzug_flag = bool(ust_satz_effektiv > 0 and not ist_privat and not ist_kleinunternehmer)
+        vorsteuerabzug_flag = bool(ust_satz_effektiv > 0 and not ist_kleinunternehmer)
         vorsteuer = _berechne_vorsteuer(ust_betrag, vorsteuerabzug_flag, kat)
 
     konto_skr03 = kat.konto_skr03 if kat else None
@@ -387,7 +388,7 @@ def buche_vorlage(vorlage_id: int, data: BuchenRequest = BuchenRequest(), db: Se
         konto_skr04=konto_skr04,
         konto_ust_skr03=konto_ust_skr03 if ust_satz_effektiv > 0 else None,
         konto_ust_skr04=konto_ust_skr04 if ust_satz_effektiv > 0 else None,
-        steuerbefreiung_grund="§19 UStG" if ist_kleinunternehmer else None,
+        steuerbefreiung_grund="§19 UStG" if ist_kleinunternehmer else "Privatbuchung" if ist_privat else None,
         buchungsvorlage_id=v.id,
         beleg_id=beleg_id,
         immutable=True,
