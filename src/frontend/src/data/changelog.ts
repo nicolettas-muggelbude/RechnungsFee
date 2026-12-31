@@ -26,6 +26,7 @@ export const CHANGELOG: ChangelogVersion[] = [
     version: 'v0.7.22',
     datum: 'in Arbeit',
     eintraege: [
+      { typ: 'fix', text: 'helloCash: Die Übernahme von Artikeln und Kunden brach bei großen Beständen ab, weil zu viele Abfragen auf einmal liefen. RechnungsFee bleibt jetzt bei allen Abfragen unter dem Limit von 60 pro Minute, lädt im Hintergrund mit Fortschrittsanzeige und holt nach der Vorschau nichts doppelt. Nach einem Abbruch geht es dort weiter, wo es aufgehört hat (Issue #647).' },
       { typ: 'verbesserung', text: 'Buchungsvorlagen: Bei Ausgaben, die direkt gebucht werden, stehen jetzt auch die privaten Kategorien zur Auswahl, z. B. Krankenversicherung oder Einkommensteuer-Vorauszahlung. Solche Buchungen laufen immer ohne Umsatzsteuer und mindern den Gewinn nicht.' },
       { typ: 'verbesserung', text: 'Länderauswahl: Beim Öffnen stehen jetzt alle Länder in der Liste statt nur der ersten 20, und Liechtenstein wird auch als „Lichtenstein“ gefunden.' },
       { typ: 'fix', text: 'Linux: Beim Ansehen von Dokumenten folgt die Seite dem Mausrad jetzt sofort, statt bei jeder Drehung kurz nachzugleiten. Danke an Markus für den Hinweis (Issue #699).' },

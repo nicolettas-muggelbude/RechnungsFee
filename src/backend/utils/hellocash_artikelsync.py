@@ -47,7 +47,7 @@ GLEICHZEITIGE_ABFRAGEN = 5   # Einzelabfragen parallel; mehr bremst helloCash mi
 # Einzelabfragen (Warengruppe, Kommentar, Lagereinstellungen, Startbestand) je Lauf. Bei tausenden
 # Artikeln wären alle auf einmal Minuten: der Hintergrund prüft je Lauf eine Etappe, die am längsten
 # nicht geprüften zuerst; von Hand nur wenige noch nie geprüfte, damit das Fenster schnell bleibt.
-ETAPPE_HINTERGRUND = 200
+ETAPPE_HINTERGRUND = 80   # mit ZF_ETAPPE zusammen unter vier Minuten (60 Abfragen/min erlaubt)
 ETAPPE_HAND = 30
 # Fremdleistungen kennt helloCash nicht: sie gehen als Dienstleistung, ihre Fremdleistungsgruppe wird eine
 # Dienstleistungskategorie (Verknüpfung wie Servicegruppen unter „servicegruppe“), ohne Gruppe FREMD_KATEGORIE
@@ -846,7 +846,7 @@ def details_vorholen(db: Session, token: str) -> dict:
     def holen(e):
         bereich, hc_id, stand = e
         try:
-            return (bereich, hc_id), (stand, hellocash.stammdatum(token, bereich, hc_id))
+            return (bereich, hc_id), (stand, hellocash.stammdatum(token, bereich, hc_id, nachrangig=True))
         except hellocash.HelloCashFehler:
             return (bereich, hc_id), None
 

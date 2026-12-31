@@ -3272,6 +3272,21 @@ export type HelloCashUebernahmeErgebnis = {
   kunden: HelloCashUebernahmeZeile[]
   hinweise: string[]
 }
+export type HelloCashLadeStand = {
+  laeuft: boolean
+  fertig: boolean
+  bereich: 'artikel' | 'dienstleistungen' | 'kunden' | null
+  bereiche: ('artikel' | 'dienstleistungen' | 'kunden')[]
+  geholt: number
+  gesamt: number
+  rest_minuten: number
+  fehler: string | null
+}
+export const helloCashLaden = (auswahl: HelloCashUebernahmeAuswahl) =>
+  request<HelloCashLadeStand>('/hellocash/uebernahme/laden', { method: 'POST', body: JSON.stringify(auswahl) })
+export const helloCashLadeStand = () => request<HelloCashLadeStand>('/hellocash/uebernahme/laden')
+export const helloCashLadenAbbrechen = () =>
+  request<void>('/hellocash/uebernahme/laden', { method: 'DELETE' })
 export const helloCashUebernehmen = (auswahl: HelloCashUebernahmeAuswahl, vorschau: boolean) =>
   request<HelloCashUebernahmeErgebnis>(`/hellocash/uebernahme?vorschau=${vorschau}`, {
     method: 'POST', body: JSON.stringify(auswahl),

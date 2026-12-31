@@ -227,7 +227,7 @@ def _name(k: Kunde) -> str:
     return k.firmenname or " ".join(t for t in (k.vorname, k.nachname) if t) or f"Kunde {k.id}"
 
 
-ZF_ETAPPE = 200   # Zusatzfelder (nur per Einzelabfrage) je Hintergrund-Lauf, älteste Prüfung zuerst
+ZF_ETAPPE = 80   # Zusatzfelder (nur per Einzelabfrage) je Hintergrund-Lauf, älteste Prüfung zuerst
 
 
 def zusatzfelder_vorholen(db: Session, token: str) -> dict[str, tuple[str | None, dict]]:
@@ -247,7 +247,8 @@ def zusatzfelder_vorholen(db: Session, token: str) -> dict[str, tuple[str | None
 
     def holen(v: HelloCashVerknuepfung):
         try:
-            return v.hellocash_id, (v.abgleich_stand, hellocash.kunde(token, v.hellocash_id).get("custom_fields") or {})
+            detail = hellocash.kunde(token, v.hellocash_id, nachrangig=True)
+            return v.hellocash_id, (v.abgleich_stand, detail.get("custom_fields") or {})
         except hellocash.HelloCashFehler:
             return v.hellocash_id, None
 
