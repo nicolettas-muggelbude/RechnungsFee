@@ -38,6 +38,7 @@ export const CHANGELOG: ChangelogVersion[] = [
       { typ: 'verbesserung', text: 'Inventurliste: Die Breite richtet sich nach dem Inhalt, die Wertspalte wird nicht mehr abgeschnitten. Der Gesamtwert steht jetzt auch oben neben den Export-Knöpfen und in der CSV-Datei. Im PDF passen sich die Spalten ebenfalls an, lange Bezeichnungen werden umgebrochen statt gekürzt.' },
       { typ: 'fix', text: 'Inventurliste: Der Bestand erschien in der Ansicht und in der CSV-Datei mit drei Nachkommastellen und Punkt, z. B. „12.000 Stück“ für 12 Stück. Jetzt steht dort 12.' },
       { typ: 'fix', text: 'Inventurliste: Artikel mit Minusbestand (z. B. verkaufte Lizenzen) zählen mit Wert 0. Bisher wurden sie vom Gesamtwert abgezogen und machten ihn zu niedrig.' },
+      { typ: 'fix', text: 'Mahnwesen: Eine kurz nach Mitternacht angelegte Mahnung trug das Datum vom Vortag, in der Neujahrsnacht dadurch auch eine Nummer aus dem alten Jahr.' },
     ],
   },
   {

@@ -68,6 +68,26 @@ def test_entwurf_hat_keine_nummer(db):
     assert m.status == "entwurf"
 
 
+def test_mahnungsdatum_in_ortszeit(db, monkeypatch):
+    import time
+    from datetime import datetime
+    if not hasattr(time, "tzset"):
+        pytest.skip("Zeitzone nicht umstellbar")
+    try:
+        # weit weg von UTC, damit der Unterschied zu jeder Uhrzeit auffällt
+        for zone in ("XXX-14", "XXX+12"):
+            monkeypatch.setenv("TZ", zone)
+            time.tzset()
+            m = Mahnung(kunde_id=1, mahnstufe_id=1, stufe=1, bezeichnung="M", status="entwurf")
+            db.add(m)
+            db.commit()
+            db.refresh(m)
+            assert abs(datetime.now() - m.erstellt_am) < timedelta(minutes=1)
+    finally:
+        monkeypatch.undo()
+        time.tzset()
+
+
 def test_vorschau_vergibt_keine_nummer(db):
     m = _entwurf(db, _rechnung(db))
     _, dateiname = mahnung_pdf_bytes(db, m, nur_ansehen=True)

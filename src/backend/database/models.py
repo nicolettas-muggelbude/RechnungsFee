@@ -1625,7 +1625,9 @@ class Mahnung(Base):
     mahnstufe_id: Mapped[int | None] = mapped_column(ForeignKey("mahnstufen.id", ondelete="SET NULL"))
     stufe: Mapped[int] = mapped_column(Integer, nullable=False)          # Snapshot beim Erstellen
     bezeichnung: Mapped[str | None] = mapped_column(String(100))          # Snapshot beim Erstellen
-    erstellt_am: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    # Ortszeit wie versendet_am: Datum der Mahnung (PDF) und Jahr der Nummer hängen daran, die
+    # DB-Vorgabe ist UTC und lag kurz nach Mitternacht noch auf dem Vortag
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, server_default=func.now())
     versendet_am: Mapped[datetime | None] = mapped_column(DateTime)
     versand_mail: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     versand_pdf: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
