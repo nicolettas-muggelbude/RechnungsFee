@@ -27,6 +27,7 @@ export const CHANGELOG: ChangelogVersion[] = [
     datum: 'in Arbeit',
     eintraege: [
       { typ: 'verbesserung', text: 'DATEV-Nummern: Ist eine Nummer schon bei einem anderen Konto oder bei der Handkasse eingetragen, erscheint jetzt ein Hinweis, z. B. wenn Ladenkasse und Handkasse beide auf 1000 stehen. Er steht unter Einstellungen → Konten und in der DATEV-Konfiguration beim Export. Speichern kannst du trotzdem.' },
+      { typ: 'fix', text: 'Stornierte Eingangsrechnungen: Der Knopf „→ ER-…“ zur korrigierten Rechnung öffnet jetzt die richtige Rechnung. Bisher sprang die Ansicht zu den Ausgangsrechnungen, und die Rechnung war nicht zu sehen. Danke an pstirnberg (Issue #724).' },
     ],
   },
   {

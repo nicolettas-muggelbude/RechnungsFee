@@ -6879,15 +6879,22 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
                   navigate(`/rechnungen?id=${id}`)
                   return
                 }
-                setTyp('ausgang')
                 if (filterRechnungId !== undefined) {
+                  setTyp('ausgang')
                   setLsFilterRechnungId(filterRechnungId)
                   const r = (rechnungen ?? []).find(r => r.id === filterRechnungId)
                   setLsFilterLabel(r?.rechnungsnummer ?? `Rechnung #${filterRechnungId}`)
                   setSelectedId(null)
                 } else {
                   setLsFilterRechnungId(null)
-                  setSelectedId(id)
+                  // Issue #724: Eingang/Ausgang vom Ziel übernehmen und es auch dann öffnen, wenn es
+                  // außerhalb des gewählten Zeitraums liegt
+                  getRechnung(id).then((r) => {
+                    setTyp(r.typ)
+                    setPendingEditRechnung(r)
+                    setSelectedId(r.id)
+                    setSuche((s) => s.trim() ? (r.rechnungsnummer ?? '') : s)
+                  }).catch((e: Error) => window.alert(e.message))
                 }
               }}
               onLieferscheinAusRechnung={lieferscheinAktiv ? (id) => lieferscheinAusRechnungMutation.mutate(id) : undefined}
