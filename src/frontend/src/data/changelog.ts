@@ -24,7 +24,7 @@ export type ChangelogVersion = {
 export const CHANGELOG: ChangelogVersion[] = [
   {
     version: 'v0.7.22',
-    datum: 'in Arbeit',
+    datum: 'Dezember 2026',
     eintraege: [
       { typ: 'fix', text: 'helloCash: Die Übernahme von Artikeln und Kunden brach bei großen Beständen ab, weil zu viele Abfragen auf einmal liefen. RechnungsFee bleibt jetzt bei allen Abfragen unter dem Limit von 60 pro Minute, lädt im Hintergrund mit Fortschrittsanzeige und holt nach der Vorschau nichts doppelt. Nach einem Abbruch geht es dort weiter, wo es aufgehört hat (Issue #647).' },
       { typ: 'verbesserung', text: 'Buchungsvorlagen: Bei Ausgaben, die direkt gebucht werden, stehen jetzt auch die privaten Kategorien zur Auswahl, z. B. Krankenversicherung oder Einkommensteuer-Vorauszahlung. Solche Buchungen laufen immer ohne Umsatzsteuer und mindern den Gewinn nicht.' },

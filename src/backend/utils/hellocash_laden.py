@@ -18,6 +18,8 @@ import time
 from utils import hellocash
 
 HALTBAR_SEKUNDEN = 4 * 60 * 60   # tausend Artikel + tausend Kunden brauchen allein rund 40 Minuten
+VERSUCHE = 4             # je Einzelabfrage: ein Aussetzer von helloCash soll den langen Lauf nicht beenden
+PAUSE_SEKUNDEN = 20
 PFADE = {"artikel": "/articles", "dienstleistungen": "/services", "kunden": "/customers"}
 
 _uhr = time.monotonic
@@ -51,13 +53,26 @@ class Ladelauf:
                 "bereiche": self.bereiche, "geholt": self.geholt, "gesamt": self.gesamt, "fehler": self.fehler,
                 "rest_minuten": -(-(self.gesamt - self.geholt) // hellocash.massenabrufe_pro_minute())}
 
+    def _abfragen(self, pfad: str, eintrag_id) -> dict:
+        for versuch in range(1, VERSUCHE + 1):
+            if self.abbruch.is_set():
+                raise Abgebrochen
+            try:
+                return hellocash.einzeln(self.token, pfad, eintrag_id)
+            except hellocash.HelloCashFehler as e:
+                if versuch == VERSUCHE:
+                    raise
+                logging.getLogger(__name__).warning("helloCash laden, Versuch %s: %s", versuch, e)
+                hellocash._schlafen(PAUSE_SEKUNDEN)
+        raise AssertionError  # pragma: no cover
+
     def _detail(self, pfad: str, eintrag: dict) -> dict:
         if self.abbruch.is_set():
             raise Abgebrochen
         schluessel = (pfad, str(eintrag["id"]))
         gemerkt = _DETAILS.get(schluessel)
         if gemerkt is None or _uhr() - gemerkt[0] > HALTBAR_SEKUNDEN:
-            gemerkt = (_uhr(), hellocash.einzeln(self.token, pfad, eintrag["id"]))
+            gemerkt = (_uhr(), self._abfragen(pfad, eintrag["id"]))
             if not self.abbruch.is_set():
                 _DETAILS[schluessel] = gemerkt
         with self._zaehler:

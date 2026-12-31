@@ -56,6 +56,7 @@ class HelloCash:
         self.fenster, self.zahl, self.gebremst, self.hoechste = None, 0, 0, 0
         self.abrufe: list[str] = []
         self.kaputt_ab: int | None = None
+        self.aussetzer: set[int] = set()   # n-te Abfrage scheitert einmalig
         self.sperre = threading.Lock()
 
     def urlopen(self, req, timeout=None):
@@ -74,7 +75,7 @@ class HelloCash:
                 if self.nennt_limit else _kopf()
             pfad, _, frage = req.full_url.removeprefix(hellocash.BASIS_URL).partition("?")
             self.abrufe.append(pfad)
-            if self.kaputt_ab is not None and len(self.abrufe) > self.kaputt_ab:
+            if len(self.abrufe) in self.aussetzer or (self.kaputt_ab is not None and len(self.abrufe) > self.kaputt_ab):
                 raise urllib.error.HTTPError(req.full_url, 500, "x", _kopf(), io.BytesIO(b"{}"))
         if pfad in self.listen:
             p = dict(x.split("=") for x in frage.split("&"))
@@ -144,6 +145,43 @@ def test_nach_fehler_geht_es_weiter_und_nichts_doppelt(umgebung):
     vorher = len(hc.abrufe)
     assert _laden(["artikel"])["fertig"]
     assert len(hc.abrufe) - vorher <= 1 + 200 - 90   # Liste + nur noch Fehlendes
+
+
+def test_einzelne_aussetzer_brechen_nicht_ab(umgebung):
+    uhr, bauen = umgebung
+    hc = bauen(limit=60, artikel=100)
+    hc.aussetzer = {5, 40, 41, 80}
+    s = _laden(["artikel"])
+    assert s["fertig"] and s["fehler"] is None and s["geholt"] == 100
+
+
+def test_uebernahme_grosser_bestand(umgebung):
+    """1.200 Artikel und 1.200 Kunden: Vorschau und Übernahme vollständig und zügig."""
+    import time
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from database.models import Artikel, Base, Kunde, Unternehmen, UstSatz
+    from utils.hellocash_uebernahme import uebernehmen
+
+    uhr, bauen = umgebung
+    bauen(limit=60, artikel=1200, kunden=1200)
+    assert _laden(["artikel", "kunden"])["fertig"]
+    eng = create_engine("sqlite://")
+    Base.metadata.create_all(eng)
+    db = sessionmaker(eng)()
+    db.add_all([Unternehmen(firmenname="T", strasse="S", hausnummer="1", plz="1", ort="O"),
+                UstSatz(satz=19, bezeichnung="19", ist_aktiv=True)])
+    db.commit()
+    for speichern in (False, True):
+        daten = hellocash_laden.geladen("tok", ["artikel", "kunden"])
+        beginn = time.monotonic()
+        erg = uebernehmen(db, artikel=daten["artikel"], dienstleistungen=None, kunden=daten["kunden"], bestaende=False)
+        dauer = time.monotonic() - beginn
+        print("Dauer", round(dauer, 1))
+        assert dauer < 120
+        assert {z["aktion"] for z in erg["artikel"] + erg["kunden"]} == {"neu"}
+        db.commit() if speichern else db.rollback()
+        assert db.query(Artikel).count() == db.query(Kunde).count() == (1200 if speichern else 0)
 
 
 def test_verknuepfte_artikel_ohne_einzelabfrage(umgebung):

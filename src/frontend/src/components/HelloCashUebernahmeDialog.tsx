@@ -117,7 +117,9 @@ export function HelloCashUebernahmeDialog({ lagerfuehrung, onSchliessen }: {
   useEffect(() => {
     let offen = true
     helloCashLadeStand().then(s => {
-      if (!offen || (!s.laeuft && !s.fertig)) return
+      if (!offen) return
+      if (s.fehler) setFehler(s.fehler)   // im Hintergrund abgebrochen: beim nächsten Versuch geht es weiter
+      if (!s.laeuft && !s.fertig) return
       const gewaehlt = {
         artikel: s.bereiche.includes('artikel'), dienstleistungen: s.bereiche.includes('dienstleistungen'),
         kunden: s.bereiche.includes('kunden'), bestaende: lagerfuehrung,
