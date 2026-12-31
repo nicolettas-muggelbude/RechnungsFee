@@ -270,3 +270,62 @@ def test_entwurf_wird_nicht_geprueft(db):
     db.query(Rechnung).filter(Rechnung.id == r.id).update({"ist_entwurf": True})
     db.commit()
     assert _regeln(db) == []
+
+
+# --- Issue #724: Vorsteuer verpasst, Satz passt nicht zur Kategorie ----------
+
+def _vorsteuer_prozent(db, kat, prozent):
+    _kat(db, kat).vorsteuer_prozent = prozent
+    db.commit()
+
+
+@pytest.mark.parametrize("tag", [ALT, NEU])
+def test_kategorie_erlaubt_abzug_erst_spaeter(db, tag):
+    """„Reisekosten – ÖPNV“ stand bis Migration 178 auf 0 % Vorsteuer."""
+    _vorsteuer_prozent(db, "Reisekosten – ÖPNV", 0)
+    r = _rechnung(db, "Reisekosten – ÖPNV", satz="7", netto="115.79", tag=tag)
+    e = _zahlen(db, r)
+    assert e.ust_betrag > 0 and e.vorsteuer_betrag == 0
+    assert _regeln(db) == []                       # Kategorie ohne Abzug ist in Ordnung
+    _vorsteuer_prozent(db, "Reisekosten – ÖPNV", 100)
+    treffer = pruefe_buchungen(db, date(2026, 1, 1), date(2026, 12, 31))
+    assert [(t["regel"], t["quelle"]) for t in treffer] == [
+        ("vorsteuer_fehlt", "journal" if tag == ALT else "rechnung")]
+
+
+def test_abzug_bewusst_abgewaehlt_oder_kleinunternehmer(db):
+    e = _buchung(db)
+    _setze(db, e.id, vorsteuer_betrag=0, vorsteuerabzug=False)
+    assert _regeln(db) == []
+    _setze(db, e.id, vorsteuerabzug=True)
+    assert _regeln(db) == ["vorsteuer_fehlt"]
+    db.query(Unternehmen).one().ist_kleinunternehmer = True
+    db.commit()
+    assert _regeln(db) == []
+
+
+@pytest.mark.parametrize("tag", [ALT, NEU])
+def test_kleinunternehmer_wechselt_zur_regelbesteuerung(db, tag):
+    """Zahlungen und Rechnungen aus der §19-Zeit haben zu Recht keine Vorsteuer."""
+    unt = db.query(Unternehmen).one()
+    unt.ist_kleinunternehmer = True
+    db.commit()
+    _zahlen(db, _rechnung(db, "Büromaterial", tag=tag))
+    unt.ist_kleinunternehmer = False
+    db.commit()
+    assert "vorsteuer_fehlt" not in _regeln(db)
+
+
+@pytest.mark.parametrize("tag", [ALT, NEU])
+def test_satz_auf_kategorie_ohne_ust(db, tag):
+    kat = "Wareneinkauf Drittland (ohne USt)"
+    _zahlen(db, _rechnung(db, kat, satz="0", tag=tag, lieferant=2))
+    assert _regeln(db) == []
+    _zahlen(db, _rechnung(db, kat, netto="21.84", tag=tag, lieferant=2))
+    treffer = pruefe_buchungen(db, date(2026, 1, 1), date(2026, 12, 31))
+    assert [(t["regel"], t["quelle"]) for t in treffer] == [("satz_kategorie", "rechnung")]
+
+
+def test_satz_auf_kategorie_ohne_ust_direkt_gebucht(db):
+    _buchung(db, kat="Wareneinkauf Drittland (ohne USt)")
+    assert _regeln(db) == ["satz_kategorie"]

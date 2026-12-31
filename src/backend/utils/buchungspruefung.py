@@ -2,18 +2,22 @@
 Buchungsprüfung vor UStVA und DATEV-Export (Issue #725).
 
 Meldet Buchungen und Eingangsrechnungen eines Zeitraums, bei denen Angaben nicht zusammenpassen.
-Liest nur, ändert nichts und sperrt nichts. Vier Regeln:
+Liest nur, ändert nichts und sperrt nichts. Sechs Regeln:
 
 1. steuer_fehlt    - Steuersatz über 0 %, aber keine Steuer gebucht; §13b-Buchung mit 0 %
 2. rechnung        - Zahlung steuerlich anders gebucht als die Eingangsrechnung (§13b, Vorsteuer)
 3. ohne_kennzahl   - Buchung mit USt/Vorsteuer, die in keiner Kennzahl der UStVA ankommt
 4. land_kategorie  - Land des Lieferanten passt nicht zur Kategorie (wie der Hinweis im
                      Rechnungsformular, src/frontend/src/utils/landKategorie.ts - gemeinsam ändern!)
+5. vorsteuer_fehlt - ohne Vorsteuer gebucht, obwohl die Kategorie den Abzug (inzwischen) erlaubt, z. B.
+                     „Reisekosten – ÖPNV“ vor Migration 178 (Issue #724)
+6. satz_kategorie  - 7/19 % auf „Wareneinkauf Drittland (ohne USt)“ (Issue #724)
 
 Bewusst nicht gemeldet: stornierte Buchungen und ihre Stornos, Skonto, Verrechnungen, abgespaltene
 Teile einer Aufteilung (#617), §25a und Zahlungen mit anderer Kategorie ohne steuerliche Folge - die
 wählt man im Zahlungsfenster bewusst, und die finalisierte Rechnung lässt sich nicht mehr ändern.
 """
+import json
 from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Optional
@@ -28,6 +32,7 @@ SONDERFAELLE_EIGENE_STEUER = ("ig_erwerb", "13b_abs1", "13b_abs2")
 _OHNE_ZAHLUNG = ("Skonto", "Verrechnung")
 _EU = {l["code"] for l in EU_LAENDER} - {"DE"}
 _ALLGEMEINER_WARENEINKAUF = ("Wareneinkauf", "Wareneinkauf (7%)", "Wareneinkauf Nicht-EU")
+_OHNE_UST_KATEGORIE = "Wareneinkauf Drittland (ohne USt)"
 _Q = Decimal("0.01")
 
 _TIPP_ZAHLUNG = "Storniere die Buchung und buche sie mit den richtigen Angaben neu."
@@ -133,6 +138,76 @@ def _steuer_fehlt(e: Journaleintrag) -> Optional[dict]:
         f"Steuersatz {e.ust_satz.normalize():f} %, aber keine Umsatzsteuer gebucht.")
 
 
+def _abzug_verpasst(kat: Optional[Kategorie], ust: Decimal, vorsteuer: Decimal) -> bool:
+    """Steuer gebucht, Vorsteuer 0, die Kategorie ergäbe heute aber einen Abzug von mindestens 1 Cent."""
+    if kat is None or kat.kontenart == "Privat" or vorsteuer:
+        return False
+    return (abs(ust) * (kat.vorsteuer_prozent or 0) / 100).quantize(_Q, ROUND_HALF_UP) > 0
+
+
+def _vorsteuer_text(kat: Kategorie) -> str:
+    return f"Es ist keine Vorsteuer gebucht, die Kategorie „{kat.name}“ erlaubt den Abzug inzwischen aber."
+
+
+def _vorsteuer_fehlt(e: Journaleintrag) -> Optional[dict]:
+    # vorsteuerabzug=False: Abzug beim Buchen bewusst abgewählt oder damals Kleinunternehmer
+    if e.art != "Ausgabe" or not e.vorsteuerabzug or e.privatanteil_zu_id or e.zahlungsart in _OHNE_ZAHLUNG:
+        return None
+    if _steuer_aus_rechnung(e) or not _abzug_verpasst(e.kategorie, e.ust_betrag, e.vorsteuer_betrag):
+        return None
+    return _treffer_journal(e, "vorsteuer_fehlt", _vorsteuer_text(e.kategorie))
+
+
+def _vorsteuer_fehlt_rechnung(r: Rechnung) -> Optional[dict]:
+    """Wie _vorsteuer_fehlt(), für Eingangsrechnungen nach Soll-Prinzip (#338)."""
+    # Ohne Abzug finalisiert, weil damals Kleinunternehmer - steht nur in den eingefrorenen Stammdaten
+    try:
+        if json.loads(r.absender_snapshot or "{}").get("ist_kleinunternehmer") is not False:
+            return None
+    except ValueError:
+        return None
+    for a in r.vorsteuer_ansprueche:
+        if a.typ == "anspruch" and _abzug_verpasst(a.kategorie, a.ust_betrag, a.vorsteuer_betrag):
+            return _treffer_rechnung(
+                r, "vorsteuer_fehlt", _vorsteuer_text(a.kategorie),
+                "Storniere die Rechnung und wähle „Korrigierte Rechnung erfassen“.")
+    return None
+
+
+def _satz_text(satz: Decimal) -> str:
+    return (f"Die Kategorie „{_OHNE_UST_KATEGORIE}“ ist für Einkäufe ohne Umsatzsteuer gedacht, "
+            f"gebucht sind aber {satz.normalize():f} %. Vorsteuer wird dabei nicht abgezogen.")
+
+
+_TIPP_SATZ = (
+    "Für Dienstleistungen (z. B. Software) nimm „Drittland-Dienstleistungen“, für Waren mit Umsatzsteuer auf der "
+    "Rechnung „Wareneinkauf Drittland (USt bereits in Rechnung)“. "
+)
+
+
+def _satz_rechnung(r: Rechnung, kats: dict) -> Optional[dict]:
+    for p in r.positionen:
+        kat = kats.get(p.kategorie_id or r.kategorie_id)
+        if kat and kat.name == _OHNE_UST_KATEGORIE and p.ust_satz:
+            return _treffer_rechnung(
+                r, "satz_kategorie", _satz_text(p.ust_satz),
+                _TIPP_SATZ + "Storniere dazu die Rechnung und wähle „Korrigierte Rechnung erfassen“.")
+    return None
+
+
+def _satz_journal(e: Journaleintrag, kats: dict) -> Optional[dict]:
+    if e.art != "Ausgabe" or not e.ust_satz or e.zahlungsart in _OHNE_ZAHLUNG or e.privatanteil_zu_id:
+        return None
+    if e.kategorie is None or e.kategorie.name != _OHNE_UST_KATEGORIE:
+        return None
+    # Steht es schon so in der Rechnung, wird sie gemeldet und nicht die Zahlung
+    if e.rechnung is not None and _satz_rechnung(e.rechnung, kats):
+        return None
+    return _treffer_journal(
+        e, "satz_kategorie", _satz_text(e.ust_satz),
+        _TIPP_SATZ + (_TIPP_ZAHLUNG_NEU if e.rechnung_id else _TIPP_ZAHLUNG))
+
+
 def _passt_nicht_zur_rechnung(e: Journaleintrag, kats: dict, sonderfall_von, ist_ku: bool) -> Optional[dict]:
     r = e.rechnung
     if r is None or r.typ != "eingang" or e.zahlungsart in _OHNE_ZAHLUNG or e.privatanteil_zu_id:
@@ -229,9 +304,10 @@ def pruefe_buchungen(db: Session, von: date, bis: date) -> list[dict]:
 
     treffer: list[dict] = []
     for e in eintraege:
-        t = _steuer_fehlt(e) or _passt_nicht_zur_rechnung(e, kats, sonderfall_von, ist_ku)
+        t = (_steuer_fehlt(e) or _passt_nicht_zur_rechnung(e, kats, sonderfall_von, ist_ku)
+             or _satz_journal(e, kats))
         if t is None and not ist_ku:
-            t = _ohne_kennzahl(e, gemeldet)
+            t = _ohne_kennzahl(e, gemeldet) or _vorsteuer_fehlt(e)
         if t is None and e.art == "Ausgabe" and not e.privatanteil_zu_id and e.zahlungsart not in _OHNE_ZAHLUNG:
             t = _land_journal(db, e)
         if t:
@@ -246,7 +322,8 @@ def pruefe_buchungen(db: Session, von: date, bis: date) -> list[dict]:
     )
     for r in rechnungen:
         if r.id not in schon:
-            t = (None if ist_ku else _ohne_vorsteuer_anspruch(r, mit_anspruch)) or _land_rechnung(r, kats)
+            t = ((None if ist_ku else _ohne_vorsteuer_anspruch(r, mit_anspruch) or _vorsteuer_fehlt_rechnung(r))
+                 or _satz_rechnung(r, kats) or _land_rechnung(r, kats))
             if t:
                 treffer.append(t)
     return sorted(treffer, key=lambda t: (t["datum"], t["referenz"] or ""))

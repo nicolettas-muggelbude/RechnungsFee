@@ -2802,7 +2802,7 @@ export const getUStVAPosten = (zeitraum: string, kz: string) =>
 
 /** Issue #725: widersprüchliche Buchungen (Backend: utils/buchungspruefung.py) */
 export type BuchungsTreffer = {
-  regel: 'steuer_fehlt' | 'rechnung' | 'ohne_kennzahl' | 'land_kategorie'
+  regel: 'steuer_fehlt' | 'rechnung' | 'ohne_kennzahl' | 'land_kategorie' | 'vorsteuer_fehlt' | 'satz_kategorie'
   text: string
   tipp: string
   quelle: 'journal' | 'rechnung'

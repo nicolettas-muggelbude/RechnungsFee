@@ -1097,7 +1097,7 @@ def ustva_posten(
 
 
 class BuchungsTreffer(BaseModel):
-    regel: str  # steuer_fehlt | rechnung | ohne_kennzahl | land_kategorie
+    regel: str  # steuer_fehlt | rechnung | ohne_kennzahl | land_kategorie | vorsteuer_fehlt | satz_kategorie
     text: str
     tipp: str
     quelle: str  # journal | rechnung
