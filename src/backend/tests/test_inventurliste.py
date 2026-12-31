@@ -86,3 +86,12 @@ def test_pdf_kuerzt_lange_bezeichnung_nicht(db):
     pdf = inventurliste_export(stichtag=date(2026, 12, 31), format="pdf", db=db).body
     text = " ".join(s.get_text() for s in pymupdf.open(stream=pdf, filetype="pdf"))
     assert text.count("ENDE") == 80 and "296.280,00 €" in text
+
+
+def test_minusbestand_zaehlt_mit_wert_0(db):
+    from api.inventurliste import _gesamtwert
+    _artikel(db, artikelnummer="ART-1", ek_netto=Decimal("10"), bestand_aktuell=Decimal("-7"), minusbestand_erlaubt=True)
+    _artikel(db, artikelnummer="ART-2", ek_netto=Decimal("4"), bestand_aktuell=Decimal("5"))
+    zeilen = _inventur_zeilen(db)
+    assert [(Decimal(z.bestand), z.wert) for z in zeilen] == [(Decimal("-7"), "0.00"), (Decimal("5"), "20.00")]
+    assert _gesamtwert(zeilen) == Decimal("20.00")

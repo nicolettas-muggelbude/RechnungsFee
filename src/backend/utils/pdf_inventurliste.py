@@ -106,7 +106,7 @@ def _spaltenbreiten(pdf: FPDF, zeilen: list[tuple]) -> dict[str, float]:
 def _row(pdf: FPDF, breiten: dict[str, float], werte: tuple,
          bold: bool = False, fill: bool = False, fill_color: tuple = (240, 240, 240)):
     pdf.set_font("DejaVu", "B" if bold else "", 9)
-    texte = {name: (pdf.multi_cell(breiten[name], ZEILE_H, wert, dry_run=True, output="LINES")
+    texte = {name: (pdf.multi_cell(breiten[name], ZEILE_H, wert, align="L", dry_run=True, output="LINES")
                     if name in ("artikelnr", "bezeichnung") else [wert])
              for name, wert in zip(SPALTEN, werte)}
     hoehe = ROW_H + (max(len(t) for t in texte.values()) - 1) * ZEILE_H

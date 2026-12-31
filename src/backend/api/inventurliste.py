@@ -52,7 +52,8 @@ def _inventur_zeilen(db: Session) -> list[InventurZeile]:
     )
     zeilen = []
     for a in artikel:
-        wert = (a.bestand_aktuell * a.ek_netto).quantize(Q, ROUND_HALF_UP) if a.ek_netto is not None else None
+        # Minusbestand (z. B. verkaufte Lizenzen) liegt nicht im Lager: Wert 0 statt negativ
+        wert = (max(a.bestand_aktuell, Decimal("0")) * a.ek_netto).quantize(Q, ROUND_HALF_UP) if a.ek_netto is not None else None
         zeilen.append(InventurZeile(
             artikel_id=a.id,
             # Issue #562: eigene Artikelnummer (Feld Artikelcode), sonst die automatische
