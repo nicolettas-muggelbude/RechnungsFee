@@ -3,7 +3,9 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { createKonto, updateKonto, getUnternehmen, getKontoDatevVorschlag, type Konto } from '../api/client'
+import { createKonto, updateKonto, getUnternehmen, getKontenAlle, getKontoDatevVorschlag, type Konto } from '../api/client'
+import { DatevDoppeltHinweis } from './DatevDoppeltHinweis'
+import { datevDoppeltFuerKonto, datevGlobaleNummern } from '../utils/datevNummern'
 import { InfoTooltip } from './InfoTooltip'
 import { DateInput } from './DateInput'
 import { validiereIban, ladeOpenIbanDaten, OPEN_IBAN_BANK_FALLBACK, OPEN_IBAN_BIC_FALLBACK, openIbanBankdatenFehlgeschlagen, OPEN_IBAN_LAND_TOOLTIP } from '../utils/iban'
@@ -130,6 +132,8 @@ export function KontoModal({ konto, initialIban, initialKennung, initialName, zI
   const standardInhaber = (unternehmen?.firmenname ?? '').trim()
     || [unternehmen?.vorname, unternehmen?.nachname].filter(Boolean).join(' ')
   // Issue #670: Anfangsbestand (außerhalb des zod-Schemas, nur mit eingeschalteten Kontoständen)
+  const { data: alleKonten = [] } = useQuery({ queryKey: ['konten'], queryFn: getKontenAlle })
+  const datevNummer = useWatch({ control, name: 'datev_kontonummer' })
   const kontostaendeAktiv = !!unternehmen?.kontostaende_aktiv
   const [abBetrag, setAbBetrag] = useState(konto?.anfangsbestand != null ? String(konto.anfangsbestand).replace('.', ',') : '')
   const [abDatum, setAbDatum] = useState(konto?.anfangsbestand_datum ?? '')
@@ -380,6 +384,8 @@ export function KontoModal({ konto, initialIban, initialKennung, initialName, zI
               aria-describedby="konto-datev-hilfe"
               className={inp}
             />
+            <DatevDoppeltHinweis nummer={datevNummer}
+              andere={unternehmen ? datevDoppeltFuerKonto(datevNummer, kontoart, konto?.id, alleKonten, datevGlobaleNummern(unternehmen)) : []} />
             <p id="konto-datev-hilfe" className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">
               Unter dieser Nummer erscheint das Konto im DATEV-Export für dein Steuerbüro. Neue Konten bekommen
               automatisch die nächste freie Nummer. Nennt dir dein Steuerbüro eine andere, trag sie hier ein.

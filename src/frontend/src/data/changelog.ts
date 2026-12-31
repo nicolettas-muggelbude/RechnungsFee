@@ -23,6 +23,13 @@ export type ChangelogVersion = {
 
 export const CHANGELOG: ChangelogVersion[] = [
   {
+    version: 'v0.7.23',
+    datum: 'in Arbeit',
+    eintraege: [
+      { typ: 'verbesserung', text: 'DATEV-Nummern: Ist eine Nummer schon bei einem anderen Konto oder bei der Handkasse eingetragen, erscheint jetzt ein Hinweis, z. B. wenn Ladenkasse und Handkasse beide auf 1000 stehen. Er steht unter Einstellungen → Konten und in der DATEV-Konfiguration beim Export. Speichern kannst du trotzdem.' },
+    ],
+  },
+  {
     version: 'v0.7.22',
     datum: 'Dezember 2026',
     eintraege: [
