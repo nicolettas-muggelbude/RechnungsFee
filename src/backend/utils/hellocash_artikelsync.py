@@ -347,6 +347,15 @@ def ean_nachtragen(db: Session, a: Artikel, hc: dict, bereich: str, alt: dict | 
     db.flush()
 
 
+def servicegruppe_nachtragen(db: Session, a: Artikel, hc: dict, bereich: str, alt: dict | None) -> None:
+    """Die Übernahme ließ die Servicegruppe bis v0.7.22 weg: noch nie abgeglichen und in RechnungsFee
+    leer → einmal aus helloCash übernehmen statt für jede Dienstleistung eine Abweichung zu melden."""
+    from utils.hellocash_uebernahme import servicegruppe_fehlt
+    if bereich == "dienstleistung" and servicegruppe_fehlt(a, alt) and _hc_gruppe(db, hc, bereich):
+        _nach_rf(db, a, "gruppe", hc, bereich)
+        db.refresh(a, ["gruppe_obj"])
+
+
 def _nach_rf(db: Session, a: Artikel, feld: str, hc: dict, bereich: str) -> None:
     """Wert aus helloCash übernehmen. ValueError, wenn er in RechnungsFee nicht geht."""
     if feld == "name":
@@ -533,6 +542,8 @@ class _Abgleich:
             return hc
         if ist_detail(hc):
             stand["geprueft"] = self.jetzt
+            servicegruppe_nachtragen(self.db, a, hc, bereich, alt)
+            rf = stand_rf(a, bereich)
         hcv = stand_hc(self.db, hc, bereich)
         felder = [f for f, _ in FELDER[bereich] if f in hcv]
         neu = dict(alt or {})

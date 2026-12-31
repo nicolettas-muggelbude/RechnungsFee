@@ -266,6 +266,22 @@ def _artikel_uebernehmen(lauf: _Lauf, liste: list[dict]) -> list[dict]:
     return zeilen
 
 
+def servicegruppe_fehlt(a: Artikel, felder: dict | None) -> bool:
+    """Dienstleistung ohne Gruppe, deren Gruppe noch nie mit helloCash abgeglichen wurde (felder =
+    abgeglichener Stand der Verknüpfung). Die Übernahme ließ die Servicegruppe bis v0.7.22 weg."""
+    return a.typ == "dienstleistung" and a.gruppe_id is None and "gruppe" not in (felder or {})
+
+
+def _servicegruppe_ergaenzen(lauf: _Lauf, hc_id: str, zeile: dict, hc: dict) -> None:
+    from utils.hellocash_artikelsync import stand_lesen
+    name = _kategorie_name(hc)
+    a = lauf.db.get(Artikel, zeile["ziel_id"])
+    v = lauf.db.query(HelloCashVerknuepfung).filter_by(bereich="dienstleistung", hellocash_id=hc_id).one()
+    if name and servicegruppe_fehlt(a, stand_lesen(v).get("felder")):
+        a.gruppe_id = lauf.gruppe("dienstleistung", name)
+        zeile["grund"] = "; ".join(t for t in (zeile["grund"], f"ergänzt: Servicegruppe {name}") if t)
+
+
 def _dienstleistungen_uebernehmen(lauf: _Lauf, liste: list[dict]) -> list[dict]:
     zeilen = []
     for hc in liste:
@@ -276,12 +292,16 @@ def _dienstleistungen_uebernehmen(lauf: _Lauf, liste: list[dict]) -> list[dict]:
             continue
         ziel_id = lauf.verknuepfung("dienstleistung", hc_id)
         if ziel_id:
-            zeilen.append(_zeile(hc_id, name, "verknuepft", "", lauf.db.get(Artikel, ziel_id)))
+            z = _zeile(hc_id, name, "verknuepft", "", lauf.db.get(Artikel, ziel_id))
+            _servicegruppe_ergaenzen(lauf, hc_id, z, hc)
+            zeilen.append(z)
             continue
         ean = _ean(hc.get("ean_code"))
         z = _treffer_auswerten(lauf, "dienstleistung", hc_id, name,
                                _artikel_treffer(lauf, "dienstleistung", [_text(hc.get("ean_code"))], name, ean))
         if z:
+            if z["aktion"] == "verknuepfen":
+                _servicegruppe_ergaenzen(lauf, hc_id, z, hc)
             zeilen.append(z)
             continue
         satz, fehler = _satz_pruefen(lauf, hc.get("tax_rate"))
@@ -291,7 +311,8 @@ def _dienstleistungen_uebernehmen(lauf: _Lauf, liste: list[dict]) -> list[dict]:
         a = _neuer_artikel(
             lauf, "dienstleistung", name=name, satz=satz,
             brutto=_zahl(hc.get("gross_selling_price")) or Decimal("0"), ek_netto=None, code="", ean=ean,
-            beschreibung=_text(hc.get("comment")), einheit="Stück", gruppe_id=None,
+            beschreibung=_text(hc.get("comment")), einheit="Stück",
+            gruppe_id=lauf.gruppe("dienstleistung", _kategorie_name(hc)),
         )
         lauf.verknuepfen("dienstleistung", hc_id, a.id)
         zeilen.append(_zeile(hc_id, name, "neu", "", a))

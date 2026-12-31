@@ -32,6 +32,7 @@ export const CHANGELOG: ChangelogVersion[] = [
       { typ: 'verbesserung', text: 'Buchungen prüfen: Eine Eingangsrechnung erscheint nur noch in einem Zeitraum statt in dem der Rechnung und in dem der Zahlung. Es zählt der Zeitraum, in den ihre Vorsteuer gehört: bei Rechnungen ab Oktober 2026 das Rechnungsdatum, davor das Datum der ersten Zahlung. Danke an pstirnberg (Issue #724).' },
       { typ: 'verbesserung', text: 'Buchungen prüfen: Hinweise zu Land und Kategorie lassen sich mit „Geprüft“ ausblenden, wenn die Buchung so richtig ist. Danke an pstirnberg (Issue #724).' },
       { typ: 'verbesserung', text: 'DATEV-Export: In der DATEV-Konfiguration stehen jetzt alle deine Konten mit ihrer DATEV-Nummer, auch Kassen und Zahlungsdienstleister wie SumUp oder Mollie, und lassen sich dort ändern. Bisher gab es nur die vier festen Felder für Bar, Bank, Karte und PayPal. Die Nummern sind dieselben wie unter Einstellungen → Konten.' },
+      { typ: 'fix', text: 'helloCash: „Stammdaten übernehmen“ legt bei Dienstleistungen jetzt auch die Servicegruppe an und ordnet sie zu. Bisher klappte das nur bei Artikeln. Bei schon übernommenen Dienstleistungen ohne Gruppe trägt der nächste Abgleich sie nach, ohne eingeschalteten Artikelabgleich ein erneutes „Stammdaten übernehmen“.' },
     ],
   },
   {

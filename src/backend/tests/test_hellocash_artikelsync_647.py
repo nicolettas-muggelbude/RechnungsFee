@@ -570,3 +570,24 @@ def test_uebernahme_trennt_code_und_ean(db, kasse):
     uebernehmen(db, artikel=[hc], dienstleistungen=[], kunden=None, bestaende=False)
     a = db.query(Artikel).filter_by(bezeichnung="Maus").one()
     assert (a.artikelcode, a.ean) == ("M-1", "4006381333931")
+
+
+def test_servicegruppe_aus_alter_uebernahme_wird_nachgetragen(db, kasse):
+    d = _artikel(db, name="Einrichtung", bestand="0", typ="dienstleistung", preis="59.50")
+    hc_api.artikel_abgleich(db=db)
+    v = db.query(HelloCashVerknuepfung).filter_by(bereich="dienstleistung", ziel_id=d.id).one()
+    kasse["kat"]["dienstleistung"][77] = {"id": 77, "name": "Werkstatt", "status": "active"}
+    kasse["dienstleistung"][int(v.hellocash_id)]["category_id"] = 77
+    v.abgleich_stand = None   # wie nach der Übernahme: verknüpft, noch nie abgeglichen
+    db.commit()
+    erg = hc_api.artikel_abgleich(db=db)
+    db.refresh(d)
+    assert d.gruppe_obj.name == "Werkstatt" and erg.abweichungen == []
+    kasse["puts"].clear()
+    # danach bewusst geleert: normale Änderung in RechnungsFee, geht nach helloCash
+    d.gruppe_id = None
+    db.commit()
+    erg = hc_api.artikel_abgleich(db=db)
+    db.refresh(d)
+    assert d.gruppe_id is None and erg.abweichungen == []
+    assert kasse["puts"] == [("dienstleistung", int(v.hellocash_id), {"category_id": None})]

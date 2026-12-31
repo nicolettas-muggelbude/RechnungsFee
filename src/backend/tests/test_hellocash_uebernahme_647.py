@@ -147,6 +147,28 @@ def test_dienstleistung_neu_und_ueber_namen_verknuepft(db):
     assert db.query(HelloCashVerknuepfung).filter_by(bereich="dienstleistung").count() == 2
 
 
+def _hc_dl(i, name, kat):
+    return {"id": i, "name": name, "ean_code": "", "tax_rate": 19, "gross_selling_price": 8, "comment": "",
+            "category_id": 3 if kat else None, "category": {"id": 3, "name": kat} if kat else None}
+
+
+def test_servicegruppe_wird_angelegt_und_nachgetragen(db):
+    alt = _ein_artikel(db, typ="dienstleistung", bezeichnung="Inspektion")
+    leer = _ein_artikel(db, typ="dienstleistung", bezeichnung="Bewusst ohne", artikelnummer="ART-9002")
+    db.add_all([HelloCashVerknuepfung(bereich="dienstleistung", hellocash_id="1", ziel_id=alt.id),
+                HelloCashVerknuepfung(bereich="dienstleistung", hellocash_id="3", ziel_id=leer.id,
+                                      abgleich_stand='{"felder": {"gruppe": "Werkstatt"}}')])
+    db.flush()
+    erg = uebernehmen(db, artikel=None, kunden=None, dienstleistungen=[
+        _hc_dl(1, "Inspektion", "Werkstatt"), _hc_dl(2, "Schlauch wechseln", "Werkstatt"),
+        _hc_dl(3, "Bewusst ohne", "Werkstatt"), _hc_dl(4, "Beratung", None)])
+    zeilen = erg["dienstleistungen"]
+    neu, ohne = (db.get(Artikel, zeilen[i]["ziel_id"]) for i in (1, 3))
+    assert (neu.gruppe_obj.typ, neu.gruppe_obj.name) == ("dienstleistung", "Werkstatt")
+    assert alt.gruppe_id == neu.gruppe_id and zeilen[0]["grund"] == "ergänzt: Servicegruppe Werkstatt"
+    assert leer.gruppe_id is None and ohne.gruppe_id is None
+
+
 def test_kunden_neu_und_ueber_email_verknuepft(db):
     db.add(Kunde(vorname="Max", nachname="Muster", email="max@example.de", kundennummer="K-1"))
     db.flush()
