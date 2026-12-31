@@ -66,11 +66,14 @@ def _inventur_zeilen(db: Session) -> list[InventurZeile]:
     return zeilen
 
 
+def _gesamtwert(zeilen: list[InventurZeile]) -> Decimal:
+    return sum((Decimal(z.wert) for z in zeilen if z.wert is not None), Decimal("0")).quantize(Q, ROUND_HALF_UP)
+
+
 @router.get("/berechnen", response_model=InventurlisteErgebnis)
 def berechne_inventurliste(stichtag: date = Query(default_factory=date.today), db: Session = Depends(get_db)):
     zeilen = _inventur_zeilen(db)
-    gesamtwert = sum((Decimal(z.wert) for z in zeilen if z.wert is not None), Decimal("0"))
-    return InventurlisteErgebnis(stichtag=stichtag, zeilen=zeilen, gesamtwert=str(gesamtwert.quantize(Q, ROUND_HALF_UP)))
+    return InventurlisteErgebnis(stichtag=stichtag, zeilen=zeilen, gesamtwert=str(_gesamtwert(zeilen)))
 
 
 @router.get("/export")
@@ -82,15 +85,17 @@ def inventurliste_export(
     zeilen = _inventur_zeilen(db)
 
     if format == "csv":
+        from utils.pdf_inventurliste import _fmt_menge
         out = io.StringIO()
         writer = csv.writer(out, delimiter=";")
         writer.writerow(["Artikelnr.", "Bezeichnung", "Bestand", "Einheit", "EK-Preis (netto)", "Wert (netto)"])
         for z in zeilen:
             writer.writerow([
-                z.artikelnummer, z.bezeichnung, z.bestand, z.einheit,
+                z.artikelnummer, z.bezeichnung, _fmt_menge(z.bestand), z.einheit,
                 f"{Decimal(z.ek_netto):.2f}".replace(".", ",") if z.ek_netto is not None else "",
                 f"{Decimal(z.wert):.2f}".replace(".", ",") if z.wert is not None else "",
             ])
+        writer.writerow(["Gesamtwert", "", "", "", "", f"{_gesamtwert(zeilen):.2f}".replace(".", ",")])
         csv_bytes = ("﻿" + out.getvalue()).encode("utf-8")
         return Response(
             content=csv_bytes,

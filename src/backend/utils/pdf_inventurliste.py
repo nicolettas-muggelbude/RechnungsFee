@@ -41,8 +41,11 @@ def _fmt_menge(val) -> str:
     return f"{d:f}".replace(".", ",")
 
 
-COL = {"artikelnr": 28, "bezeichnung": 62, "bestand": 30, "ek": 30, "wert": 30}
+SPALTEN = ("artikelnr", "bezeichnung", "bestand", "ek", "wert")
+KOPF = ("Artikelnr.", "Bezeichnung", "Bestand", "EK (netto)", "Wert (netto)")
 ROW_H = 6.5
+ZEILE_H = 4.5          # jede weitere Zeile bei umgebrochenem Text
+MAX_ARTIKELNR = 50     # längere Nummern brechen um, damit die Bezeichnung Platz behält
 
 
 class InventurlistePDF(FPDF):
@@ -88,43 +91,58 @@ class InventurlistePDF(FPDF):
         self.set_text_color(0, 0, 0)
 
 
-def _row(pdf: FPDF, artikelnr: str, bezeichnung: str, bestand: str, ek: str, wert: str,
+def _spaltenbreiten(pdf: FPDF, zeilen: list[tuple]) -> dict[str, float]:
+    """Breiten nach dem längsten Inhalt, die Bezeichnung bekommt den Rest der Seite."""
+    pdf.set_font("DejaVu", "B", 9)
+    breiten = {}
+    for i, name in enumerate(SPALTEN):
+        if name != "bezeichnung":
+            breiten[name] = max(pdf.get_string_width(z[i]) for z in zeilen) + 4
+    breiten["artikelnr"] = min(breiten["artikelnr"], MAX_ARTIKELNR)
+    breiten["bezeichnung"] = pdf.epw - sum(breiten.values())
+    return breiten
+
+
+def _row(pdf: FPDF, breiten: dict[str, float], werte: tuple,
          bold: bool = False, fill: bool = False, fill_color: tuple = (240, 240, 240)):
-    style = "B" if bold else ""
-    pdf.set_font("DejaVu", style, 9)
+    pdf.set_font("DejaVu", "B" if bold else "", 9)
+    texte = {name: (pdf.multi_cell(breiten[name], ZEILE_H, wert, dry_run=True, output="LINES")
+                    if name in ("artikelnr", "bezeichnung") else [wert])
+             for name, wert in zip(SPALTEN, werte)}
+    hoehe = ROW_H + (max(len(t) for t in texte.values()) - 1) * ZEILE_H
+    if pdf.will_page_break(hoehe):
+        pdf.add_page()
+    x, y = pdf.l_margin, pdf.get_y()
     if fill:
         pdf.set_fill_color(*fill_color)
-    pdf.cell(COL["artikelnr"],    ROW_H, artikelnr,   border=0, fill=fill)
-    pdf.cell(COL["bezeichnung"],  ROW_H, bezeichnung, border=0, fill=fill)
-    pdf.cell(COL["bestand"],      ROW_H, bestand,     border=0, align="R", fill=fill)
-    pdf.cell(COL["ek"],           ROW_H, ek,          border=0, align="R", fill=fill)
-    pdf.cell(COL["wert"],         ROW_H, wert,        border=0, align="R", fill=fill, ln=True)
+        pdf.rect(x, y, pdf.epw, hoehe, style="F")
+    for name in SPALTEN:
+        for i, zeile in enumerate(texte[name]):
+            pdf.set_xy(x, y + (ROW_H - ZEILE_H) / 2 + i * ZEILE_H)
+            pdf.cell(breiten[name], ZEILE_H, zeile, align="L" if name in ("artikelnr", "bezeichnung") else "R")
+        x += breiten[name]
+    pdf.set_xy(pdf.l_margin, y + hoehe)
 
 
 def erstelle_inventurliste_pdf(unternehmen: dict, zeilen: list[dict], stichtag: date) -> bytes:
     pdf = InventurlistePDF(unternehmen, f"Inventurliste zum {stichtag.strftime('%d.%m.%Y')}")
 
-    _row(pdf, "Artikelnr.", "Bezeichnung", "Bestand", "EK (netto)", "Wert (netto)",
-         bold=True, fill=True, fill_color=(220, 220, 220))
+    gesamt = sum((Decimal(z["wert"]) for z in zeilen if z["wert"] is not None), Decimal("0"))
+    inhalt = [(
+        z["artikelnummer"],
+        z["bezeichnung"] or "",
+        f"{_fmt_menge(z['bestand'])} {z['einheit']}",
+        _fmt_euro(z["ek_netto"]) if z["ek_netto"] is not None else "–",
+        _fmt_euro(z["wert"]) if z["wert"] is not None else "–",
+    ) for z in zeilen]
+    breiten = _spaltenbreiten(pdf, [KOPF, *inhalt, ("", "", "", "", _fmt_euro(gesamt))])
+
+    _row(pdf, breiten, KOPF, bold=True, fill=True, fill_color=(220, 220, 220))
     pdf.set_draw_color(200, 200, 200)
     pdf.line(pdf.l_margin, pdf.get_y(), pdf.w - pdf.r_margin, pdf.get_y())
 
-    gesamt = Decimal("0")
-    for i, z in enumerate(zeilen):
-        wert = Decimal(z["wert"]) if z["wert"] is not None else None
-        if wert is not None:
-            gesamt += wert
-        fill = i % 2 == 0
-        _row(
-            pdf,
-            z["artikelnummer"],
-            (z["bezeichnung"] or "")[:40],
-            f"{_fmt_menge(z['bestand'])} {z['einheit']}",
-            _fmt_euro(z["ek_netto"]) if z["ek_netto"] is not None else "–",
-            _fmt_euro(wert) if wert is not None else "–",
-            fill=fill,
-            fill_color=(248, 248, 248),
-        )
+    for i, werte in enumerate(inhalt):
+        _row(pdf, breiten, werte, fill=i % 2 == 0, fill_color=(248, 248, 248))
 
     if not zeilen:
         pdf.set_font("DejaVu", "", 9)
@@ -136,7 +154,7 @@ def erstelle_inventurliste_pdf(unternehmen: dict, zeilen: list[dict], stichtag: 
     pdf.line(pdf.l_margin, pdf.get_y(), pdf.w - pdf.r_margin, pdf.get_y())
     pdf.set_font("DejaVu", "B", 9)
     pdf.set_fill_color(235, 245, 255)
-    pdf.cell(COL["artikelnr"] + COL["bezeichnung"] + COL["bestand"] + COL["ek"], ROW_H, "  Gesamtwert", border=0, fill=True)
-    pdf.cell(COL["wert"], ROW_H, _fmt_euro(gesamt), border=0, align="R", fill=True, ln=True)
+    pdf.cell(pdf.epw - breiten["wert"], ROW_H, "  Gesamtwert", border=0, fill=True)
+    pdf.cell(breiten["wert"], ROW_H, _fmt_euro(gesamt), border=0, align="R", fill=True, ln=True)
 
     return bytes(pdf.output())
