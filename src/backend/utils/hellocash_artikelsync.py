@@ -666,6 +666,14 @@ class _Abgleich:
                 self.db.add(Lagerbewegung(artikel_id=a.id, rechnung_id=None, menge=neu - alt, art="korrektur",
                                           kommentar="Bestand aus helloCash übernommen"))
                 self.bestand.append({"artikel_id": a.id, "name": _name(a), "text": f"Bestand aus helloCash übernommen: {_menge(neu)}"})
+            if neu < 0 and not a.minusbestand_erlaubt and _ja(hc.get("negative_stock")) == "1":
+                # Minusbestand übernommen → auch die Erlaubnis dazu, statt sie als Abweichung zu melden
+                a.minusbestand_erlaubt = True
+                stand.setdefault("felder", {})["minusbestand"] = "1"
+                for abw in self.abweichungen:
+                    if (abw["bereich"], abw["hellocash_id"]) == ("artikel", v.hellocash_id):
+                        abw["felder"] = [f for f in abw["felder"] if f["feld"] != "minusbestand"]
+                self.abweichungen = [abw for abw in self.abweichungen if abw["felder"]]
             stand.update(bestand=str(neu), ab=self.jetzt)
             stand_setzen(v, stand)
         self.db.flush()

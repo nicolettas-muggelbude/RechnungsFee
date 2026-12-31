@@ -93,6 +93,15 @@ def test_vorhandener_artikel_ueber_ean_verknuepft_mit_bestandskorrektur(db):
     assert db.query(Artikel).count() == 1
 
 
+def test_verknuepfter_artikel_uebernimmt_minusbestand_erlaubt(db):
+    a = _ein_artikel(db, bezeichnung="Lizenz")
+    b = _ein_artikel(db, bezeichnung="Reifen", artikelnummer="ART-9002", mindestbestand=Decimal("4"))
+    uebernehmen(db, artikel=[_hc_artikel("21", "Lizenz", stocks=-7, min_stocks=0, negative_stock=True),
+                             _hc_artikel("22", "Reifen", stocks=-1)], dienstleistungen=None, kunden=None)
+    assert (a.bestand_aktuell, a.minusbestand_erlaubt, a.mindestbestand) == (Decimal("-7"), True, Decimal("0"))
+    assert (b.bestand_aktuell, b.minusbestand_erlaubt, b.mindestbestand) == (Decimal("-1"), False, Decimal("4"))
+
+
 def test_zweiter_lauf_aendert_nichts(db):
     hc = [_hc_artikel("30", "Kette")]
     uebernehmen(db, artikel=hc, dienstleistungen=None, kunden=None)

@@ -55,6 +55,10 @@ def _bestand_gefuehrt(hc: dict) -> bool:
     return str(hc.get("stock_status", "1")) != "2"
 
 
+def _minus_erlaubt(hc: dict) -> bool:
+    return str(hc.get("negative_stock")).lower() in ("true", "1")
+
+
 def _kategorie_name(hc: dict) -> str:
     kat = hc.get("category")
     return _text(kat.get("name")) if isinstance(kat, dict) else ""
@@ -137,6 +141,9 @@ class _Lauf:
             return
         alt = Decimal(artikel.bestand_aktuell or 0)
         artikel.lager_aktiv = True
+        artikel.minusbestand_erlaubt = _minus_erlaubt(hc)
+        if not artikel.mindestbestand:
+            artikel.mindestbestand = _zahl(hc.get("min_stocks")) or Decimal("0")
         if neu != alt:
             artikel.bestand_aktuell = neu
             self.db.add(Lagerbewegung(artikel_id=artikel.id, rechnung_id=None, menge=neu - alt,
@@ -259,7 +266,7 @@ def _artikel_uebernehmen(lauf: _Lauf, liste: list[dict]) -> list[dict]:
             a.lager_aktiv = True
             a.bestand_aktuell = bestand or Decimal("0")
             a.mindestbestand = _zahl(hc.get("min_stocks")) or Decimal("0")
-            a.minusbestand_erlaubt = str(hc.get("negative_stock")).lower() in ("true", "1")
+            a.minusbestand_erlaubt = _minus_erlaubt(hc)
             z["bestand_neu"] = str(a.bestand_aktuell)
         lauf.verknuepfen("artikel", hc_id, a.id)
         zeilen.append(z)

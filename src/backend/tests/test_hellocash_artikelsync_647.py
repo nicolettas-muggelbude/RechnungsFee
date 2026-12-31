@@ -591,3 +591,16 @@ def test_servicegruppe_aus_alter_uebernahme_wird_nachgetragen(db, kasse):
     db.refresh(d)
     assert d.gruppe_id is None and erg.abweichungen == []
     assert kasse["puts"] == [("dienstleistung", int(v.hellocash_id), {"category_id": None})]
+
+
+def test_uebernommener_minusbestand_bringt_erlaubnis_mit(db, kasse):
+    a = _artikel(db, name="Lizenz", bestand="0")
+    hc_api.artikel_abgleich(db=db)
+    v = db.query(HelloCashVerknuepfung).filter_by(bereich="artikel", ziel_id=a.id).one()
+    kasse["artikel"][int(v.hellocash_id)].update(stocks=-3, negative_stock=True)
+    v.abgleich_stand = None   # verknüpft, noch kein Startbestand
+    db.commit()
+    erg = hc_api.artikel_abgleich(db=db)
+    db.refresh(a)
+    assert a.bestand_aktuell == Decimal("-3") and a.minusbestand_erlaubt is True and erg.abweichungen == []
+    assert hc_api.artikel_abgleich(db=db).abweichungen == []
