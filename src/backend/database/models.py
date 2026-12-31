@@ -1499,7 +1499,7 @@ class Forderung(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     typ: Mapped[str] = mapped_column(String(50), default="lieferantenguthaben", nullable=False)
-    # offen | ausgeglichen | ausgebucht
+    # offen | ausgeglichen | ausgebucht | storniert (Zahlung zurückgenommen, Issue #724)
     status: Mapped[str] = mapped_column(String(20), default="offen", nullable=False)
     betrag: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     waehrung: Mapped[str] = mapped_column(String(3), default="EUR", nullable=False)
