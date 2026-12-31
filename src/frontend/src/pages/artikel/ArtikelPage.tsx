@@ -1016,7 +1016,7 @@ function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => vo
         {unt?.lagerführung_aktiv && artikel.lager_aktiv && (() => {
           const bestand = parseFloat(String(artikel.bestand_aktuell))
           const mindest = parseFloat(String(artikel.mindestbestand))
-          const unterschritten = bestand <= mindest
+          const unterschritten = mindest > 0 && bestand <= mindest  // 0 = kein Mindestbestand festgelegt
           return (
             <div>
               <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wide mb-2">Lager</p>

@@ -33,6 +33,7 @@ export const CHANGELOG: ChangelogVersion[] = [
       { typ: 'verbesserung', text: 'Buchungen prüfen: Hinweise zu Land und Kategorie lassen sich mit „Geprüft“ ausblenden, wenn die Buchung so richtig ist. Danke an pstirnberg (Issue #724).' },
       { typ: 'verbesserung', text: 'DATEV-Export: In der DATEV-Konfiguration stehen jetzt alle deine Konten mit ihrer DATEV-Nummer, auch Kassen und Zahlungsdienstleister wie SumUp oder Mollie, und lassen sich dort ändern. Bisher gab es nur die vier festen Felder für Bar, Bank, Karte und PayPal. Die Nummern sind dieselben wie unter Einstellungen → Konten.' },
       { typ: 'fix', text: 'helloCash: „Stammdaten übernehmen“ legt bei Dienstleistungen jetzt auch die Servicegruppe an und ordnet sie zu. Bisher klappte das nur bei Artikeln. Bei schon übernommenen Dienstleistungen ohne Gruppe trägt der nächste Abgleich sie nach, ohne eingeschalteten Artikelabgleich ein erneutes „Stammdaten übernehmen“.' },
+      { typ: 'verbesserung', text: 'Lager: Mindestbestand 0 bedeutet jetzt „keiner festgelegt“. Solche Artikel melden keinen erreichten Schwellwert mehr, weder im Artikelstamm noch auf dem Dashboard, auch nicht bei Bestand 0 oder erlaubtem Minusbestand (z. B. Lizenzen). Möchtest du bei ausverkauften Artikeln gewarnt werden, trage einen Mindestbestand ab 1 ein.' },
     ],
   },
   {

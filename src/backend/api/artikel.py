@@ -575,12 +575,14 @@ def archiviere_artikel(artikel_id: int, db: Session = Depends(get_db)):
 
 @router.get("/lagerwarnung/liste", response_model=list[ArtikelResponse])
 def get_lagerwarnung(db: Session = Depends(get_db)):
-    """Artikel mit aktivierter Lagerführung deren Bestand den Mindestbestand erreicht oder unterschreitet."""
+    """Artikel mit aktivierter Lagerführung deren Bestand den Mindestbestand erreicht oder unterschreitet.
+    Mindestbestand 0 = keiner festgelegt, dann keine Warnung (auch nicht bei Minusbestand, z. B. Lizenzen)."""
     return (
         db.query(Artikel)
         .filter(
             Artikel.lager_aktiv == True,   # noqa: E712
             Artikel.aktiv == True,          # noqa: E712
+            Artikel.mindestbestand > 0,
             Artikel.bestand_aktuell <= Artikel.mindestbestand,
         )
         .order_by(Artikel.bezeichnung)
