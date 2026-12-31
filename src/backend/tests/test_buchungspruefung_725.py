@@ -147,6 +147,18 @@ def test_nur_gewaehlter_zeitraum(db):
         buchungen_pruefen(None, ALT, None, db)
 
 
+@pytest.mark.parametrize("tag,gemeldet_in", [(date(2026, 5, 10), "2026-Q3"), (NEU, "2026-Q4")])
+def test_rechnung_nur_in_einem_zeitraum(db, tag, gemeldet_in):
+    """Issue #724: Rechnung und Zahlung in verschiedenen Quartalen - vorher in beiden gemeldet."""
+    r = _rechnung(db, "Büromaterial", tag=tag, lieferant=2)
+    zahltag = date(2026, 8, 5) if tag < NEU else date(2027, 1, 5)
+    unbezahlt = {q for q in ("2026-Q2", "2026-Q3", "2026-Q4", "2027-Q1") if buchungen_pruefen(q, None, None, db)}
+    assert unbezahlt == {"2026-Q2" if tag < NEU else "2026-Q4"}
+    _zahlen(db, r, tag=zahltag)
+    assert {q for q in ("2026-Q2", "2026-Q3", "2026-Q4", "2027-Q1")
+            if buchungen_pruefen(q, None, None, db)} == {gemeldet_in}
+
+
 # --- Regel 1: Steuer fehlt --------------------------------------------------
 
 def test_steuersatz_ohne_steuer(db):
