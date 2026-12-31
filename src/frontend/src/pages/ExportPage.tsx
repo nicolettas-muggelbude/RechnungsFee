@@ -9,11 +9,13 @@ import {
   downloadBuchhalterCsv,
   getKontenAlle,
   getUnternehmen,
+  updateKonto,
   updateUnternehmen,
+  type Konto,
 } from '../api/client'
 import { useBuchungsjahre } from '../hooks/useBuchungsjahre'
 import { DatevDoppeltHinweis } from '../components/DatevDoppeltHinweis'
-import { datevDoppeltFuerGlobal, datevStandardBar, type DatevGlobal } from '../utils/datevNummern'
+import { datevDoppeltFuerGlobal, datevDoppeltFuerKonto, datevNummerOhneKonto, datevStandardBar, type DatevGlobal } from '../utils/datevNummern'
 
 const AKTUELLES_JAHR = new Date().getFullYear()
 
@@ -130,6 +132,7 @@ export function ExportPage() {
   const [kontoBank, setKontoBank] = useState('')
   const [kontoKarte, setKontoKarte] = useState('')
   const [kontoPaypal, setKontoPaypal] = useState('')
+  const [kontoNummern, setKontoNummern] = useState<Record<number, string>>({})  // nur geänderte, je Konto-ID
 
   // CSV
   const [csvJahr, setCsvJahr] = useState(AKTUELLES_JAHR)
@@ -144,7 +147,9 @@ export function ExportPage() {
   const { data: unt } = useQuery({ queryKey: ['unternehmen'], queryFn: getUnternehmen })
   const skr = unt?.kontenrahmen ?? 'SKR04'
 
-  const { data: konten = [] } = useQuery({ queryKey: ['konten'], queryFn: getKontenAlle, enabled: konfigOffen })
+  const { data: gespeicherteKonten = [] } = useQuery({ queryKey: ['konten'], queryFn: getKontenAlle, enabled: konfigOffen })
+  // mit den noch nicht gespeicherten Eingaben, damit der Hinweis auf doppelte Nummern sofort stimmt
+  const konten: Konto[] = gespeicherteKonten.map((k) => ({ ...k, datev_kontonummer: kontoNummern[k.id!] ?? k.datev_kontonummer }))
   const datevGlobal = {
     bar: kontoBar.trim() || datevStandardBar(skr), bank: kontoBank, karte: kontoKarte, paypal: kontoPaypal,
   }
@@ -163,20 +168,31 @@ export function ExportPage() {
     setKontoBank(unt?.datev_konto_bank ?? '')
     setKontoKarte(unt?.datev_konto_karte ?? '')
     setKontoPaypal(unt?.datev_konto_paypal ?? '')
+    setKontoNummern({})
     setKonfigOffen(true)
     setKonfigGespeichert(false)
   }
 
   const speicherMut = useMutation({
-    mutationFn: () => updateUnternehmen({
-      datev_beraternummer: beraternr || null,
-      datev_mandantennummer: mandantennr || null,
-      datev_konto_bar: kontoBar || null,
-      datev_konto_bank: kontoBank || null,
-      datev_konto_karte: kontoKarte || null,
-      datev_konto_paypal: kontoPaypal || null,
-    }),
-    onSuccess: () => {
+    mutationFn: async () => {
+      for (const k of gespeicherteKonten) {
+        const nummer = kontoNummern[k.id!]
+        if (nummer !== undefined && nummer.trim() !== (k.datev_kontonummer ?? '')) {
+          await updateKonto(k.id!, { datev_kontonummer: nummer.trim() })
+        }
+      }
+      await updateUnternehmen({
+        datev_beraternummer: beraternr || null,
+        datev_mandantennummer: mandantennr || null,
+        datev_konto_bar: kontoBar || null,
+        datev_konto_bank: kontoBank || null,
+        datev_konto_karte: kontoKarte || null,
+        datev_konto_paypal: kontoPaypal || null,
+      })
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['konten'] })
+      setKontoNummern({})
       queryClient.invalidateQueries({ queryKey: ['unternehmen'] })
       setKonfigGespeichert(true)
       setTimeout(() => setKonfigGespeichert(false), 3000)
@@ -443,19 +459,32 @@ export function ExportPage() {
                     <div><label className={labelCls}>Mandantennummer</label>
                       <input type="text" value={mandantennr} onChange={(e) => setMandantennr(e.target.value)} placeholder="z. B. 1" className={inputCls} /></div>
                   </div>
-                  <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">Gegenkonto-Nummern (Zahlungsweg → DATEV-Konto)</p>
+                  <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">Deine Konten</p>
                   <div className="grid grid-cols-2 gap-3">
-                    <div><label className={labelCls}>Bar (Kasse)</label>
-                      <input type="text" value={kontoBar} onChange={(e) => setKontoBar(e.target.value)} placeholder={skr === 'SKR03' ? '1000' : '1600'} className={inputCls} />
+                    <div><label htmlFor="datev-bar" className={labelCls}>Bar (Handkasse)</label>
+                      <input id="datev-bar" type="text" value={kontoBar} onChange={(e) => setKontoBar(e.target.value)} placeholder={datevStandardBar(skr)} className={inputCls} />
                       {datevDoppelt('bar')}</div>
-                    <div><label className={labelCls}>Bank / Überweisung</label>
-                      <input type="text" value={kontoBank} onChange={(e) => setKontoBank(e.target.value)} placeholder={skr === 'SKR03' ? '1200' : '1800'} className={inputCls} />
+                    {konten.filter((k) => k.aktiv).map((k) => (
+                      <div key={k.id}><label htmlFor={`datev-konto-${k.id}`} className={labelCls}>{k.name}</label>
+                        <input id={`datev-konto-${k.id}`} type="text" maxLength={8} value={k.datev_kontonummer ?? ''}
+                          onChange={(e) => setKontoNummern((alt) => ({ ...alt, [k.id!]: e.target.value }))} className={inputCls} />
+                        <DatevDoppeltHinweis nummer={k.datev_kontonummer}
+                          andere={datevDoppeltFuerKonto(k.datev_kontonummer, k.kontoart, k.id, konten, datevGlobal)} /></div>
+                    ))}
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">Buchungen ohne Kontoangabe</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">Gilt nur, wenn an der Buchung kein Konto steht oder das Konto keine Nummer hat. Leer = Nummer im grauen Text.</p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div><label htmlFor="datev-bank" className={labelCls}>Bank / Überweisung</label>
+                      <input id="datev-bank" type="text" value={kontoBank} onChange={(e) => setKontoBank(e.target.value)} placeholder={datevNummerOhneKonto('bank', konten, skr)} className={inputCls} />
                       {datevDoppelt('bank')}</div>
-                    <div><label className={labelCls}>Karte (EC / Kredit)</label>
-                      <input type="text" value={kontoKarte} onChange={(e) => setKontoKarte(e.target.value)} placeholder={skr === 'SKR03' ? '1200' : '1800'} className={inputCls} />
+                    <div><label htmlFor="datev-karte" className={labelCls}>Karte (EC / Kredit)</label>
+                      <input id="datev-karte" type="text" value={kontoKarte} onChange={(e) => setKontoKarte(e.target.value)} placeholder={datevNummerOhneKonto('karte', konten, skr)} className={inputCls} />
                       {datevDoppelt('karte')}</div>
-                    <div><label className={labelCls}>PayPal</label>
-                      <input type="text" value={kontoPaypal} onChange={(e) => setKontoPaypal(e.target.value)} placeholder={skr === 'SKR03' ? '1361' : '1460'} className={inputCls} />
+                    <div><label htmlFor="datev-paypal" className={labelCls}>PayPal</label>
+                      <input id="datev-paypal" type="text" value={kontoPaypal} onChange={(e) => setKontoPaypal(e.target.value)} placeholder={datevNummerOhneKonto('paypal', konten, skr)} className={inputCls} />
                       {datevDoppelt('paypal')}</div>
                   </div>
                   <div className="flex items-center gap-3 pt-1">
@@ -464,6 +493,7 @@ export function ExportPage() {
                       {speicherMut.isPending ? 'Speichert…' : 'Speichern'}
                     </button>
                     {konfigGespeichert && <span className="text-sm text-emerald-600 dark:text-emerald-400">✓ Gespeichert</span>}
+                    {speicherMut.isError && <span role="alert" className="text-sm text-red-600 dark:text-red-400">{(speicherMut.error as Error).message}</span>}
                   </div>
                 </div>
               )}
