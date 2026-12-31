@@ -26,6 +26,7 @@ export const CHANGELOG: ChangelogVersion[] = [
     version: 'v0.7.22',
     datum: 'in Arbeit',
     eintraege: [
+      { typ: 'verbesserung', text: 'Länderauswahl: Beim Öffnen stehen jetzt alle Länder in der Liste statt nur der ersten 20, und Liechtenstein wird auch als „Lichtenstein“ gefunden.' },
       { typ: 'fix', text: 'Linux: Beim Ansehen von Dokumenten folgt die Seite dem Mausrad jetzt sofort, statt bei jeder Drehung kurz nachzugleiten. Danke an Markus für den Hinweis (Issue #699).' },
       { typ: 'fix', text: 'Linux: Die Seiten Unternehmen und Backup scrollen jetzt flüssig. Der weiche Schatten der großen Karten wurde bei jedem Scrollschritt neu berechnet und ist jetzt eine feine Linie. Der Testschalter RECHNUNGSFEE_COMPOSITING aus v0.7.21 entfällt, er brachte keine Verbesserung. Danke an Markus fürs geduldige Testen (Issue #699).' },
       { typ: 'neu', text: 'Buchungsprüfung vor UStVA, Jahres-USt und DATEV-Export: Passen Angaben im gewählten Zeitraum nicht zusammen, erscheint dort die Zeile „Buchungen prüfen“. Aufgeklappt zeigt sie jede Buchung mit dem Grund, was du tun kannst und einem Knopf zur Rechnung oder Buchung. Geprüft wird: Steuersatz ohne gebuchte Steuer, Zahlung steuerlich anders gebucht als die Eingangsrechnung, Steuer ohne Kennzahl in der UStVA und Land des Lieferanten passend zur Kategorie. Gesperrt wird nichts, und ohne Auffälligkeiten siehst du nichts davon. Danke an pstirnberg für den Vorschlag (Issue #725).' },

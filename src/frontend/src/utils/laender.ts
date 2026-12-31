@@ -21,7 +21,8 @@
  * der richtigen Stelle, egal wo er eingefügt wurde.
  */
 
-export type Land = { code: string; name: string }
+/** suche: weitere Schreibweise, unter der die Suche im Dropdown das Land ebenfalls findet */
+export type Land = { code: string; name: string; suche?: string }
 
 /** ISO-Codes der 27 EU-Mitgliedstaaten (Stand 2026). Alles was hier nicht steht, gilt als
  * Drittland - diese Liste muss deshalb nur bei einem EU-Beitritt/-Austritt angefasst
@@ -136,7 +137,7 @@ const LAENDER_QUELLE: Land[] = [
   { code: 'LA', name: 'Laos' },
   { code: 'LB', name: 'Libanon' },
   { code: 'LC', name: 'St. Lucia' },
-  { code: 'LI', name: 'Liechtenstein' },
+  { code: 'LI', name: 'Liechtenstein', suche: 'Lichtenstein' },
   { code: 'LK', name: 'Sri Lanka' },
   { code: 'LR', name: 'Liberia' },
   { code: 'LS', name: 'Lesotho' },
