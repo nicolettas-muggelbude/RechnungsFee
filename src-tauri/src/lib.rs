@@ -75,7 +75,8 @@ fn get_backend_token(state: tauri::State<BackendToken>) -> String {
 
 /// Backend-Prozessbaum beenden.
 ///
-/// Wichtig: Das Sidecar wird mit PyInstaller `--onefile` gebaut. Auf Linux/macOS
+/// Wichtig: Das Sidecar wird mit PyInstaller `--onefile` gebaut (macOS seit Issue #731
+/// `--onedir`, dort gibt es nur einen Prozess). Auf Linux
 /// forkt der Onefile-Bootloader beim Start einen Kindprozess (das eigentliche
 /// uvicorn) und wartet darauf – die von Tauri gehaltene PID ist die des
 /// Bootloaders, NICHT die des Kindes. Ein simples `child.kill()` beendet daher
@@ -875,11 +876,23 @@ pub fn run() {
             let token = neues_sitzungstoken();
             app.manage(BackendToken(token.clone()));
 
+            #[cfg(not(target_os = "macos"))]
             let sidecar_cmd = app
                 .shell()
                 .sidecar("backend")
-                .expect("Backend-Sidecar nicht gefunden")
-                .args(["--port", &port.to_string(), "--token-stdin"]);
+                .expect("Backend-Sidecar nicht gefunden");
+            // macOS: Backend als Ordner statt als eine Datei, die sich bei jedem Start entpackt
+            // (Issue #731, tauri.macos.conf.json). Im Dev-Modus liegt er nicht im Ressourcenordner.
+            #[cfg(target_os = "macos")]
+            let sidecar_cmd = {
+                let ordner = if cfg!(debug_assertions) {
+                    std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/binaries/backend-macos"))
+                } else {
+                    app.path().resource_dir().expect("Ressourcenordner nicht gefunden").join("backend")
+                };
+                app.shell().command(ordner.join("backend"))
+            };
+            let sidecar_cmd = sidecar_cmd.args(["--port", &port.to_string(), "--token-stdin"]);
 
             let (rx, mut child) = sidecar_cmd
                 .spawn()

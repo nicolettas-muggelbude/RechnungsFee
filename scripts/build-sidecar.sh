@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Baut das Python-Backend als PyInstaller-Sidecar für Tauri.
 # Ausgabe: src-tauri/binaries/backend-{triple}
+# macOS: Ordner src-tauri/binaries/backend-macos/ (--onedir), damit sich das Backend nicht bei
+# jedem Start neu entpackt (Issue #731). Eingebunden über src-tauri/tauri.macos.conf.json.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -29,12 +31,22 @@ pip install --quiet pyinstaller
 
 mkdir -p "$BINARIES_DIR"
 
+if [ "$(uname -s)" = "Darwin" ]; then
+    BAUART="--onedir"
+    AUSGABE="$BINARIES_DIR/backend-macos"
+    rm -rf "$AUSGABE"
+    DISTPATH="$(mktemp -d)"
+else
+    BAUART="--onefile"
+    DISTPATH="$BINARIES_DIR"
+fi
+
 # Binary bauen
 cd "$BACKEND_DIR"
 pyinstaller \
-    --onefile \
+    "$BAUART" \
     --name backend \
-    --distpath "$BINARIES_DIR" \
+    --distpath "$DISTPATH" \
     --workpath /tmp/pyinstaller_build \
     --specpath /tmp/pyinstaller_spec \
     --hidden-import uvicorn.logging \
@@ -91,6 +103,13 @@ pyinstaller \
     --add-data "$BACKEND_DIR/fonts:fonts" \
     --add-data "$BACKEND_DIR/vorlagen:vorlagen" \
     main.py
+
+if [ "$BAUART" = "--onedir" ]; then
+    mv "$DISTPATH/backend" "$AUSGABE"
+    echo "[Sidecar] Fertig: $AUSGABE"
+    "$AUSGABE/backend" --selbsttest
+    exit 0
+fi
 
 # Binary umbenennen: backend → backend-{triple}
 BINARY_SRC="$BINARIES_DIR/backend"

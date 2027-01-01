@@ -67,6 +67,32 @@ jobs:
           npx tauri build --target aarch64-apple-darwin --bundles dmg \
             --config "{\"version\":\"0.0.0\",\"bundle\":{\"createUpdaterArtifacts\":false}}"
 
+      # Issue #731: Backend-Ordner in der fertigen App prüfen, auch nach dem Packen wie fürs Update
+      - name: Backend in der App prüfen und Startzeit messen
+        run: |
+          set -euo pipefail
+          MNT=$(mktemp -d); ZIEL=$(mktemp -d)
+          hdiutil attach src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg -nobrowse -mountpoint "$MNT"
+          tar -czf "$ZIEL/app.tar.gz" -C "$MNT" RechnungsFee.app
+          hdiutil detach "$MNT"
+          tar -xzf "$ZIEL/app.tar.gz" -C "$ZIEL"
+          ls "$ZIEL/RechnungsFee.app/Contents/MacOS"
+          du -sh "$ZIEL/RechnungsFee.app" "$ZIEL/app.tar.gz"
+          B="$ZIEL/RechnungsFee.app/Contents/Resources/backend/backend"
+          "$B" --selbsttest
+          python3 - "$B" <<'PY'
+          import subprocess, sys, time
+          for lauf in range(4):
+              t = time.time()
+              p = subprocess.Popen([sys.argv[1], "--port", "8055", "--token-stdin"], stdin=subprocess.PIPE,
+                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+              p.stdin.write("a" * 64 + "\n"); p.stdin.flush()
+              ok = any("startup complete" in zeile for zeile in p.stdout)
+              print(f"Start {lauf + 1}: {time.time() - t:.1f} s", flush=True)
+              p.kill(); p.wait(); time.sleep(1)
+              assert ok, "Backend ist nicht gestartet"
+          PY
+
       - name: DMG als Artifact hochladen
         uses: actions/upload-artifact@v7
         with:
