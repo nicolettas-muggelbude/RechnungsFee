@@ -5528,6 +5528,12 @@ def _normiere_belegnr(nr: str | None) -> str:
     return re.sub(r"[^0-9a-zäöüß]", "", (nr or "").lower())
 
 
+def _belegnr_ohne_nullen(nr: str | None) -> list[str]:
+    """Wie _normiere_belegnr, zusätzlich ohne führende Nullen: RE-0042 = RE-42. Die Ziffernblöcke
+    bleiben getrennt, damit 1-01 nicht als 11 gilt."""
+    return [t.lstrip("0") or "0" for t in re.findall(r"\d+|[a-zäöüß]+", (nr or "").lower())]
+
+
 def _gutschrift_ziele(ergebnis, lieferant_ids: list[int], db: Session) -> list[GutschriftZiel]:
     """Issue #658: Eingangsrechnungen des Lieferanten, zu denen die importierte Gutschrift gehören
     kann. Nennt die E-Rechnung eine davon (BT-25), kommt nur diese zurück, sonst alle zur Auswahl.
@@ -5544,6 +5550,11 @@ def _gutschrift_ziele(ergebnis, lieferant_ids: list[int], db: Session) -> list[G
     ) if lieferant_ids else []
 
     genannte = [r for r in rechnungen if bezug and _normiere_belegnr(r.externe_belegnr) == bezug]
+    if bezug and not genannte:
+        ohne_nullen = _belegnr_ohne_nullen(ergebnis.gutschrift_bezug)
+        genannte = [r for r in rechnungen if _belegnr_ohne_nullen(r.externe_belegnr) == ohne_nullen]
+        if len({_normiere_belegnr(r.externe_belegnr) for r in genannte}) > 1:
+            genannte = []  # nicht eindeutig: auswählen lassen
     # Nach Storno und korrigierter Erfassung gibt es dieselbe Lieferantennummer zweimal
     genannte = [r for r in genannte if not r.storniert] or genannte
     grund = None

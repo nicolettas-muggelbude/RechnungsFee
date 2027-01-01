@@ -94,6 +94,17 @@ def test_genannte_rechnung_wird_gefunden(db):
     assert res.warnungen[0] == "Diese E-Rechnung ist eine Gutschrift zu Rechnung RE-42."
 
 
+def test_fuehrende_nullen(db):
+    rid = _eingang(db, "RE-2026-0042")
+    _eingang(db, "RE-2026-421")
+    assert [(z.id, z.treffer) for z in _analyse(db, _xml("RE-2026-42")).gutschrift_ziele] == [(rid, True)]
+    # Genaue Nummer geht vor, mehrere ungefähre Treffer bleiben eine Auswahl
+    genau = _eingang(db, "RE-2026-042")
+    assert [z.id for z in _analyse(db, _xml("RE-2026-042")).gutschrift_ziele] == [genau]
+    ziele = _analyse(db, _xml("RE-2026-42")).gutschrift_ziele
+    assert len(ziele) == 3 and not any(z.treffer for z in ziele)
+
+
 def test_ohne_treffer_auswahl_des_lieferanten(db):
     rid = _eingang(db, "RE-1")
     _eingang(db, "RE-2", "Andere Firma AG")
