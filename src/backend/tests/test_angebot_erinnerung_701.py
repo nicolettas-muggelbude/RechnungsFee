@@ -144,3 +144,74 @@ def test_migration_233(tmp_path: Path, monkeypatch):
         assert {"mail_betreff_angebot_erinnerung", "mail_text_angebot_erinnerung", "angebot_erinnerung_tage"} <= spalten
         assert con.execute(text("SELECT angebot_erinnerung_tage FROM unternehmen")).scalar() == 7
         assert con.execute(text("PRAGMA user_version")).scalar() == main.SCHEMA_VERSION
+
+
+# --- Automatisch abgelaufen (Migration 247) ---
+
+GESTERN = date.today() - timedelta(days=1)
+
+
+def _liste(db):
+    from api.rechnungen import list_rechnungen
+    return list_rechnungen(typ=None, zahlungsstatus=None, monat=None, datum_von=None, datum_bis=None, kunde_id=None,
+                           lieferant_id=None, dokument_typ="Angebot", kette_von_id=None, db=db)
+
+
+@pytest.mark.parametrize("status,entwurf,gueltig,erwartet", [
+    ("offen", False, GESTERN, "abgelaufen"),
+    ("offen", False, date.today(), "offen"),         # letzter Tag gilt noch
+    ("offen", True, GESTERN, "offen"),               # Entwurf
+    ("akzeptiert", False, GESTERN, "akzeptiert"),
+    ("abgelehnt", False, GESTERN, "abgelehnt"),
+])
+def test_angebot_laeuft_automatisch_ab(db, status, entwurf, gueltig, erwartet):
+    _dok(db, status=status, entwurf=entwurf, gueltig=gueltig)
+    assert [a.angebot_status for a in _liste(db)] == [erwartet]
+
+
+def test_wieder_geoeffnetes_angebot_bleibt_offen_bis_zur_neuen_frist(db):
+    from api.rechnungen import AngebotStatusUpdate, angebot_status_setzen
+    a = _dok(db, gueltig=GESTERN)
+    _liste(db)
+    angebot_status_setzen(a.id, AngebotStatusUpdate(status="offen"), db)
+    assert _liste(db)[0].angebot_status == "offen"
+    angebot_verlaengern(a.id, AngebotGueltigBisUpdate(gueltig_bis=date.today()), db)
+    assert _liste(db)[0].angebot_status == "offen"
+    a.gueltig_bis = GESTERN - timedelta(days=1)  # andere Frist, wieder vorbei
+    db.commit()
+    assert _liste(db)[0].angebot_status == "abgelaufen"
+
+
+def test_von_hand_abgelaufen_und_wieder_offen(db):
+    from api.rechnungen import AngebotStatusUpdate, angebot_status_setzen
+    a = _dok(db, status="abgelaufen", gueltig=GESTERN)
+    angebot_status_setzen(a.id, AngebotStatusUpdate(status="offen"), db)
+    assert _liste(db)[0].angebot_status == "offen"
+
+
+def test_angebot_mit_rechnung_oder_abschlag_laeuft_nicht_ab(db):
+    a = _dok(db, gueltig=GESTERN)
+    r = _dok(db, typ="Abschlagsrechnung")
+    r.abschlag_zu_dokument_id = a.id
+    db.commit()
+    assert _liste(db)[0].angebot_status == "offen"
+    r.abschlag_zu_dokument_id = None
+    a.rechnung_zu_angebot_id = r.id
+    db.commit()
+    assert _liste(db)[0].angebot_status == "offen"
+
+
+def test_migration_247(tmp_path, monkeypatch):
+    engine = create_engine(f"sqlite:///{tmp_path}/t.db")
+    Base.metadata.create_all(engine)
+    with engine.connect() as c:
+        c.execute(text("ALTER TABLE rechnungen DROP COLUMN angebot_ablauf_geprueft"))
+        c.execute(text("PRAGMA user_version = 246"))
+        c.commit()
+    monkeypatch.setattr(main, "engine", engine)
+    monkeypatch.setattr(main, "_backup_datenbank", lambda: None)
+    main._run_migrations()
+    main._run_migrations()
+    with engine.connect() as c:
+        assert "angebot_ablauf_geprueft" in {r[1] for r in c.execute(text("PRAGMA table_info(rechnungen)"))}
+        assert c.execute(text("PRAGMA user_version")).scalar() == main.SCHEMA_VERSION

@@ -26,6 +26,7 @@ export const CHANGELOG: ChangelogVersion[] = [
     version: 'v0.7.24',
     datum: 'in Arbeit',
     eintraege: [
+      { typ: 'verbesserung', text: 'Angebote: Ist die Frist vorbei und noch nichts entschieden, steht das Angebot jetzt automatisch auf „Abgelaufen“. Bisher blieb es „Offen“, bis du es von Hand umgestellt hast. Im Dashboard bleibt es noch so viele Tage sichtbar, wie du als Vorlauf für die Erinnerung eingestellt hast. Sagt der Kunde doch noch zu, setzt du es wie gewohnt auf „Akzeptiert“. Danke an st3phan76 für den Vorschlag (Issue #701).' },
       { typ: 'fix', text: 'macOS: Das Speichern-Symbol im PDF-Fenster öffnet jetzt den Speichern-Dialog, mit dem Download-Ordner und dem Namen des Dokuments als Vorschlag. Bisher passierte beim Klick nichts. Danke an MichiMunich für die Meldung samt Analyse (Issue #729).' },
     ],
   },

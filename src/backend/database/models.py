@@ -1145,6 +1145,9 @@ class Rechnung(Base):
     # Angebote
     angebot_status: Mapped[str | None] = mapped_column(String(20), default="offen")   # offen|akzeptiert|abgelehnt|abgelaufen
     gueltig_bis: Mapped[date | None] = mapped_column(Date)
+    # Issue #701: Frist, für die der Ablauf schon verarbeitet ist - ein von Hand wieder geöffnetes
+    # Angebot springt so nicht erneut um, eine neue Frist wird wieder geprüft
+    angebot_ablauf_geprueft: Mapped[date | None] = mapped_column(Date)
     dokumentenpaket_id: Mapped[int | None] = mapped_column(ForeignKey("dokumentenpakete.id"), nullable=True)
     rechnung_zu_angebot_id: Mapped[int | None] = mapped_column(ForeignKey("rechnungen.id"), nullable=True)
     lieferschein_zu_angebot_id: Mapped[int | None] = mapped_column(ForeignKey("rechnungen.id"), nullable=True)

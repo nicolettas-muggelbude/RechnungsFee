@@ -701,7 +701,7 @@ mit GbR/Personengesellschaften (#402), weil Vermietung oft gemeinschaftlich läu
 
 - [x] Stufe 1 (v0.7.18): Knopf „Erinnern“ mit eigener Mailvorlage, Frist dabei verlängern, Verlauf beim Angebot, Dashboard-Widget „Angebote laufen ab“ (Vorlauf einstellbar)
 - [ ] Stufe 2: halbautomatisch/automatisch erinnern (Vorschlagsliste wie im Mahnwesen, Versand per SMTP), höchstens einmal je Frist
-- [ ] Abgelaufene Angebote automatisch auf „Abgelaufen“ setzen (kein Löschen – Geschäftsbrief, Aufbewahrungspflicht)
+- [x] Abgelaufene Angebote automatisch auf „Abgelaufen“ setzen (v0.7.24, Migration 247; kein Löschen – Geschäftsbrief, Aufbewahrungspflicht)
 
 ---
 

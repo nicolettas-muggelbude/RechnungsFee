@@ -456,7 +456,7 @@ function PostfachWidget() {
 }
 
 // ---------------------------------------------------------------------------
-// Angebote laufen ab (Issue #701) – offene Angebote, deren Frist bald endet oder schon vorbei ist
+// Angebote laufen ab (Issue #701) – offene Angebote, deren Frist bald endet, und kürzlich abgelaufene
 // ---------------------------------------------------------------------------
 
 function AngeboteAblaufWidget() {

@@ -31,10 +31,18 @@ export function angebotErinnerungErsetzen(
     .replace(/\{firmenname\}/g, firma)
 }
 
-/** Läuft das Angebot innerhalb von `tage` Tagen ab oder ist die Frist schon vorbei (und es ist noch offen)? */
+/** Läuft das offene Angebot innerhalb von `tage` Tagen ab? Abgelaufene (der Status springt automatisch
+ *  um) bleiben noch ebenso lange nach Fristende dabei, damit keines unbemerkt verschwindet. */
 export function angebotLaeuftAb(a: Rechnung, tage: number, heute = new Date()): boolean {
-  if (a.ist_entwurf || a.angebot_status !== 'offen' || !a.gueltig_bis || a.rechnung_zu_angebot_id) return false
+  if (a.ist_entwurf || !a.gueltig_bis || a.rechnung_zu_angebot_id) return false
+  const frist = new Date(a.gueltig_bis + 'T00:00:00')
   const grenze = new Date(heute)
+  if (a.angebot_status === 'abgelaufen') {
+    grenze.setHours(0, 0, 0, 0)
+    grenze.setDate(grenze.getDate() - tage)
+    return frist >= grenze
+  }
+  if (a.angebot_status !== 'offen') return false
   grenze.setDate(grenze.getDate() + tage)
-  return new Date(a.gueltig_bis + 'T00:00:00') <= grenze
+  return frist <= grenze
 }

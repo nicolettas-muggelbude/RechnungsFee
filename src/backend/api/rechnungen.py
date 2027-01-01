@@ -1229,6 +1229,35 @@ def _ersatzrechnungs_kette_ids(db: Session, start_id: int) -> list[int]:
     return ids
 
 
+def angebote_ablaufen_lassen(db: Session) -> int:
+    """Issue #701: offene Angebote mit überschrittener Frist auf „abgelaufen“ setzen, je Frist nur
+    einmal (angebot_ablauf_geprueft) - von Hand wieder geöffnete bleiben offen. Nicht, wenn daraus
+    schon eine Rechnung oder Abschlagsrechnung entstanden ist."""
+    from sqlalchemy.orm import aliased
+    abschlag = aliased(Rechnung)
+    faellig = (
+        db.query(Rechnung)
+        .filter(
+            Rechnung.dokument_typ == "Angebot",
+            Rechnung.ist_entwurf == False,  # noqa: E712
+            Rechnung.storniert == False,  # noqa: E712
+            or_(Rechnung.angebot_status == "offen", Rechnung.angebot_status.is_(None)),
+            Rechnung.gueltig_bis < date.today(),
+            or_(Rechnung.angebot_ablauf_geprueft.is_(None),
+                Rechnung.angebot_ablauf_geprueft != Rechnung.gueltig_bis),
+            Rechnung.rechnung_zu_angebot_id.is_(None),
+            ~db.query(abschlag.id).filter(abschlag.abschlag_zu_dokument_id == Rechnung.id).exists(),
+        )
+        .all()
+    )
+    for a in faellig:
+        a.angebot_status = "abgelaufen"
+        a.angebot_ablauf_geprueft = a.gueltig_bis
+    if faellig:
+        db.commit()
+    return len(faellig)
+
+
 @router.get("", response_model=list[RechnungResponse])
 def list_rechnungen(
     typ: Optional[str] = Query(None, description="eingang|ausgang"),
@@ -1242,6 +1271,8 @@ def list_rechnungen(
     kette_von_id: Optional[int] = Query(None, description="Zeigt nur die Ersatzrechnungs-Kette dieser Rechnung, ignoriert alle anderen Filter"),
     db: Session = Depends(get_db),
 ):
+    if dokument_typ == "Angebot":
+        angebote_ablaufen_lassen(db)  # beim Lesen statt nur beim Start: die App läuft oft über Nacht
     if kette_von_id is not None:
         ids = _ersatzrechnungs_kette_ids(db, kette_von_id)
         rechnungen = (
@@ -6803,6 +6834,8 @@ def angebot_status_setzen(angebot_id: int, data: AngebotStatusUpdate, db: Sessio
     if not angebot:
         raise HTTPException(status_code=404, detail="Angebot nicht gefunden.")
     angebot.angebot_status = data.status
+    if data.status == "offen" and angebot.gueltig_bis and angebot.gueltig_bis < date.today():
+        angebot.angebot_ablauf_geprueft = angebot.gueltig_bis  # bewusst wieder geöffnet
     db.commit()
     db.refresh(angebot)
     return RechnungResponse.from_orm_extended(angebot)

@@ -43,7 +43,7 @@ from database.seed import (
 )
 from api import unternehmen, konten, kategorien, setup, journal, kunden, lieferanten, tagesabschluss, nummernkreise, export, rechnungen, backup, artikel, artikel_gruppen, ust_saetze, pdf_vorlagen, eks, system, ustva, zm, euer, dokumentenpakete, mail, wiederkehrend, buchungsvorlagen, anlageverzeichnis, datev, anlage_s, anlage_g, fristen_api, guv, bank_templates, bank_import, auto_filter, forderungen, cockpit, datenmigration, kontenuebersicht, schnellbuchungen, mahnwesen, profile, kontokorrent, inventurliste, postfach, rechnungen_import, verlauf, hellocash, mollie, sumup, formularfelder
 
-SCHEMA_VERSION = 246
+SCHEMA_VERSION = 247
 
 # Security-Audit F10: API-Dokumentation (komplette Endpunktliste) nur im Entwicklungsmodus,
 # nicht im ausgelieferten PyInstaller-Sidecar (sys.frozen).
@@ -5258,6 +5258,16 @@ def _run_migrations() -> None:
             conn.execute(text("PRAGMA user_version = 246"))
             conn.commit()
             print("[Migration] Schema auf Version 246 (geprüfte Hinweise der Buchungsprüfung, Issue #724)")
+
+    if version < 247:
+        with engine.connect() as conn:
+            # Issue #701: Frist, für die der Ablauf eines Angebots schon verarbeitet ist
+            _rn = {r[1] for r in conn.execute(text("PRAGMA table_info(rechnungen)")).fetchall()}
+            if _rn and "angebot_ablauf_geprueft" not in _rn:
+                conn.execute(text("ALTER TABLE rechnungen ADD COLUMN angebot_ablauf_geprueft DATE"))
+            conn.execute(text("PRAGMA user_version = 247"))
+            conn.commit()
+            print("[Migration] Schema auf Version 247 (Angebote automatisch abgelaufen, Issue #701)")
 
 
 def _repariere_vorlagen_positionen_634(conn) -> int:
