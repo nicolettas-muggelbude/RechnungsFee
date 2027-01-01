@@ -175,6 +175,56 @@ fn kill_backend_inner(child: CommandChild, port: u16, token: String, wait: bool)
     }
 }
 
+/// Backends, deren App nicht mehr läuft, aus einer Liste „PID PPID Kommandozeile“ (Issue #730).
+/// Erkannt werden sie an den eigenen Startparametern, das passt für AppImage, macOS-App und
+/// Dev-Modus. Das Backend einer zweiten, noch laufenden RechnungsFee bleibt unangetastet.
+#[cfg(not(target_os = "windows"))]
+fn verwaiste_backends(ps: &str) -> Vec<u32> {
+    let prozesse: std::collections::HashMap<u32, (u32, &str)> = ps
+        .lines()
+        .filter_map(|zeile| {
+            let (pid, rest) = zeile.trim_start().split_once(char::is_whitespace)?;
+            let (ppid, befehl) = rest.trim_start().split_once(char::is_whitespace)?;
+            Some((pid.parse().ok()?, (ppid.parse().ok()?, befehl.trim())))
+        })
+        .collect();
+    let ist_backend = |befehl: &str| {
+        befehl.split_once(" --port ").is_some_and(|(programm, rest)| {
+            let name = programm.rsplit('/').next().unwrap_or("");
+            (name == "backend" || name.starts_with("backend-")) && rest.ends_with(" --token-stdin")
+        })
+    };
+    let mut verwaist: Vec<u32> = prozesse
+        .iter()
+        .filter(|(_, (_, befehl))| ist_backend(befehl))
+        .filter(|(_, (ppid, _))| {
+            // PyInstaller --onefile: das eigentliche Backend ist ein Kind des Bootloaders
+            let mut eltern_pid = *ppid;
+            if let Some((grosseltern, befehl)) = prozesse.get(ppid) {
+                if ist_backend(befehl) { eltern_pid = *grosseltern; }
+            }
+            // Ohne App gehört der Prozess dem Startprozess des Systems (launchd, init, systemd
+            // --user). Der Name der App taugt nicht als Merkmal, im AppImage heißt sie anders.
+            eltern_pid <= 1 || prozesse.get(&eltern_pid).map_or(true, |(_, befehl)| {
+                befehl.split_whitespace().next().unwrap_or("").ends_with("systemd")
+            })
+        })
+        .map(|(pid, _)| *pid)
+        .collect();
+    verwaist.sort_unstable();
+    verwaist
+}
+
+#[cfg(not(target_os = "windows"))]
+fn laufende_verwaiste_backends() -> Vec<u32> {
+    // Ohne "a": nur eigene Prozesse, nicht die anderer Benutzer
+    std::process::Command::new("ps")
+        .args(["xww", "-o", "pid=,ppid=,command="])
+        .output()
+        .map(|o| verwaiste_backends(&String::from_utf8_lossy(&o.stdout)))
+        .unwrap_or_default()
+}
+
 /// Schemata, die ohne Nachfrage geöffnet werden (Browser bzw. Mailprogramm).
 fn ist_web_oder_mail(url: &str) -> bool {
     let klein = url.trim_start().to_ascii_lowercase();
@@ -691,6 +741,30 @@ mod tests {
         std::fs::remove_dir_all(&basis).unwrap();
     }
 
+    #[cfg(not(target_os = "windows"))]
+    #[test]
+    fn verwaiste_backends_nur_ohne_laufende_app() {
+        let p = "--port 20106 --token-stdin";
+        // macOS nach Absturz: Elternprozess ist launchd, Bootloader + Kind
+        let mac = "/Applications/RechnungsFee.app/Contents/MacOS";
+        assert_eq!(super::verwaiste_backends(&format!(
+            "    1     0 /sbin/launchd\n  500     1 {mac}/backend {p}\n  501   500 {mac}/backend {p}\n")), vec![500, 501]);
+        // App läuft noch: nichts beenden
+        assert!(super::verwaiste_backends(&format!(
+            "400 1 {mac}/app\n500 400 {mac}/backend {p}\n501 500 {mac}/backend {p}\n")).is_empty());
+        assert!(super::verwaiste_backends(&format!(
+            "400 1 /tmp/.mount_RechnuAb/AppRun.wrapped\n500 400 /tmp/.mount_RechnuAb/usr/bin/backend {p}\n")).is_empty());
+        // Linux-Desktop: verwaiste Prozesse gehören dem systemd des Benutzers
+        assert_eq!(super::verwaiste_backends(&format!(
+            "90 1 /usr/lib/systemd/systemd --user\n500 90 /tmp/.mount_RechnuAb/usr/bin/backend {p}\n")), vec![500]);
+        // AppImage und Dev-Modus, Elternprozess nicht in der Liste
+        assert_eq!(super::verwaiste_backends(&format!(
+            "7 2 /tmp/.mount_RechnuAb/usr/bin/backend {p}\n8 2 /x/backend-x86_64-unknown-linux-gnu {p}\n")), vec![7, 8]);
+        // Fremde Programme
+        assert!(super::verwaiste_backends(
+            "7 1 /usr/bin/backend --port 80\n8 1 /opt/mein-backend --port 1 --token-stdin\nkaputt\n").is_empty());
+    }
+
     fn name(url: &str) -> String {
         pdf_dateiname_aus_url(&url.parse().unwrap())
     }
@@ -741,12 +815,13 @@ pub fn run() {
         .plugin(
             tauri_plugin_log::Builder::default()
                 .level(log::LevelFilter::Info)
-                .target(tauri_plugin_log::Target::new(
-                    tauri_plugin_log::TargetKind::LogDir { file_name: Some("rechnungsfee".into()) },
-                ))
-                .target(tauri_plugin_log::Target::new(
-                    tauri_plugin_log::TargetKind::Stdout,
-                ))
+                // targets() ersetzt die Standardziele, target() käme dazu: jede Zeile doppelt (Issue #730)
+                .targets([
+                    tauri_plugin_log::Target::new(
+                        tauri_plugin_log::TargetKind::LogDir { file_name: Some("rechnungsfee".into()) },
+                    ),
+                    tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::Stdout),
+                ])
                 .build(),
         )
         .setup(move |app| {
@@ -779,34 +854,18 @@ pub fn run() {
                     std::thread::sleep(std::time::Duration::from_millis(100));
                 }
             }
-            #[cfg(target_os = "linux")]
-            {
-                // Zombie-Backends killen – Muster passt für:
-                //   AppImage:  /tmp/.mount_*/usr/bin/backend-x86_64-unknown-linux-gnu
-                //   Dev-Modus: .../src-tauri/binaries/backend-x86_64-unknown-linux-gnu
-                // -9 (SIGKILL) statt Default-SIGTERM, damit nicht auf ein evtl.
-                // ignoriertes/verzögertes Signal-Handling gewartet werden muss.
-                let muster = "backend-x86_64-unknown-linux-gnu";
-                let _ = std::process::Command::new("pkill").args(["-9", "-f", muster]).output();
-                for _ in 0..20 {
-                    let laeuft_noch = std::process::Command::new("pgrep").args(["-f", muster])
-                        .output().map(|o| o.status.success()).unwrap_or(false);
-                    if !laeuft_noch { break; }
-                    std::thread::sleep(std::time::Duration::from_millis(100));
-                }
-            }
-            #[cfg(target_os = "macos")]
-            {
-                // Bisher fehlte diese Bereinigung auf macOS komplett (Issue #268).
-                // Muster passt für backend-aarch64-apple-darwin / backend-x86_64-apple-darwin.
-                let muster = "backend-.*-apple-darwin";
-                let _ = std::process::Command::new("pkill").args(["-9", "-f", muster]).output();
-                for _ in 0..20 {
-                    let laeuft_noch = std::process::Command::new("pgrep").args(["-f", muster])
-                        .output().map(|o| o.status.success()).unwrap_or(false);
-                    if !laeuft_noch { break; }
-                    std::thread::sleep(std::time::Duration::from_millis(100));
-                }
+            // Nicht über den Dateinamen suchen: Tauri entfernt beim Paketieren das Target-Triple,
+            // in der installierten App heißt das Backend nur "backend" (Issue #730).
+            #[cfg(not(target_os = "windows"))]
+            for _ in 0..20 {
+                let verwaist = laufende_verwaiste_backends();
+                if verwaist.is_empty() { break; }
+                log::warn!("Beende altes Backend ohne laufende App: {verwaist:?}");
+                let _ = std::process::Command::new("kill")
+                    .arg("-9")
+                    .args(verwaist.iter().map(|pid| pid.to_string()))
+                    .output();
+                std::thread::sleep(std::time::Duration::from_millis(100));
             }
 
             let port = portpicker::pick_unused_port().expect("Kein freier Port gefunden");
