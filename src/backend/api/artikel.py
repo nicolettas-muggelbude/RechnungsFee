@@ -5,6 +5,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
 from database.connection import get_db
@@ -575,13 +576,15 @@ def archiviere_artikel(artikel_id: int, db: Session = Depends(get_db)):
 
 @router.get("/lagerwarnung/liste", response_model=list[ArtikelResponse])
 def get_lagerwarnung(db: Session = Depends(get_db)):
-    """Artikel mit aktivierter Lagerführung deren Bestand den Mindestbestand erreicht oder unterschreitet."""
+    """Artikel mit aktivierter Lagerführung deren Bestand den Mindestbestand erreicht oder unterschreitet
+    (0 = keiner festgelegt) oder im Minus ist, obwohl kein Minusbestand erlaubt ist."""
     return (
         db.query(Artikel)
         .filter(
             Artikel.lager_aktiv == True,   # noqa: E712
             Artikel.aktiv == True,          # noqa: E712
-            Artikel.bestand_aktuell <= Artikel.mindestbestand,
+            or_(and_(Artikel.mindestbestand > 0, Artikel.bestand_aktuell <= Artikel.mindestbestand),
+                and_(Artikel.bestand_aktuell < 0, Artikel.minusbestand_erlaubt == False)),  # noqa: E712
         )
         .order_by(Artikel.bezeichnung)
         .all()

@@ -24,7 +24,7 @@ from typing import Optional
 
 from sqlalchemy.orm import Session
 
-from database.models import Journaleintrag, Kategorie, Lieferant, Rechnung, Unternehmen, VorsteuerAnspruch
+from database.models import BuchungspruefungGeprueft, Journaleintrag, Kategorie, Lieferant, Rechnung, Unternehmen, VorsteuerAnspruch
 from database.seed import EU_LAENDER
 from utils.vorsteuer_soll import CUTOVER_DATUM
 
@@ -33,6 +33,8 @@ _OHNE_ZAHLUNG = ("Skonto", "Verrechnung")
 _EU = {l["code"] for l in EU_LAENDER} - {"DE"}
 _ALLGEMEINER_WARENEINKAUF = ("Wareneinkauf", "Wareneinkauf (7%)", "Wareneinkauf Nicht-EU")
 _OHNE_UST_KATEGORIE = "Wareneinkauf Drittland (ohne USt)"
+# Nur hier gibt es berechtigte Ausnahmen, die anderen Regeln melden echte Widersprüche (Issue #724)
+ABHAKBARE_REGELN = ("land_kategorie",)
 _Q = Decimal("0.01")
 
 _TIPP_ZAHLUNG = "Storniere die Buchung und buche sie mit den richtigen Angaben neu."
@@ -277,6 +279,16 @@ def _land_rechnung(r: Rechnung, kats: dict) -> Optional[dict]:
     return None
 
 
+def _vorsteuer_datum(db: Session, r: Rechnung) -> date:
+    if r.datum >= CUTOVER_DATUM:
+        return r.datum
+    from api.journal import _storno_infos
+    infos = _storno_infos(db, r.journaleintraege)
+    zahlungen = [e.datum for e in r.journaleintraege
+                 if not infos[e.id]["storniert"] and not infos[e.id]["ist_storno"]]
+    return min(zahlungen, default=r.datum)
+
+
 def pruefe_buchungen(db: Session, von: date, bis: date) -> list[dict]:
     """Alle Treffer im Zeitraum, nach Datum sortiert; höchstens einer je Buchung bzw. Rechnung."""
     from api.journal import _storno_infos
@@ -313,7 +325,8 @@ def pruefe_buchungen(db: Session, von: date, bis: date) -> list[dict]:
         if t:
             treffer.append(t)
 
-    # Eingangsrechnungen des Zeitraums und die im Zeitraum bezahlten
+    # Eingangsrechnungen, deren Vorsteuer in den Zeitraum gehört: ab dem Stichtag (#338) nach
+    # Rechnungsdatum, davor nach der ersten Zahlung - so erscheint jede nur einmal (Issue #724)
     schon = {t["rechnung_id"] for t in treffer if t["rechnung_id"]}
     bezahlt = {e.rechnung_id for e in eintraege if e.rechnung_id}
     rechnungen = db.query(Rechnung).filter(
@@ -321,11 +334,13 @@ def pruefe_buchungen(db: Session, von: date, bis: date) -> list[dict]:
         ((Rechnung.datum >= von) & (Rechnung.datum <= bis)) | Rechnung.id.in_(bezahlt),
     )
     for r in rechnungen:
-        if r.id not in schon:
+        if r.id not in schon and von <= _vorsteuer_datum(db, r) <= bis:
             t = ((None if ist_ku else _ohne_vorsteuer_anspruch(r, mit_anspruch) or _vorsteuer_fehlt_rechnung(r))
                  or _satz_rechnung(r, kats) or _land_rechnung(r, kats))
             if t:
                 treffer.append(t)
+    geprueft = {(g.quelle, g.quelle_id, g.regel) for g in db.query(BuchungspruefungGeprueft)}
+    treffer = [t for t in treffer if (t["quelle"], t["quelle_id"], t["regel"]) not in geprueft]
     return sorted(treffer, key=lambda t: (t["datum"], t["referenz"] or ""))
 
 

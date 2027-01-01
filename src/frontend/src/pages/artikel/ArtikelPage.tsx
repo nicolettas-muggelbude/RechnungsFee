@@ -1016,7 +1016,8 @@ function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => vo
         {unt?.lagerführung_aktiv && artikel.lager_aktiv && (() => {
           const bestand = parseFloat(String(artikel.bestand_aktuell))
           const mindest = parseFloat(String(artikel.mindestbestand))
-          const unterschritten = bestand <= mindest
+          const imMinus = bestand < 0 && !artikel.minusbestand_erlaubt
+          const unterschritten = mindest > 0 && bestand <= mindest  // 0 = kein Mindestbestand festgelegt
           return (
             <div>
               <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wide mb-2">Lager</p>
@@ -1028,7 +1029,7 @@ function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => vo
                     <button onClick={() => { setBestandEdit(String(bestand)); setBestandKommentar('') }} className="text-xs text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 leading-none">✎</button>
                   </div>
                   {bestandEdit === null ? (
-                    <p className={`text-sm font-semibold ${unterschritten ? 'text-red-600 dark:text-red-400' : 'text-slate-800 dark:text-slate-100'}`}>
+                    <p className={`text-sm font-semibold ${unterschritten || imMinus ? 'text-red-600 dark:text-red-400' : 'text-slate-800 dark:text-slate-100'}`}>
                       {bestand.toLocaleString('de-DE', { maximumFractionDigits: 3 })} {artikel.einheit}
                     </p>
                   ) : (
@@ -1091,9 +1092,9 @@ function ArtikelDetail({ artikel, onEdit }: { artikel: Artikel; onEdit: () => vo
                 </div>
               </div>
 
-              {unterschritten && (
+              {(unterschritten || imMinus) && (
                 <div className="mt-2 p-2 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-700 dark:text-amber-300">
-                  Bestand hat den Schwellwert erreicht oder unterschritten.
+                  {imMinus ? 'Bestand ist im Minus, obwohl kein Minusbestand erlaubt ist.' : 'Bestand hat den Schwellwert erreicht oder unterschritten.'}
                 </div>
               )}
             </div>

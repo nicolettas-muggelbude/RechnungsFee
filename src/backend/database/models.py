@@ -1499,7 +1499,7 @@ class Forderung(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     typ: Mapped[str] = mapped_column(String(50), default="lieferantenguthaben", nullable=False)
-    # offen | ausgeglichen | ausgebucht
+    # offen | ausgeglichen | ausgebucht | storniert (Zahlung zurückgenommen, Issue #724)
     status: Mapped[str] = mapped_column(String(20), default="offen", nullable=False)
     betrag: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     waehrung: Mapped[str] = mapped_column(String(3), default="EUR", nullable=False)
@@ -1526,6 +1526,20 @@ class Forderung(Base):
         return session.query(ForderungBuchung.id).filter(
             ForderungBuchung.forderung_id == self.id, ForderungBuchung.art == "entstehung",
         ).first() is not None
+
+
+class BuchungspruefungGeprueft(Base):
+    """Als richtig bestätigte Hinweise der Buchungsprüfung (Issue #724, Migration 246). Eigene
+    Tabelle, weil versiegelte Buchungen nicht geändert werden dürfen; ohne FK auf quelle_id, die je
+    nach quelle auf journal oder rechnungen zeigt."""
+    __tablename__ = "buchungspruefung_geprueft"
+    __table_args__ = (UniqueConstraint("quelle", "quelle_id", "regel", name="uq_buchungspruefung_geprueft"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    quelle: Mapped[str] = mapped_column(String(20), nullable=False)  # journal | rechnung
+    quelle_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    regel: Mapped[str] = mapped_column(String(30), nullable=False)
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
 class ForderungBuchung(Base):
@@ -1611,7 +1625,9 @@ class Mahnung(Base):
     mahnstufe_id: Mapped[int | None] = mapped_column(ForeignKey("mahnstufen.id", ondelete="SET NULL"))
     stufe: Mapped[int] = mapped_column(Integer, nullable=False)          # Snapshot beim Erstellen
     bezeichnung: Mapped[str | None] = mapped_column(String(100))          # Snapshot beim Erstellen
-    erstellt_am: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    # Ortszeit wie versendet_am: Datum der Mahnung (PDF) und Jahr der Nummer hängen daran, die
+    # DB-Vorgabe ist UTC und lag kurz nach Mitternacht noch auf dem Vortag
+    erstellt_am: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, server_default=func.now())
     versendet_am: Mapped[datetime | None] = mapped_column(DateTime)
     versand_mail: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     versand_pdf: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)

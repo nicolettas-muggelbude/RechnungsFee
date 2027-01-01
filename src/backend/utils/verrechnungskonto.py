@@ -177,3 +177,76 @@ def aufloesungs_buchungen(db: Session) -> set[int]:
         .filter(ForderungBuchung.art.in_(("aufloesung", "abschlag")))
         .all()
     }
+
+
+# ---------------------------------------------------------------------------
+# Zahlung zurückgenommen oder Rechnung storniert (Issue #724)
+# ---------------------------------------------------------------------------
+
+def storno_buchung(db: Session, eintrag: Journaleintrag, grund: str) -> None:
+    """Gegenbuchung am selben Datum und Konto - nichts, wenn die Buchung schon storniert ist."""
+    from api.journal import _naechste_belegnr
+    from utils.storno_kette import storno_zu
+
+    if storno_zu(db, eintrag) is not None:
+        return
+    storno = Journaleintrag(
+        datum=eintrag.datum, belegnr=_naechste_belegnr(db, eintrag.datum),
+        beschreibung=f"STORNO {eintrag.belegnr}: {grund}"[:255],
+        kategorie_id=eintrag.kategorie_id, konto_skr03=eintrag.konto_skr03, konto_skr04=eintrag.konto_skr04,
+        zahlungsart=eintrag.zahlungsart, art="Ausgabe" if eintrag.art == "Einnahme" else "Einnahme",
+        netto_betrag=eintrag.netto_betrag, ust_satz=eintrag.ust_satz, ust_betrag=eintrag.ust_betrag,
+        vorsteuer_betrag=-eintrag.vorsteuer_betrag, brutto_betrag=eintrag.brutto_betrag,
+        vorsteuerabzug=False, gruppe_id=eintrag.gruppe_id or eintrag.id, konto_id=eintrag.konto_id,
+        immutable=True,
+    )
+    storno.signatur = signatur_journaleintrag(storno)
+    db.add(storno)
+    db.flush()
+
+
+def ist_genutzt(db: Session, forderung: Forderung) -> bool:
+    """Guthaben (auch nur teilweise) verrechnet, ausgezahlt oder ausgebucht."""
+    from utils.storno_kette import storno_zu
+
+    if forderung.status == "storniert":
+        return False
+    if forderung.status != "offen":
+        return True
+    buchungen = (
+        db.query(Journaleintrag)
+        .join(ForderungBuchung, ForderungBuchung.journal_id == Journaleintrag.id)
+        .filter(ForderungBuchung.forderung_id == forderung.id, ForderungBuchung.art.in_(("aufloesung", "altbestand")))
+    )
+    return any(storno_zu(db, e) is None for e in buchungen)
+
+
+def guthaben_stornieren(db: Session, forderung: Forderung, grund: str) -> None:
+    """Die Zahlung, aus der das Guthaben entstand, gilt nicht mehr: Überzahlung vom
+    Verrechnungskonto zurückbuchen und den Posten schließen (nur für ungenutzte Guthaben)."""
+    if forderung.status == "storniert":
+        return
+    for e in (
+        db.query(Journaleintrag)
+        .join(ForderungBuchung, ForderungBuchung.journal_id == Journaleintrag.id)
+        .filter(ForderungBuchung.forderung_id == forderung.id, ForderungBuchung.art == "entstehung")
+        .all()
+    ):
+        storno_buchung(db, e, grund)
+    forderung.status = "storniert"
+    db.flush()
+
+
+def verrechnung_zuruecknehmen(db: Session, journal_ids) -> None:
+    """Eine Verrechnungsbuchung wurde storniert: das verrechnete Guthaben wieder öffnen."""
+    for b in db.query(ForderungBuchung).filter(
+        ForderungBuchung.journal_id.in_(list(journal_ids)), ForderungBuchung.art.in_(("aufloesung", "altbestand")),
+    ).all():
+        f = db.get(Forderung, b.forderung_id)
+        if f is None or f.status not in ("offen", "ausgeglichen"):
+            continue
+        # Teilweise verrechnet: forderung.betrag ist der noch offene Rest. Bei „ausgeglichen“ steht
+        # dort der zuletzt verrechnete Betrag, der nur zählt, wenn genau diese Buchung zurückgeht
+        f.betrag = f.betrag + b.betrag if f.status == "offen" else b.betrag
+        f.status, f.ausgleich_journal_id = "offen", None
+    db.flush()

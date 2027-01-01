@@ -28,7 +28,7 @@ def db():
 
 
 def _entwurf(db, positionen) -> Rechnung:
-    v = Rechnungsvorlage(bezeichnung="Domain", intervall="jaehrlich", naechstes_datum=date(2026, 1, 1),
+    v = Rechnungsvorlage(bezeichnung="Domain", intervall="jaehrlich", naechstes_datum=date.today(),
                          positionen_json=json.dumps(positionen))
     db.add(v)
     db.commit()

@@ -24,9 +24,21 @@ export type ChangelogVersion = {
 export const CHANGELOG: ChangelogVersion[] = [
   {
     version: 'v0.7.23',
-    datum: 'in Arbeit',
+    datum: 'Januar 2027',
     eintraege: [
       { typ: 'verbesserung', text: 'DATEV-Nummern: Ist eine Nummer schon bei einem anderen Konto oder bei der Handkasse eingetragen, erscheint jetzt ein Hinweis, z. B. wenn Ladenkasse und Handkasse beide auf 1000 stehen. Er steht unter Einstellungen → Konten und in der DATEV-Konfiguration beim Export. Speichern kannst du trotzdem.' },
+      { typ: 'fix', text: 'Stornierte Eingangsrechnungen: Der Knopf „→ ER-…“ zur korrigierten Rechnung öffnet jetzt die richtige Rechnung. Bisher sprang die Ansicht zu den Ausgangsrechnungen, und die Rechnung war nicht zu sehen. Danke an pstirnberg (Issue #724).' },
+      { typ: 'fix', text: 'Storno und Zahlungsrücknahme: Ist aus der Zahlung ein Guthaben entstanden, weil mehr gezahlt wurde als auf der Rechnung stand, fällt es jetzt mit weg. Bisher blieb es stehen und kam bei der nächsten Zuordnung ein zweites Mal dazu. Ein als privat gebuchter Rest geht ebenfalls mit zurück. Nimmst du eine Verrechnung zurück, ist das Guthaben wieder offen. Nach dem Storno einer bezahlten Rechnung lässt sich die Bank-Transaktion wieder neu zuordnen. Ein älteres, übrig gebliebenes Guthaben löst du auf, indem du im Journal die Buchung „Überzahlung … auf Verrechnungskonto“ stornierst. Danke an pstirnberg (Issue #724).' },
+      { typ: 'verbesserung', text: 'Buchungen prüfen: Eine Eingangsrechnung erscheint nur noch in einem Zeitraum statt in dem der Rechnung und in dem der Zahlung. Es zählt der Zeitraum, in den ihre Vorsteuer gehört: bei Rechnungen ab Oktober 2026 das Rechnungsdatum, davor das Datum der ersten Zahlung. Danke an pstirnberg (Issue #724).' },
+      { typ: 'verbesserung', text: 'Buchungen prüfen: Hinweise zu Land und Kategorie lassen sich mit „Geprüft“ ausblenden, wenn die Buchung so richtig ist. Danke an pstirnberg (Issue #724).' },
+      { typ: 'verbesserung', text: 'DATEV-Export: In der DATEV-Konfiguration stehen jetzt alle deine Konten mit ihrer DATEV-Nummer, auch Kassen und Zahlungsdienstleister wie SumUp oder Mollie, und lassen sich dort ändern. Bisher gab es nur die vier festen Felder für Bar, Bank, Karte und PayPal. Die Nummern sind dieselben wie unter Einstellungen → Konten.' },
+      { typ: 'fix', text: 'helloCash: „Stammdaten übernehmen“ legt bei Dienstleistungen jetzt auch die Servicegruppe an und ordnet sie zu. Bisher klappte das nur bei Artikeln. Bei schon übernommenen Dienstleistungen ohne Gruppe trägt der nächste Abgleich sie nach, ohne eingeschalteten Artikelabgleich ein erneutes „Stammdaten übernehmen“.' },
+      { typ: 'verbesserung', text: 'Lager: Gewarnt wird nur noch, wenn ein festgelegter Mindestbestand erreicht oder unterschritten ist oder wenn der Bestand im Minus ist, obwohl kein Minusbestand erlaubt ist. Mindestbestand 0 bedeutet „keiner festgelegt“. Bisher erschien die Warnung auch bei jedem Artikel mit Bestand 0 und bei erlaubtem Minusbestand (z. B. Lizenzen). Möchtest du bei ausverkauften Artikeln gewarnt werden, trage einen Mindestbestand ab 1 ein.' },
+      { typ: 'fix', text: 'helloCash: Wird ein in RechnungsFee schon vorhandener Artikel bei der Übernahme verknüpft, kommt mit dem Bestand jetzt auch die Einstellung „Minusbestand erlaubt“ mit, dazu der Mindestbestand, wenn in RechnungsFee keiner eingetragen ist. Bei schon übernommenen Artikeln im Minus trägt der nächste Abgleich die Erlaubnis nach, ohne eingeschalteten Artikelabgleich ein erneutes „Stammdaten übernehmen“.' },
+      { typ: 'verbesserung', text: 'Inventurliste: Die Breite richtet sich nach dem Inhalt, die Wertspalte wird nicht mehr abgeschnitten. Der Gesamtwert steht jetzt auch oben neben den Export-Knöpfen und in der CSV-Datei. Im PDF passen sich die Spalten ebenfalls an, lange Bezeichnungen werden umgebrochen statt gekürzt.' },
+      { typ: 'fix', text: 'Inventurliste: Der Bestand erschien in der Ansicht und in der CSV-Datei mit drei Nachkommastellen und Punkt, z. B. „12.000 Stück“ für 12 Stück. Jetzt steht dort 12.' },
+      { typ: 'fix', text: 'Inventurliste: Artikel mit Minusbestand (z. B. verkaufte Lizenzen) zählen mit Wert 0. Bisher wurden sie vom Gesamtwert abgezogen und machten ihn zu niedrig.' },
+      { typ: 'fix', text: 'Mahnwesen: Eine kurz nach Mitternacht angelegte Mahnung trug das Datum vom Vortag, in der Neujahrsnacht dadurch auch eine Nummer aus dem alten Jahr.' },
     ],
   },
   {

@@ -54,3 +54,14 @@ export function datevDoppeltFuerGlobal(art: DatevGlobal, konten: Konto[], global
       .map(g => `„${GLOBAL_LABEL[g]}“`),
   ]
 }
+
+/** Nummer für Buchungen ohne Kontoangabe, wenn global nichts eingetragen ist - wie im Export
+ *  (datev.py::_nummer_aus_konten, danach _DEFAULTS): Standardkonto, einziges Konto, sonst Vorgabe. */
+export function datevNummerOhneKonto(art: 'bank' | 'karte' | 'paypal', konten: Konto[], kontenrahmen: string): string {
+  const kontoart = art === 'paypal' ? 'zahlungsdienstleister' : 'bank'
+  const passend = konten.filter(k => k.aktiv && k.kontoart === kontoart && norm(k.datev_kontonummer))
+  const konto = (art !== 'paypal' ? passend.find(k => k.ist_standard) : undefined) ?? (passend.length === 1 ? passend[0] : undefined)
+  if (konto) return norm(konto.datev_kontonummer)
+  if (art === 'paypal') return kontenrahmen === 'SKR03' ? '1361' : '1460'
+  return kontenrahmen === 'SKR03' ? '1200' : '1800'
+}

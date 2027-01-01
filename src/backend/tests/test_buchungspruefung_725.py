@@ -7,7 +7,7 @@ from decimal import Decimal
 
 import pytest
 from fastapi import HTTPException
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
 from api.journal import create_eintrag, storno_eintrag
@@ -16,7 +16,7 @@ from api.schemas import JournalEintragCreate, StornoRequest
 from api.schemas_rechnungen import (
     BarZahlungCreate, RechnungCreate, RechnungspositionCreate,
 )
-from api.ustva import buchungen_pruefen
+from api.ustva import GeprueftRequest, buchungen_pruefen, pruefung_geprueft
 from database.connection import Base
 from database.models import Journaleintrag, Kategorie, Lieferant, Rechnung, Unternehmen, VorsteuerAnspruch
 from database.seed import seed_kategorien, seed_nummernkreise
@@ -147,6 +147,18 @@ def test_nur_gewaehlter_zeitraum(db):
         buchungen_pruefen(None, ALT, None, db)
 
 
+@pytest.mark.parametrize("tag,gemeldet_in", [(date(2026, 5, 10), "2026-Q3"), (NEU, "2026-Q4")])
+def test_rechnung_nur_in_einem_zeitraum(db, tag, gemeldet_in):
+    """Issue #724: Rechnung und Zahlung in verschiedenen Quartalen - vorher in beiden gemeldet."""
+    r = _rechnung(db, "Büromaterial", tag=tag, lieferant=2)
+    zahltag = date(2026, 8, 5) if tag < NEU else date(2027, 1, 5)
+    unbezahlt = {q for q in ("2026-Q2", "2026-Q3", "2026-Q4", "2027-Q1") if buchungen_pruefen(q, None, None, db)}
+    assert unbezahlt == {"2026-Q2" if tag < NEU else "2026-Q4"}
+    _zahlen(db, r, tag=zahltag)
+    assert {q for q in ("2026-Q2", "2026-Q3", "2026-Q4", "2027-Q1")
+            if buchungen_pruefen(q, None, None, db)} == {gemeldet_in}
+
+
 # --- Regel 1: Steuer fehlt --------------------------------------------------
 
 def test_steuersatz_ohne_steuer(db):
@@ -256,8 +268,8 @@ def test_land_und_kategorie(db, land, kat, satz, idnr, erwartet):
 def test_land_bei_rechnung_und_direkter_buchung(db):
     r = _rechnung(db, "EU-Dienstleistungen", lieferant=2)
     _zahlen(db, r, tag=date(2026, 9, 5))
-    # einmal je Zeitraum: im Rechnungs- und im Zahlungsmonat, nie doppelt
-    assert _regeln(db, ALT, ALT) == ["land_kategorie"]
+    # vor dem Stichtag nur im Zahlungsmonat (Issue #724)
+    assert _regeln(db, ALT, ALT) == []
     assert _regeln(db, date(2026, 9, 1), date(2026, 9, 30)) == ["land_kategorie"]
     assert _regeln(db) == ["land_kategorie"]
     b = _buchung(db, kat="Drittland-Dienstleistungen", ust_sonderfall="13b_abs2", lieferant_id=1)
@@ -329,3 +341,44 @@ def test_satz_auf_kategorie_ohne_ust(db, tag):
 def test_satz_auf_kategorie_ohne_ust_direkt_gebucht(db):
     _buchung(db, kat="Wareneinkauf Drittland (ohne USt)")
     assert _regeln(db) == ["satz_kategorie"]
+
+
+# --- als geprüft markieren (Issue #724) -------------------------------------
+
+def test_land_hinweis_als_geprueft_markieren(db):
+    r = _rechnung(db, "Büromaterial", lieferant=2)
+    andere = _rechnung(db, "Büromaterial", lieferant=2)
+    t = GeprueftRequest(quelle="rechnung", quelle_id=r.id, regel="land_kategorie")
+    pruefung_geprueft(t, db)
+    pruefung_geprueft(t, db)  # doppelt ist unschädlich
+    assert [x["quelle_id"] for x in pruefe_buchungen(db, ALT, ALT)] == [andere.id]
+    pruefung_geprueft(t.model_copy(update={"geprueft": False}), db)
+    assert len(pruefe_buchungen(db, ALT, ALT)) == 2
+
+
+def test_andere_hinweise_nicht_abhakbar(db):
+    b = _buchung(db)
+    with pytest.raises(HTTPException) as e:
+        pruefung_geprueft(GeprueftRequest(quelle="journal", quelle_id=b.id, regel="steuer_fehlt"), db)
+    assert e.value.status_code == 422
+    with pytest.raises(HTTPException) as e:
+        pruefung_geprueft(GeprueftRequest(quelle="journal", quelle_id=9999, regel="land_kategorie"), db)
+    assert e.value.status_code == 404
+
+
+def test_migration_246(tmp_path, monkeypatch):
+    import main
+    engine = create_engine(f"sqlite:///{tmp_path / 'alt.db'}")
+    Base.metadata.create_all(engine)
+    with engine.begin() as conn:
+        conn.execute(text("DROP TABLE buchungspruefung_geprueft"))
+        conn.execute(text("PRAGMA user_version = 245"))
+    monkeypatch.setattr(main, "engine", engine)
+    main._run_migrations()
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO buchungspruefung_geprueft (quelle, quelle_id, regel) VALUES ('rechnung', 1, 'x')"))
+        conn.execute(text("PRAGMA user_version = 245"))
+    main._run_migrations()  # zweiter Lauf ändert nichts
+    with engine.begin() as conn:
+        assert conn.execute(text("SELECT count(*) FROM buchungspruefung_geprueft")).scalar() == 1
+        assert conn.execute(text("PRAGMA user_version")).scalar() == main.SCHEMA_VERSION

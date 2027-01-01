@@ -93,6 +93,30 @@ def test_vorhandener_artikel_ueber_ean_verknuepft_mit_bestandskorrektur(db):
     assert db.query(Artikel).count() == 1
 
 
+def test_verknuepfter_artikel_uebernimmt_minusbestand_erlaubt(db):
+    a = _ein_artikel(db, bezeichnung="Lizenz")
+    b = _ein_artikel(db, bezeichnung="Reifen", artikelnummer="ART-9002", mindestbestand=Decimal("4"))
+    uebernehmen(db, artikel=[_hc_artikel("21", "Lizenz", stocks=-7, min_stocks=0, negative_stock=True),
+                             _hc_artikel("22", "Reifen", stocks=-1)], dienstleistungen=None, kunden=None)
+    assert (a.bestand_aktuell, a.minusbestand_erlaubt, a.mindestbestand) == (Decimal("-7"), True, Decimal("0"))
+    assert (b.bestand_aktuell, b.minusbestand_erlaubt, b.mindestbestand) == (Decimal("-1"), False, Decimal("4"))
+
+
+def test_minus_erlaubnis_bei_schon_uebernommenen_nachtragen(db):
+    arten = {"21": (None, True), "22": (None, False), "23": ('{"felder": {"minusbestand": "1"}}', True)}
+    artikel = {}
+    for i, (stand, _) in arten.items():
+        artikel[i] = _ein_artikel(db, bezeichnung=f"A{i}", artikelnummer=f"ART-{i}", lager_aktiv=True, bestand_aktuell=Decimal("-2"))
+        db.add(HelloCashVerknuepfung(bereich="artikel", hellocash_id=i, ziel_id=artikel[i].id, abgleich_stand=stand))
+    db.flush()
+    erg = uebernehmen(db, artikel=[_hc_artikel(i, f"A{i}", stocks=-9, negative_stock=f) for i, (_, f) in arten.items()],
+                      dienstleistungen=None, kunden=None)
+    # nur erlaubt in helloCash und noch nie abgeglichen; 23 wurde in RechnungsFee bewusst abgeschaltet
+    assert [bool(a.minusbestand_erlaubt) for a in artikel.values()] == [True, False, False]
+    assert erg["artikel"][0]["grund"] == "ergänzt: Minusbestand erlaubt"
+    assert {a.bestand_aktuell for a in artikel.values()} == {Decimal("-2")}
+
+
 def test_zweiter_lauf_aendert_nichts(db):
     hc = [_hc_artikel("30", "Kette")]
     uebernehmen(db, artikel=hc, dienstleistungen=None, kunden=None)
@@ -145,6 +169,28 @@ def test_dienstleistung_neu_und_ueber_namen_verknuepft(db):
     neu = db.get(Artikel, erg["dienstleistungen"][1]["ziel_id"])
     assert (neu.typ, neu.vk_brutto, neu.beschreibung, neu.lager_aktiv) == ("dienstleistung", Decimal("8.00"), "inkl. Montage", False)
     assert db.query(HelloCashVerknuepfung).filter_by(bereich="dienstleistung").count() == 2
+
+
+def _hc_dl(i, name, kat):
+    return {"id": i, "name": name, "ean_code": "", "tax_rate": 19, "gross_selling_price": 8, "comment": "",
+            "category_id": 3 if kat else None, "category": {"id": 3, "name": kat} if kat else None}
+
+
+def test_servicegruppe_wird_angelegt_und_nachgetragen(db):
+    alt = _ein_artikel(db, typ="dienstleistung", bezeichnung="Inspektion")
+    leer = _ein_artikel(db, typ="dienstleistung", bezeichnung="Bewusst ohne", artikelnummer="ART-9002")
+    db.add_all([HelloCashVerknuepfung(bereich="dienstleistung", hellocash_id="1", ziel_id=alt.id),
+                HelloCashVerknuepfung(bereich="dienstleistung", hellocash_id="3", ziel_id=leer.id,
+                                      abgleich_stand='{"felder": {"gruppe": "Werkstatt"}}')])
+    db.flush()
+    erg = uebernehmen(db, artikel=None, kunden=None, dienstleistungen=[
+        _hc_dl(1, "Inspektion", "Werkstatt"), _hc_dl(2, "Schlauch wechseln", "Werkstatt"),
+        _hc_dl(3, "Bewusst ohne", "Werkstatt"), _hc_dl(4, "Beratung", None)])
+    zeilen = erg["dienstleistungen"]
+    neu, ohne = (db.get(Artikel, zeilen[i]["ziel_id"]) for i in (1, 3))
+    assert (neu.gruppe_obj.typ, neu.gruppe_obj.name) == ("dienstleistung", "Werkstatt")
+    assert alt.gruppe_id == neu.gruppe_id and zeilen[0]["grund"] == "ergänzt: Servicegruppe Werkstatt"
+    assert leer.gruppe_id is None and ohne.gruppe_id is None
 
 
 def test_kunden_neu_und_ueber_email_verknuepft(db):
