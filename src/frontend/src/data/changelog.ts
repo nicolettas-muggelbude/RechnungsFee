@@ -23,6 +23,13 @@ export type ChangelogVersion = {
 
 export const CHANGELOG: ChangelogVersion[] = [
   {
+    version: 'v0.7.24',
+    datum: 'in Arbeit',
+    eintraege: [
+      { typ: 'fix', text: 'macOS: Das Speichern-Symbol im PDF-Fenster öffnet jetzt den Speichern-Dialog, mit dem Download-Ordner und dem Namen des Dokuments als Vorschlag. Bisher passierte beim Klick nichts. Danke an MichiMunich für die Meldung samt Analyse (Issue #729).' },
+    ],
+  },
+  {
     version: 'v0.7.23',
     datum: 'Januar 2027',
     eintraege: [

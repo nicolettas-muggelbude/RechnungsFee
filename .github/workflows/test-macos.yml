@@ -1,0 +1,75 @@
+name: Test-DMG macOS (manuell)
+
+# Manuell auslösbar: GitHub → Actions → "Test-DMG macOS (manuell)" → Run workflow
+# Führt die Rust-Tests unter macOS aus (z. B. Issue #729, läuft auf keinem anderen System)
+# und baut eine DMG als Artifact (kein Release, kein Tag nötig)
+on:
+  workflow_dispatch:
+
+jobs:
+  build-test-dmg:
+    runs-on: macos-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Python 3.14 einrichten
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Python-Abhängigkeiten installieren
+        working-directory: src/backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pyinstaller
+
+      - name: Backend-Sidecar bauen
+        run: bash scripts/build-sidecar.sh
+
+      - name: Node.js 24 einrichten
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: src/frontend/package-lock.json
+
+      - name: Frontend bauen
+        working-directory: src/frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Rust-Toolchain einrichten
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+
+      - name: Rust-Cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Rust-Tests
+        working-directory: src-tauri
+        run: cargo test --lib --target aarch64-apple-darwin
+
+      # Gleiche feste Version wie build.yml (Issue #629)
+      - name: Tauri CLI installieren
+        run: npm install -g @tauri-apps/cli@2.13.0
+
+      - name: DMG bauen
+        run: |
+          npx tauri build --target aarch64-apple-darwin --bundles dmg \
+            --config "{\"version\":\"0.0.0\",\"bundle\":{\"createUpdaterArtifacts\":false}}"
+
+      - name: DMG als Artifact hochladen
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-dmg-macos
+          path: src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
+          retention-days: 7

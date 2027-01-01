@@ -6,6 +6,8 @@ use tauri_plugin_shell::process::{CommandChild, CommandEvent};
 use std::os::windows::process::CommandExt;
 #[cfg(target_os = "windows")]
 const CREATE_NO_WINDOW: u32 = 0x08000000;
+#[cfg(target_os = "macos")]
+mod pdf_speichern_macos;
 
 /// Globaler State: der vom Sidecar belegte Port
 struct BackendPort(Mutex<u16>);
@@ -460,7 +462,7 @@ fn bereinige_appimage_gtk_umgebung() -> Vec<String> {
 
 /// Issue #544: Dateiname für „Speichern“ im PDF-Fenster. Die URL trägt ihn seit #476 als
 /// `…/_datei/<Name>`; WebKitGTK schlägt trotzdem „document.pdf“ vor.
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "linux", target_os = "macos")), allow(dead_code))]
 fn pdf_dateiname_aus_url(url: &tauri::Url) -> String {
     let segmente: Vec<&str> = url.path_segments().map(|s| s.collect()).unwrap_or_default();
     let roh = segmente
@@ -922,6 +924,13 @@ pub fn run() {
                         log::info!("WebKit HardwareAccelerationPolicy::Never gesetzt");
                     }
                 });
+            }
+
+            // Issue #729: Speichern-Symbol im PDF-Betrachter (gilt für alle später geöffneten Fenster)
+            #[cfg(target_os = "macos")]
+            {
+                let handle = app.handle().clone();
+                let _ = main_window.with_webview(move |wv| pdf_speichern_macos::aktiviere(handle, wv.inner()));
             }
 
             // Gespeicherte Fenstergröße/-position wiederherstellen.
