@@ -671,7 +671,7 @@ function LagerwarnungWidget() {
     <div className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-4 mb-4">
       <div className="flex items-center justify-between mb-3">
         <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">
-          Lager: {artikel.length} Artikel unter Mindestbestand
+          Lager: {artikel.length} Artikel unter Mindestbestand oder im Minus
         </p>
         <button
           onClick={() => navigate('/artikel')}
@@ -687,7 +687,7 @@ function LagerwarnungWidget() {
           return (
             <div key={a.id} className="flex items-center justify-between text-xs">
               <span className="text-amber-800 dark:text-amber-300 truncate max-w-[60%]">{a.bezeichnung}</span>
-              <span className={`font-medium tabular-nums ${bestand < 0 ? 'text-red-600 dark:text-red-400' : 'text-amber-700 dark:text-amber-400'}`}>
+              <span className={`font-medium tabular-nums ${bestand < 0 && !a.minusbestand_erlaubt ? 'text-red-600 dark:text-red-400' : 'text-amber-700 dark:text-amber-400'}`}>
                 {bestand.toLocaleString('de-DE', { maximumFractionDigits: 3 })} / {mindest.toLocaleString('de-DE', { maximumFractionDigits: 3 })} {a.einheit}
               </span>
             </div>

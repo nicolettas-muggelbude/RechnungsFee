@@ -859,15 +859,17 @@ Wenn eine Beta-Funktion sich bei der Testgruppe bewährt hat, wird **nicht der g
      Rechnung und Buchung; Zahlung, Storno und Gutschrift übernehmen sie; Journalfilter, Auswertung
      Einnahmen/Ausgaben/Saldo mit Zeile „Ohne Kostenstelle“, CSV, DATEV-Feld KOST1 (Spalte steht schon
      im Export, Feldlänge beim Kürzel beachten)
-  2. Zuordnung je Rechnungsposition, Vorgabe je Artikel, Kunde oder Lieferant, nachträgliche Zuordnung
-     mehrerer Buchungen
+  2. Zuerst die Zuordnung je Rechnungsposition, danach Vorgabe je Artikel, Kunde oder Lieferant und
+     nachträgliche Zuordnung mehrerer Buchungen
   3. Aufteilung auf mehrere Kostenstellen nach Betrag oder Prozent (muss zur Aufteilung auf zwei
      Kategorien aus #617 passen)
 
   Vor Stufe 1 zu klären: Versiegelte Buchungen sind unveränderlich, die Zuordnung gehört daher
   voraussichtlich in eine eigene Tabelle mit Protokoll statt in die Buchung. Die Liste sollte auch als
-  Projektliste der Zeiterfassung (#395) taugen. Offen: Zuordnung je Position schon in Stufe 1, falls
-  mehrere Objekte auf einer Rechnung üblich sind? Nicht geplant: Hierarchien, Budgets, KOST2.
+  Projektliste der Zeiterfassung (#395) taugen. Entschieden (31.12.2026): Mehrere Objekte auf einer
+  Rechnung sind laut st3phan76 selten, die Zuordnung je Position bleibt daher in Stufe 2. Die Tabelle
+  erlaubt aber von Anfang an mehrere Kostenstellen mit Betrag je Buchung, damit Stufe 2 und 3 ohne
+  Umbau dazukommen. Nicht geplant: Hierarchien, Budgets, KOST2.
 
 - **Sammelposten / Sammelabschreibung (§6 Abs. 2a EStG)** – Wahlrecht für bewegliche Wirtschaftsgüter zwischen 250 € und 1.000 € netto: Pool pro Wirtschaftsjahr, pauschale Auflösung über 5 Jahre à 20 % (Anlage EÜR Zeile 37, Hilfsblatt Zeilen 63–81). Braucht eigene mehrjährige Pool-Verwaltung (ähnlich Anlagenverzeichnis, aber pro Jahrgang statt pro Einzelgut) – deutlich aufwändiger als die übrige EÜR/AVEÜR-Logik. Zurückgestellt bis explizit nachgefragt (Issue #265, Diskussion 2026-07).
 

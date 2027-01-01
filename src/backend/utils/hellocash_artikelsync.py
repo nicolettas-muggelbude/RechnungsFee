@@ -347,6 +347,15 @@ def ean_nachtragen(db: Session, a: Artikel, hc: dict, bereich: str, alt: dict | 
     db.flush()
 
 
+def servicegruppe_nachtragen(db: Session, a: Artikel, hc: dict, bereich: str, alt: dict | None) -> None:
+    """Die Übernahme ließ die Servicegruppe bis v0.7.22 weg: noch nie abgeglichen und in RechnungsFee
+    leer → einmal aus helloCash übernehmen statt für jede Dienstleistung eine Abweichung zu melden."""
+    from utils.hellocash_uebernahme import servicegruppe_fehlt
+    if bereich == "dienstleistung" and servicegruppe_fehlt(a, alt) and _hc_gruppe(db, hc, bereich):
+        _nach_rf(db, a, "gruppe", hc, bereich)
+        db.refresh(a, ["gruppe_obj"])
+
+
 def _nach_rf(db: Session, a: Artikel, feld: str, hc: dict, bereich: str) -> None:
     """Wert aus helloCash übernehmen. ValueError, wenn er in RechnungsFee nicht geht."""
     if feld == "name":
@@ -515,6 +524,7 @@ class _Abgleich:
 
     def _vergleichen(self, bereich: str, v: HelloCashVerknuepfung, a: Artikel, hc: dict) -> dict:
         from utils import hellocash
+        from utils.hellocash_uebernahme import minus_erlaubnis_fehlt
 
         stand = stand_lesen(v)
         alt = stand.get("felder")
@@ -533,6 +543,10 @@ class _Abgleich:
             return hc
         if ist_detail(hc):
             stand["geprueft"] = self.jetzt
+            servicegruppe_nachtragen(self.db, a, hc, bereich, alt)
+            if bereich == "artikel" and _ja(hc.get("negative_stock")) == "1" and minus_erlaubnis_fehlt(a, alt):
+                a.minusbestand_erlaubt = True   # bis v0.7.22 kam beim Verknüpfen nur der Minusbestand mit
+            rf = stand_rf(a, bereich)
         hcv = stand_hc(self.db, hc, bereich)
         felder = [f for f, _ in FELDER[bereich] if f in hcv]
         neu = dict(alt or {})
@@ -655,6 +669,14 @@ class _Abgleich:
                 self.db.add(Lagerbewegung(artikel_id=a.id, rechnung_id=None, menge=neu - alt, art="korrektur",
                                           kommentar="Bestand aus helloCash übernommen"))
                 self.bestand.append({"artikel_id": a.id, "name": _name(a), "text": f"Bestand aus helloCash übernommen: {_menge(neu)}"})
+            if neu < 0 and not a.minusbestand_erlaubt and _ja(hc.get("negative_stock")) == "1":
+                # Minusbestand übernommen → auch die Erlaubnis dazu, statt sie als Abweichung zu melden
+                a.minusbestand_erlaubt = True
+                stand.setdefault("felder", {})["minusbestand"] = "1"
+                for abw in self.abweichungen:
+                    if (abw["bereich"], abw["hellocash_id"]) == ("artikel", v.hellocash_id):
+                        abw["felder"] = [f for f in abw["felder"] if f["feld"] != "minusbestand"]
+                self.abweichungen = [abw for abw in self.abweichungen if abw["felder"]]
             stand.update(bestand=str(neu), ab=self.jetzt)
             stand_setzen(v, stand)
         self.db.flush()

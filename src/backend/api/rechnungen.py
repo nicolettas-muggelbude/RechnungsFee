@@ -4616,6 +4616,9 @@ def _zahlung_korrigieren_paar(
 
     q2 = Decimal("0.01")
     nur_storno = data.neuer_betrag is not None and data.neuer_betrag.quantize(q2, ROUND_HALF_UP) == 0
+    if nur_storno:
+        from utils.bank_zuordnung import pruefe_guthaben_ungenutzt
+        pruefe_guthaben_ungenutzt(db, (betr.id, priv.id))
     gesamt_alt = betr.brutto_betrag + priv.brutto_betrag
     gesamt_neu = gesamt_alt
     if not nur_storno and data.neuer_betrag is not None and data.neuer_betrag != abs(e.brutto_betrag):
@@ -4673,8 +4676,8 @@ def _zahlung_korrigieren_paar(
         db.flush()
 
     if nur_storno:
-        from utils.bank_zuordnung import bank_journal_freigeben  # Issue #686: Sammelzahlung beachten
-        bank_journal_freigeben(db, (betr.id, priv.id))
+        from utils.bank_zuordnung import zahlung_ruecknehmen  # Issue #686: Sammelzahlung, #724: Guthaben
+        zahlung_ruecknehmen(db, rechnung, (betr.id, priv.id))
     else:
         satz = betr.ust_satz or Decimal("0")
         if betr.ust_sonderfall in _ADDITIVE_SONDERFAELLE:
@@ -4774,6 +4777,9 @@ def zahlung_korrigieren(
     nur_storno = data.neuer_betrag is not None and data.neuer_betrag.quantize(Decimal("0.01"), ROUND_HALF_UP) == 0
     if nur_storno and e.brutto_betrag == 0:
         raise HTTPException(status_code=409, detail="Diese Buchung hat bereits 0 € – da gibt es nichts zurückzunehmen.")
+    if nur_storno:
+        from utils.bank_zuordnung import pruefe_guthaben_ungenutzt
+        pruefe_guthaben_ungenutzt(db, (e.id,))
 
     if not nur_storno and data.neuer_betrag is not None and data.neuer_betrag != abs(e.brutto_betrag):
         neuer_brutto_abs = data.neuer_betrag.quantize(Decimal("0.01"), ROUND_HALF_UP)
@@ -4890,8 +4896,9 @@ def zahlung_korrigieren(
         db.flush()
         # Bank-Transaktion wird wieder offen und kann neu zugeordnet werden – bei einer
         # Sammelzahlung erst, wenn keine ihrer Rechnungen mehr bezahlt ist (Issue #686)
-        from utils.bank_zuordnung import bank_journal_freigeben
-        bank_journal_freigeben(db, (e.id,))
+        # Issue #724: ein Guthaben aus derselben Zahlung wird mit aufgelöst
+        from utils.bank_zuordnung import zahlung_ruecknehmen
+        zahlung_ruecknehmen(db, rechnung, (e.id,))
         db.expire(rechnung, ["journaleintraege"])
         _aktualisiere_zahlungsstatus(rechnung)
         db.commit()
@@ -4971,6 +4978,7 @@ def storno_rechnung(rechnung_id: int, data: StornoRequest, db: Session = Depends
         ).update({"status": "offen"})
 
     # Für jede verknüpfte Zahlung: Gegenbuchung erstellen (wie Journal-Storno)
+    zurueckgebucht: list[int] = []
     for eintrag in list(rechnung.journaleintraege):
         # Nicht doppelt stornieren
         bereits = db.query(Journaleintrag).filter(
@@ -5033,6 +5041,14 @@ def storno_rechnung(rechnung_id: int, data: StornoRequest, db: Session = Depends
         )
         gegenbuchung.signatur = signatur_journaleintrag(gegenbuchung)
         db.add(gegenbuchung)
+        zurueckgebucht.append(eintrag.id)
+
+    # Issue #724: Guthaben auflösen, Bank-Transaktion wieder freigeben. Nicht bei eigenem
+    # Buchungsdatum - das ist eine echte Rückzahlung, die ursprüngliche Zahlung bleibt gültig.
+    if data.datum is None:
+        from utils.bank_zuordnung import rechnung_storniert
+        db.flush()
+        rechnung_storniert(db, rechnung, zurueckgebucht)
 
     # Vorsteuer-Ansprüche (Soll-Prinzip, Issue #338) unabhängig korrigieren - läuft auch für
     # nie bezahlte Rechnungen (dort ist die Journal-Schleife oben leer). Korrektur wird auf

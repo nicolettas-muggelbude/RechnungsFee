@@ -2818,6 +2818,13 @@ export type BuchungsTreffer = {
 export const getBuchungsPruefung = (von: string, bis: string) =>
   request<BuchungsTreffer[]>(`/ustva/pruefung${toQuery({ von, bis })}`)
 
+/** Issue #724: Hinweis zu Land/Kategorie als richtig bestätigen bzw. das zurücknehmen */
+export const setzeBuchungGeprueft = (t: BuchungsTreffer, geprueft: boolean) =>
+  request<void>('/ustva/pruefung/geprueft', {
+    method: 'PUT',
+    body: JSON.stringify({ quelle: t.quelle, quelle_id: t.quelle_id, regel: t.regel, geprueft }),
+  })
+
 export type JahresUStVAErgebnis = {
   jahr: number
   von: string
