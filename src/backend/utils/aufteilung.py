@@ -18,6 +18,8 @@ z. B. Bewirtungsbeleg 30 % auf „Bewirtungskosten (nicht abzugsfähig)“ oder 
   Reverse Charge voll). Verknüpft über journal.privatanteil_zu_id (Teil → Hauptteil, Name aus
   #503 beibehalten, steht in der Signatur); Storno und „Zahlung korrigieren“ behandeln beide Teile
   gemeinsam.
+- Lieferantengutschrift: übernimmt die Aufteilung der Rechnung, Erstattung und Verrechnung werden
+  ebenso geteilt (negative Beträge) - sonst nähme sie mehr Vorsteuer zurück, als abgezogen war.
 - Vorsteuer nach Soll-Prinzip (vorsteuer_ansprueche): wird beim Finalisieren gleich gemindert.
 - EÜR: privater Teil = Privatentnahme (Hinweiszeile). Bei §13b steht seine Steuer in Zeile 17
   („Umsatzsteuer auf unentgeltliche Wertabgaben“), sonst wäre die ans Finanzamt gezahlte Differenz
@@ -130,10 +132,11 @@ def aufteilung_abspalten(
     """Spaltet von einer noch nicht gespeicherten Ausgabe den Anteil für die Zielkategorie ab.
 
     e wird auf den Hauptteil verkleinert und neu signiert, danach eingefügt (flush), der
-    abgespaltene Teil verweist per privatanteil_zu_id darauf. Ohne Anteil, bei Einnahmen,
-    Storno/negativen Beträgen, Privat-Buchungen oder gleicher Zielkategorie bleibt e unverändert.
+    abgespaltene Teil verweist per privatanteil_zu_id darauf. Negative Beträge (Erstattung einer
+    Lieferantengutschrift) werden genauso geteilt. Ohne Anteil, bei Einnahmen, Privat-Buchungen
+    oder gleicher Zielkategorie bleibt e unverändert.
     Muss VOR dem ersten flush von e laufen (versiegelte Zeilen sind danach unveränderlich)."""
-    if not prozent or e.art != "Ausgabe" or (e.brutto_betrag or 0) <= 0:
+    if not prozent or e.art != "Ausgabe" or not e.brutto_betrag:
         return None
     kat = db.query(Kategorie).filter(Kategorie.id == e.kategorie_id).first() if e.kategorie_id else None
     if kat is not None and kat.kontenart == "Privat":

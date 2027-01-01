@@ -4449,6 +4449,8 @@ def zahlung_bar_erstellen(rechnung_id: int, data: BarZahlungCreate, db: Session 
             e = _erstelle_eintrag(eff_kat_id, kat_obj_g, anteil, beschreibung_gs, satz_d, g_ust03, g_ust04,
                                   marge_25a=g_marge_anteil)
             db.add(e)
+            if rechnung.typ == "eingang":  # Issue #617-Folgefund: Erstattung wie die Zahlung teilen
+                aufteilung_abspalten(db, e, rechnung.aufteilung_prozent, rechnung.aufteilung_kategorie_id)
             if i == 0:
                 erster_eintrag_gs = e
 
@@ -4458,6 +4460,8 @@ def zahlung_bar_erstellen(rechnung_id: int, data: BarZahlungCreate, db: Session 
             fb_kat = db.query(Kategorie).filter(Kategorie.id == fb_kat_id).first() if fb_kat_id else None
             e = _erstelle_eintrag(fb_kat_id, fb_kat, betrag_neg, beschreibung_gs)
             db.add(e)
+            if rechnung.typ == "eingang":
+                aufteilung_abspalten(db, e, rechnung.aufteilung_prozent, rechnung.aufteilung_kategorie_id)
             erster_eintrag_gs = e
 
         db.flush()
@@ -4665,12 +4669,13 @@ def _zahlung_korrigieren_paar(
         neu_abs = data.neuer_betrag.quantize(q2, ROUND_HALF_UP)
         if neu_abs < 0:
             raise HTTPException(status_code=422, detail="Betrag darf nicht negativ sein.")
-        gesamt_neu = (gesamt_alt * neu_abs / e.brutto_betrag).quantize(q2, ROUND_HALF_UP) if e.brutto_betrag else neu_abs
-        rest = abs(rechnung.brutto_gesamt) - (abs(rechnung.bezahlt_betrag) - gesamt_alt)
-        if gesamt_neu > rest + q2:
+        # Beträge einer Gutschrift-Erstattung sind negativ und bleiben es
+        gesamt_neu = (gesamt_alt * neu_abs / abs(e.brutto_betrag)).quantize(q2, ROUND_HALF_UP) if e.brutto_betrag else neu_abs
+        rest = abs(rechnung.brutto_gesamt) - (abs(rechnung.bezahlt_betrag) - abs(gesamt_alt))
+        if abs(gesamt_neu) > rest + q2:
             raise HTTPException(
                 status_code=422,
-                detail=f"Die Zahlung ({gesamt_neu} € gesamt) übersteigt den verfügbaren Restbetrag ({rest:.2f} €).",
+                detail=f"Die Zahlung ({abs(gesamt_neu)} € gesamt) übersteigt den verfügbaren Restbetrag ({rest:.2f} €).",
             )
 
     neue_zahlungsart = betr.zahlungsart if nur_storno else (data.neue_zahlungsart or betr.zahlungsart)
@@ -5484,6 +5489,9 @@ def _gutschrift_kopf(original: Rechnung, datum: date) -> Rechnung:
         partner_ort=original.partner_ort,
         partner_land=original.partner_land,
         kategorie_id=original.kategorie_id,
+        # Issue #617-Folgefund: privater/nicht abziehbarer Anteil wie auf der Rechnung
+        aufteilung_prozent=original.aufteilung_prozent,
+        aufteilung_kategorie_id=original.aufteilung_kategorie_id,
         notizen=None,
         kunden_bestellnummer=original.kunden_bestellnummer,
         empfaenger_adresse_id=original.empfaenger_adresse_id,  # Issue #495
@@ -5886,6 +5894,8 @@ def gutschrift_verrechnen(gutschrift_id: int, data: GutschriftVerrechnenRequest,
     )
     gs_eintrag.signatur = signatur_journaleintrag(gs_eintrag)
     db.add(gs_eintrag)
+    if gutschrift.typ == "eingang":  # Issue #617-Folgefund
+        aufteilung_abspalten(db, gs_eintrag, gutschrift.aufteilung_prozent, gutschrift.aufteilung_kategorie_id)
 
     re_art = "Einnahme" if rechnung.typ == "ausgang" else "Ausgabe"
     re_ust03, re_ust04 = (_ust_konto(re_art, re_satz) if re_satz > 0 else (None, None))
@@ -5911,6 +5921,8 @@ def gutschrift_verrechnen(gutschrift_id: int, data: GutschriftVerrechnenRequest,
     )
     re_eintrag.signatur = signatur_journaleintrag(re_eintrag)
     db.add(re_eintrag)
+    if rechnung.typ == "eingang":
+        aufteilung_abspalten(db, re_eintrag, rechnung.aufteilung_prozent, rechnung.aufteilung_kategorie_id)
 
     db.flush()
     _aktualisiere_zahlungsstatus(gutschrift)
