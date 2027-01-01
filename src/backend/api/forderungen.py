@@ -2,7 +2,7 @@
 API-Endpunkte für Forderungsmanagement (offene Verrechnungsposten).
 """
 from datetime import date as date_type, datetime
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -11,10 +11,11 @@ from sqlalchemy.orm import Session
 
 from database.connection import get_db
 from database.models import Forderung, Journaleintrag, Kategorie, Rechnung, Unternehmen
+from utils.aufteilung import aufteilung_abspalten
 from utils.signatur import signatur_journaleintrag
 from utils.verrechnungskonto import neutrale_buchung, ueber_verrechnungskonto, verknuepfe
 from .journal import _felder_aus_data, _naechste_belegnr
-from .rechnungen import _aktualisiere_zahlungsstatus, _berechne_vorsteuer, _erloes_kategorie, _partner_name, _ust_konto
+from .rechnungen import _aktualisiere_zahlungsstatus, _erloes_kategorie, _partner_name, verrechnung_steuerfelder
 from database.models import Lieferant
 from .schemas import JournalEintragCreate
 
@@ -258,23 +259,12 @@ def forderung_verrechnen(
         # komplett ohne Kategorie/Erloeskonto angelegt (fehlt dann in EUER-Berechnung und
         # DATEV-Export, obwohl die USt selbst korrekt gebucht wird).
         kat_id = _erloes_kategorie(db, rechnung)[0]
-    art = "Einnahme" if ist_einnahme else "Ausgabe"
+    elif kat_id is None:
+        kat_id = rechnung.kategorie_id
     bezeichnung = "Kundenguthaben" if ist_einnahme else "Lieferantenguthaben"
-    # Issue #613: Kleinunternehmer §19 UStG nie mit Vorsteuerabzug (wie die normale Zahlung,
-    # Issue #397) - der USt-Satz bleibt der reale des Lieferanten, die Ausgabe zählt brutto
     unternehmen = db.query(Unternehmen).first()
     ist_ku = bool(unternehmen and unternehmen.ist_kleinunternehmer)
-    vst_abzug = not ist_einnahme and ust_satz > 0 and not ist_ku
-
     kat = db.query(Kategorie).filter(Kategorie.id == kat_id).first() if kat_id else None
-    konto_ust_skr03, konto_ust_skr04 = _ust_konto(art, ust_satz) if ust_satz > 0 else (None, None)
-
-    if ust_satz > 0:
-        netto = (betrag * 100 / (100 + ust_satz)).quantize(Decimal("0.01"), ROUND_HALF_UP)
-        ust_betrag = (betrag - netto).quantize(Decimal("0.01"), ROUND_HALF_UP)
-    else:
-        netto = betrag
-        ust_betrag = Decimal("0.00")
 
     eintrag = Journaleintrag(
         datum=date_type.today(),
@@ -283,27 +273,24 @@ def forderung_verrechnen(
         kategorie_id=kat_id,
         konto_skr03=kat.konto_skr03 if kat else None,
         konto_skr04=kat.konto_skr04 if kat else None,
-        konto_ust_skr03=konto_ust_skr03,
-        konto_ust_skr04=konto_ust_skr04,
         zahlungsart="Verrechnung",
-        art=art,
-        netto_betrag=netto,
-        ust_satz=ust_satz,
-        ust_betrag=ust_betrag,
-        vorsteuer_betrag=_berechne_vorsteuer(ust_betrag, vst_abzug, kat),
-        brutto_betrag=betrag,
-        vorsteuerabzug=vst_abzug,
-        steuerbefreiung_grund="§19 UStG" if ist_ku else None,
         rechnung_id=rechnung.id,
         immutable=True,
+        **verrechnung_steuerfelder(rechnung, kat, ust_satz, betrag, ist_ku),
     )
     eintrag.signatur = signatur_journaleintrag(eintrag)
     db.add(eintrag)
+    # Issue #617-Folgefund: aufgeteilte Eingangsrechnung - Verrechnung wie eine Zahlung teilen
+    teil = aufteilung_abspalten(db, eintrag, rechnung.aufteilung_prozent, rechnung.aufteilung_kategorie_id)
     db.flush()
     # Nebenfund Issue #502: Gegenkonto im DATEV-Export ist das Verrechnungskonto. Altbestand ohne
     # Entstehungsbuchung ebenfalls (Erlös/Aufwand samt Steuer sonst nicht im Export) - der Export
     # meldet dann, dass die ursprüngliche Überzahlung (Bank an Verrechnungskonto) nachzubuchen ist
-    verknuepfe(db, f, eintrag, "aufloesung" if ueber_verrechnungskonto(db, f) else "altbestand", betrag)
+    # Bei einer Aufteilung sind beide Teile verknüpft, sonst fehlte der zweite im Export
+    verknuepfung = "aufloesung" if ueber_verrechnungskonto(db, f) else "altbestand"
+    for e in (eintrag, teil):
+        if e is not None:
+            verknuepfe(db, f, e, verknuepfung, e.brutto_betrag)
 
     rechnung.bezahlt_betrag = (rechnung.bezahlt_betrag or Decimal("0")) + betrag
     _aktualisiere_zahlungsstatus(rechnung)

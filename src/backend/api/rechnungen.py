@@ -5371,6 +5371,8 @@ def _korrigierte_eingangsrechnung(original: Rechnung, db: Session) -> RechnungRe
         partner_ort=original.partner_ort,
         partner_land=original.partner_land,
         kategorie_id=original.kategorie_id,
+        aufteilung_prozent=original.aufteilung_prozent,  # Issue #617-Folgefund
+        aufteilung_kategorie_id=original.aufteilung_kategorie_id,
         notizen=original.notizen,
         eingabemodus=original.eingabemodus,
         rabatt_prozent=original.rabatt_prozent,
@@ -5789,6 +5791,36 @@ def _dominante_gruppe(rechnung: "Rechnung", db: Session) -> tuple[Decimal, "int 
     return satz, kat_id, kat
 
 
+def verrechnung_steuerfelder(
+    rechnung: "Rechnung", kat: "Kategorie | None", satz: Decimal, betrag: Decimal, ist_ku: bool,
+) -> dict:
+    """Steuerfelder einer Verrechnungsbuchung (Gutschrift oder Guthaben mit einer Rechnung), wie bei
+    der normalen Zahlung (_erstelle_eintrag): Reverse Charge ist im Betrag nicht enthalten, sondern
+    kommt obendrauf; Einfuhrumsatzsteuer ist der Betrag selbst. betrag ist bei Gutschriften negativ.
+    Issue #613: Kleinunternehmer §19 UStG nie mit Vorsteuerabzug."""
+    art = "Einnahme" if rechnung.typ == "ausgang" else "Ausgabe"
+    ust03, ust04 = _ust_konto(art, satz) if satz > 0 else (None, None)
+    sonderfall = None
+    if art == "Ausgabe":
+        sonderfall, ust03, ust04 = _klassifiziere_sonderfall(kat, rechnung.ist_reverse_charge, satz, ust03, ust04)
+    if sonderfall == "einfuhr_ust":
+        netto, ust = Decimal("0.00"), betrag
+    elif sonderfall and satz > 0:
+        netto, ust = betrag, (betrag * satz / 100).quantize(_Q2, ROUND_HALF_UP)
+    elif satz > 0:
+        netto = (betrag * 100 / (100 + satz)).quantize(_Q2, ROUND_HALF_UP)
+        ust = (betrag - netto).quantize(_Q2, ROUND_HALF_UP)
+    else:
+        netto, ust = betrag, Decimal("0.00")
+    vst_abzug = art == "Ausgabe" and (satz > 0 or sonderfall == "einfuhr_ust") and not ist_ku
+    return dict(
+        konto_ust_skr03=ust03, konto_ust_skr04=ust04, art=art, netto_betrag=netto, ust_satz=satz, ust_betrag=ust,
+        vorsteuer_betrag=_berechne_vorsteuer(ust, vst_abzug, kat, bool(sonderfall)), brutto_betrag=betrag,
+        vorsteuerabzug=vst_abzug, steuerbefreiung_grund="§19 UStG" if ist_ku else None,
+        ist_ig_erwerb=(sonderfall == "ig_erwerb"), ust_sonderfall=sonderfall,
+    )
+
+
 class GutschriftVerrechnenRequest(BaseModel):
     rechnung_id: int
 
@@ -5807,7 +5839,7 @@ def gutschrift_verrechnen(gutschrift_id: int, data: GutschriftVerrechnenRequest,
     Kunden-/Lieferantenguthaben-Verrechnung in forderungen.py - KEINE Seite vorher schon
     gebucht war (beide Dokumente sind bis hierhin unbezahlt/offen). Nutzt dieselbe Kategorie-/
     USt-Vereinfachung (dominante Gruppe statt Positionsaufteilung, siehe _dominante_gruppe())
-    wie forderung_verrechnen() - kein §25a/Reverse-Charge in dieser Verrechnung.
+    wie forderung_verrechnen() - kein §25a in dieser Verrechnung.
     """
     gutschrift = db.query(Rechnung).filter(Rechnung.id == gutschrift_id).first()
     if not gutschrift:
@@ -5867,57 +5899,32 @@ def gutschrift_verrechnen(gutschrift_id: int, data: GutschriftVerrechnenRequest,
             detail="Bitte zuerst eine Kategorie für die Gutschrift hinterlegen – die Verrechnung kann sonst nicht korrekt verbucht werden.",
         )
 
-    gs_art = "Einnahme" if gutschrift.typ == "ausgang" else "Ausgabe"
-    gs_ust03, gs_ust04 = (_ust_konto(gs_art, gs_satz) if gs_satz > 0 else (None, None))
-    if gs_satz > 0:
-        gs_netto = (-betrag * 100 / (100 + gs_satz)).quantize(Decimal("0.01"), ROUND_HALF_UP)
-        gs_ust = (-betrag - gs_netto).quantize(Decimal("0.01"), ROUND_HALF_UP)
-    else:
-        gs_netto, gs_ust = -betrag, Decimal("0.00")
-    # Issue #613: Kleinunternehmer §19 UStG nie mit Vorsteuerabzug (wie die normale Zahlung)
     _unt613 = db.query(Unternehmen).first()
     ist_ku = bool(_unt613 and _unt613.ist_kleinunternehmer)
-    gs_vst_abzug = gs_art == "Ausgabe" and gs_satz > 0 and not ist_ku
     gs_eintrag = Journaleintrag(
         datum=heute, belegnr=_naechste_belegnr_journal(db, heute),
         beschreibung=f"Verrechnung Gutschrift {beleg_gs} mit Rechnung {beleg_re}",
         kategorie_id=gs_kat_id,
         konto_skr03=gs_kat.konto_skr03 if gs_kat else None,
         konto_skr04=gs_kat.konto_skr04 if gs_kat else None,
-        konto_ust_skr03=gs_ust03, konto_ust_skr04=gs_ust04,
-        zahlungsart="Verrechnung", art=gs_art,
-        netto_betrag=gs_netto, ust_satz=gs_satz, ust_betrag=gs_ust,
-        vorsteuer_betrag=_berechne_vorsteuer(gs_ust, gs_vst_abzug, gs_kat),
-        brutto_betrag=-betrag, vorsteuerabzug=gs_vst_abzug,
-        steuerbefreiung_grund="§19 UStG" if ist_ku else None,
+        zahlungsart="Verrechnung",
         rechnung_id=gutschrift.id, immutable=True,
+        **verrechnung_steuerfelder(gutschrift, gs_kat, gs_satz, -betrag, ist_ku),
     )
     gs_eintrag.signatur = signatur_journaleintrag(gs_eintrag)
     db.add(gs_eintrag)
     if gutschrift.typ == "eingang":  # Issue #617-Folgefund
         aufteilung_abspalten(db, gs_eintrag, gutschrift.aufteilung_prozent, gutschrift.aufteilung_kategorie_id)
 
-    re_art = "Einnahme" if rechnung.typ == "ausgang" else "Ausgabe"
-    re_ust03, re_ust04 = (_ust_konto(re_art, re_satz) if re_satz > 0 else (None, None))
-    if re_satz > 0:
-        re_netto = (betrag * 100 / (100 + re_satz)).quantize(Decimal("0.01"), ROUND_HALF_UP)
-        re_ust = (betrag - re_netto).quantize(Decimal("0.01"), ROUND_HALF_UP)
-    else:
-        re_netto, re_ust = betrag, Decimal("0.00")
-    re_vst_abzug = re_art == "Ausgabe" and re_satz > 0 and not ist_ku
     re_eintrag = Journaleintrag(
         datum=heute, belegnr=_naechste_belegnr_journal(db, heute),
         beschreibung=f"Verrechnung Rechnung {beleg_re} mit Gutschrift {beleg_gs}",
         kategorie_id=re_kat_id,
         konto_skr03=re_kat.konto_skr03 if re_kat else None,
         konto_skr04=re_kat.konto_skr04 if re_kat else None,
-        konto_ust_skr03=re_ust03, konto_ust_skr04=re_ust04,
-        zahlungsart="Verrechnung", art=re_art,
-        netto_betrag=re_netto, ust_satz=re_satz, ust_betrag=re_ust,
-        vorsteuer_betrag=_berechne_vorsteuer(re_ust, re_vst_abzug, re_kat),
-        brutto_betrag=betrag, vorsteuerabzug=re_vst_abzug,
-        steuerbefreiung_grund="§19 UStG" if ist_ku else None,
+        zahlungsart="Verrechnung",
         rechnung_id=rechnung.id, immutable=True,
+        **verrechnung_steuerfelder(rechnung, re_kat, re_satz, betrag, ist_ku),
     )
     re_eintrag.signatur = signatur_journaleintrag(re_eintrag)
     db.add(re_eintrag)
