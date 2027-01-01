@@ -38,6 +38,7 @@ class AnalyseErgebnis:
     konfidenz: dict = field(default_factory=dict)  # Feld → "ok"|"warnung"|"fehlt"
     positionen_modus: str = "netto"      # "netto" | "brutto" – Eingabemodus für Positionen
     ist_gutschrift: bool = False         # E-Rechnung ist eine Gutschrift (Art 381 / UBL CreditNote)
+    gutschrift_bezug: Optional[str] = None  # Nummer der Originalrechnung (BT-25, Issue #658)
     empfaenger_name: Optional[str] = None  # Käufer laut E-Rechnung (Issue #663, Abgleich mit Stammdaten)
 
 
@@ -48,6 +49,8 @@ _GUTSCHRIFT_ARTEN = {"381", "261", "262", "296", "308", "396", "420", "458", "53
 
 def _gutschrift_hinweis(ergebnis: "AnalyseErgebnis", bezug: Optional[str]) -> None:
     ergebnis.ist_gutschrift = True
+    bezug = (bezug or "").strip() or None
+    ergebnis.gutschrift_bezug = bezug
     zu = f" zu Rechnung {bezug}" if bezug else ""
     ergebnis.warnungen.insert(0, (
         f"Diese E-Rechnung ist eine Gutschrift{zu}, keine Rechnung. Öffne die Eingangsrechnung "

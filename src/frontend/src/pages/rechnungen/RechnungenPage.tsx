@@ -16,7 +16,7 @@ import {
   getXRechnungUrl, speichereXRechnung, speichereBeleg, getEInvoiceAnsichtUrl, istXmlDatei,
   getRechnungenExportUrl, korrigiereZahlung,
   getUstSaetze, getKassenstand,
-  uploadBeleg, setzeRechnungExternErstellt, getLetzterSteuerfall, getBelegUrl, getBelegPdfaUrl, deleteBeleg, analysiereRechnung, leseGedroppteDatei, dateiInSpeicher,
+  uploadBeleg, setzeRechnungExternErstellt, getLetzterSteuerfall, getBelegUrl, getBelegPdfaUrl, deleteBeleg, analysiereRechnung, gutschriftImportieren, leseGedroppteDatei, dateiInSpeicher,
   getBuchungsvorlage, erledigtVorlage,
   getMahnwesenEinstellungen, getRechnungMahnungen, setzeAltsystemMahnstufe,
   getZugferdAnhaenge, uploadZugferdAnhang, deleteZugferdAnhang, getZugferdStatus,
@@ -5613,10 +5613,13 @@ function PostfachDialog({
 function ImportDialog({
   onClose,
   onWeiter,
+  onGutschrift,
   startDatei,
 }: {
   onClose: () => void
   onWeiter: (ergebnis: AnalyseErgebnis, datei: File) => void
+  // Issue #658: Gutschrift-Entwurf ist angelegt, Datei noch nicht angehängt
+  onGutschrift: (gutschrift: Rechnung, datei: File) => void
   // Issue #451: Datei aus dem Postfach-Eingang - startet sofort die Analyse wie nach einem Upload
   startDatei?: File | null
 }) {
@@ -5625,7 +5628,23 @@ function ImportDialog({
   const [ladeFehler, setLadeFehler] = useState<string | null>(null)
   const [laedt, setLaedt] = useState(false)
   const [datei, setDatei] = useState<File | null>(null)
+  const [zielId, setZielId] = useState<number | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+
+  const ziele = ergebnis?.gutschrift_ziele ?? []
+  const ziel = ziele.find((z) => z.id === zielId)
+
+  async function handleGutschrift() {
+    if (!datei || !ziel) return
+    setLaedt(true)
+    setLadeFehler(null)
+    try {
+      onGutschrift(await gutschriftImportieren(ziel.id, datei), datei)
+    } catch (e) {
+      setLadeFehler((e as Error).message)
+      setLaedt(false)
+    }
+  }
 
   useEffect(() => {
     if (startDatei) handleDatei(startDatei)
@@ -5639,6 +5658,8 @@ function ImportDialog({
       setDatei(f)
       const res = await analysiereRechnung(f)
       setErgebnis(res)
+      const erstes = res.gutschrift_ziele?.[0]
+      setZielId(erstes?.treffer ? erstes.id : null)
       setSchritt('ergebnis')
     } catch (e) {
       setLadeFehler(e instanceof Error ? e.message : String(e))
@@ -5846,9 +5867,41 @@ function ImportDialog({
                 </p>
               )}
 
+              {/* Issue #658: Gutschrift einer Eingangsrechnung zuordnen */}
+              {ziele.length > 0 && (
+                <div className="space-y-1">
+                  <label htmlFor="gutschrift-ziel" className="block text-xs font-medium text-slate-600 dark:text-slate-300">
+                    Gutschrift zu Eingangsrechnung
+                  </label>
+                  <select
+                    id="gutschrift-ziel"
+                    value={zielId ?? ''}
+                    onChange={(e) => setZielId(e.target.value ? Number(e.target.value) : null)}
+                    className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100"
+                  >
+                    <option value="">Bitte wählen</option>
+                    {ziele.map((z) => (
+                      <option key={z.id} value={z.id}>
+                        {z.nummer} vom {formatDatum(z.datum)}, {formatEuro(z.brutto)}
+                      </option>
+                    ))}
+                  </select>
+                  {ziel && Math.abs(parseFloat(felder?.gesamt_brutto ?? '0')) > parseFloat(ziel.restbetrag) + 0.01 && (
+                    <p className="text-xs text-amber-700 dark:text-amber-300">
+                      ⚠️ Die Gutschrift ist höher als der Betrag, der zu dieser Rechnung noch gutgeschrieben werden kann ({formatEuro(ziel.restbetrag)}).
+                    </p>
+                  )}
+                </div>
+              )}
+              {ladeFehler && (
+                <p role="alert" className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-lg px-3 py-2">
+                  {ladeFehler}
+                </p>
+              )}
+
               <div className="flex gap-3 pt-2">
                 <button
-                  onClick={() => { setSchritt('upload'); setErgebnis(null); setDatei(null) }}
+                  onClick={() => { setSchritt('upload'); setErgebnis(null); setDatei(null); setLadeFehler(null) }}
                   className="flex-1 px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 dark:text-slate-300"
                 >
                   Andere Datei
@@ -5866,6 +5919,13 @@ function ImportDialog({
                   className="flex-1 px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700"
                 >
                   Rechnung erstellen →
+                </button>}
+                {ziele.length > 0 && <button
+                  onClick={() => void handleGutschrift()}
+                  disabled={!ziel || laedt}
+                  className="flex-1 px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50"
+                >
+                  {laedt ? '…' : 'Gutschrift erstellen →'}
                 </button>}
               </div>
             </div>
@@ -6331,6 +6391,32 @@ export function RechnungenPage({ modus = 'rechnungen' }: { modus?: 'rechnungen' 
             setFormModus('neu')
             setSelectedId(null)
             setImportKey(k => k + 1)
+          }}
+          onGutschrift={async (gs, datei) => {
+            const postfachId = importPostfachId
+            setZeigImport(false)
+            setImportStartDatei(null)
+            setImportPostfachId(null)
+            const hinweise: string[] = []
+            try { await uploadBeleg(gs.id, datei) } catch (e) {
+              hinweise.push(`Die Gutschrift ist angelegt, die Datei konnte aber nicht als Beleg angehängt werden: ${(e as Error).message}`)
+            }
+            if (postfachId && hinweise.length === 0) {
+              try {
+                const { hinweis } = await postfachUebernommen(postfachId, gs.id)
+                if (hinweis) hinweise.push(hinweis)
+              } catch (e) {
+                hinweise.push(`Die Gutschrift ist angelegt, der Postfach-Eintrag konnte aber nicht abgeschlossen werden: ${(e as Error).message}`)
+              }
+              qc.invalidateQueries({ queryKey: ['postfach-eingang'] })
+            }
+            const aktuell = await getRechnung(gs.id).catch(() => gs)
+            qc.invalidateQueries({ queryKey: ['rechnungen'] })
+            setTyp('eingang')
+            setPendingEditRechnung(aktuell)
+            setSelectedId(aktuell.id)
+            setFormModus('bearbeiten')
+            if (hinweise.length) window.alert(hinweise.join('\n\n'))
           }}
         />
       )}

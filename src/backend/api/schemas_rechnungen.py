@@ -908,6 +908,16 @@ class LieferantVorschlag(BaseModel):
     score: float
 
 
+class GutschriftZiel(BaseModel):
+    """Issue #658: Eingangsrechnung, zu der eine importierte Gutschrift gehören kann."""
+    id: int
+    nummer: str                 # Nummer des Lieferanten, sonst die eigene
+    datum: date
+    brutto: Decimal
+    restbetrag: Decimal         # noch gutschreibbar
+    treffer: bool = False       # in der E-Rechnung als Bezug genannt (BT-25)
+
+
 class AnalyseResponse(BaseModel):
     format: str   # zugferd | xrechnung | pdf | unbekannt
     felder: AnalyseFelder
@@ -917,6 +927,8 @@ class AnalyseResponse(BaseModel):
     temp_url: Optional[str] = None
     lieferant_vorschlaege: List[LieferantVorschlag] = []
     ist_gutschrift: bool = False   # E-Rechnung ist eine Gutschrift – nicht als Rechnung übernehmen
+    gutschrift_bezug: Optional[str] = None        # Issue #658: Rechnungsnummer laut E-Rechnung
+    gutschrift_ziele: List[GutschriftZiel] = []   # leer = nur der Hinweis wie bisher
 
 
 # ---------------------------------------------------------------------------

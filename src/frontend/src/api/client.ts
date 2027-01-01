@@ -1714,6 +1714,19 @@ export type AnalyseErgebnis = {
   lieferant_vorschlaege?: LieferantVorschlag[]
   /** E-Rechnung ist eine Gutschrift (Art 381 / UBL CreditNote) – nicht als Rechnung übernehmen */
   ist_gutschrift?: boolean
+  /** Issue #658: Rechnungsnummer, auf die sich die Gutschrift laut E-Rechnung bezieht */
+  gutschrift_bezug?: string | null
+  /** Eingangsrechnungen des Lieferanten, zu denen die Gutschrift gehören kann (Treffer = nur eine) */
+  gutschrift_ziele?: GutschriftZiel[]
+}
+
+export type GutschriftZiel = {
+  id: number
+  nummer: string
+  datum: string
+  brutto: string
+  restbetrag: string
+  treffer: boolean
 }
 
 /** Liest eine ausgewählte Datei vollständig in den Speicher. Chromium/WebView2 liest eine
@@ -1738,6 +1751,19 @@ export async function analysiereRechnung(datei: File): Promise<AnalyseErgebnis> 
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: res.statusText }))
     throw new Error(err.detail ?? 'Analyse fehlgeschlagen')
+  }
+  return res.json()
+}
+
+/** Issue #658: Gutschrift-Entwurf zu einer Eingangsrechnung aus der E-Rechnung des Lieferanten */
+export async function gutschriftImportieren(rechnungId: number, datei: File): Promise<Rechnung> {
+  const base = await getBaseUrl()
+  const form = new FormData()
+  form.append('datei', datei)
+  const res = await apiFetch(`${base}/rechnungen/${rechnungId}/gutschrift-import`, { method: 'POST', body: form })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }))
+    throw new Error(err.detail ?? 'Gutschrift konnte nicht erstellt werden')
   }
   return res.json()
 }

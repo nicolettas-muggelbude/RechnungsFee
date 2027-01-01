@@ -14,6 +14,7 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 from typing import Annotated, List, Literal, Optional
+from types import SimpleNamespace
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from utils.pdfa_konverter import konvertiere_zu_pdfa
@@ -48,7 +49,7 @@ from utils.rechnungs_parser import analysiere_datei
 from utils import sitzungstoken
 from utils.pdf_kopie import speichere_original_pdf, lade_original_mit_kopie_stempel
 from .schemas_rechnungen import (
-    BelegResponse, LieferantVorschlag, RechnungCreate, RechnungUpdate, RechnungResponse,
+    BelegResponse, GutschriftZiel, LieferantVorschlag, RechnungCreate, RechnungUpdate, RechnungResponse,
     BarZahlungCreate, BarZahlungResult, ZahlungKompakt, AnalyseResponse, ZahlungSplitPosition,
     RechnungVorschauRequest, RechnungVorschauResponse, RechnungVorschauPosition, RechnungspositionCreate,
     ZahlungsGruppe,
@@ -1015,6 +1016,12 @@ async def analysiere_rechnung(datei: UploadFile = File(...), db: Session = Depen
             f"Die E-Rechnung ist an „{ergebnis.empfaenger_name}“ adressiert, nicht an dich. "
             "Für den Vorsteuerabzug muss die Rechnung auf dein Unternehmen ausgestellt sein.")
 
+    # Issue #658: passende Eingangsrechnungen zur Gutschrift (nur sicher erkannte Lieferanten)
+    gutschrift_ziele = []
+    if ergebnis.ist_gutschrift and ergebnis.positionen:
+        gutschrift_ziele = _gutschrift_ziele(
+            ergebnis, [v.id for v in lieferant_vorschlaege if v.score >= 0.8], db)
+
     from .schemas_rechnungen import AnalyseFelder, AnalysePositionResponse
     return AnalyseResponse(
         format=ergebnis.format,
@@ -1025,6 +1032,8 @@ async def analysiere_rechnung(datei: UploadFile = File(...), db: Session = Depen
         temp_url=temp_url,
         lieferant_vorschlaege=lieferant_vorschlaege,
         ist_gutschrift=ergebnis.ist_gutschrift,
+        gutschrift_bezug=ergebnis.gutschrift_bezug,
+        gutschrift_ziele=gutschrift_ziele,
     )
 
 
@@ -5425,12 +5434,8 @@ def forderungsausfall_buchen(rechnung_id: int, db: Session = Depends(get_db)):
     return RechnungResponse.from_orm_extended(rechnung)
 
 
-@router.post("/{rechnung_id}/gutschrift", response_model=RechnungResponse, status_code=201)
-def create_gutschrift(rechnung_id: int, db: Session = Depends(get_db)):
-    """Erstellt eine Gutschrift aus einer bestehenden Rechnung (Ausgang: Kundengutschrift,
-    Eingang: Lieferantengutschrift, Issue #364). Alle Positionen werden übernommen
-    (Mengen negiert), eigene GS-Nummer (gemeinsamer Nummernkreis für beide Richtungen),
-    Entwurf. typ bleibt wie beim Original erhalten."""
+def _gutschrift_original(rechnung_id: int, db: Session) -> Rechnung:
+    """Rechnung laden und prüfen, ob dazu (noch) eine Gutschrift möglich ist."""
     original = db.query(Rechnung).filter(Rechnung.id == rechnung_id).first()
     if not original:
         raise HTTPException(status_code=404, detail="Rechnung nicht gefunden.")
@@ -5457,19 +5462,18 @@ def create_gutschrift(rechnung_id: int, db: Session = Depends(get_db)):
             ),
         )
 
-    heute = date.today()
+    return original
 
-    # Issue #465/#551: Nummer aus dem Gutschrift-Kreis erst beim Finalisieren (_nummer_beim_finalisieren)
-    rechnungsnummer = None
 
-    orig_nr = original.rechnungsnummer or f"#{original.id}"
-
-    gutschrift = Rechnung(
+def _gutschrift_kopf(original: Rechnung, datum: date) -> Rechnung:
+    """Leerer Gutschrift-Entwurf mit Partner, Kategorie und Steuerkennzeichen des Originals."""
+    return Rechnung(
         typ=original.typ,
         dokument_typ="Gutschrift",
         gutschrift_zu_rechnung_id=original.id,
-        rechnungsnummer=rechnungsnummer,
-        datum=heute,
+        # Issue #465/#551: Nummer aus dem Gutschrift-Kreis erst beim Finalisieren (_nummer_beim_finalisieren)
+        rechnungsnummer=None,
+        datum=datum,
         faellig_am=None,
         kunde_id=original.kunde_id,
         lieferant_id=original.lieferant_id,
@@ -5507,6 +5511,196 @@ def create_gutschrift(rechnung_id: int, db: Session = Depends(get_db)):
         ust_gesamt=Decimal("0.00"),
         brutto_gesamt=Decimal("0.00"),
     )
+
+
+def _normiere_belegnr(nr: str | None) -> str:
+    """Rechnungsnummern vergleichen: Groß-/Kleinschreibung, Leer- und Trennzeichen egal."""
+    return re.sub(r"[^0-9a-zäöüß]", "", (nr or "").lower())
+
+
+def _gutschrift_ziele(ergebnis, lieferant_ids: list[int], db: Session) -> list[GutschriftZiel]:
+    """Issue #658: Eingangsrechnungen des Lieferanten, zu denen die importierte Gutschrift gehören
+    kann. Nennt die E-Rechnung eine davon (BT-25), kommt nur diese zurück, sonst alle zur Auswahl.
+    Ist die genannte Rechnung da, aber nicht verwendbar, steht der Grund in der Warnung."""
+    bezug = _normiere_belegnr(ergebnis.gutschrift_bezug)
+    rechnungen = (
+        db.query(Rechnung)
+        .filter(
+            Rechnung.typ == "eingang", Rechnung.dokument_typ == "Rechnung",
+            Rechnung.lieferant_id.in_(lieferant_ids),
+        )
+        .order_by(Rechnung.datum.desc(), Rechnung.id.desc())
+        .all()
+    ) if lieferant_ids else []
+
+    genannte = [r for r in rechnungen if bezug and _normiere_belegnr(r.externe_belegnr) == bezug]
+    # Nach Storno und korrigierter Erfassung gibt es dieselbe Lieferantennummer zweimal
+    genannte = [r for r in genannte if not r.storniert] or genannte
+    grund = None
+    if genannte:
+        rechnungen = genannte
+        if genannte[0].storniert:
+            grund = "ist storniert"
+        elif all(r.ist_entwurf for r in genannte):
+            grund = "ist noch ein Entwurf. Finalisiere sie zuerst und importiere die Gutschrift dann erneut"
+
+    ziele = []
+    for r in rechnungen:
+        if r.storniert or r.ist_entwurf:
+            continue
+        rest = _gutschrift_restbetrag(r, db)
+        if rest <= Decimal("0.01"):
+            if genannte:
+                grund = "ist bereits vollständig gutgeschrieben"
+            continue
+        ziele.append(GutschriftZiel(
+            id=r.id, nummer=r.externe_belegnr or r.rechnungsnummer or f"#{r.id}", datum=r.datum,
+            brutto=r.brutto_gesamt, restbetrag=rest, treffer=bool(genannte),
+        ))
+
+    zu = f" zu Rechnung {ergebnis.gutschrift_bezug}" if ergebnis.gutschrift_bezug else ""
+    if ziele and genannte:
+        ergebnis.warnungen[0] = f"Diese E-Rechnung ist eine Gutschrift{zu}."
+    elif ziele:
+        ergebnis.warnungen[0] = (
+            f"Diese E-Rechnung ist eine Gutschrift{zu}. "
+            + ("Diese Rechnung ist nicht erfasst. " if zu else "")
+            + "Wähle unten die Eingangsrechnung aus, zu der sie gehört."
+        )
+    elif grund:
+        ergebnis.warnungen[0] = f"Diese E-Rechnung ist eine Gutschrift{zu}. Die Rechnung {grund}."
+    return ziele
+
+
+def _gutschrift_kategorie(original: Rechnung, beschreibung: str, ust_satz: Decimal) -> int | None:
+    """Kategorie einer importierten Gutschrift-Position aus den Positionen des Originals: gleicher
+    Text, sonst gleicher Steuersatz, sonst alle - jeweils die Kategorie mit dem höchsten Betrag."""
+    def text(t: str | None) -> str:
+        # Der Import stellt die Menge voran („2 Stück × Ware“), sie ist in der Gutschrift oft kleiner
+        return re.sub(r"^[\d.,]+[^×]{0,30}×\s*", "", re.sub(r"\s+", " ", (t or "").strip().lower()))
+
+    positionen = [p for p in original.positionen if p.kategorie_id or original.kategorie_id]
+    gleicher_text = [p for p in positionen if text(p.beschreibung) == text(beschreibung)]
+    gleicher_satz = [p for p in positionen if p.ust_satz == ust_satz]
+    summen: dict[int, Decimal] = {}
+    for p in gleicher_text or gleicher_satz or positionen:
+        kat = p.kategorie_id or original.kategorie_id
+        summen[kat] = summen.get(kat, Decimal("0")) + abs(p.brutto or Decimal("0"))
+    return max(summen, key=summen.get) if summen else original.kategorie_id
+
+
+def _iso_datum(wert: str | None) -> date | None:
+    try:
+        return date.fromisoformat((wert or "")[:10])
+    except ValueError:
+        return None
+
+
+@router.post("/{rechnung_id}/gutschrift-import", response_model=RechnungResponse, status_code=201)
+def gutschrift_importieren(rechnung_id: int, datei: UploadFile = File(...), db: Session = Depends(get_db)):
+    """Issue #658: Gutschrift-Entwurf zu einer Eingangsrechnung aus der E-Rechnung des Lieferanten.
+    Positionen, Beträge, Datum und Nummer kommen aus der Datei, Kategorie und Steuerkennzeichen vom
+    Original. Die Datei hängt der Import danach wie bei einer Rechnung als Beleg an."""
+    original = _gutschrift_original(rechnung_id, db)
+    if original.typ != "eingang" or original.dokument_typ != "Rechnung" or original.ist_entwurf:
+        raise HTTPException(status_code=409, detail="Die Gutschrift braucht eine finalisierte Eingangsrechnung.")
+    ergebnis = analysiere_datei(datei.filename or "", datei.file.read())
+    if not ergebnis.ist_gutschrift:
+        raise HTTPException(status_code=422, detail="Die Datei ist keine Gutschrift im E-Rechnungs-Format.")
+    if not ergebnis.positionen:
+        raise HTTPException(status_code=422, detail="In der E-Rechnung wurden keine Positionen gefunden.")
+
+    felder = ergebnis.felder
+    nummer = (felder.get("externe_belegnr") or "").strip()[:50] or None
+    if nummer:
+        vorhandene = db.query(Rechnung).filter(
+            Rechnung.typ == "eingang", Rechnung.dokument_typ == "Gutschrift",
+            Rechnung.lieferant_id == original.lieferant_id, Rechnung.storniert == False,  # noqa: E712
+        ).all()
+        if any(_normiere_belegnr(g.externe_belegnr) == _normiere_belegnr(nummer) for g in vorhandene):
+            raise HTTPException(status_code=409, detail=f"Die Gutschrift {nummer} dieses Lieferanten ist bereits erfasst.")
+
+    gutschrift = _gutschrift_kopf(original, _iso_datum(felder.get("datum")) or date.today())
+    gutschrift.externe_belegnr = nummer
+    gutschrift.eingabemodus = ergebnis.positionen_modus
+    gutschrift.rabatt_prozent = Decimal("0")
+    gutschrift.rabatt_betrag = None
+    gutschrift.bemerkung_erechnung = None
+    von, bis = _iso_datum(felder.get("leistung_von")), _iso_datum(felder.get("leistung_bis"))
+    gutschrift.leistung_von = von
+    gutschrift.leistung_bis = bis if von and bis and bis >= von else None
+
+    # Eine E-Rechnung-Gutschrift trägt positive Beträge. Manche Aussteller schreiben sie negativ,
+    # dann ist das Vorzeichen schon gedreht. Der Einzelpreis bleibt positiv, die Menge trägt es.
+    def zahl(wert) -> Decimal | None:
+        try:
+            return Decimal(str(wert)) if wert not in (None, "") else None
+        except ArithmeticError:
+            return None
+
+    roh = [(p, zahl(p.menge) or Decimal("1"), zahl(p.netto) or Decimal("0")) for p in ergebnis.positionen]
+    brutto_xml = zahl(felder.get("gesamt_brutto"))
+    massgeblich = brutto_xml if brutto_xml else sum((m * n for _, m, n in roh), Decimal("0"))
+    drehen = Decimal("-1") if massgeblich > 0 else Decimal("1")
+    positionen = [
+        RechnungspositionCreate(
+            beschreibung=p.beschreibung, einheit=p.einheit,
+            menge=menge * drehen * (-1 if netto < 0 else 1), netto=abs(netto),
+            ust_satz=zahl(p.ust_satz) or Decimal("0"),
+            kategorie_id=_gutschrift_kategorie(original, p.beschreibung, zahl(p.ust_satz) or Decimal("0")),
+        )
+        for p, menge, netto in roh
+    ]
+    steuerfrei = bool(
+        original.ist_reverse_charge or original.ist_eu_lieferung or original.ist_drittland_leistung
+        or original.ist_ausfuhrlieferung or original.steuerfrei_4
+    )
+    # §13b/ig. Erwerb: 0 % in der XML, die Steuer richtet sich wie beim Original nach der Kategorie (#459)
+    positionen, additiv = _reverse_charge_positionen(db, "eingang", positionen, original.kategorie_id)
+    summen = _berechne_rechnung(
+        positionen, gutschrift.eingabemodus, Decimal("0"), None, False, steuerfrei, additiv)
+    kopf = SimpleNamespace(
+        positionen=positionen,
+        netto_gesamt_override=zahl(felder.get("gesamt_netto")),
+        ust_gesamt_override=zahl(felder.get("gesamt_ust")),
+        brutto_gesamt_override=brutto_xml,
+    )
+    for feld in ("netto_gesamt_override", "ust_gesamt_override", "brutto_gesamt_override"):
+        if getattr(kopf, feld) is not None:
+            setattr(kopf, feld, (getattr(kopf, feld) * drehen).quantize(_Q2, ROUND_HALF_UP))
+    if _overrides_plausibel(kopf, summen):  # Cent-Rundung des Lieferanten übernehmen (#450)
+        gutschrift.netto_gesamt = kopf.netto_gesamt_override
+        gutschrift.ust_gesamt = kopf.ust_gesamt_override
+        gutschrift.brutto_gesamt = kopf.brutto_gesamt_override
+    else:
+        gutschrift.netto_gesamt = summen.netto_gesamt
+        gutschrift.ust_gesamt = summen.ust_gesamt
+        gutschrift.brutto_gesamt = summen.brutto_gesamt
+
+    db.add(gutschrift)
+    db.flush()
+    for nr, (pos, erg) in enumerate(zip(positionen, summen.positionen), start=1):
+        db.add(Rechnungsposition(
+            rechnung_id=gutschrift.id, position_nr=nr, beschreibung=pos.beschreibung, menge=pos.menge,
+            einheit=pos.einheit, netto=pos.netto, rabatt_prozent=Decimal("0"), ust_satz=erg.ust_satz,
+            ust_betrag=erg.ust_betrag, brutto=erg.brutto, kategorie_id=pos.kategorie_id,
+        ))
+    db.commit()
+    db.refresh(gutschrift)
+    resp = RechnungResponse.from_orm_extended(gutschrift)
+    resp.gutschrift_zu_rechnung_nr = original.rechnungsnummer or f"#{original.id}"
+    return resp
+
+
+@router.post("/{rechnung_id}/gutschrift", response_model=RechnungResponse, status_code=201)
+def create_gutschrift(rechnung_id: int, db: Session = Depends(get_db)):
+    """Erstellt eine Gutschrift aus einer bestehenden Rechnung (Ausgang: Kundengutschrift,
+    Eingang: Lieferantengutschrift, Issue #364). Alle Positionen werden übernommen
+    (Mengen negiert), eigene GS-Nummer (gemeinsamer Nummernkreis für beide Richtungen),
+    Entwurf. typ bleibt wie beim Original erhalten."""
+    original = _gutschrift_original(rechnung_id, db)
+    orig_nr = original.rechnungsnummer or f"#{original.id}"
+    gutschrift = _gutschrift_kopf(original, date.today())
     db.add(gutschrift)
     db.flush()
 
