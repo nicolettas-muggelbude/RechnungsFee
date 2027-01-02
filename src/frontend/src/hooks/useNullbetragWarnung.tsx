@@ -6,8 +6,9 @@ import { NullbetragWarnungDialog, type NullbetragFrage } from '../components/Nul
 
 const euro = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' })
 
-/** Abrechnungsdokumente, bei denen 0,00 € auffällig sind. Lieferschein, Angebot, Auftrag und
- *  Proforma bleiben außen vor – dort sind Nullbeträge (unbepreiste Lieferung, Freiposition) normal. */
+/** Abrechnungsdokumente, bei denen 0,00 € auffällig sind. Lieferschein, Angebot und Proforma
+ *  bleiben außen vor – dort sind Nullbeträge (unbepreiste Lieferung, Freiposition) normal.
+ *  Aufträge prüft AuftraegePage direkt über useNullbetragWarnung('Auftrag'). */
 export function istAbrechnungsdokument(dokumentTyp: string | null | undefined): boolean {
   return dokumentTyp === 'Rechnung' || dokumentTyp === 'Gutschrift' || dokumentTyp === 'Abschlagsrechnung'
 }
@@ -16,8 +17,9 @@ export function istAbrechnungsdokument(dokumentTyp: string | null | undefined): 
  * Liefert eine async Frage-Funktion und das zugehörige Dialog-Element (im JSX rendern).
  * Ergebnis: true = trotzdem finalisieren, false = abbrechen.
  * Bei Beträgen ab 1 Cent wird nicht gefragt (true).
+ * dokumentBezeichnung steht im Dialogtitel, z. B. „Auftrag über 0,00 € finalisieren?".
  */
-export function useNullbetragWarnung(): [
+export function useNullbetragWarnung(dokumentBezeichnung = 'Rechnung'): [
   (brutto: number | string) => Promise<boolean>,
   ReactElement | null,
 ] {
@@ -27,9 +29,9 @@ export function useNullbetragWarnung(): [
     const betrag = typeof brutto === 'number' ? brutto : parseFloat(brutto)
     if (!Number.isFinite(betrag) || Math.abs(betrag) >= 0.005) return Promise.resolve(true)
     return new Promise<boolean>((resolve) =>
-      setFrage({ betrag: euro.format(Math.abs(betrag)), resolve })
+      setFrage({ betrag: euro.format(Math.abs(betrag)), dokument: dokumentBezeichnung, resolve })
     )
-  }, [])
+  }, [dokumentBezeichnung])
 
   const element = frage ? (
     <NullbetragWarnungDialog
